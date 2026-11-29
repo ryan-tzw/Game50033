@@ -20,7 +20,7 @@ MonoBehaviour:
       followThrough: 0.08
       recovery: 0.16
       damage: 16
-      lungeDistance: 0.25
+      lungeDistance: 0.2
       bigHit: 0
       left:
         swings: 0
@@ -36,7 +36,7 @@ MonoBehaviour:
       followThrough: 0.09
       recovery: 0.14
       damage: 10
-      lungeDistance: 0.2
+      lungeDistance: 0.15
       bigHit: 0
       left:
         swings: 1
@@ -52,7 +52,7 @@ MonoBehaviour:
       followThrough: 0.09
       recovery: 0.14
       damage: 10
-      lungeDistance: 0.2
+      lungeDistance: 0.15
       bigHit: 0
       left:
         swings: 0
@@ -68,7 +68,7 @@ MonoBehaviour:
       followThrough: 0.09
       recovery: 0.14
       damage: 10
-      lungeDistance: 0.2
+      lungeDistance: 0.15
       bigHit: 0
       left:
         swings: 1
@@ -84,7 +84,7 @@ MonoBehaviour:
       followThrough: 0.06
       recovery: 0.3
       damage: 24
-      lungeDistance: 0.35
+      lungeDistance: 0.3
       bigHit: 1
       left:
         swings: 1
@@ -94,8 +94,8 @@ MonoBehaviour:
         swings: 1
         startPose: {x: 75, y: 0.55}
         endPose: {x: 0, y: 0.6}
-    hitDistance: 0.55
-    hitRadius: 0.4
+    hitDistance: 1
+    hitRadius: 0.5
     hitHeight: 0.25
     hitColumnHeight: 2
     hitMask:
@@ -183,7 +183,7 @@ MonoBehaviour:
       m_RotationOrder: 4
     cooldown: 7
     damage: 80
-    hitRadius: 0.25
+    hitRadius: 0.3
     apexWindow: 0.3
     burstReverberation: {fileID: 2889904791511872818, guid: b9c3d9e891a3c6b46bcaa981eac63eaf, type: 3}
     burstStrength: 1
@@ -240,13 +240,13 @@ MonoBehaviour:
     cooldown: 10
     raiseTime: 0.08
     coneAngle: 120
-    range: 1
+    range: 1.25
     crashChargeReward: 1
     ampReverberation: {fileID: 6120829934472891941, guid: 9f8d5c95d3dd9672aa57f572dedaa02e, type: 3}
     parryEffect: {fileID: 11400000, guid: 8c765654a4db8374c93a6dc6e3c808a7, type: 2}
     parryPopScale: 1.4
     parryPopTime: 0.15
-    cymbalSpread: 0.45
+    cymbalSpread: 0.56
     shakeAmplitude: 0.025
     shakeFrequency: 28
     arcMaterial: {fileID: 2100000, guid: 066224fa8c70ab54d97655c5d00275b7, type: 2}
@@ -257,9 +257,9 @@ MonoBehaviour:
     dimAlpha: 0.35
     glowWidth: 1.4
   weapon:
-    restAngle: 60
-    restDistance: 0.4
-    restHeight: 0.3
+    restAngle: 70
+    restDistance: 0.5
+    restHeight: 0.2
     clashSpacing: 0.12
     windupEasing:
       serializedVersion: 2
@@ -358,7 +358,7 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
     followSharpness: 18
-    spriteScale: 1
+    spriteScale: 1.25
     impactScale: 1.25
     trailMaterial: {fileID: 2100000, guid: 3d230cea273a0824fbd7f955c0321e01, type: 2}
     trailTime: 0.1

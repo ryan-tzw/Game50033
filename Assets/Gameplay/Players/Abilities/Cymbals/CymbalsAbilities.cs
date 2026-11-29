@@ -53,7 +53,7 @@ namespace Game50033
         private int _lastSecondaryFrame = -10;
         private bool _recastUsed;
 
-        // special: crash, a triangular shockwave from the hitting point; charges refill one at a time.
+        // special: crash, a triangular shockwave from the hitting point plus the combo's hit circle there; charges refill one at a time.
         private readonly HashSet<IHittable> _hitThisCrash = new();
         private readonly Collider[] _crashBuffer = new Collider[64];
         private MeshCollider _crashCollider;
@@ -846,6 +846,7 @@ namespace Game50033
                     var volume = _crashCollider.transform;
                     debug.RecordAttack(DebugAttackSnapshot.Triangle(volume.position, volume.TransformPoint(localLeft),
                         volume.TransformPoint(localRight), volume.TransformVector(Vector3.up * combo.hitColumnHeight)));
+                    crash.RecordCircle(debug);
                 }
                 var fields = Reverberation.Active;
                 var camera = fields.Count > 0 ? Camera.main : null;
@@ -985,6 +986,7 @@ namespace Game50033
             tuning.crash.GetTriangle(tip, landed ? _crashDirection : aim, out var left, out var right);
             Gizmos.color = crashFlashing ? flashColor : new Color(1f, 0.6f, 0.2f, 0.6f);
             DrawPrism(tip, left, right, height);
+            DrawColumn(tip, combo.hitRadius, height);
 
             // the thrown cymbal's damage column.
             if (IsThrowing && CurrentThrow != ThrowState.Windup)
