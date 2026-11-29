@@ -51,6 +51,7 @@ namespace Game50033
         private float _endedAt = -1f;
         private int _bossPhase = 1;
         private int _startingPlayers = 1;
+        private bool _defeatPending;
         private bool UsesLegacyDiscordance => discordance != null && _bossMeters.Count == 0;
 
         public IReadOnlyList<Player> LivingPlayers => _session != null ? _session.LivingPlayers : Array.Empty<Player>();
@@ -146,9 +147,10 @@ namespace Game50033
         {
             if (gameManager.State != GameState.Encounter) return;
 
-            // defeat: everyone down at the same moment. Polled so players who join mid-fight count too.
+            // register a wipe as soon as everyone is down. results wait for the death poses.
             var players = 0;
             var downed = 0;
+            var deathAnimationPlaying = false;
             var heartsLost = 0;
             var roster = Players;
             for (var i = 0; i < roster.Count; i++)
@@ -157,6 +159,7 @@ namespace Game50033
                 if (player == null) continue;
                 players++;
                 if (player.Health.IsDowned) downed++;
+                deathAnimationPlaying |= player.Health.LifeState == PlayerLifeState.Dying;
 
                 if (!UsesLegacyDiscordance) continue;
                 // a boss hit costs one heart, so every heart lost since last frame is one hit.
@@ -168,7 +171,17 @@ namespace Game50033
             if (UsesLegacyDiscordance)
                 AddDiscordance(discordance.RateForPhase(_bossPhase) * Time.deltaTime + heartsLost * discordance.gainPerHit);
 
-            if (players > 0 && downed == players) gameManager.EndEncounter(victory: false);
+            if (!_defeatPending && players > 0 && downed == players)
+            {
+                _defeatPending = true;
+                for (var i = 0; i < roster.Count; i++)
+                    if (roster[i] != null) roster[i].Health.PreventRevival();
+                foreach (var boss in _bosses)
+                    boss.SetTargets(Array.Empty<Player>());
+            }
+
+            if (_defeatPending && !deathAnimationPlaying)
+                gameManager.EndEncounter(victory: false);
         }
 
         private void PlacePlayers()
@@ -206,6 +219,8 @@ namespace Game50033
             switch (next)
             {
                 case GameState.Encounter:
+                    _defeatPending = false;
+                    foreach (var boss in _bosses) boss.SetTargets(LivingPlayers);
                     _damage.Clear();
                     _startedAt = Time.time;
                     _endedAt = -1f;
@@ -217,7 +232,7 @@ namespace Game50033
                 case GameState.Victory:
                 case GameState.Defeat:
                     _endedAt = Time.time;
-                    FreezeBosses();
+                    if (next == GameState.Victory) FreezeBosses();
                     if (victoryGroup) victoryGroup.SetActive(next == GameState.Victory);
                     if (defeatGroup) defeatGroup.SetActive(next == GameState.Defeat);
                     var stats = BuildStats();
@@ -229,7 +244,7 @@ namespace Game50033
 
         private void HandleBossDefeated(IEncounterBoss _)
         {
-            if (gameManager.State != GameState.Encounter) return;
+            if (_defeatPending || gameManager.State != GameState.Encounter) return;
             foreach (var boss in _bosses)
                 if (!boss.IsDefeated) return;
             gameManager.EndEncounter(victory: true);
@@ -295,7 +310,6 @@ namespace Game50033
 
         private void FreezeBosses()
         {
-            // a boss still standing after a defeat stops attacking while the results are up.
             foreach (var boss in bosses)
                 if (boss != null) boss.enabled = false;
         }
