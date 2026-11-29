@@ -132,10 +132,43 @@ namespace Game50033
             if (Mathf.Abs(x) > 0.01f) _sr.flipX = x < 0f;
         }
 
+        internal BossPositioning EvaluateArenaDashPositioning(BossAttackPositioning settings, Vector3 destination,
+            bool holding, float dashStartDistance)
+        {
+            var position = settings.Evaluate(Movement.Position, PositioningTarget, destination, holding);
+            if (position.Arrived || State == BossState.Positioning || !ShouldDashTo(destination, dashStartDistance))
+                return position;
+
+            // keep the long approach open until the attack can start with a dash.
+            var waitingForCast = !Attacks.CanCast;
+            return new BossPositioning(destination, canCast: waitingForCast, arrived: waitingForCast);
+        }
+
+        private bool ShouldDashTo(Vector3 destination, float dashStartDistance)
+        {
+            var offset = destination - Movement.Position;
+            offset.y = 0f;
+            return dashStartDistance > 0f && offset.sqrMagnitude >= dashStartDistance * dashStartDistance;
+        }
+
         protected override bool TryRepositionBeforeCast(BaseBossAttack attack, Player target)
         {
-            if (attack is not SpiralSurgeAttack || Movement is not Boss3Movement dash) return false;
+            if (Movement is not Boss3Movement dash) return false;
 
+            var settings = Attacks.ReservedAttack.positioning;
+            var dashStartDistance = attack switch
+            {
+                StormWheelAttack when settings.mode == BossPositioningMode.ArenaCenter => tuning.stormWheelDashStartDistance,
+                BouncingArcAttack when settings.mode == BossPositioningMode.ArenaPerimeter => tuning.beamDashStartDistance,
+                _ => 0f
+            };
+            if (dashStartDistance > 0f)
+            {
+                var destination = attack.GetPositioningDestination(this, settings);
+                return ShouldDashTo(destination, dashStartDistance) && dash.TryDash(destination);
+            }
+
+            if (attack is not SpiralSurgeAttack) return false;
             var start = Movement.Position;
             var toTarget = target.transform.position - start;
             toTarget.y = 0f;

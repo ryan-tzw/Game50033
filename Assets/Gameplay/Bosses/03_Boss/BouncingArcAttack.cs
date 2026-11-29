@@ -61,6 +61,12 @@ namespace Game50033
             return point;
         }
 
+        public override BossPositioning EvaluatePositioning(BaseBoss owner, Player target,
+            BossAttackPositioning settings, Vector3 destination, bool holding) =>
+            settings.mode == BossPositioningMode.ArenaPerimeter && owner is Boss3Controller bot && bot.ArenaFloor
+                ? bot.EvaluateArenaDashPositioning(settings, destination, holding, bot.Tuning.beamDashStartDistance)
+                : base.EvaluatePositioning(owner, target, settings, destination, holding);
+
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);

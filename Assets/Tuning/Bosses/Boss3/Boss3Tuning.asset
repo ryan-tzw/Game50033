@@ -46,6 +46,7 @@ MonoBehaviour:
   warningGlow: {x: 1.7, y: 3.4}
   warningPulseHz: 3.6
   beamDamage: 1
+  beamDashStartDistance: 4
   beamWidth: 0.5
   beamSpeed: 200
   maxRicochets: 5
@@ -125,6 +126,7 @@ MonoBehaviour:
   chainWidth: 0.36
   chainDamage: 1
   stormWheelSpokeCount: 4
+  stormWheelDashStartDistance: 6
   stormWheelSpokeLength: 9
   stormWheelSpokeWidth: 0.5
   stormWheelRotationSpeed: 45

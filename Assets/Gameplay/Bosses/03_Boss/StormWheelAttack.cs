@@ -35,6 +35,12 @@ namespace Game50033
         public override Vector3 GetPositioningDestination(BaseBoss owner, BossAttackPositioning settings) =>
             owner is Boss3Controller { ArenaFloor: not null } bot ? bot.ArenaFloor.bounds.center : owner.Movement.Position;
 
+        public override BossPositioning EvaluatePositioning(BaseBoss owner, Player target,
+            BossAttackPositioning settings, Vector3 destination, bool holding) =>
+            settings.mode == BossPositioningMode.ArenaCenter && owner is Boss3Controller bot && bot.ArenaFloor
+                ? bot.EvaluateArenaDashPositioning(settings, destination, holding, bot.Tuning.stormWheelDashStartDistance)
+                : base.EvaluatePositioning(owner, target, settings, destination, holding);
+
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);

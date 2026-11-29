@@ -48,6 +48,8 @@ namespace Game50033
         [Min(0f)] public float warningPulseHz = 3.6f;
 
         [Min(1)] public int beamDamage = 1;
+        [Tooltip("Horizontal distance to the perimeter cast point at which Bouncing Arc starts with a dash. Zero disables it.")]
+        [Min(0f)] public float beamDashStartDistance = 4f;
         [Min(0.01f)] public float beamWidth = 0.36f;
         [Min(1f)] public float beamSpeed = 200f;
         [Range(0, 12)] public int maxRicochets = 3;
@@ -175,6 +177,8 @@ namespace Game50033
         [Min(1)] public int chainDamage = 1;
 
         [Range(2, 8)] public int stormWheelSpokeCount = 4;
+        [Tooltip("Horizontal distance to the arena centre at which Storm Wheel starts with a dash. Zero disables it.")]
+        [Min(0f)] public float stormWheelDashStartDistance = 6f;
         [Min(0.01f)] public float stormWheelSpokeLength = 9f;
         [Min(0.01f)] public float stormWheelSpokeWidth = 0.5f;
         [Tooltip("Degrees per second. Positive turns clockwise when viewed from above.")]
