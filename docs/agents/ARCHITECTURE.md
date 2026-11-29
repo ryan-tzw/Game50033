@@ -362,6 +362,8 @@ The existing implementation already has useful contracts; preserve and build on 
 
 ### Bosses
 
+Storm Wheel approaches the arena centre before casting. The boss plays the entry pose, holds the crossed-arm pose while the lanes are active, then plays the final four poses during recovery. The stationary warning lanes show where the wheel starts, and a curved arrow shows the rotation direction. The rotating spokes clip to the arena and test the swept angle against player combat capsules. Existing player immunity controls repeat damage.
+
 Boss 3's Chain Arc reserves only when an embedded knife is available. The cast selects the nearest anchors up to its tuned link limit, pulses the selected anchors and ground lanes, then activates the same lanes as blue electricity. Each link follows the boss and its knife until the knife expires or the cast ends. Players can be hit once per cast. Both phases share the same Chain Arc deck entry, and F1 queues it through the usual prerequisite checks.
 
 `Bosses/BaseScripts/Attacks/BossWarningRing.cs` draws circular ground warnings with the shared lightning material. Attacks provide the radius, closing progress and the event that starts the flash and fade. Both run together for 0.30 seconds by default, with independent per-attack overrides. Flash shifts the outline from white back to red, and fade controls opacity. Homing Spark starts both at launch. Electric Knives starts both at lock-on and keeps its filled danger circle visible until impact.

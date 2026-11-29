@@ -13,6 +13,8 @@ namespace Game50033
         private static readonly int SpiralChargeState = Animator.StringToHash("Base Layer.SpiralCharge");
         private static readonly int SpiralRecoveryState = Animator.StringToHash("Base Layer.SpiralRecovery");
         private static readonly int SpiralPoseSpeed = Animator.StringToHash("SpiralPoseSpeed");
+        private static readonly int StormWheelState = Animator.StringToHash("Base Layer.StormWheelChannel");
+        private static readonly int StormWheelPoseSpeed = Animator.StringToHash("StormWheelPoseSpeed");
         private static readonly int ShootState = Animator.StringToHash("Base Layer.Shoot");
         private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
         private const float BatonWindupClipDuration = 3f / 12f;
@@ -179,6 +181,20 @@ namespace Game50033
         {
             if (!_chargingBaton) return;
             _chargingBaton = false;
+            if (_batonAnimator && _batonAnimator.isActiveAndEnabled)
+                _batonAnimator.Play(IdleState, 0, 0f);
+        }
+
+        internal void SetStormWheelPose(int frame)
+        {
+            if (!_batonAnimator || !_batonAnimator.isActiveAndEnabled) return;
+            _batonAnimator.SetFloat(StormWheelPoseSpeed, 0f);
+            _batonAnimator.Play(StormWheelState, 0, (frame + 0.25f) / 6f);
+            _batonAnimator.Update(0f);
+        }
+
+        internal void EndStormWheelPose()
+        {
             if (_batonAnimator && _batonAnimator.isActiveAndEnabled)
                 _batonAnimator.Play(IdleState, 0, 0f);
         }

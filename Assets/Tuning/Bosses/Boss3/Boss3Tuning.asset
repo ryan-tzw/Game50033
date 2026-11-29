@@ -124,3 +124,11 @@ MonoBehaviour:
   chainRecoveryDuration: 0.45
   chainWidth: 0.36
   chainDamage: 1
+  stormWheelSpokeCount: 4
+  stormWheelSpokeLength: 9
+  stormWheelSpokeWidth: 0.5
+  stormWheelRotationSpeed: 45
+  stormWheelTelegraphDuration: 1.5
+  stormWheelActiveDuration: 3
+  stormWheelRecoveryDuration: 0.4
+  stormWheelDamage: 1

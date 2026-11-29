@@ -174,6 +174,16 @@ namespace Game50033
         [Min(0.01f)] public float chainWidth = 0.36f;
         [Min(1)] public int chainDamage = 1;
 
+        [Range(2, 8)] public int stormWheelSpokeCount = 4;
+        [Min(0.01f)] public float stormWheelSpokeLength = 9f;
+        [Min(0.01f)] public float stormWheelSpokeWidth = 0.5f;
+        [Tooltip("Degrees per second. Positive turns clockwise when viewed from above.")]
+        [Range(-360f, 360f)] public float stormWheelRotationSpeed = 45f;
+        [Min(0.09f)] public float stormWheelTelegraphDuration = 1.5f;
+        [Min(0.01f)] public float stormWheelActiveDuration = 3f;
+        [Min(0f)] public float stormWheelRecoveryDuration = 0.4f;
+        [Min(1)] public int stormWheelDamage = 1;
+
         private void OnValidate()
         {
             phaseTwoHealth = Mathf.Clamp(phaseTwoHealth, 0f, maxHealth);
