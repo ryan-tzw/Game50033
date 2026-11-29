@@ -362,6 +362,8 @@ The existing implementation already has useful contracts; preserve and build on 
 
 ### Bosses
 
+`Bosses/BaseScripts/BossBase.prefab` supplies the root Rigidbody, `BossBody` capsule, `BossHealth`, `BossAttacks`, and `BossAttackStack` defaults. `BossOne.prefab`, `MafiaBoss.prefab`, and `Boss3.prefab` inherit those components and own their controller, movement, visuals, attack decks, and boss-specific overrides. Assign scene references such as Boss 3's arena floor and the older HUD links on the scene instances. The physics matrix lets the player and boss bodies pass through each other, while attack hit detection follows the attack's own collider or query rules.
+
 Dog attacks live under `Bosses/00_Boss_Dog`; Mafia attacks live under `Bosses/01_Boss_Mafia`. Mafia's circular, spiral and terrain-blockage scripts share `Attacks/_Shared/CircularAttacks`, with their existing script GUIDs preserved during the move. `BaseBossProjectile.DestroyProjectile()` is public virtual so attack controllers can end their projectiles; overrides must retain their own cleanup. The dog's `ChargeProjectile` retains exclusive boss control until its release path restores visibility, position and movement and notifies `TargetedBossAttack`, including interruption and disable.
 
 The shared `Rendering/Custom2DSpriteShader/2DSpriteMat.mat` keeps the custom lit sprite shader and queue 2450, and `Settings/PC_Renderer.asset` keeps its existing rendering mode. Boss-specific presentation fixes must not replace those shared settings as a side effect.
