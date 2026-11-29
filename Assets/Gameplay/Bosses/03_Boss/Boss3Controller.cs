@@ -61,6 +61,14 @@ namespace Game50033
 
         protected override void Update()
         {
+            if (Movement is Boss3Movement { IsDashing: true } dash)
+            {
+                // keep the attack clock running while the dash owns positioning.
+                Attacks.Tick();
+                dash.TickDash();
+                return;
+            }
+
             if (_spiralWindupActive)
             {
                 var now = Time.time;
@@ -290,6 +298,7 @@ namespace Game50033
 
         private void HandleDefeat(IEncounterBoss boss)
         {
+            if (Movement is Boss3Movement movement) movement.CancelDash();
             ClearSparks();
             ClearSpiralBolts();
             ClearKnives();

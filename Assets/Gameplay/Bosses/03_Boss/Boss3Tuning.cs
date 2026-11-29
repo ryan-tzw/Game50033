@@ -35,6 +35,15 @@ namespace Game50033
         [Tooltip("Return to walking at this distance. Keep it below Run Start Distance.")]
         [Min(0f)] public float runStopDistance = 1.5f;
 
+        [Header("Repositioning Dash")]
+        [Min(0.01f)] public float dashMaxDistance = 8f;
+        [Min(0f)] public float dashCooldown = 6f;
+        [Min(0.01f)] public float dashConcealmentDuration = 0.067f;
+        [Min(0.01f)] public float dashDustDuration = 0.35f;
+        [Min(0.01f)] public float dashDustWidth = 0.62f;
+        public Color dashDustColor = new(0.77f, 0.69f, 0.59f, 0.92f);
+        public Material dashDustMaterial;
+
         [Header("Bouncing Arc")]
         [Min(1)] public int beamDamage = 1;
         [Min(0.01f)] public float beamWidth = 0.36f;

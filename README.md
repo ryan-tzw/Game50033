@@ -76,6 +76,8 @@ Press **F1** to open or close the mouse-operated debug panel. It is available in
 
 In **F1 → Encounter Testing**, load Boss 1, Boss 2 (Mafia), or Boss 3 directly once every joined player has picked an instrument. You can also restart the current fight or return to the lobby. A restart uses the normal encounter reset. **Disable Discordance increase** blocks gains from time and damage for the session. **Reset Discordance** clears the current meter. Collapse sections to save screen space or scroll to reach more controls.
 
+In Boss 3's encounter, open **F1 → Boss Attacks → Test Boss 3 Dash**, then click the arena to choose a destination. Escape cancels. The test respects the dash cooldown and is available between casts.
+
 Enable **Invisible walls** in F1 to see player-only wall boundaries in Game view or a build. The outlines stay visible when you close F1 and work independently of **Show hitboxes**.
 
 - **No cooldowns:** immediately clears current ability cooldowns and prevents new cooldowns. Attack phases, combo rules and other resource/action restrictions still apply. Disabling it restores normal cooldowns for future casts without restoring old timers.

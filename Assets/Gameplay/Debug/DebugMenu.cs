@@ -43,6 +43,10 @@ namespace Game50033
         private Button _queueAttack;
         private Toggle _repeatAttack;
         private Label _queuedAttack;
+        private Button _dashButton;
+        private Label _dashHint;
+        private bool _dashArmed;
+        private bool _suppressDashClick;
         private Scene _bossScene;
         private int _shownAttackPhase;
 
@@ -196,6 +200,16 @@ namespace Game50033
             _queuedAttack = new Label { name = "queued-boss-attack" };
             _queuedAttack.AddToClassList("debug-hint");
             _bossControls.Add(_queuedAttack);
+            _dashButton = new Button(() =>
+            {
+                _dashArmed = true;
+                _dashHint.text = "Click the arena to dash. Esc cancels.";
+            }) { name = "test-boss3-dash", text = "Test Boss 3 Dash", focusable = false };
+            _bossControls.Add(_dashButton);
+            _dashHint = new Label { name = "test-boss3-dash-hint" };
+            _dashHint.AddToClassList("debug-hint");
+            _dashHint.style.display = DisplayStyle.None;
+            _bossControls.Add(_dashHint);
             content.Add(_bossControls);
 
             var visualizations = new Foldout { text = "Visualizations", value = false };
@@ -249,6 +263,7 @@ namespace Game50033
         private void RefreshBossPicker()
         {
             var previous = SelectedBoss;
+            _dashArmed = false;
             _bossScene = SceneManager.GetActiveScene();
             _gameManager = FindFirstObjectByType<GameManager>();
             _encounter = FindFirstObjectByType<EncounterManager>();
@@ -337,6 +352,7 @@ namespace Game50033
                 IsOpen = !IsOpen;
                 openedThisFrame = IsOpen;
                 _panel.style.display = IsOpen ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!IsOpen) _dashArmed = false;
             }
 
             if (IsOpen)
@@ -373,6 +389,12 @@ namespace Game50033
                     if (_queuedAttack.text != status) _queuedAttack.text = status;
                 }
 
+                var dash = (boss as Boss3Controller)?.Movement as Boss3Movement;
+                _dashButton.style.display = dash ? DisplayStyle.Flex : DisplayStyle.None;
+                _dashButton.SetEnabled(dash && dash.CanDash && !_dashArmed);
+                if (!dash || Keyboard.current?.escapeKey.wasPressedThisFrame == true) _dashArmed = false;
+                _dashHint.style.display = _dashArmed ? DisplayStyle.Flex : DisplayStyle.None;
+
                 for (var i = 0; i < _damageButtons.Length; i++)
                 {
                     var target = GetDamageTarget(i);
@@ -384,18 +406,37 @@ namespace Game50033
             // run before player input routing. UI event consumption alone does not block InputAction.IsPressed().
             // block the opening frame too, while the previously hidden panel is waiting for its first layout.
             var blockMouse = false;
-            if (IsOpen && Mouse.current != null && _panel.panel != null)
+            var mouse = Mouse.current;
+            if (mouse == null || !mouse.leftButton.isPressed) _suppressDashClick = false;
+            if (IsOpen && mouse != null && _panel.panel != null)
             {
-                var screenPoint = Mouse.current.position.ReadValue();
+                var mousePosition = mouse.position.ReadValue();
+                var screenPoint = mousePosition;
                 screenPoint.y = Screen.height - screenPoint.y;
                 var panelPoint = RuntimePanelUtils.ScreenToPanel(_panel.panel, screenPoint);
                 blockMouse = openedThisFrame || _panel.worldBound.Contains(panelPoint);
+                if (_dashArmed && !blockMouse && mouse.leftButton.wasPressedThisFrame)
+                {
+                    _suppressDashClick = true;
+                    var boss = SelectedBoss as Boss3Controller;
+                    var camera = Camera.main;
+                    if (boss && boss.ArenaFloor && camera && boss.Movement is Boss3Movement dash)
+                    {
+                        var ray = camera.ScreenPointToRay(mousePosition);
+                        var floor = new Plane(Vector3.up, boss.ArenaFloor.bounds.max);
+                        if (floor.Raycast(ray, out var distance) && dash.TryDash(ray.GetPoint(distance)))
+                            _dashArmed = false;
+                        else _dashHint.text = dash.CanDash ? "Landing blocked. Pick another point." : "Dash unavailable. Try again shortly.";
+                    }
+                }
             }
-            _session.Debug.BlocksMouseCombat = blockMouse;
+            _session.Debug.BlocksMouseCombat = blockMouse || _dashArmed || _suppressDashClick;
         }
 
         private void OnDisable()
         {
+            _dashArmed = false;
+            _suppressDashClick = false;
             if (_session != null) _session.Debug.BlocksMouseCombat = false;
         }
     }

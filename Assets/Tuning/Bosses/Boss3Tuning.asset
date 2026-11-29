@@ -18,6 +18,13 @@ MonoBehaviour:
   runSpeed: 5.2
   runStartDistance: 3.5
   runStopDistance: 1.5
+  dashMaxDistance: 8
+  dashCooldown: 6
+  dashConcealmentDuration: 0.067
+  dashDustDuration: 0.35
+  dashDustWidth: 0.62
+  dashDustColor: {r: 0.77, g: 0.69, b: 0.59, a: 0.92}
+  dashDustMaterial: {fileID: 2100000, guid: 2705fdc5afc3abb4eab950b8bb786d09, type: 2}
   beamDamage: 1
   beamWidth: 0.36
   beamSpeed: 200

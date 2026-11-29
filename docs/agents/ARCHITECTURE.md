@@ -372,6 +372,8 @@ Attack positioning is authored per entry in the deck ScriptableObjects under `As
 
 `Boss3Movement` selects between walking and running based on the remaining horizontal distance to the reserved attack's destination. Separate entry and exit distances in `Boss3Tuning.asset` keep the movement mode stable. The component resets to walking when positioning ends. It leaves the reserved attack, physics arrival limit, and cast movement ownership with the shared boss systems.
 
+Boss 3's standalone repositioning dash is available through F1. `Boss3Movement` validates the landing capsule, stops locomotion and places the boss Rigidbody and transform immediately. Body and held weapon visibility are restored when concealment ends or the operation is cancelled. The controller advances the attack cooldown during concealment. The scene-local dust mesh uses PixelWorldVFX and expires independently once the boss reappears. Dash duration, range, cooldown and dust presentation live in `Boss3Tuning.asset`. Attack policies still choose walking or running on their normal paths.
+
 ## 5. Feature-first folder structure
 
 **Target structure, with `(new)` marking not-yet-required directories.** Existing paths are listed where important. Prefer moving feature-local assets together once ownership is clear; **do not move all assets at once.**
