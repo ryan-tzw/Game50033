@@ -18,6 +18,21 @@ namespace Game50033
         private UIDocument _document;
         private VisualElement _panel;
         private HitboxDebugOverlay _hitboxOverlay;
+        private GameManager _gameManager;
+        private EncounterManager _encounter;
+        private VisualElement _encounterControls;
+        private Label _encounterHint;
+        private Button _restartEncounter;
+        private Button _returnToLobby;
+        private Button _resetDiscordance;
+
+        private static readonly (string Label, string ScenePath)[] TestEncounters =
+        {
+            ("Load Boss 1", "Assets/Scenes/TestScenes/BossOneScene.unity"),
+            ("Load Boss 2 (Mafia)", "Assets/Scenes/TestScenes/MafiaTest.unity"),
+            ("Load Boss 3", "Assets/Scenes/Boss3.unity")
+        };
+        private readonly Button[] _loadEncounter = new Button[TestEncounters.Length];
         private readonly Button[] _damageButtons = new Button[4];
 
         private readonly List<BaseBoss> _bosses = new();
@@ -74,24 +89,57 @@ namespace Game50033
             var hint = new Label("F1 to close · game keeps running");
             hint.AddToClassList("debug-hint");
             content.Add(hint);
-            var heading = new Label("Players");
-            heading.AddToClassList("debug-section");
-            content.Add(heading);
+            _encounterControls = new Foldout { text = "Encounter Testing", value = true };
+            _encounterControls.AddToClassList("debug-foldout");
+            content.Add(_encounterControls);
+            _encounterHint = new Label { name = "encounter-testing-hint" };
+            _encounterHint.AddToClassList("debug-hint");
+            _encounterControls.Add(_encounterHint);
+            for (var i = 0; i < TestEncounters.Length; i++)
+            {
+                var (label, path) = TestEncounters[i];
+                _loadEncounter[i] = new Button(() => _gameManager?.LoadDebugEncounter(path))
+                    { name = $"load-boss-{i + 1}", text = label, focusable = false };
+                _encounterControls.Add(_loadEncounter[i]);
+            }
+
+            var navigation = new VisualElement();
+            navigation.AddToClassList("debug-navigation");
+            _restartEncounter = new Button(() => _gameManager?.RestartDebugEncounter())
+                { name = "restart-encounter", text = "Restart current encounter", focusable = false };
+            _returnToLobby = new Button(() => _gameManager?.ReturnToLobby())
+                { name = "return-to-lobby", text = "Return to lobby", focusable = false };
+            navigation.Add(_restartEncounter);
+            navigation.Add(_returnToLobby);
+            _encounterControls.Add(navigation);
+
+            var discordanceGain = new Toggle("Disable Discordance increase")
+                { name = "disable-discordance-increase", focusable = false };
+            discordanceGain.SetValueWithoutNotify(_session.Debug.DisableDiscordanceIncrease);
+            discordanceGain.RegisterValueChangedCallback(evt => _session.Debug.DisableDiscordanceIncrease = evt.newValue);
+            _encounterControls.Add(discordanceGain);
+            _resetDiscordance = new Button(() => _encounter?.ResetDiscordance())
+                { name = "reset-discordance", text = "Reset Discordance", focusable = false };
+            _encounterControls.Add(_resetDiscordance);
+
+            var playerControls = new Foldout { text = "Players", value = false };
+            playerControls.AddToClassList("debug-foldout");
+            content.Add(playerControls);
 
             // controls write session data; closing the panel never restores or disables cheats.
             var cooldowns = new Toggle("No cooldowns") { name = "no-cooldowns", focusable = false };
             cooldowns.SetValueWithoutNotify(_session.Debug.NoCooldowns);
             cooldowns.RegisterValueChangedCallback(evt => _session.Debug.SetNoCooldowns(evt.newValue));
-            content.Add(cooldowns);
+            playerControls.Add(cooldowns);
             var invincibility = new Toggle("Invincibility") { name = "invincibility", focusable = false };
             invincibility.SetValueWithoutNotify(_session.Debug.Invincibility);
             invincibility.RegisterValueChangedCallback(evt => _session.Debug.Invincibility = evt.newValue);
-            content.Add(invincibility);
+            playerControls.Add(invincibility);
             var dodge = new Toggle("Infinite dodge") { name = "infinite-dodge", focusable = false };
             dodge.SetValueWithoutNotify(_session.Debug.InfiniteDodge);
             dodge.RegisterValueChangedCallback(evt => _session.Debug.InfiniteDodge = evt.newValue);
-            content.Add(dodge);
-            content.Add(new Button(() => _session.Debug.HealToFull())
+            playerControls.Add(dodge);
+            playerControls.Add(new Button(() => _session.Debug.HealToFull())
             {
                 name = "heal-to-full", text = "Heal living players to full", focusable = false
             });
@@ -112,13 +160,11 @@ namespace Game50033
                 _damageButtons[i] = button;
                 damageRow.Add(button);
             }
-            content.Add(damageRow);
+            playerControls.Add(damageRow);
 
-            _bossControls = new VisualElement { name = "debug-boss-controls" };
+            _bossControls = new Foldout { name = "debug-boss-controls", text = "Boss Attacks", value = false };
+            _bossControls.AddToClassList("debug-foldout");
             _bossControls.style.display = DisplayStyle.None;
-            var bossHeading = new Label("Boss attack controls");
-            bossHeading.AddToClassList("debug-section");
-            _bossControls.Add(bossHeading);
 
             _bossChoice = new DropdownField("Boss") { name = "debug-boss-choice" };
             _bossChoice.RegisterValueChangedCallback(_ => RefreshAttackPicker());
@@ -152,19 +198,19 @@ namespace Game50033
             _bossControls.Add(_queuedAttack);
             content.Add(_bossControls);
 
+            var visualizations = new Foldout { text = "Visualizations", value = false };
+            visualizations.AddToClassList("debug-foldout");
+            content.Add(visualizations);
             var invisibleWalls = new Toggle("Invisible walls") { name = "invisible-walls", focusable = false };
             invisibleWalls.SetValueWithoutNotify(_session.Debug.ShowInvisibleWalls);
             invisibleWalls.RegisterValueChangedCallback(evt => _session.Debug.ShowInvisibleWalls = evt.newValue);
-            content.Add(invisibleWalls);
+            visualizations.Add(invisibleWalls);
 
-            var hitboxHeading = new Label("Hitboxes");
-            hitboxHeading.AddToClassList("debug-section");
-            content.Add(hitboxHeading);
             var showHitboxes = new Toggle("Show hitboxes") { name = "show-hitboxes", focusable = false };
             showHitboxes.SetEnabled(visualizationTuning != null);
             showHitboxes.SetValueWithoutNotify(_session.Debug.ShowHitboxes);
             showHitboxes.RegisterValueChangedCallback(evt => _session.Debug.ShowHitboxes = evt.newValue);
-            content.Add(showHitboxes);
+            visualizations.Add(showHitboxes);
             var playerHurtboxes = new Toggle("Player hurtboxes")
             {
                 name = "player-hurtboxes", focusable = false,
@@ -172,31 +218,31 @@ namespace Game50033
             };
             playerHurtboxes.SetValueWithoutNotify(_session.Debug.ShowPlayerHurtboxes);
             playerHurtboxes.RegisterValueChangedCallback(evt => _session.Debug.ShowPlayerHurtboxes = evt.newValue);
-            content.Add(playerHurtboxes);
+            visualizations.Add(playerHurtboxes);
             var enemyHurtboxes = new Toggle("Enemy / dummy hurtboxes") { name = "enemy-hurtboxes", focusable = false };
             enemyHurtboxes.SetValueWithoutNotify(_session.Debug.ShowEnemyHurtboxes);
             enemyHurtboxes.RegisterValueChangedCallback(evt => _session.Debug.ShowEnemyHurtboxes = evt.newValue);
-            content.Add(enemyHurtboxes);
+            visualizations.Add(enemyHurtboxes);
             var playerAttacks = new Toggle("Player attacks") { name = "player-attacks", focusable = false };
             playerAttacks.SetValueWithoutNotify(_session.Debug.ShowPlayerAttacks);
             playerAttacks.RegisterValueChangedCallback(evt => _session.Debug.ShowPlayerAttacks = evt.newValue);
-            content.Add(playerAttacks);
+            visualizations.Add(playerAttacks);
             var bossAttacks = new Toggle("Boss attacks") { name = "boss-attacks", focusable = false };
             bossAttacks.SetValueWithoutNotify(_session.Debug.ShowBossAttacks);
             bossAttacks.RegisterValueChangedCallback(evt => _session.Debug.ShowBossAttacks = evt.newValue);
-            content.Add(bossAttacks);
+            visualizations.Add(bossAttacks);
             var reverberationAreas = new Toggle("REV/RES areas") { name = "reverberation-areas", focusable = false };
             reverberationAreas.SetValueWithoutNotify(_session.Debug.ShowReverberationAreas);
             reverberationAreas.RegisterValueChangedCallback(evt => _session.Debug.ShowReverberationAreas = evt.newValue);
-            content.Add(reverberationAreas);
+            visualizations.Add(reverberationAreas);
             var specialZones = new Toggle("Special zones") { name = "special-zones", focusable = false };
             specialZones.SetValueWithoutNotify(_session.Debug.ShowSpecialZones);
             specialZones.RegisterValueChangedCallback(evt => _session.Debug.ShowSpecialZones = evt.newValue);
-            content.Add(specialZones);
+            visualizations.Add(specialZones);
             var snapshotHint = new Label("Dashed areas show past impacts, not active damage.");
             snapshotHint.AddToClassList("debug-hint");
             snapshotHint.style.whiteSpace = WhiteSpace.Normal;
-            content.Add(snapshotHint);
+            visualizations.Add(snapshotHint);
             _panel.style.display = IsOpen ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
@@ -204,6 +250,8 @@ namespace Game50033
         {
             var previous = SelectedBoss;
             _bossScene = SceneManager.GetActiveScene();
+            _gameManager = FindFirstObjectByType<GameManager>();
+            _encounter = FindFirstObjectByType<EncounterManager>();
             _bosses.Clear();
             var names = new List<string>();
             foreach (var boss in FindObjectsByType<BaseBoss>(FindObjectsSortMode.InstanceID))
@@ -300,6 +348,23 @@ namespace Game50033
                     RefreshBossPicker();
                     boss = SelectedBoss;
                 }
+                var showEncounterControls = _gameManager && (_gameManager.State == GameState.Lobby || _gameManager.IsEncounterScene);
+                _encounterControls.style.display = showEncounterControls ? DisplayStyle.Flex : DisplayStyle.None;
+                if (showEncounterControls)
+                {
+                    var loadBlock = _gameManager.DebugEncounterLoadBlock;
+                    _encounterHint.text = loadBlock ?? string.Empty;
+                    _encounterHint.style.display = loadBlock != null ? DisplayStyle.Flex : DisplayStyle.None;
+                    for (var i = 0; i < _loadEncounter.Length; i++)
+                        _loadEncounter[i].SetEnabled(loadBlock == null &&
+                            Application.CanStreamedLevelBeLoaded(TestEncounters[i].ScenePath));
+                    _restartEncounter.SetEnabled(loadBlock == null && _gameManager.IsEncounterScene &&
+                        Application.CanStreamedLevelBeLoaded(_bossScene.path));
+                    _returnToLobby.SetEnabled(_gameManager.CanUseEncounterTesting && _gameManager.IsEncounterScene);
+                    _resetDiscordance.SetEnabled(_encounter && _encounter.HasDiscordance && _gameManager.IsEncounterScene
+                        && _gameManager.CanUseEncounterTesting);
+                }
+
                 if (boss != null)
                 {
                     if (boss.Attacks.CurrentPhase != _shownAttackPhase) RefreshAttackPicker();

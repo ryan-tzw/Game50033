@@ -167,6 +167,33 @@ namespace Game50033
             else if (State == GameState.Defeat) ReturnToLobby();
         }
 
+        internal bool CanUseEncounterTesting => !_loading && (State == GameState.Lobby || IsEncounterScene);
+        internal bool IsEncounterScene => State is GameState.Encounter or GameState.Victory or GameState.Defeat;
+
+        internal string DebugEncounterLoadBlock
+        {
+            get
+            {
+                if (!CanUseEncounterTesting) return "Encounter testing is available in the lobby or an encounter.";
+                if (Players.Count == 0) return "Join a player to load an encounter.";
+                foreach (var player in Players)
+                    if (player != null && player.Character == null)
+                        return "Select an instrument for every joined player.";
+                return null;
+            }
+        }
+
+        internal void LoadDebugEncounter(string scenePath)
+        {
+            if (DebugEncounterLoadBlock == null && Application.CanStreamedLevelBeLoaded(scenePath))
+                LoadScene(scenePath);
+        }
+
+        internal void RestartDebugEncounter()
+        {
+            if (IsEncounterScene) LoadDebugEncounter(SceneManager.GetActiveScene().path);
+        }
+
         private void LoadScene(string sceneName)
         {
             if (_loading || string.IsNullOrEmpty(sceneName)) return;

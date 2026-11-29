@@ -295,8 +295,18 @@ namespace Game50033
             DiscordanceChanged?.Invoke(Discordance);
         }
 
+        internal bool HasDiscordance => UsesLegacyDiscordance || _bossMeters.Count > 0;
+
+        internal void ResetDiscordance()
+        {
+            if (UsesLegacyDiscordance) SetDiscordance(0f);
+            foreach (var meter in _bossMeters)
+                if (meter) meter.ResetMeter();
+        }
+
         private void AddDiscordance(float delta)
         {
+            if (delta > 0f && _session != null && _session.Debug.DisableDiscordanceIncrease) return;
             if (delta != 0f) SetDiscordance(Discordance + delta);
         }
 

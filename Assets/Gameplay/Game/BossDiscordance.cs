@@ -58,9 +58,11 @@ namespace Game50033
             _subscribedHealth.Clear();
         }
 
+        internal void ResetMeter() => SetValue(0f);
+
         private void Update()
         {
-            if (_session != null && !_boss.IsDefeated)
+            if (_session != null && !_boss.IsDefeated && !_session.Debug.DisableDiscordanceIncrease)
                 SetValue(Value + tuning.RateForPhase(_boss.Phase) * Time.deltaTime);
         }
 
@@ -79,7 +81,7 @@ namespace Game50033
 
         private void HandleBossDamage(IEncounterBoss bossSource, int pipsLost)
         {
-            if (ReferenceEquals(_boss, bossSource) && !_boss.IsDefeated)
+            if (_session != null && !_session.Debug.DisableDiscordanceIncrease && ReferenceEquals(_boss, bossSource) && !_boss.IsDefeated)
                 SetValue(Value + pipsLost * tuning.gainPerHit);
         }
 
