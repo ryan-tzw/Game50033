@@ -26,6 +26,8 @@ namespace Game50033
         [Header("Encounter")]
         [Min(1f)] public float maxHealth = 30000f;
         [Min(0f)] public float phaseTwoHealth = 20000f;
+        [Tooltip("Extra distance to close inside attack range before stopping the chase. The boss resumes chasing at the attack-range edge.")]
+        [Min(0f)] public float attackRangeChaseBuffer = 0.35f;
 
         [Header("Bouncing Arc")]
         [Min(1)] public int beamDamage = 1;

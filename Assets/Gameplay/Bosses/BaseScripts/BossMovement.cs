@@ -17,6 +17,7 @@ namespace Game50033
         private SpriteRenderer _sr;
 
         private Player _followTarget;
+        private bool _holdingChasePosition;
         private BaseBoss _boss;
         public bool canMove;
 
@@ -25,6 +26,7 @@ namespace Game50033
         public bool FlipX => _sr.flipX;
         internal Player FollowTarget => _followTarget;
         internal bool UpdatesFacing { get; set; } = true;
+        internal float AttackRangeChaseBuffer { get; set; }
 
         public bool movingToCenter = false;
 
@@ -41,6 +43,7 @@ namespace Game50033
         private void OnDisable()
         {
             CancelInvoke();
+            _holdingChasePosition = false;
             // IsAttacking = false;
             // if (_attackAnimator != null && _attackAnimator.isActiveAndEnabled)
             // {
@@ -68,6 +71,8 @@ namespace Game50033
             if (targetCount == 0)
             {
                 _followTarget = null;
+                _holdingChasePosition = false;
+                InRange = false;
                 StopMovement();
                 return;
             }
@@ -88,6 +93,7 @@ namespace Game50033
             {
                 Debug.Log("Adding Player as follow target!");
                 _followTarget = targets[Random.Range(0, targetCount)];
+                _holdingChasePosition = false;
                 StopMovement(!_boss.CanMove);
             }
             FollowPlayer();
@@ -110,23 +116,21 @@ namespace Game50033
                 Vector3 toPlayer = playerPosition - _rb.position;
                 toPlayer.y = 0f;
 
-                InRange = toPlayer.sqrMagnitude <= BossStopDistance * BossStopDistance;
+                var distanceSquared = toPlayer.sqrMagnitude;
+                InRange = distanceSquared <= BossStopDistance * BossStopDistance;
+
+                // once stopped, hold anywhere in attack range. after leaving it, close the gap again.
+                var chaseStopDistance = Mathf.Max(0f, BossStopDistance - AttackRangeChaseBuffer);
+                _holdingChasePosition = InRange &&
+                    (_holdingChasePosition || distanceSquared <= chaseStopDistance * chaseStopDistance);
 
                 FaceDirection(toPlayer.x);
-                if (InRange)
+                if (_holdingChasePosition)
                 {
-                    // Debug.Log("Player in range, stopping follow.");
                     StopMovement(true);
-                    // _rb.linearVelocity = new Vector3(0f, _rb.linearVelocity.y, 0f);
-
-                    // if (bossAttackIntervalTimer <= 0f)
-                    // {
-                    //     AttackTargeting.Attack();
-                    // }
                     return;
                 }
 
-                // Debug.Log("Player not in range, proceeding to continue to follow!");
                 var moveDir = toPlayer.normalized;
                 _rb.linearVelocity = new Vector3(moveDir.x * BossMovementSpeed, _rb.linearVelocity.y, moveDir.z * BossMovementSpeed);
             }

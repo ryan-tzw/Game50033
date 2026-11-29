@@ -140,7 +140,9 @@ namespace Game50033
                 _attackAnimator.SetBool(IsWalkingId, Movement.IsMoving);
             }
 
-            Movement.StopMovement(!CanMove);
+            // movement updates velocity on physics ticks. leave it in place between ticks while chasing.
+            if (CanMove) Movement.canMove = true;
+            else Movement.StopMovement();
             if (CanTryAttacking && Targets.Count != 0) { Attacks.TryAttacking(); }
         }
 

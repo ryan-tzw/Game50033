@@ -53,6 +53,7 @@ namespace Game50033
         protected override void InitializeHealth()
         {
             Movement.UpdatesFacing = false;
+            Movement.AttackRangeChaseBuffer = Mathf.Max(0f, tuning.attackRangeChaseBuffer);
             _batonAnimator = GetComponentInChildren<Animator>();
             if (_batonAnimator) _spriteRestY = _batonAnimator.transform.localPosition.y;
             Health.Initialize(BossTotalPhases, tuning.maxHealth, Mathf.Clamp(tuning.phaseTwoHealth, 0f, tuning.maxHealth));
