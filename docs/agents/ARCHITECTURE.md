@@ -370,6 +370,8 @@ The shared `Rendering/Custom2DSpriteShader/2DSpriteMat.mat` keeps the custom lit
 
 Attack positioning is authored per entry in the deck ScriptableObjects under `Assets/Tuning/Bosses/`. A target distance has independent approach and resume thresholds. Arena positions use an arrival tolerance. The optional attack policy hook can choose a destination or veto a cast, and actual attack setup still checks eligibility from the final position. `BossMovement` only executes the destination in physics ticks. Controlled attacks retain exclusive movement until they release it. Mafia’s circular casts approach the arena centre before setup. The Mafia phase transition moves toward centre within a bounded time and plays its phase animation before resuming.
 
+`Boss3Movement` selects between walking and running based on the remaining horizontal distance to the reserved attack's destination. Separate entry and exit distances in `Boss3Tuning.asset` keep the movement mode stable. The component resets to walking when positioning ends. It leaves the reserved attack, physics arrival limit, and cast movement ownership with the shared boss systems.
+
 ## 5. Feature-first folder structure
 
 **Target structure, with `(new)` marking not-yet-required directories.** Existing paths are listed where important. Prefer moving feature-local assets together once ownership is clear; **do not move all assets at once.**

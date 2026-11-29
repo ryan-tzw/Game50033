@@ -159,14 +159,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 2938774935066585232}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d7ad55b7403cc204e98482e473b1d0bb, type: 3}
+  m_Script: {fileID: 11500000, guid: b37e7dff40f2dea00b64747f31e190b6, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossMovement
-  BossMovementSpeed: 3.1
-  BossStopDistance: 4.2
-  canMove: 0
-  InRange: 0
-  movingToCenter: 0
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3Movement
 --- !u!114 &7945929726521504531
 MonoBehaviour:
   m_ObjectHideFlags: 0

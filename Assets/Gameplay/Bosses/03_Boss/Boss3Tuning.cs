@@ -27,6 +27,14 @@ namespace Game50033
         [Min(1f)] public float maxHealth = 30000f;
         [Min(0f)] public float phaseTwoHealth = 20000f;
 
+        [Header("Positioning Movement")]
+        [Min(0.01f)] public float walkSpeed = 3.1f;
+        [Min(0.01f)] public float runSpeed = 5.2f;
+        [Tooltip("Start running beyond this distance to the current positioning destination.")]
+        [Min(0.01f)] public float runStartDistance = 3.5f;
+        [Tooltip("Return to walking at this distance. Keep it below Run Start Distance.")]
+        [Min(0f)] public float runStopDistance = 1.5f;
+
         [Header("Bouncing Arc")]
         [Min(1)] public int beamDamage = 1;
         [Min(0.01f)] public float beamWidth = 0.36f;

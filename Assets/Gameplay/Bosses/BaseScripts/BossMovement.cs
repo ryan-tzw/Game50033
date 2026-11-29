@@ -27,10 +27,12 @@ namespace Game50033
 
             var offset = _destination.Value - _rb.position;
             offset.y = 0f;
-            var velocity = Vector3.ClampMagnitude(offset / Time.fixedDeltaTime, BossMovementSpeed);
+            var velocity = Vector3.ClampMagnitude(offset / Time.fixedDeltaTime, GetPositioningSpeed(offset.magnitude));
             velocity.y = _rb.linearVelocity.y;
             _rb.linearVelocity = velocity;
         }
+
+        protected virtual float GetPositioningSpeed(float distance) => BossMovementSpeed;
 
         internal void MoveTowards(Vector3 destination)
         {
@@ -42,7 +44,7 @@ namespace Game50033
             if (_rb) StopMovement();
         }
 
-        public void StopMovement()
+        public virtual void StopMovement()
         {
             _destination = null;
             _rb.linearVelocity = Vector3.zero;
