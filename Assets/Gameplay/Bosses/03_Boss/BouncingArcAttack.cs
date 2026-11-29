@@ -7,6 +7,7 @@ namespace Game50033
     public sealed class BouncingArcAttack : BaseBossAttack
     {
         private static readonly int TelegraphId = Shader.PropertyToID("_Telegraph");
+        private static readonly int TelegraphColorId = Shader.PropertyToID("_TelegraphColor");
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
         private const float EdgeInset = 0.001f;
 
@@ -125,6 +126,7 @@ namespace Game50033
             _bot.ActiveArc = this;
             _bot.BeginBatonWindup(windUpTime);
             _line.widthMultiplier = _tuning.beamWidth;
+            _properties.SetVector(TelegraphColorId, _tuning.GetWarningPulseColor(0f));
             DrawPath(_beamLength, telegraph: true, opacity: 1f);
         }
 
@@ -138,7 +140,12 @@ namespace Game50033
             }
 
             var elapsed = Time.time - _startedAt - windUpTime;
-            if (elapsed < 0f) return;
+            if (elapsed < 0f)
+            {
+                _properties.SetVector(TelegraphColorId, _tuning.GetWarningPulseColor(Time.time - _startedAt));
+                _line.SetPropertyBlock(_properties);
+                return;
+            }
             if (!_fired)
             {
                 _fired = true;

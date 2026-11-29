@@ -151,12 +151,10 @@ namespace Game50033
 
         protected override float GetPositioningSpeed(float distance)
         {
-            var runStart = Mathf.Max(0.01f, _tuning.runStartDistance);
-            var runStop = Mathf.Clamp(_tuning.runStopDistance, 0f, runStart - 0.01f);
             var nextMode = _boss.IsPositioningForSpiral ? MovementMode.Running : _mode switch
             {
-                MovementMode.Walking when distance > runStart => MovementMode.Running,
-                MovementMode.Running when distance <= runStop => MovementMode.Walking,
+                MovementMode.Walking when distance > _tuning.runStartDistance => MovementMode.Running,
+                MovementMode.Running when distance <= _tuning.runStopDistance => MovementMode.Walking,
                 _ => _mode
             };
 

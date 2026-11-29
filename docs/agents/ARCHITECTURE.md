@@ -362,6 +362,8 @@ The existing implementation already has useful contracts; preserve and build on 
 
 ### Bosses
 
+`Bosses/BaseScripts/Attacks/BossWarningRing.cs` draws circular ground warnings with the shared lightning material. Attacks provide the radius, closing progress and the event that starts the flash and fade. Both run together for 0.30 seconds by default, with independent per-attack overrides. Flash shifts the outline from white back to red, and fade controls opacity. Homing Spark starts both at launch. Electric Knives starts both at lock-on and keeps its filled danger circle visible until impact.
+
 `Bosses/BaseScripts/BossBase.prefab` supplies the root Rigidbody, `BossBody` capsule, `BossHealth`, `BossAttacks`, and `BossAttackStack` defaults. `BossOne.prefab`, `MafiaBoss.prefab`, and `Boss3.prefab` inherit those components and own their controller, movement, visuals, attack decks, and boss-specific overrides. Assign scene references such as Boss 3's arena floor and the older HUD links on the scene instances. The physics matrix lets the player and boss bodies pass through each other, while attack hit detection follows the attack's own collider or query rules.
 
 Dog attacks live under `Bosses/00_Boss_Dog`; Mafia attacks live under `Bosses/01_Boss_Mafia`. Mafia's circular, spiral and terrain-blockage scripts share `Attacks/_Shared/CircularAttacks`, with their existing script GUIDs preserved during the move. `BaseBossProjectile.DestroyProjectile()` is public virtual so attack controllers can end their projectiles; overrides must retain their own cleanup. The dog's `ChargeProjectile` retains exclusive boss control until its release path restores visibility, position and movement and notifies `TargetedBossAttack`, including interruption and disable.

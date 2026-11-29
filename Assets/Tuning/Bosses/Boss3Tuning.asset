@@ -43,10 +43,12 @@ MonoBehaviour:
   dashDustWidth: 0.62
   dashDustColor: {r: 0.77, g: 0.69, b: 0.59, a: 0.92}
   dashDustMaterial: {fileID: 2100000, guid: 2705fdc5afc3abb4eab950b8bb786d09, type: 2}
+  warningGlow: {x: 1.7, y: 3.4}
+  warningPulseHz: 3.6
   beamDamage: 1
   beamWidth: 0.36
   beamSpeed: 200
-  maxRicochets: 3
+  maxRicochets: 4
   beamLifetime: 0.33
   telegraphDuration: 0.8
   dissipationDuration: 0.16
@@ -61,6 +63,11 @@ MonoBehaviour:
   sparkLifetime: 3
   sparkTelegraphDuration: 0.6
   sparkRecoveryDuration: 0.55
+  sparkWarningRadius: 0.55
+  sparkWarningOutlineStartScale: 1.6
+  sparkWarningFlashDuration: 1
+  sparkWarningFlashIntensity: 5.5
+  sparkWarningFadeDuration: 0.25
   sparkTrailDuration: 0.3
   sparkTrailWidth: 0.68
   sparkTrailIntensity: 0.8
@@ -86,8 +93,6 @@ MonoBehaviour:
   spiralApexDriftHeight: 0.1
   spiralApexPeakFraction: 0.5
   spiralDropDuration: 0.05
-  spiralWarningGlow: {x: 1.7, y: 3.4}
-  spiralWarningPulseHz: 3.6
   spiralBoltLength: 0.86
   spiralTrailDuration: 0.25
   spiralTrailWidth: 0.56
@@ -95,7 +100,7 @@ MonoBehaviour:
   knifeBlastRadius: 0.62
   knifeSpeed: 14
   knifeThrowRadius: 4.25
-  knifeRecoveryDuration: 0.55
+  knifeRecoveryDuration: 0.71000004
   knifeAnchorLifetime: 12
   knifeMaxActive: 12
   knifeTargetingDuration: 1
@@ -103,7 +108,8 @@ MonoBehaviour:
   knifeTrackingPulseHz: {x: 2, y: 7}
   knifeLockOutlineStartScale: 1.6
   knifeLockFlashIntensity: 5.5
-  knifeLockFlashDuration: 1
+  knifeLockFlashDuration: 0.3
+  knifeLockFadeDuration: 0.3
   knifeAngularVariation: 15
   knifeRadiusVariation: 0.2
   knifeJumpHeight: 1.5

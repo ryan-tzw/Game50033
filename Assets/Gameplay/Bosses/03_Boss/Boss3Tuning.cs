@@ -5,6 +5,8 @@ namespace Game50033
     [CreateAssetMenu(menuName = "Game50033/Tuning/Boss 3", fileName = "Boss3Tuning")]
     public sealed class Boss3Tuning : ScriptableObject
     {
+        internal const float SpiralLandingPoseDuration = 0.15f;
+
         [System.Serializable]
         public struct ElectricalImpact
         {
@@ -12,6 +14,7 @@ namespace Game50033
             [Min(0.01f)] public float radius;
             [Tooltip("HDR brightness multiplier for the flash, arcs and shockwave.")]
             [Min(0f)] public float intensity;
+            [Tooltip("Total impact lifetime. The initial flash lasts one quarter of this, up to 0.085 seconds.")]
             [Min(0.01f)] public float duration;
             [Tooltip("Maximum random angular offset of each spark from its radial direction.")]
             [Range(0f, 45f)] public float directionVariation;
@@ -25,6 +28,7 @@ namespace Game50033
 
         [Header("Encounter")]
         [Min(1f)] public float maxHealth = 30000f;
+        [Tooltip("Health at the phase-two transition, between zero and Max Health.")]
         [Min(0f)] public float phaseTwoHealth = 20000f;
 
         [Header("Positioning Movement")]
@@ -32,7 +36,7 @@ namespace Game50033
         [Min(0.01f)] public float runSpeed = 5.2f;
         [Tooltip("Start running beyond this distance to the current positioning destination.")]
         [Min(0.01f)] public float runStartDistance = 3.5f;
-        [Tooltip("Return to walking at this distance. Keep it below Run Start Distance.")]
+        [Tooltip("Return to walking at this distance. Maximum is Run Start Distance minus 0.01.")]
         [Min(0f)] public float runStopDistance = 1.5f;
 
         [Header("Repositioning Dash")]
@@ -41,6 +45,13 @@ namespace Game50033
         [Min(0.01f)] public float dashDustWidth = 0.62f;
         public Color dashDustColor = new(0.77f, 0.69f, 0.59f, 0.92f);
         public Material dashDustMaterial;
+
+        [Header("Warning Pulse")]
+        [Tooltip("Minimum and peak red brightness for beam, orb and spiral warnings. Peak must be at least the minimum.")]
+        [UnityEngine.Serialization.FormerlySerializedAs("spiralWarningGlow")]
+        public Vector2 warningGlow = new(1.7f, 3.4f);
+        [UnityEngine.Serialization.FormerlySerializedAs("spiralWarningPulseHz")]
+        [Min(0f)] public float warningPulseHz = 3.6f;
 
         [Header("Bouncing Arc")]
         [Min(1)] public int beamDamage = 1;
@@ -53,6 +64,7 @@ namespace Game50033
         [Min(0f)] public float recoveryDuration = 0.5f;
 
         [Header("Lightning Flashes")]
+        [Tooltip("Minimum and maximum side-flash duration. Both are nonnegative and limited by Lightning Flash Interval.")]
         public Vector2 lightningFlashDuration = new(0.025f, 0.055f);
         [Min(0.05f)] public float lightningFlashInterval = 0.095f;
         [Min(0f)] public float beamSideFlashReach = 0.75f;
@@ -66,6 +78,17 @@ namespace Game50033
         [Min(0.01f)] public float sparkTelegraphDuration = 0.6f;
         [Min(0f)] public float sparkRecoveryDuration = 0.55f;
 
+        [Header("Homing Spark Warning")]
+        [Min(0.01f)] public float sparkWarningRadius = 0.55f;
+        [Tooltip("Starting radius of the outer ring, relative to the inner ring.")]
+        [Min(1f)] public float sparkWarningOutlineStartScale = 1.6f;
+        [Tooltip("Flash starts on the launch frame and lasts this many seconds. Zero skips the flash.")]
+        [Min(0f)] public float sparkWarningFlashDuration = BossWarningRing.DefaultDuration;
+        [Tooltip("Peak red brightness of the flash. Set above the warning pulse peak for a stronger flash.")]
+        [Min(0f)] public float sparkWarningFlashIntensity = 5.5f;
+        [Tooltip("Time for the warning rings to fade starting at launch. The fade and flash run together.")]
+        [Min(0f)] public float sparkWarningFadeDuration = BossWarningRing.DefaultDuration;
+
         [Header("Homing Spark Trail")]
         [Min(0.01f)] public float sparkTrailDuration = 0.30f;
         [Min(0.01f)] public float sparkTrailWidth = 0.68f;
@@ -77,9 +100,9 @@ namespace Game50033
         [Header("Spiral Surge")]
         [Tooltip("At this distance or closer, skip the ground approach and start the jump.")]
         [Min(0f)] public float spiralCloseRange = 1.4f;
-        [Tooltip("At this distance or farther, attempt a dash before the jump.")]
+        [Tooltip("At this distance or farther, attempt a dash before the jump. Minimum is Spiral Close Range.")]
         [Min(0f)] public float spiralDashStartDistance = 2.5f;
-        [Tooltip("Horizontal gap to leave after running or dashing toward the target.")]
+        [Tooltip("Horizontal gap to leave after running or dashing. Maximum is Spiral Close Range.")]
         [UnityEngine.Serialization.FormerlySerializedAs("spiralDashStopDistance")]
         [Min(0f)] public float spiralApproachGap = 0.7f;
         [Range(1, 48)] public int spiralShotCount = 14;
@@ -89,7 +112,9 @@ namespace Game50033
         [Min(0.05f)] public float spiralLifetime = 3f;
         [Min(0.05f)] public float spiralShotInterval = 0.14f;
         [Range(1f, 180f)] public float spiralDegreesPerShot = 32f;
+        [Tooltip("Time from jump start to first bolt. Minimum is rise plus apex hold plus drop plus the 0.15-second landing pose.")]
         [Min(0.05f)] public float spiralTelegraphDuration = 1.35f;
+        [Tooltip("Time each bolt's warning stays visible before it fires. Maximum is Spiral Telegraph Duration.")]
         [Min(0.05f)] public float spiralBoltWarningLead = 0.4f;
         [Min(0f)] public float spiralRecoveryDuration = 0.65f;
         [Min(1)] public int spiralLandingDamage = 1;
@@ -106,8 +131,6 @@ namespace Game50033
         [Min(0.01f)] public float spiralDropDuration = 0.05f;
 
         [Header("Spiral Surge VFX")]
-        public Vector2 spiralWarningGlow = new(1.7f, 3.4f);
-        [Min(0f)] public float spiralWarningPulseHz = 3.6f;
         [Min(0.01f)] public float spiralBoltLength = 0.74f;
         [Min(0.01f)] public float spiralTrailDuration = 0.25f;
         [Min(0.01f)] public float spiralTrailWidth = 0.56f;
@@ -117,19 +140,24 @@ namespace Game50033
         [Min(0.01f)] public float knifeBlastRadius = 0.62f;
         [Min(0.01f)] public float knifeSpeed = 14f;
         [Min(0.01f)] public float knifeThrowRadius = 4.25f;
+        [Tooltip("Total time from release to recovery end, including the post-release hold and drop. Minimum is the sum of those two durations.")]
         [Min(0f)] public float knifeRecoveryDuration = 0.55f;
         [Min(0.01f)] public float knifeAnchorLifetime = 12f;
         [Range(ElectricKnivesAttack.KnivesPerCast, 24)] public int knifeMaxActive = 12;
 
         [Header("Electric Knives Targeting")]
         [Min(0.01f)] public float knifeTargetingDuration = 0.75f;
+        [Tooltip("Time between the lock-on flash and the throw. Independent of the flash duration.")]
         [Min(0.01f)] public float knifeLockReactionDuration = 0.30f;
-        [Tooltip("Pulse frequency at the start and end of tracking, in Hz.")]
+        [Tooltip("Pulse frequency at the start and end of tracking, in Hz. End must be at least the start.")]
         public Vector2 knifeTrackingPulseHz = new(2f, 7f);
         [Tooltip("Starting radius of the closing ring relative to the damage circle. The ring closes onto the damage radius at lock-on.")]
         [Min(1f)] public float knifeLockOutlineStartScale = 1.6f;
         [Min(3.9f)] public float knifeLockFlashIntensity = 5.5f;
-        [Min(0.01f)] public float knifeLockFlashDuration = 0.12f;
+        [Tooltip("Time for the outline to return from white to red, starting at lock-on. Zero skips the flash.")]
+        [Min(0f)] public float knifeLockFlashDuration = BossWarningRing.DefaultDuration;
+        [Tooltip("Time for the outline to fade, starting at lock-on. The filled circle stays visible until impact.")]
+        [Min(0f)] public float knifeLockFadeDuration = BossWarningRing.DefaultDuration;
         [Range(0f, 45f)] public float knifeAngularVariation = 15f;
         [Range(0f, 1f)] public float knifeRadiusVariation = 0.20f;
 
@@ -141,5 +169,30 @@ namespace Game50033
         [Range(0f, 1f)] public float knifeApexDriftFraction = 0.08f;
         [Min(0.01f)] public float knifePostReleaseHold = 0.36f;
         [Min(0.01f)] public float knifeDropDuration = 0.18f;
+
+        private void OnValidate()
+        {
+            phaseTwoHealth = Mathf.Clamp(phaseTwoHealth, 0f, maxHealth);
+            runStopDistance = Mathf.Clamp(runStopDistance, 0f, Mathf.Max(0f, runStartDistance - 0.01f));
+            warningGlow.x = Mathf.Max(0f, warningGlow.x);
+            warningGlow.y = Mathf.Max(warningGlow.x, warningGlow.y);
+            lightningFlashDuration.x = Mathf.Clamp(lightningFlashDuration.x, 0f, lightningFlashInterval);
+            lightningFlashDuration.y = Mathf.Clamp(lightningFlashDuration.y, lightningFlashDuration.x, lightningFlashInterval);
+            spiralDashStartDistance = Mathf.Max(spiralCloseRange, spiralDashStartDistance);
+            spiralApproachGap = Mathf.Clamp(spiralApproachGap, 0f, spiralCloseRange);
+            spiralTelegraphDuration = Mathf.Max(spiralTelegraphDuration,
+                spiralRiseDuration + spiralApexHoldDuration + spiralDropDuration + SpiralLandingPoseDuration);
+            spiralBoltWarningLead = Mathf.Clamp(spiralBoltWarningLead, 0.05f, spiralTelegraphDuration);
+            knifeRecoveryDuration = Mathf.Max(knifeRecoveryDuration, knifePostReleaseHold + knifeDropDuration);
+            knifeTrackingPulseHz.x = Mathf.Max(0f, knifeTrackingPulseHz.x);
+            knifeTrackingPulseHz.y = Mathf.Max(knifeTrackingPulseHz.x, knifeTrackingPulseHz.y);
+        }
+
+        internal Vector4 GetWarningPulseColor(float elapsed)
+        {
+            var pulse = 0.5f - 0.5f * Mathf.Cos(elapsed * warningPulseHz * 2f * Mathf.PI);
+            var red = Mathf.Lerp(warningGlow.x, warningGlow.y, pulse);
+            return new Vector4(red, red * 0.035f, red * 0.055f, 0.90f);
+        }
     }
 }

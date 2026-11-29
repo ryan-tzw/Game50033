@@ -16,7 +16,6 @@ namespace Game50033
         private static readonly int ShootState = Animator.StringToHash("Base Layer.Shoot");
         private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
         private const float BatonWindupClipDuration = 3f / 12f;
-        private const float SpiralLandingPoseDuration = 0.15f;
         private const int SpiralWindupFrameCount = 5;
 
         [SerializeField] private Boss3Tuning tuning;
@@ -57,7 +56,7 @@ namespace Game50033
             Movement.UpdatesFacing = false;
             _batonAnimator = GetComponentInChildren<Animator>();
             if (_batonAnimator) _spriteRestY = _batonAnimator.transform.localPosition.y;
-            Health.Initialize(BossTotalPhases, tuning.maxHealth, Mathf.Clamp(tuning.phaseTwoHealth, 0f, tuning.maxHealth));
+            Health.Initialize(BossTotalPhases, tuning.maxHealth, tuning.phaseTwoHealth);
             Defeated += HandleDefeat;
         }
 
@@ -138,11 +137,9 @@ namespace Game50033
             var toTarget = target.transform.position - start;
             toTarget.y = 0f;
             var distance = toTarget.magnitude;
-            var dashDistance = Mathf.Max(tuning.spiralCloseRange, tuning.spiralDashStartDistance);
-            if (distance < dashDistance) return false;
+            if (distance < tuning.spiralDashStartDistance) return false;
 
-            var gap = Mathf.Clamp(tuning.spiralApproachGap, 0f, tuning.spiralCloseRange);
-            return dash.TryDash(start + toTarget.normalized * (distance - gap));
+            return dash.TryDash(start + toTarget.normalized * (distance - tuning.spiralApproachGap));
         }
 
         private void LateUpdate()
@@ -185,28 +182,20 @@ namespace Game50033
                 _batonAnimator.Play(IdleState, 0, 0f);
         }
 
-        internal float BeginSpiralCharge(float windupDuration)
+        internal float BeginSpiralCharge()
         {
-            if (windupDuration <= 0f)
-            {
-                if (_batonAnimator) _batonAnimator.Play(SpiralChargeState, 0, 0f);
-                return 0f;
-            }
-
-            var rise = Mathf.Max(0.01f, tuning.spiralRiseDuration);
-            var hold = Mathf.Max(0f, tuning.spiralApexHoldDuration);
-            var drop = Mathf.Max(0.01f, tuning.spiralDropDuration);
+            var rise = tuning.spiralRiseDuration;
+            var hold = tuning.spiralApexHoldDuration;
+            var drop = tuning.spiralDropDuration;
             var landing = rise + hold + drop;
-            // keep touchdown ahead of the volley if a shorter telegraph is set in tuning.
-            var scale = Mathf.Min(1f, windupDuration / (landing + SpiralLandingPoseDuration));
             if (_batonAnimator)
             {
                 var now = Time.time;
                 _spiralRiseAt = now;
-                _spiralApexAt = now + rise * scale;
-                _spiralDropAt = now + (rise + hold) * scale;
-                _spiralLandAt = now + landing * scale;
-                _spiralChargeAt = now + (landing + SpiralLandingPoseDuration) * scale;
+                _spiralApexAt = now + rise;
+                _spiralDropAt = now + rise + hold;
+                _spiralLandAt = now + landing;
+                _spiralChargeAt = _spiralLandAt + Boss3Tuning.SpiralLandingPoseDuration;
                 _spiralJumpHeight = Mathf.Max(0f, tuning.spiralJumpHeight);
                 _spiralApexDriftHeight = Mathf.Max(0f, tuning.spiralApexDriftHeight);
                 _spiralApexPeakFraction = Mathf.Clamp(tuning.spiralApexPeakFraction, 0.05f, 0.95f);
@@ -217,7 +206,7 @@ namespace Game50033
                 _batonAnimator.Play(SpiralWindupState, 0, 0.25f / SpiralWindupFrameCount);
                 _batonAnimator.Update(0f);
             }
-            return landing * scale;
+            return landing;
         }
 
         internal void FinishSpiralCharge(float recoveryDuration)
@@ -230,7 +219,7 @@ namespace Game50033
                 return;
             }
 
-            _batonAnimator.SetFloat(SpiralPoseSpeed, Mathf.Max(1f, (6f / 12f) / recoveryDuration));
+            _batonAnimator.SetFloat(SpiralPoseSpeed, (6f / 12f) / recoveryDuration);
             _batonAnimator.Play(SpiralRecoveryState, 0, 0f);
         }
 
@@ -326,7 +315,7 @@ namespace Game50033
         }
 
         internal void LaunchKnife(ElectricKnifeProjectile prefab, Vector3 origin, Vector3 landing, float speed, float releaseHeight,
-            float impactRadius, MeshFilter warning, float lockedAt, float flashDuration, float flashIntensity)
+            float impactRadius, MeshFilter warning)
         {
             _knifePool ??= new ObjectPool<ElectricKnifeProjectile>(
                 () => Instantiate(prefab, transform),
@@ -342,7 +331,7 @@ namespace Game50033
             var projectile = _knifePool.Get();
             _activeKnives.Add(projectile);
             projectile.transform.SetParent(null, true);
-            projectile.Launch(this, origin, landing, speed, releaseHeight, impactRadius, warning, lockedAt, flashDuration, flashIntensity);
+            projectile.Launch(this, origin, landing, speed, releaseHeight, impactRadius, warning);
         }
 
         internal void KnifeEmbedded()

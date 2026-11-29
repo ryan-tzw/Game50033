@@ -57,9 +57,9 @@ namespace Game50033
             var toTarget = target.transform.position - start;
             toTarget.y = 0f;
             var distance = toTarget.magnitude;
-            var closeRange = Mathf.Max(0f, bot.Tuning.spiralCloseRange);
-            var dashRange = Mathf.Max(closeRange, bot.Tuning.spiralDashStartDistance);
-            var gap = Mathf.Clamp(bot.Tuning.spiralApproachGap, 0f, closeRange);
+            var closeRange = bot.Tuning.spiralCloseRange;
+            var dashRange = bot.Tuning.spiralDashStartDistance;
+            var gap = bot.Tuning.spiralApproachGap;
             var isRunningUp = owner.State == BossState.Positioning;
             if (distance <= (isRunningUp ? gap + 0.08f : closeRange))
                 return new BossPositioning(start, canCast: true, arrived: true);
@@ -97,7 +97,7 @@ namespace Game50033
             _speed = tuning.spiralSpeed * (meter ? meter.ProjectileSpeedMultiplier : 1f);
             windUpTime = tuning.spiralTelegraphDuration;
             _shotInterval = tuning.spiralShotInterval;
-            _warningLead = Mathf.Clamp(tuning.spiralBoltWarningLead, 0.05f, windUpTime);
+            _warningLead = tuning.spiralBoltWarningLead;
             activeTime = Mathf.Max(0, _shotCount - 1) * _shotInterval;
             recoveryTime = tuning.spiralRecoveryDuration;
         }
@@ -107,7 +107,7 @@ namespace Game50033
             _running = true;
             _bot.ActiveSpiralSurge = this;
             startTime = Time.time;
-            _landsAt = startTime + _bot.BeginSpiralCharge(windUpTime);
+            _landsAt = startTime + _bot.BeginSpiralCharge();
             _nextShotAt = startTime + windUpTime;
             _nextWarningAt = _nextShotAt - _warningLead;
 
@@ -182,11 +182,9 @@ namespace Game50033
 
             if (!_landed || _shotsWarned > _shotsFired)
             {
-                var pulse = 0.5f - 0.5f * Mathf.Cos((now - startTime) * tuning.spiralWarningPulseHz * 2f * Mathf.PI);
-                var red = Mathf.Lerp(tuning.spiralWarningGlow.x, tuning.spiralWarningGlow.y, pulse);
                 _landingProperties.Clear();
                 _landingProperties.SetFloat(TelegraphId, 1f);
-                _landingProperties.SetVector(TelegraphColorId, new Vector4(red, red * 0.035f, red * 0.055f, 0.90f));
+                _landingProperties.SetVector(TelegraphColorId, tuning.GetWarningPulseColor(now - startTime));
                 if (!_landed) _landingDisc.SetPropertyBlock(_landingProperties);
                 for (var i = _shotsFired; i < _shotsWarned; i++)
                     _boltWarnings[i].Lane.SetPropertyBlock(_landingProperties);

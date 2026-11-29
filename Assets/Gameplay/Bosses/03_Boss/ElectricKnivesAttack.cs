@@ -16,7 +16,7 @@ namespace Game50033
         private const int FirstFallLoopFrame = 9;
         private const float FallFrameDuration = 1f / 12f;
         private const float ThrowClipSamples = 12f;
-        private const int CircleSegments = 48;
+        private const int CircleSegments = BossWarningRing.Segments;
         private const float LowRed = 1.7f;
         private const float HighRed = 3.4f;
 
@@ -33,15 +33,13 @@ namespace Game50033
         private readonly Landing[] _landings = new Landing[KnivesPerCast];
         private System.Random _placementRandom;
         private MeshRenderer[] _warningRenderers;
-        private readonly LineRenderer[] _warningOutlines = new LineRenderer[KnivesPerCast];
+        private readonly BossWarningRing[] _warningOutlines = new BossWarningRing[KnivesPerCast];
         private MaterialPropertyBlock _warningProperties;
         private Bounds _arena;
         private float _impactRadius;
         private float _targetingDuration;
         private float _reactionDuration;
         private float _lockedAt;
-        private float _lockFlashDuration;
-        private float _lockFlashIntensity;
         private float _frame02HoldFraction;
         private bool _trackingStarted;
         private bool _locked;
@@ -98,7 +96,7 @@ namespace Game50033
             _jumpHeight = Mathf.Max(0f, tuning.knifeJumpHeight);
             _apexDrift = _jumpHeight * Mathf.Clamp01(tuning.knifeApexDriftFraction);
             activeTime = _postReleaseHold + _dropDuration;
-            recoveryTime = Mathf.Max(0f, tuning.knifeRecoveryDuration - activeTime);
+            recoveryTime = tuning.knifeRecoveryDuration - activeTime;
             _canStart = true;
         }
 
@@ -187,25 +185,9 @@ namespace Game50033
                 _warningRenderers[i] = renderer;
 
                 // the outline follows the disc and transfers with it when the knife launches.
-                var ring = new GameObject("Kunai Lock Outline") { layer = circle.layer };
-                ring.transform.SetParent(circle.transform, false);
-                ring.transform.SetLocalPositionAndRotation(Vector3.up * 0.015f, Quaternion.Euler(90f, 0f, 0f));
-                var outline = ring.AddComponent<LineRenderer>();
-                outline.sharedMaterial = lightningMaterial;
-                outline.shadowCastingMode = ShadowCastingMode.Off;
-                outline.receiveShadows = false;
-                outline.sortingOrder = renderer.sortingOrder + 1;
-                outline.useWorldSpace = false;
-                outline.alignment = LineAlignment.TransformZ;
-                outline.loop = true;
-                outline.widthMultiplier = Mathf.Min(0.1f, _impactRadius * 0.3f);
-                outline.positionCount = CircleSegments;
-                outline.textureMode = LineTextureMode.Stretch;
-                for (var vertex = 0; vertex < CircleSegments; vertex++)
-                {
-                    var point = vertices[vertex + 1 + CircleSegments];
-                    outline.SetPosition(vertex, new Vector3(point.x, point.z, 0f));
-                }
+                var outline = BossWarningRing.Create("Kunai Lock Outline", circle.transform, lightningMaterial, _impactRadius,
+                    sortingOrder: renderer.sortingOrder + 1);
+                outline.transform.localPosition = Vector3.up * 0.015f;
                 _warningOutlines[i] = outline;
             }
             _warningProperties.SetFloat(TelegraphId, 1f);
@@ -294,31 +276,29 @@ namespace Game50033
                     {
                         _locked = true;
                         _lockedAt = now;
-                        _lockFlashDuration = Mathf.Max(0.01f, tuning.knifeLockFlashDuration);
-                        _lockFlashIntensity = Mathf.Max(HighRed + 0.5f, tuning.knifeLockFlashIntensity);
                         _throwAt = now + _reactionDuration;
+                        foreach (var outline in _warningOutlines)
+                        {
+                            outline.SetClosing(1f, tuning.knifeLockOutlineStartScale, HighRed);
+                            outline.FlashAndFade(tuning.knifeLockFlashDuration, tuning.knifeLockFadeDuration,
+                                tuning.knifeLockFlashIntensity);
+                        }
                     }
                 }
 
                 var elapsed = now - _apexAt;
                 var trackingProgress = _locked ? 1f : Mathf.Clamp01(elapsed / _targetingDuration);
-                var startHz = Mathf.Max(0f, tuning.knifeTrackingPulseHz.x);
-                var endHz = Mathf.Max(startHz, tuning.knifeTrackingPulseHz.y);
+                var startHz = tuning.knifeTrackingPulseHz.x;
+                var endHz = tuning.knifeTrackingPulseHz.y;
                 var cycles = elapsed * (startHz + 0.5f * (endHz - startHz) * trackingProgress);
                 var red = _locked ? LowRed + 0.35f : Mathf.Lerp(LowRed, HighRed, 0.5f - 0.5f * Mathf.Cos(cycles * 2f * Mathf.PI));
                 _warningProperties.SetVector(TelegraphColorId, new Vector4(red, red * 0.035f, red * 0.055f, 0.90f));
                 foreach (var warning in _warningRenderers) warning.SetPropertyBlock(_warningProperties);
 
-                var outlineRed = Mathf.SmoothStep(0.85f, HighRed, trackingProgress);
-                var outlineColor = _locked
-                    ? ElectricKnifeProjectile.EvaluateLockOutlineColor(now - _lockedAt, _lockFlashDuration, _lockFlashIntensity)
-                    : new Vector4(outlineRed, outlineRed * 0.05f, outlineRed * 0.07f, 0.98f);
-                _warningProperties.SetVector(TelegraphColorId, outlineColor);
-                var outlineScale = Mathf.Lerp(Mathf.Max(1f, tuning.knifeLockOutlineStartScale), 1f, trackingProgress);
-                foreach (var outline in _warningOutlines)
+                if (!_locked)
                 {
-                    outline.transform.localScale = new Vector3(outlineScale, outlineScale, 1f);
-                    outline.SetPropertyBlock(_warningProperties);
+                    foreach (var outline in _warningOutlines)
+                        outline.SetClosing(trackingProgress, tuning.knifeLockOutlineStartScale, HighRed);
                 }
             }
 
@@ -391,8 +371,7 @@ namespace Game50033
             for (var i = 0; i < _landings.Length; i++)
             {
                 ref var landing = ref _landings[i];
-                _bot.LaunchKnife(projectilePrefab, launch, landing.Position, _speed, releaseHeight, _impactRadius, landing.Marker,
-                    _lockedAt, _lockFlashDuration, _lockFlashIntensity);
+                _bot.LaunchKnife(projectilePrefab, launch, landing.Position, _speed, releaseHeight, _impactRadius, landing.Marker);
                 landing.Marker = null;
                 _warningRenderers[i] = null;
             }

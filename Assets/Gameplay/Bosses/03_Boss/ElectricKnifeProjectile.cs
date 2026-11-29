@@ -4,7 +4,6 @@ namespace Game50033
 
     public sealed class ElectricKnifeProjectile : MonoBehaviour
     {
-        private static readonly int TelegraphColorId = Shader.PropertyToID("_TelegraphColor");
         private static readonly int SpriteRotationId = Shader.PropertyToID("_SpriteRotation");
         private static readonly int SpriteFlatDepthId = Shader.PropertyToID("_SpriteFlatDepth");
         internal const float ThrowHandHeight = 1.35f;
@@ -15,7 +14,6 @@ namespace Game50033
 
         private MaterialPropertyBlock _properties;
         private MeshFilter _landingMarker;
-        private LineRenderer _flashingOutline;
         private Boss3Controller _owner;
         private Vector3 _origin;
         private Vector3 _landing;
@@ -25,9 +23,6 @@ namespace Game50033
         private float _speed;
         private float _releaseHeight;
         private float _impactRadius;
-        private float _lockedAt;
-        private float _flashDuration;
-        private float _flashIntensity;
         private float _landedAt;
         private bool _embeddedFlipX;
         private bool _embedded;
@@ -35,7 +30,7 @@ namespace Game50033
         internal bool IsEmbedded => _embedded;
 
         internal void Launch(Boss3Controller owner, Vector3 origin, Vector3 landing, float speed, float releaseHeight,
-            float impactRadius, MeshFilter marker, float lockedAt, float flashDuration, float flashIntensity)
+            float impactRadius, MeshFilter marker)
         {
             _owner = owner;
             _origin = origin;
@@ -51,10 +46,6 @@ namespace Game50033
             _impactRadius = impactRadius;
             _landingMarker = marker;
             _landingMarker.transform.SetParent(null, true);
-            _lockedAt = lockedAt;
-            _flashDuration = flashDuration;
-            _flashIntensity = flashIntensity;
-            _flashingOutline = Time.time - lockedAt < flashDuration ? marker.GetComponentInChildren<LineRenderer>() : null;
 
             _properties ??= new MaterialPropertyBlock();
             transform.SetPositionAndRotation(origin, Quaternion.LookRotation(_direction));
@@ -130,38 +121,17 @@ namespace Game50033
                 _owner.ReturnKnife(this);
                 return;
             }
-            if (!_embedded)
-            {
-                if (_flashingOutline)
-                {
-                    var elapsed = Time.time - _lockedAt;
-                    _flashingOutline.GetPropertyBlock(_properties);
-                    _properties.SetVector(TelegraphColorId, EvaluateLockOutlineColor(elapsed, _flashDuration, _flashIntensity));
-                    _flashingOutline.SetPropertyBlock(_properties);
-                    if (elapsed >= _flashDuration) _flashingOutline = null;
-                }
-                return;
-            }
-
-            if (Time.time - _landedAt >= _owner.Tuning.knifeAnchorLifetime)
+            if (_embedded && Time.time - _landedAt >= _owner.Tuning.knifeAnchorLifetime)
                 _owner.ReturnKnife(this);
         }
 
         private void ClearLandingMarker()
         {
-            _flashingOutline = null;
             if (!_landingMarker) return;
             _landingMarker.gameObject.SetActive(false);
             Destroy(_landingMarker.sharedMesh);
             Destroy(_landingMarker.gameObject);
             _landingMarker = null;
-        }
-
-        internal static Vector4 EvaluateLockOutlineColor(float elapsed, float duration, float intensity)
-        {
-            var flash = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
-            var red = Mathf.Lerp(2.55f, intensity, flash);
-            return new Vector4(red, red * Mathf.Lerp(0.05f, 0.46f, flash), red * Mathf.Lerp(0.07f, 0.34f, flash), 0.98f);
         }
 
         private void OnDisable()
