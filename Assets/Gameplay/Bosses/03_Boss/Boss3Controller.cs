@@ -43,6 +43,7 @@ namespace Game50033
         internal Boss3Tuning Tuning => tuning;
         internal BoxCollider ArenaFloor => arenaFloor;
         internal SpriteRenderer KunaiOverlay => kunaiOverlay;
+        internal IReadOnlyList<ElectricKnifeProjectile> Knives => _activeKnives;
         internal Player SpiralTarget => PositioningTarget;
         internal bool IsPositioningForSpiral => PlannedAttack is SpiralSurgeAttack;
         internal BouncingArcAttack ActiveArc { get; set; }

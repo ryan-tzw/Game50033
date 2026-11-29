@@ -12,6 +12,7 @@ namespace Game50033
 
         public bool IsChanneling { get; protected set; }
         public virtual bool CanStart => true;
+        internal virtual bool CanReserve(BaseBoss owner) => true;
         internal BossAttackPositioning PositioningSettings { get; set; }
 
         // ordinary projectile casts finish their windup before the boss starts recovery.

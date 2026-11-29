@@ -362,6 +362,8 @@ The existing implementation already has useful contracts; preserve and build on 
 
 ### Bosses
 
+Boss 3's Chain Arc reserves only when an embedded knife is available. The cast selects the nearest anchors up to its tuned link limit, pulses the selected anchors and ground lanes, then activates the same lanes as blue electricity. Each link follows the boss and its knife until the knife expires or the cast ends. Players can be hit once per cast. Both phases share the same Chain Arc deck entry, and F1 queues it through the usual prerequisite checks.
+
 `Bosses/BaseScripts/Attacks/BossWarningRing.cs` draws circular ground warnings with the shared lightning material. Attacks provide the radius, closing progress and the event that starts the flash and fade. Both run together for 0.30 seconds by default, with independent per-attack overrides. Flash shifts the outline from white back to red, and fade controls opacity. Homing Spark starts both at launch. Electric Knives starts both at lock-on and keeps its filled danger circle visible until impact.
 
 `Bosses/BaseScripts/BossBase.prefab` supplies the root Rigidbody, `BossBody` capsule, `BossHealth`, `BossAttacks`, and `BossAttackStack` defaults. `BossOne.prefab`, `MafiaBoss.prefab`, and `Boss3.prefab` inherit those components and own their controller, movement, visuals, attack decks, and boss-specific overrides. Assign scene references such as Boss 3's arena floor and the older HUD links on the scene instances. The physics matrix lets the player and boss bodies pass through each other, while attack hit detection follows the attack's own collider or query rules.

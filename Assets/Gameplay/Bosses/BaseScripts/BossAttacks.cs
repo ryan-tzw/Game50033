@@ -106,8 +106,12 @@ namespace Game50033
             DebugQueuedAttack = null;
             if (debug)
             {
-                ReservedAttack = FindEntry(debug);
-                return ReservedAttack.attack;
+                var entry = FindEntry(debug);
+                if (CanReserve(entry))
+                {
+                    ReservedAttack = entry;
+                    return true;
+                }
             }
 
             var attempts = _stack.SelectionAttemptLimit;
@@ -115,7 +119,7 @@ namespace Game50033
             {
                 var candidate = _stack.GetNext();
                 if (!candidate.attack) break;
-                if (_failedReservations.Contains(candidate.attack)) continue;
+                if (_failedReservations.Contains(candidate.attack) || !CanReserve(candidate)) continue;
                 ReservedAttack = candidate;
                 _reservedFromDeck = true;
                 return true;
@@ -125,6 +129,9 @@ namespace Game50033
             _retryAt = Time.time + 0.25f;
             return false;
         }
+
+        private bool CanReserve(AttackEntry entry) => entry.attack
+            && entry.attack.TryGetComponent<BaseBossAttack>(out var attack) && attack.CanReserve(_boss);
 
         internal void RejectReservation()
         {

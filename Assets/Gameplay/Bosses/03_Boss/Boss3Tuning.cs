@@ -166,6 +166,14 @@ namespace Game50033
         [Header("Electric Knives Impact")]
         public ElectricalImpact knifeImpact = new() { radius = 0.86f, intensity = 1.8f, duration = 0.36f, directionVariation = 22f };
 
+        [Range(1, 4)] public int chainLinkCount = 2;
+        [Min(0.01f)] public float chainTelegraphDuration = 0.8f;
+        [Min(0.01f)] public float chainActiveDuration = 0.65f;
+        [Min(0f)] public float chainRecoveryDuration = 0.45f;
+        [Tooltip("Full width of the warning and damage lane, in world units.")]
+        [Min(0.01f)] public float chainWidth = 0.36f;
+        [Min(1)] public int chainDamage = 1;
+
         private void OnValidate()
         {
             phaseTwoHealth = Mathf.Clamp(phaseTwoHealth, 0f, maxHealth);

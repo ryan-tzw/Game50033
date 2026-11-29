@@ -22,6 +22,7 @@ namespace Game50033
                     nameof(Boss3Tuning.sparkDamage) => "Homing Spark",
                     nameof(Boss3Tuning.spiralCloseRange) => "Spiral Surge",
                     nameof(Boss3Tuning.knifeBlastDamage) => "Electric Knives",
+                    nameof(Boss3Tuning.chainLinkCount) => "Chain Arc",
                     _ => null
                 };
                 if (heading != null)
