@@ -22,7 +22,6 @@ namespace Game50033
         private bool _spriteWasEnabled;
         private bool _overlayWasEnabled;
         private float _dashEndsAt;
-        private float _dashReadyAt;
         private Boss3DashVFX _dust;
 
         internal bool IsDashing { get; private set; }
@@ -30,7 +29,7 @@ namespace Game50033
 
         internal bool CanDash => isActiveAndEnabled && _boss && _boss.isActiveAndEnabled && _boss.ArenaFloor && _capsule && _sprite
             && (_boss.State is BossState.Positioning or BossState.Waiting) && !_boss.Attacks.IsAttacking
-            && !IsDashing && Time.time >= _dashReadyAt;
+            && !IsDashing;
 
         private void Awake()
         {
@@ -53,27 +52,14 @@ namespace Game50033
             var scale = transform.lossyScale;
             var radius = _capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
             var halfLine = Mathf.Max(0f, _capsule.height * Mathf.Abs(scale.y) * 0.5f - radius);
-            var inset = radius + Physics.defaultContactOffset;
-            if (arena.extents.x <= inset || arena.extents.z <= inset) return false;
-
-            // target first, then cap travel. the capsule check prevents landing in occupied space.
-            var maxDistance = Mathf.Max(0.01f, _tuning.dashMaxDistance);
-            destination.x = Mathf.Clamp(destination.x, arena.min.x + inset, arena.max.x - inset);
-            destination.z = Mathf.Clamp(destination.z, arena.min.z + inset, arena.max.z - inset);
-            destination.y = start.y;
-            destination = start + Vector3.ClampMagnitude(destination - start, maxDistance);
-            destination.x = Mathf.Clamp(destination.x, arena.min.x + inset, arena.max.x - inset);
-            destination.z = Mathf.Clamp(destination.z, arena.min.z + inset, arena.max.z - inset);
-            var travel = (destination - start).magnitude;
-            if (travel < 0.2f || travel > maxDistance + 0.001f) return false;
+            destination = ClampBodyToArena(start, destination, arena, radius);
+            if ((destination - start).sqrMagnitude < 0.04f) return false;
 
             var center = destination + transform.TransformVector(_capsule.center);
             var axis = transform.up * halfLine;
             foreach (var obstacle in Physics.OverlapCapsule(center - axis, center + axis, radius, ~0, QueryTriggerInteraction.Ignore))
             {
-                if (obstacle == floor || obstacle.attachedRigidbody == _body || obstacle.transform.IsChildOf(transform)) continue;
-                if (!Physics.GetIgnoreLayerCollision(_capsule.gameObject.layer, obstacle.gameObject.layer))
-                    return false;
+                if (BlocksBody(obstacle)) return false;
             }
 
             StopMovement();
@@ -91,7 +77,6 @@ namespace Game50033
             var concealment = Mathf.Max(0.01f, _tuning.dashConcealmentDuration);
             IsDashing = true;
             _dashEndsAt = Time.time + concealment;
-            _dashReadyAt = Time.time + Mathf.Max(0f, _tuning.dashCooldown);
 
             if (_dust) Destroy(_dust.gameObject);
             var layer = LayerMask.NameToLayer("PixelWorldVFX");
@@ -104,6 +89,39 @@ namespace Game50033
             }
             return true;
         }
+
+        internal Vector3 GetSpiralLandingPoint(Vector3 target)
+        {
+            var start = _body.position;
+            var scale = transform.lossyScale;
+            var radius = _capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+            var destination = ClampBodyToArena(start, target, _boss.ArenaFloor.bounds, radius);
+            var delta = destination - start;
+            var span = delta.magnitude;
+            if (span <= 0.001f) return start;
+
+            // lock the same reachable point for movement, the warning disc and the volley.
+            var direction = delta / span;
+            var distance = span;
+            foreach (var hit in _body.SweepTestAll(direction, span, QueryTriggerInteraction.Ignore))
+            {
+                if (BlocksBody(hit.collider))
+                    distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - Physics.defaultContactOffset));
+            }
+            return start + direction * distance;
+        }
+
+        private static Vector3 ClampBodyToArena(Vector3 start, Vector3 target, Bounds arena, float radius)
+        {
+            var inset = radius + Physics.defaultContactOffset;
+            if (arena.extents.x <= inset || arena.extents.z <= inset) return start;
+            return new Vector3(Mathf.Clamp(target.x, arena.min.x + inset, arena.max.x - inset), start.y,
+                Mathf.Clamp(target.z, arena.min.z + inset, arena.max.z - inset));
+        }
+
+        private bool BlocksBody(Collider obstacle) => obstacle && obstacle != _boss.ArenaFloor
+            && obstacle.attachedRigidbody != _body && !obstacle.transform.IsChildOf(transform)
+            && !Physics.GetIgnoreLayerCollision(_capsule.gameObject.layer, obstacle.gameObject.layer);
 
         internal void TickDash()
         {
@@ -135,7 +153,7 @@ namespace Game50033
         {
             var runStart = Mathf.Max(0.01f, _tuning.runStartDistance);
             var runStop = Mathf.Clamp(_tuning.runStopDistance, 0f, runStart - 0.01f);
-            var nextMode = _mode switch
+            var nextMode = _boss.IsPositioningForSpiral ? MovementMode.Running : _mode switch
             {
                 MovementMode.Walking when distance > runStart => MovementMode.Running,
                 MovementMode.Running when distance <= runStop => MovementMode.Walking,

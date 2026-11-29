@@ -38,10 +38,8 @@ MonoBehaviour:
   runSpeed: 4.4
   runStartDistance: 3
   runStopDistance: 0.2
-  dashMaxDistance: 10
-  dashCooldown: 6
-  dashConcealmentDuration: 0.067
-  dashDustDuration: 0.35
+  dashConcealmentDuration: 0.08
+  dashDustDuration: 1
   dashDustWidth: 0.62
   dashDustColor: {r: 0.77, g: 0.69, b: 0.59, a: 0.92}
   dashDustMaterial: {fileID: 2100000, guid: 2705fdc5afc3abb4eab950b8bb786d09, type: 2}
@@ -67,6 +65,9 @@ MonoBehaviour:
   sparkTrailWidth: 0.68
   sparkTrailIntensity: 0.8
   sparkFizzleDuration: 0.28
+  spiralCloseRange: 1.4
+  spiralDashStartDistance: 3.5
+  spiralApproachGap: 0.7
   spiralShotCount: 14
   spiralDamage: 1
   spiralRadius: 0.16
@@ -75,15 +76,14 @@ MonoBehaviour:
   spiralShotInterval: 0.14
   spiralDegreesPerShot: 32
   spiralTelegraphDuration: 1.35
-  spiralBoltWarningLead: 0.4
+  spiralBoltWarningLead: 0.6
   spiralRecoveryDuration: 0.65
   spiralLandingDamage: 1
   spiralLandingRadius: 1.4
-  spiralJumpHeight: 0.82
-  spiralTakeoffDelay: 0.15
+  spiralJumpHeight: 1.5
   spiralRiseDuration: 0.05
-  spiralApexHoldDuration: 0.65
-  spiralApexDriftHeight: 0.12
+  spiralApexHoldDuration: 1
+  spiralApexDriftHeight: 0.1
   spiralApexPeakFraction: 0.5
   spiralDropDuration: 0.05
   spiralWarningGlow: {x: 1.7, y: 3.4}

@@ -70,6 +70,10 @@ namespace Game50033
         private float _positioningDeadline;
         private Vector3 _positioningDestination;
         private bool _holdingPosition;
+        private bool _repositionedForCast;
+
+        protected BaseBossAttack PlannedAttack => _plannedAttack;
+        protected Player PositioningTarget => _positioningTarget;
 
         protected void Awake()
         {
@@ -278,13 +282,25 @@ namespace Game50033
                     SetState(BossState.Waiting);
                     return;
                 }
+                SetState(BossState.Waiting);
                 _positioningDeadline = Time.time + (entry.positioning.timeout > 0f ? entry.positioning.timeout : 4f);
                 _positioningDestination = _plannedAttack.GetPositioningDestination(this, entry.positioning);
                 _holdingPosition = false;
+                _repositionedForCast = false;
             }
 
-            var position = _plannedAttack.EvaluatePositioning(this, _positioningTarget,
-                entry.positioning, _positioningDestination, _holdingPosition);
+            // once the pre-cast move starts, commit to its landing instead of chasing a moving target again.
+            var position = _repositionedForCast
+                ? new BossPositioning(Movement.Position, canCast: true, arrived: true)
+                : _plannedAttack.EvaluatePositioning(this, _positioningTarget,
+                    entry.positioning, _positioningDestination, _holdingPosition);
+            if (!position.CanCast && State == BossState.Waiting && Attacks.CanCast
+                && TryRepositionBeforeCast(_plannedAttack, _positioningTarget))
+            {
+                _repositionedForCast = true;
+                return;
+            }
+
             _holdingPosition = position.Arrived && position.CanCast;
             var timedOut = Time.time >= _positioningDeadline;
             if (timedOut && !position.CanCast)
@@ -312,6 +328,8 @@ namespace Game50033
         }
 
         protected virtual void FacePositioningTarget(Player player) => Movement.FaceTowards(player.transform.position);
+
+        protected virtual bool TryRepositionBeforeCast(BaseBossAttack attack, Player target) => false;
 
         private void SetState(BossState state)
         {

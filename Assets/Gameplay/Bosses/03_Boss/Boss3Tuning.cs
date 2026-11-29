@@ -36,8 +36,6 @@ namespace Game50033
         [Min(0f)] public float runStopDistance = 1.5f;
 
         [Header("Repositioning Dash")]
-        [Min(0.01f)] public float dashMaxDistance = 8f;
-        [Min(0f)] public float dashCooldown = 6f;
         [Min(0.01f)] public float dashConcealmentDuration = 0.067f;
         [Min(0.01f)] public float dashDustDuration = 0.35f;
         [Min(0.01f)] public float dashDustWidth = 0.62f;
@@ -77,6 +75,13 @@ namespace Game50033
         [Min(0.01f)] public float sparkFizzleDuration = 0.28f;
 
         [Header("Spiral Surge")]
+        [Tooltip("At this distance or closer, skip the ground approach and start the jump.")]
+        [Min(0f)] public float spiralCloseRange = 1.4f;
+        [Tooltip("At this distance or farther, attempt a dash before the jump.")]
+        [Min(0f)] public float spiralDashStartDistance = 2.5f;
+        [Tooltip("Horizontal gap to leave after running or dashing toward the target.")]
+        [UnityEngine.Serialization.FormerlySerializedAs("spiralDashStopDistance")]
+        [Min(0f)] public float spiralApproachGap = 0.7f;
         [Range(1, 48)] public int spiralShotCount = 14;
         [Min(1)] public int spiralDamage = 1;
         [Min(0.01f)] public float spiralRadius = 0.16f;
@@ -92,9 +97,8 @@ namespace Game50033
 
         [Header("Spiral Surge Jump")]
         [Min(0f)] public float spiralJumpHeight = 0.82f;
-        [Min(0f)] public float spiralTakeoffDelay = 0.15f;
         [Min(0.01f)] public float spiralRiseDuration = 0.05f;
-        [Min(0f)] public float spiralApexHoldDuration = 0.65f;
+        [Min(0f)] public float spiralApexHoldDuration = 0.8f;
         [Tooltip("Extra visual height reached during the apex hold, in world units. Set to zero for a flat hold.")]
         [Min(0f)] public float spiralApexDriftHeight = 0.12f;
         [Tooltip("Fraction of the apex hold spent rising. The rest is spent falling back to the slam height.")]

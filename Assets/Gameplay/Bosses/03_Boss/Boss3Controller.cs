@@ -44,6 +44,8 @@ namespace Game50033
         internal Boss3Tuning Tuning => tuning;
         internal BoxCollider ArenaFloor => arenaFloor;
         internal SpriteRenderer KunaiOverlay => kunaiOverlay;
+        internal Player SpiralTarget => PositioningTarget;
+        internal bool IsPositioningForSpiral => PlannedAttack is SpiralSurgeAttack;
         internal BouncingArcAttack ActiveArc { get; set; }
         internal HomingSparkAttack ActiveSparkAttack { get; set; }
         internal SpiralSurgeAttack ActiveSpiralSurge { get; set; }
@@ -63,10 +65,13 @@ namespace Game50033
         {
             if (Movement is Boss3Movement { IsDashing: true } dash)
             {
-                // keep the attack clock running while the dash owns positioning.
-                Attacks.Tick();
                 dash.TickDash();
-                return;
+                if (dash.IsDashing)
+                {
+                    // keep the attack clock running while the dash owns positioning.
+                    Attacks.Tick();
+                    return;
+                }
             }
 
             if (_spiralWindupActive)
@@ -77,7 +82,7 @@ namespace Game50033
                     ResetSpiralHop();
                     _batonAnimator.Play(SpiralChargeState, 0, 0f);
                 }
-                else if (now >= _spiralRiseAt)
+                else
                 {
                     int frame;
                     if (now < _spiralApexAt)
@@ -123,6 +128,21 @@ namespace Game50033
         {
             var x = player.transform.position.x - transform.position.x;
             if (Mathf.Abs(x) > 0.01f) _sr.flipX = x < 0f;
+        }
+
+        protected override bool TryRepositionBeforeCast(BaseBossAttack attack, Player target)
+        {
+            if (attack is not SpiralSurgeAttack || Movement is not Boss3Movement dash) return false;
+
+            var start = Movement.Position;
+            var toTarget = target.transform.position - start;
+            toTarget.y = 0f;
+            var distance = toTarget.magnitude;
+            var dashDistance = Mathf.Max(tuning.spiralCloseRange, tuning.spiralDashStartDistance);
+            if (distance < dashDistance) return false;
+
+            var gap = Mathf.Clamp(tuning.spiralApproachGap, 0f, tuning.spiralCloseRange);
+            return dash.TryDash(start + toTarget.normalized * (distance - gap));
         }
 
         private void LateUpdate()
@@ -173,29 +193,29 @@ namespace Game50033
                 return 0f;
             }
 
-            var takeoffDelay = Mathf.Max(0f, tuning.spiralTakeoffDelay);
             var rise = Mathf.Max(0.01f, tuning.spiralRiseDuration);
             var hold = Mathf.Max(0f, tuning.spiralApexHoldDuration);
             var drop = Mathf.Max(0.01f, tuning.spiralDropDuration);
-            var landing = takeoffDelay + rise + hold + drop;
+            var landing = rise + hold + drop;
             // keep touchdown ahead of the volley if a shorter telegraph is set in tuning.
             var scale = Mathf.Min(1f, windupDuration / (landing + SpiralLandingPoseDuration));
             if (_batonAnimator)
             {
                 var now = Time.time;
-                _spiralRiseAt = now + takeoffDelay * scale;
-                _spiralApexAt = now + (takeoffDelay + rise) * scale;
-                _spiralDropAt = now + (takeoffDelay + rise + hold) * scale;
+                _spiralRiseAt = now;
+                _spiralApexAt = now + rise * scale;
+                _spiralDropAt = now + (rise + hold) * scale;
                 _spiralLandAt = now + landing * scale;
                 _spiralChargeAt = now + (landing + SpiralLandingPoseDuration) * scale;
                 _spiralJumpHeight = Mathf.Max(0f, tuning.spiralJumpHeight);
                 _spiralApexDriftHeight = Mathf.Max(0f, tuning.spiralApexDriftHeight);
                 _spiralApexPeakFraction = Mathf.Clamp(tuning.spiralApexPeakFraction, 0.05f, 0.95f);
                 _spiralSpriteHeight = 0f;
-                _spiralWindupFrame = -1;
+                _spiralWindupFrame = 0;
                 _spiralWindupActive = true;
                 _batonAnimator.SetFloat(SpiralPoseSpeed, 0f);
-                _batonAnimator.Play(IdleState, 0, 0f);
+                _batonAnimator.Play(SpiralWindupState, 0, 0.25f / SpiralWindupFrameCount);
+                _batonAnimator.Update(0f);
             }
             return landing * scale;
         }

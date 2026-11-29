@@ -38,14 +38,14 @@ MonoBehaviour:
   - attack: {fileID: 5544733729588371152, guid: bd86cf1cbe455893abb8b216017a339a, type: 3}
     count: 1
     positioning:
-      mode: 1
-      preferredDistance: 3.85
+      mode: 0
+      preferredDistance: 0
       minimumCastDistance: 0
-      maximumCastDistance: 4.2
-      resumeBuffer: 0.35
+      maximumCastDistance: 0
+      resumeBuffer: 0
       timeout: 4
       requireArrival: 0
-      castBeforeArrival: 1
+      castBeforeArrival: 0
   - attack: {fileID: 3842476343253925731, guid: ca2bfe03df6c0e513992ec9599cdb34d, type: 3}
     count: 1
     positioning:

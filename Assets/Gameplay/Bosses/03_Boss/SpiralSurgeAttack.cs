@@ -38,6 +38,8 @@ namespace Game50033
         private Vector3 _landingCenter;
         private float _landingRadius;
         private float _landsAt;
+        private Vector3 _takeoffPosition;
+        private Vector3 _landingPosition;
         private bool _landed;
         private bool _running;
 
@@ -45,27 +47,49 @@ namespace Game50033
         public override bool ControlsBoss => true;
         public override float BossControlTimeout => windUpTime + activeTime + 1f;
 
+        public override BossPositioning EvaluatePositioning(BaseBoss owner, Player target,
+            BossAttackPositioning settings, Vector3 destination, bool holding)
+        {
+            if (owner is not Boss3Controller bot)
+                return base.EvaluatePositioning(owner, target, settings, destination, holding);
+
+            var start = bot.Movement.Position;
+            var toTarget = target.transform.position - start;
+            toTarget.y = 0f;
+            var distance = toTarget.magnitude;
+            var closeRange = Mathf.Max(0f, bot.Tuning.spiralCloseRange);
+            var dashRange = Mathf.Max(closeRange, bot.Tuning.spiralDashStartDistance);
+            var gap = Mathf.Clamp(bot.Tuning.spiralApproachGap, 0f, closeRange);
+            var isRunningUp = owner.State == BossState.Positioning;
+            if (distance <= (isRunningUp ? gap + 0.08f : closeRange))
+                return new BossPositioning(start, canCast: true, arrived: true);
+
+            // hold the long-range approach until the cast is ready so it can start with a dash.
+            if (!isRunningUp && distance >= dashRange && !owner.Attacks.CanCast)
+                return new BossPositioning(start, canCast: true, arrived: true);
+
+            var approach = start + toTarget.normalized * (distance - gap);
+            return new BossPositioning(approach, canCast: false, arrived: false);
+        }
+
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);
             _bot = owner as Boss3Controller;
-            if (_bot == null || !_bot.ArenaFloor || !_bot.Tuning || !projectilePrefab || !lightningMaterial) return;
+            if (_bot == null || !_bot.ArenaFloor || !_bot.Tuning || !projectilePrefab || !lightningMaterial
+                || !_bot.SpiralTarget || _bot.Movement is not Boss3Movement movement) return;
 
             var tuning = _bot.Tuning;
             _arena = _bot.ArenaFloor.bounds;
-            var center = _bot.transform.position;
+            _takeoffPosition = movement.Position;
+            var targetPosition = _bot.SpiralTarget.transform.position;
+            _landingPosition = movement.GetSpiralLandingPoint(targetPosition);
+            var center = _landingPosition;
             center.y = _arena.max.y + 0.15f;
             _origin = SpiralSurgeProjectile.ClampToArena(_arena, center, tuning.spiralRadius);
-            var closestDistance = float.PositiveInfinity;
-            foreach (var player in _bot.Targets)
-            {
-                var toPlayer = player.transform.position - _origin;
-                toPlayer.y = 0f;
-                if (toPlayer.sqrMagnitude >= closestDistance) continue;
-                closestDistance = toPlayer.sqrMagnitude;
-                _firstDirection = toPlayer.sqrMagnitude > 0.0001f ? toPlayer.normalized : Vector3.forward;
-            }
-            if (float.IsPositiveInfinity(closestDistance)) return;
+            var toTarget = targetPosition - _takeoffPosition;
+            toTarget.y = 0f;
+            _firstDirection = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : Vector3.forward;
 
             var meter = _bot.GetComponent<BossDiscordance>();
             // overcharge extends the volley while preserving both angular and temporal gaps.
@@ -89,7 +113,7 @@ namespace Game50033
 
             var tuning = _bot.Tuning;
             _landingRadius = tuning.spiralLandingRadius;
-            _landingCenter = _bot.transform.position;
+            _landingCenter = _landingPosition;
             _landingCenter.y = _arena.max.y + 0.025f;
             CreateLandingDisc();
             _landingProperties = new MaterialPropertyBlock();
@@ -120,7 +144,13 @@ namespace Game50033
             }
 
             var tuning = _bot.Tuning;
-            if (!_landed && Time.time >= _landsAt)
+            var now = Time.time;
+            if (!_landed)
+            {
+                var progress = now >= _landsAt ? 1f : Mathf.InverseLerp(startTime, _landsAt, now);
+                _bot.SetPosition(Vector3.Lerp(_takeoffPosition, _landingPosition, progress));
+            }
+            if (!_landed && now >= _landsAt)
             {
                 _landed = true;
                 _landingDisc.enabled = false;
@@ -141,7 +171,6 @@ namespace Game50033
                 _bot.PlayElectricalImpact(_landingCenter, lightningMaterial, tuning.slamImpact, _landingRadius);
             }
 
-            var now = Time.time;
             if (_shotsWarned < _shotCount && now >= _nextWarningAt)
             {
                 // a delayed frame can extend a warning, but a bolt still gets its full lead time.
