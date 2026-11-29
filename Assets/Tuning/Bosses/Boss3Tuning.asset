@@ -12,13 +12,33 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 896a28d7d2d29495082d4cc30595f798, type: 3}
   m_Name: Boss3Tuning
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3Tuning
+  slamImpact:
+    radius: 1.8
+    intensity: 2.3
+    duration: 0.4
+    directionVariation: 20
+  knifeImpact:
+    radius: 0.86
+    intensity: 1.8
+    duration: 0.36
+    directionVariation: 22
+  sparkImpact:
+    radius: 1.05
+    intensity: 1.9
+    duration: 0.36
+    directionVariation: 23
+  spiralBoltImpact:
+    radius: 0.57
+    intensity: 1.35
+    duration: 0.3
+    directionVariation: 25
   maxHealth: 30000
   phaseTwoHealth: 20000
-  walkSpeed: 3.1
-  runSpeed: 5.2
-  runStartDistance: 3.5
-  runStopDistance: 1.5
-  dashMaxDistance: 8
+  walkSpeed: 2.2
+  runSpeed: 4.4
+  runStartDistance: 3
+  runStopDistance: 0.2
+  dashMaxDistance: 10
   dashCooldown: 6
   dashConcealmentDuration: 0.067
   dashDustDuration: 0.35
@@ -92,23 +112,3 @@ MonoBehaviour:
   knifeApexDriftFraction: 0.06
   knifePostReleaseHold: 0.36
   knifeDropDuration: 0.35
-  slamImpact:
-    radius: 1.8
-    intensity: 2.3
-    duration: 0.4
-    directionVariation: 20
-  knifeImpact:
-    radius: 0.86
-    intensity: 1.8
-    duration: 0.36
-    directionVariation: 22
-  sparkImpact:
-    radius: 1.05
-    intensity: 1.9
-    duration: 0.36
-    directionVariation: 23
-  spiralBoltImpact:
-    radius: 0.57
-    intensity: 1.35
-    duration: 0.3
-    directionVariation: 25

@@ -81,6 +81,25 @@ namespace Game50033
             root.Add(_hitboxOverlay);
             _panel = new VisualElement { name = "debug-panel", pickingMode = PickingMode.Position };
             _panel.AddToClassList("debug-panel");
+            // dropdown popups live outside the document, on the same dedicated debug panel.
+            _panel.RegisterCallback<AttachToPanelEvent>(evt =>
+            {
+                var panelRoot = evt.destinationPanel.visualTree;
+                panelRoot.RegisterCallback<KeyDownEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+                panelRoot.RegisterCallback<KeyUpEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+                panelRoot.RegisterCallback<NavigationMoveEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+                panelRoot.RegisterCallback<NavigationSubmitEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+                panelRoot.RegisterCallback<NavigationCancelEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+            });
+            _panel.RegisterCallback<DetachFromPanelEvent>(evt =>
+            {
+                var panelRoot = evt.originPanel.visualTree;
+                panelRoot.UnregisterCallback<KeyDownEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+                panelRoot.UnregisterCallback<KeyUpEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+                panelRoot.UnregisterCallback<NavigationMoveEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+                panelRoot.UnregisterCallback<NavigationSubmitEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+                panelRoot.UnregisterCallback<NavigationCancelEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+            });
             root.Add(_panel);
             _panel.style.maxHeight = new Length(96f, LengthUnit.Percent);
             var content = new ScrollView { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
@@ -202,8 +221,8 @@ namespace Game50033
             _bossControls.Add(_queuedAttack);
             _dashButton = new Button(() =>
             {
-                _dashArmed = true;
-                _dashHint.text = "Click the arena to dash. Esc cancels.";
+                _dashArmed = !_dashArmed;
+                if (_dashArmed) _dashHint.text = "Click the arena to dash.";
             }) { name = "test-boss3-dash", text = "Test Boss 3 Dash", focusable = false };
             _bossControls.Add(_dashButton);
             _dashHint = new Label { name = "test-boss3-dash-hint" };
@@ -259,6 +278,8 @@ namespace Game50033
             visualizations.Add(snapshotHint);
             _panel.style.display = IsOpen ? DisplayStyle.Flex : DisplayStyle.None;
         }
+
+        private static void BlockMenuNavigation(EventBase evt) => evt.StopImmediatePropagation();
 
         private void RefreshBossPicker()
         {
@@ -390,9 +411,10 @@ namespace Game50033
                 }
 
                 var dash = (boss as Boss3Controller)?.Movement as Boss3Movement;
+                if (!dash) _dashArmed = false;
                 _dashButton.style.display = dash ? DisplayStyle.Flex : DisplayStyle.None;
-                _dashButton.SetEnabled(dash && dash.CanDash && !_dashArmed);
-                if (!dash || Keyboard.current?.escapeKey.wasPressedThisFrame == true) _dashArmed = false;
+                _dashButton.text = _dashArmed ? "Cancel dash test" : "Test Boss 3 Dash";
+                _dashButton.SetEnabled(dash && (_dashArmed || dash.CanDash));
                 _dashHint.style.display = _dashArmed ? DisplayStyle.Flex : DisplayStyle.None;
 
                 for (var i = 0; i < _damageButtons.Length; i++)
