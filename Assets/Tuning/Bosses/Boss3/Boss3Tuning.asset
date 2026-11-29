@@ -46,12 +46,12 @@ MonoBehaviour:
   warningGlow: {x: 1.7, y: 3.4}
   warningPulseHz: 3.6
   beamDamage: 1
-  beamWidth: 0.36
+  beamWidth: 0.5
   beamSpeed: 200
-  maxRicochets: 4
-  beamLifetime: 0.33
+  maxRicochets: 5
+  beamLifetime: 11
   telegraphDuration: 0.8
-  dissipationDuration: 0.16
+  dissipationDuration: 0.25
   recoveryDuration: 0.5
   lightningFlashDuration: {x: 0.025, y: 0.055}
   lightningFlashInterval: 0.095
@@ -61,13 +61,13 @@ MonoBehaviour:
   sparkSpeed: 5
   sparkTurnRate: 105
   sparkLifetime: 3
-  sparkTelegraphDuration: 0.6
+  sparkTelegraphDuration: 1
   sparkRecoveryDuration: 0.55
   sparkWarningRadius: 0.55
   sparkWarningOutlineStartScale: 1.6
-  sparkWarningFlashDuration: 1
+  sparkWarningFlashDuration: 0.5
   sparkWarningFlashIntensity: 5.5
-  sparkWarningFadeDuration: 0.25
+  sparkWarningFadeDuration: 0.4
   sparkTrailDuration: 0.3
   sparkTrailWidth: 0.68
   sparkTrailIntensity: 0.8
