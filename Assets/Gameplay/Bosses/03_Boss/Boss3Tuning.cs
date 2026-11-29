@@ -20,12 +20,6 @@ namespace Game50033
             [Range(0f, 45f)] public float directionVariation;
         }
 
-        [Header("Electrical Impacts")]
-        public ElectricalImpact slamImpact = new() { radius = 1.8f, intensity = 2.3f, duration = 0.40f, directionVariation = 20f };
-        public ElectricalImpact knifeImpact = new() { radius = 0.86f, intensity = 1.8f, duration = 0.36f, directionVariation = 22f };
-        public ElectricalImpact sparkImpact = new() { radius = 1.05f, intensity = 1.9f, duration = 0.36f, directionVariation = 23f };
-        public ElectricalImpact spiralBoltImpact = new() { radius = 0.57f, intensity = 1.35f, duration = 0.30f, directionVariation = 25f };
-
         [Header("Encounter")]
         [Min(1f)] public float maxHealth = 30000f;
         [Tooltip("Health at the phase-two transition, between zero and Max Health.")]
@@ -53,7 +47,6 @@ namespace Game50033
         [UnityEngine.Serialization.FormerlySerializedAs("spiralWarningPulseHz")]
         [Min(0f)] public float warningPulseHz = 3.6f;
 
-        [Header("Bouncing Arc")]
         [Min(1)] public int beamDamage = 1;
         [Min(0.01f)] public float beamWidth = 0.36f;
         [Min(1f)] public float beamSpeed = 200f;
@@ -69,7 +62,6 @@ namespace Game50033
         [Min(0.05f)] public float lightningFlashInterval = 0.095f;
         [Min(0f)] public float beamSideFlashReach = 0.75f;
 
-        [Header("Homing Spark")]
         [Min(1)] public int sparkDamage = 1;
         [Min(0.01f)] public float sparkRadius = 0.2f;
         [Min(0.01f)] public float sparkSpeed = 5f;
@@ -96,8 +88,8 @@ namespace Game50033
 
         [Header("Homing Spark End Effects")]
         [Min(0.01f)] public float sparkFizzleDuration = 0.28f;
+        public ElectricalImpact sparkImpact = new() { radius = 1.05f, intensity = 1.9f, duration = 0.36f, directionVariation = 23f };
 
-        [Header("Spiral Surge")]
         [Tooltip("At this distance or closer, skip the ground approach and start the jump.")]
         [Min(0f)] public float spiralCloseRange = 1.4f;
         [Tooltip("At this distance or farther, attempt a dash before the jump. Minimum is Spiral Close Range.")]
@@ -134,8 +126,9 @@ namespace Game50033
         [Min(0.01f)] public float spiralBoltLength = 0.74f;
         [Min(0.01f)] public float spiralTrailDuration = 0.25f;
         [Min(0.01f)] public float spiralTrailWidth = 0.56f;
+        public ElectricalImpact slamImpact = new() { radius = 1.8f, intensity = 2.3f, duration = 0.40f, directionVariation = 20f };
+        public ElectricalImpact spiralBoltImpact = new() { radius = 0.57f, intensity = 1.35f, duration = 0.30f, directionVariation = 25f };
 
-        [Header("Electric Knives")]
         [Min(1)] public int knifeBlastDamage = 1;
         [Min(0.01f)] public float knifeBlastRadius = 0.62f;
         [Min(0.01f)] public float knifeSpeed = 14f;
@@ -169,6 +162,9 @@ namespace Game50033
         [Range(0f, 1f)] public float knifeApexDriftFraction = 0.08f;
         [Min(0.01f)] public float knifePostReleaseHold = 0.36f;
         [Min(0.01f)] public float knifeDropDuration = 0.18f;
+
+        [Header("Electric Knives Impact")]
+        public ElectricalImpact knifeImpact = new() { radius = 0.86f, intensity = 1.8f, duration = 0.36f, directionVariation = 22f };
 
         private void OnValidate()
         {

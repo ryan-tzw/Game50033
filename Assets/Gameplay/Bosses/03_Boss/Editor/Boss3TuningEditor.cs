@@ -1,0 +1,47 @@
+namespace Game50033
+{
+    using UnityEditor;
+    using UnityEditor.UIElements;
+    using UnityEngine.UIElements;
+
+    [CustomEditor(typeof(Boss3Tuning)), CanEditMultipleObjects]
+    internal sealed class Boss3TuningEditor : Editor
+    {
+        public override VisualElement CreateInspectorGUI()
+        {
+            var root = new VisualElement();
+            var section = root;
+            var property = serializedObject.GetIterator();
+            var enterChildren = true;
+            while (property.NextVisible(enterChildren))
+            {
+                enterChildren = false;
+                var heading = property.name switch
+                {
+                    nameof(Boss3Tuning.beamDamage) => "Bouncing Arc",
+                    nameof(Boss3Tuning.sparkDamage) => "Homing Spark",
+                    nameof(Boss3Tuning.spiralCloseRange) => "Spiral Surge",
+                    nameof(Boss3Tuning.knifeBlastDamage) => "Electric Knives",
+                    _ => null
+                };
+                if (heading != null)
+                {
+                    var foldout = new Foldout
+                    {
+                        text = heading,
+                        value = false,
+                        viewDataKey = property.name
+                    };
+                    root.Add(foldout);
+                    section = foldout;
+                }
+
+                var field = new PropertyField(property.Copy());
+                if (property.name == "m_Script") field.SetEnabled(false);
+                section.Add(field);
+            }
+
+            return root;
+        }
+    }
+}
