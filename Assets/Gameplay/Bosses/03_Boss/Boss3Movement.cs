@@ -72,7 +72,7 @@ namespace Game50033
             foreach (var obstacle in Physics.OverlapCapsule(center - axis, center + axis, radius, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (obstacle == floor || obstacle.attachedRigidbody == _body || obstacle.transform.IsChildOf(transform)) continue;
-                if (obstacle.GetComponentInParent<Player>() || !Physics.GetIgnoreLayerCollision(gameObject.layer, obstacle.gameObject.layer))
+                if (!Physics.GetIgnoreLayerCollision(_capsule.gameObject.layer, obstacle.gameObject.layer))
                     return false;
             }
 

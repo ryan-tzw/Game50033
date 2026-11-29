@@ -48,7 +48,7 @@ GameObject:
   - component: {fileID: 1855381000385484343}
   - component: {fileID: 7945929726521504531}
   - component: {fileID: 4883418154620995921}
-  m_Layer: 13
+  m_Layer: 19
   m_Name: Boss3
   m_TagString: Untagged
   m_Icon: {fileID: 0}

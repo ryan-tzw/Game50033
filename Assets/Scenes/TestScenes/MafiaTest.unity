@@ -7623,7 +7623,7 @@ GameObject:
   - component: {fileID: 1684219874}
   - component: {fileID: 1684219873}
   - component: {fileID: 1684219872}
-  m_Layer: 0
+  m_Layer: 19
   m_Name: Capsule
   m_TagString: Untagged
   m_Icon: {fileID: 0}

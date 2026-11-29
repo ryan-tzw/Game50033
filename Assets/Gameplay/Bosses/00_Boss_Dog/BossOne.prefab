@@ -126,7 +126,7 @@ GameObject:
   - component: {fileID: 526187235558533615}
   - component: {fileID: 162460768030688593}
   - component: {fileID: 6659995610024530955}
-  m_Layer: 0
+  m_Layer: 19
   m_Name: Capsule
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -218,7 +218,7 @@ CapsuleCollider:
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
-    m_Bits: 4096
+    m_Bits: 0
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0

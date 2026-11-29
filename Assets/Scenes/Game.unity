@@ -2683,10 +2683,6 @@ PrefabInstance:
       propertyPath: CurrentPhase
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 6659995610024530955, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
-      propertyPath: m_ExcludeLayers.m_Bits
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 7725392279193540861, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
       propertyPath: BossStopDistance
       value: 8
