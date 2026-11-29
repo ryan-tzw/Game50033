@@ -52,6 +52,8 @@ MonoBehaviour:
   spiralTakeoffDelay: 0.15
   spiralRiseDuration: 0.05
   spiralApexHoldDuration: 0.65
+  spiralApexDriftHeight: 0.12
+  spiralApexPeakFraction: 0.5
   spiralDropDuration: 0.05
   spiralWarningGlow: {x: 1.7, y: 3.4}
   spiralWarningPulseHz: 3.6

@@ -78,6 +78,10 @@ namespace Game50033
         [Min(0f)] public float spiralTakeoffDelay = 0.15f;
         [Min(0.01f)] public float spiralRiseDuration = 0.05f;
         [Min(0f)] public float spiralApexHoldDuration = 0.65f;
+        [Tooltip("Extra visual height reached during the apex hold, in world units. Set to zero for a flat hold.")]
+        [Min(0f)] public float spiralApexDriftHeight = 0.12f;
+        [Tooltip("Fraction of the apex hold spent rising. The rest is spent falling back to the slam height.")]
+        [Range(0.05f, 0.95f)] public float spiralApexPeakFraction = 0.5f;
         [Min(0.01f)] public float spiralDropDuration = 0.05f;
 
         [Header("Spiral Surge VFX")]

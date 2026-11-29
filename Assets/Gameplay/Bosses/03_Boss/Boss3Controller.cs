@@ -28,6 +28,7 @@ namespace Game50033
         private float _spriteRestY;
         private float _spiralRiseAt, _spiralApexAt, _spiralDropAt, _spiralLandAt, _spiralChargeAt;
         private float _spiralJumpHeight, _spiralSpriteHeight;
+        private float _spiralApexDriftHeight, _spiralApexPeakFraction;
         private int _spiralWindupFrame = -1;
         private bool _spiralWindupActive;
         private readonly List<HomingSparkProjectile> _activeSparks = new(8);
@@ -78,8 +79,13 @@ namespace Game50033
                     }
                     else if (now < _spiralDropAt)
                     {
-                        frame = now < (_spiralApexAt + _spiralDropAt) * 0.5f ? 1 : 2;
-                        _spiralSpriteHeight = _spiralJumpHeight;
+                        var progress = Mathf.InverseLerp(_spiralApexAt, _spiralDropAt, now);
+                        frame = progress < 0.5f ? 1 : 2;
+                        var distanceFromPeak = progress < _spiralApexPeakFraction
+                            ? 1f - progress / _spiralApexPeakFraction
+                            : (progress - _spiralApexPeakFraction) / (1f - _spiralApexPeakFraction);
+                        // slow to a stop at the peak, then accelerate back to the height where the slam starts.
+                        _spiralSpriteHeight = _spiralJumpHeight + _spiralApexDriftHeight * (1f - distanceFromPeak * distanceFromPeak);
                     }
                     else if (now < _spiralLandAt)
                     {
@@ -176,6 +182,8 @@ namespace Game50033
                 _spiralLandAt = now + landing * scale;
                 _spiralChargeAt = now + (landing + SpiralLandingPoseDuration) * scale;
                 _spiralJumpHeight = Mathf.Max(0f, tuning.spiralJumpHeight);
+                _spiralApexDriftHeight = Mathf.Max(0f, tuning.spiralApexDriftHeight);
+                _spiralApexPeakFraction = Mathf.Clamp(tuning.spiralApexPeakFraction, 0.05f, 0.95f);
                 _spiralSpriteHeight = 0f;
                 _spiralWindupFrame = -1;
                 _spiralWindupActive = true;
