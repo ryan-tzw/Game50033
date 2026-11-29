@@ -39,6 +39,27 @@ namespace Game50033
             transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         }
 
+        public override Vector3 GetPositioningDestination(BaseBoss owner, BossAttackPositioning settings)
+        {
+            if (settings.mode != BossPositioningMode.ArenaPerimeter || owner is not Boss3Controller bot || !bot.ArenaFloor)
+                return base.GetPositioningDestination(owner, settings);
+
+            var bounds = bot.ArenaFloor.bounds;
+            var origin = owner.transform.position;
+            const float inset = 1f;
+            var left = bounds.min.x + inset;
+            var right = bounds.max.x - inset;
+            var back = bounds.min.z + inset;
+            var front = bounds.max.z - inset;
+            if (left > right || back > front) return origin;
+            var point = new Vector3(Mathf.Clamp(origin.x, left, right), origin.y, Mathf.Clamp(origin.z, back, front));
+            var xEdge = point.x < bounds.center.x ? left : right;
+            var zEdge = point.z < bounds.center.z ? back : front;
+            if (Mathf.Abs(point.x - xEdge) < Mathf.Abs(point.z - zEdge)) point.x = xEdge;
+            else point.z = zEdge;
+            return point;
+        }
+
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);

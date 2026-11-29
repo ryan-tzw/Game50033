@@ -4,11 +4,20 @@ namespace Game50033
     using UnityEngine;
     using UnityEngine.UI;
     using System.Collections.Generic;
-    using NUnit.Framework;
+    using System.Collections;
 
-    /// <summary>
-    /// Handles Animations & Consolidates all Boss Scripts
-    /// </summary>
+    public enum BossState
+    {
+        Inactive,
+        Positioning,
+        Waiting,
+        Attacking,
+        Recovering,
+        PhaseTransition,
+        Dead
+    }
+
+    /// <summary>Coordinates the encounter lifecycle and selects when to position and cast.</summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(BossHealth), typeof(BossMovement), typeof(BossAttacks))]
     public class BaseBoss : MonoBehaviour, IEncounterBoss
@@ -31,14 +40,10 @@ namespace Game50033
             ?? (_session != null ? _session.LivingPlayers : System.Array.Empty<Player>());
 
         public int BossTotalPhases;
-        protected float BossTargetClearTime = 120f;
         public int BossNextPhase = 2;
 
         protected SpriteRenderer _sr;
         protected Rigidbody _rb;
-
-        protected bool InRange = false;
-        protected Player TargetedPlayer;
 
         [SerializeField] private string _bossName;
         [SerializeField] private Slider _healthBar;
@@ -53,9 +58,18 @@ namespace Game50033
         protected Animator _attackAnimator;
         protected virtual bool PlayAttackAnimationOnStart => true;
 
-        public bool CanMove => isActiveAndEnabled && Movement.isActiveAndEnabled && !Health.IsDead && !Attacks.IsAttacking && fightStarted;
-        public bool CanTryAttacking => isActiveAndEnabled && Movement.InRange && !Health.IsDead && !Attacks.IsAttacking && fightStarted;
-        public bool fightStarted = true;
+        public BossState State { get; private set; }
+
+        private bool _startRequested;
+        private bool _waitForIntro;
+        private bool _cancelRequested;
+        private int _pendingPhase;
+        private Coroutine _phaseRoutine;
+        private Player _positioningTarget;
+        private BaseBossAttack _plannedAttack;
+        private float _positioningDeadline;
+        private Vector3 _positioningDestination;
+        private bool _holdingPosition;
 
         protected void Awake()
         {
@@ -75,6 +89,30 @@ namespace Game50033
 
             if (BossNextPhase != 2) BossNextPhase = 2;
         }
+
+        private void Start()
+        {
+            // development scenes without an encounter controller begin when the scene is ready.
+            var encounter = FindFirstObjectByType<EncounterManager>();
+            if (!encounter || !encounter.ManagesBoss(this)) StartEncounter();
+        }
+
+        public void StartEncounter()
+        {
+            if (State != BossState.Inactive || IsDefeated) return;
+            _startRequested = true;
+            if (!_waitForIntro) SetState(BossState.Waiting);
+        }
+
+        internal void DeferEncounterStart() => _waitForIntro = true;
+
+        internal void ReleaseEncounterStart()
+        {
+            _waitForIntro = false;
+            if (_startRequested) StartEncounter();
+        }
+
+        public void RequestEncounterCancellation() => _cancelRequested = true;
 
         public void PlayAnimationTrigger(int triggerId)
         {
@@ -121,8 +159,15 @@ namespace Game50033
 
         private void OnDisable()
         {
-            // parts may already be destroyed when the scene unloads.
-            if (Movement) { Movement.StopMovement(); Movement.enabled = false; }
+            if (_phaseRoutine != null) StopCoroutine(_phaseRoutine);
+            _phaseRoutine = null;
+            _pendingPhase = 0;
+            _startRequested = false;
+            _cancelRequested = false;
+            _plannedAttack = null;
+            _positioningTarget = null;
+            if (State != BossState.Dead) State = BossState.Inactive;
+            if (Movement) Movement.enabled = false;
             if (Attacks)
             {
                 Attacks.StartedAttack -= HandleAttackStarted;
@@ -130,22 +175,149 @@ namespace Game50033
             }
         }
 
-        public void SetTargets(IReadOnlyList<Player> livingPlayers)
-        {
-            _suppliedTargets = livingPlayers;
-        }
+        public void SetTargets(IReadOnlyList<Player> livingPlayers) => _suppliedTargets = livingPlayers;
 
         protected virtual void Update()
         {
-            if (_attackAnimator != null)
+            if (_attackAnimator) _attackAnimator.SetBool(IsWalkingId, Movement.IsMoving);
+
+            switch (State)
             {
-                _attackAnimator.SetBool(IsWalkingId, Movement.IsMoving);
+                case BossState.Dead:
+                    return;
+                case BossState.Inactive:
+                    // a defeat during an intro must also cancel the deferred start.
+                    if (_cancelRequested) _startRequested = false;
+                    _cancelRequested = false;
+                    return;
+                case BossState.Attacking:
+                case BossState.Recovering:
+                    Attacks.Tick();
+                    if (Attacks.IsAttacking)
+                    {
+                        if (Attacks.IsRecovering) SetState(BossState.Recovering);
+                        return;
+                    }
+                    SetState(BossState.Waiting);
+                    break;
+                case BossState.PhaseTransition:
+                    Attacks.Tick();
+                    if (!_cancelRequested) return;
+                    if (_phaseRoutine != null) StopCoroutine(_phaseRoutine);
+                    _phaseRoutine = null;
+                    Movement.StopMovement();
+                    break;
+                default:
+                    Attacks.Tick();
+                    break;
             }
 
-            // movement updates velocity on physics ticks. leave it in place between ticks while chasing.
-            if (CanMove) Movement.canMove = true;
-            else Movement.StopMovement();
-            if (CanTryAttacking && Targets.Count != 0) { Attacks.TryAttacking(); }
+            if (_cancelRequested)
+            {
+                _cancelRequested = false;
+                _startRequested = false;
+                _pendingPhase = 0;
+                _plannedAttack = null;
+                _positioningTarget = null;
+                Attacks.ClearReservation();
+                SetState(BossState.Inactive);
+                return;
+            }
+
+            if (_pendingPhase > Phase)
+            {
+                SetState(BossState.PhaseTransition);
+                Attacks.ClearReservation();
+                _plannedAttack = null;
+                var phase = _pendingPhase;
+                _pendingPhase = 0;
+                _phaseRoutine = StartCoroutine(RunPhaseTransition(phase));
+                return;
+            }
+
+            var targets = Targets;
+            if (targets.Count == 0)
+            {
+                _plannedAttack = null;
+                _positioningTarget = null;
+                Attacks.ClearReservation();
+                SetState(BossState.Waiting);
+                return;
+            }
+
+            // hold the target while it remains eligible, including across attack reservations.
+            var targetValid = false;
+            for (var i = 0; i < targets.Count; i++)
+                if (targets[i] == _positioningTarget && _positioningTarget) { targetValid = true; break; }
+            if (!targetValid)
+            {
+                _positioningTarget = targets[Random.Range(0, targets.Count)];
+                _holdingPosition = false;
+            }
+            if (!_positioningTarget || !Attacks.isActiveAndEnabled)
+            {
+                SetState(BossState.Waiting);
+                return;
+            }
+
+            FacePositioningTarget(_positioningTarget);
+            var hadReservation = Attacks.ReservedAttack.attack;
+            if (!Attacks.TryReserve())
+            {
+                SetState(BossState.Waiting);
+                return;
+            }
+
+            var entry = Attacks.ReservedAttack;
+            if (!hadReservation || !_plannedAttack)
+            {
+                _plannedAttack = entry.attack.GetComponent<BaseBossAttack>();
+                if (!_plannedAttack)
+                {
+                    Attacks.RejectReservation();
+                    SetState(BossState.Waiting);
+                    return;
+                }
+                _positioningDeadline = Time.time + (entry.positioning.timeout > 0f ? entry.positioning.timeout : 4f);
+                _positioningDestination = _plannedAttack.GetPositioningDestination(this, entry.positioning);
+                _holdingPosition = false;
+            }
+
+            var position = _plannedAttack.EvaluatePositioning(this, _positioningTarget,
+                entry.positioning, _positioningDestination, _holdingPosition);
+            _holdingPosition = position.Arrived && position.CanCast;
+            var timedOut = Time.time >= _positioningDeadline;
+            if (timedOut && !position.CanCast)
+            {
+                Attacks.RejectReservation();
+                SetState(BossState.Waiting);
+                return;
+            }
+            if (Attacks.CanCast && position.CanCast &&
+                (_holdingPosition || timedOut || entry.positioning.castBeforeArrival))
+            {
+                SetState(BossState.Waiting);
+                if (Attacks.TryCast()) SetState(BossState.Attacking);
+                return;
+            }
+
+            // stop on arrival, or on timeout if only a preference is unsatisfied.
+            if (_holdingPosition || timedOut)
+            {
+                SetState(BossState.Waiting);
+                return;
+            }
+            SetState(BossState.Positioning);
+            Movement.MoveTowards(position.Destination);
+        }
+
+        protected virtual void FacePositioningTarget(Player player) => Movement.FaceTowards(player.transform.position);
+
+        private void SetState(BossState state)
+        {
+            if (State == state) return;
+            if (State == BossState.Positioning) Movement.StopMovement();
+            State = state;
         }
 
         private void HandleHealthChange(float currentHealth, float maxHealth)
@@ -156,24 +328,33 @@ namespace Game50033
 
         private void Die()
         {
-            Defeated?.Invoke(this);
-            CancelInvoke();
+            SetState(BossState.Dead);
+            Attacks.EndCast();
             Movement.StopMovement();
+            Defeated?.Invoke(this);
             gameObject.SetActive(false);
         }
 
-        // BossHealth asks for the phase on every hit past its threshold; the boss's own handling is unchanged,
-        // and the encounter hears PhaseChanged only when the phase actually changes.
-        // Should only be called once per phase
         private void HandleHealthPhase(int phaseNumber)
         {
-            if (Phase != BossNextPhase)
-            {
-                Debug.Log($"{_bossName}: Transitioning from Phase {Phase} to Phase {BossNextPhase}.");
-                HandlePhaseChange(phaseNumber);
-                BossNextPhase = Mathf.Clamp(Phase + 1, 2, BossTotalPhases);
-                PhaseChanged?.Invoke(Phase);
-            }
+            if (phaseNumber > Phase && phaseNumber <= BossTotalPhases)
+                _pendingPhase = Mathf.Max(_pendingPhase, phaseNumber);
+        }
+
+        private IEnumerator RunPhaseTransition(int phaseNumber)
+        {
+            yield return PreparePhaseTransition();
+            HandlePhaseChange(phaseNumber);
+            BossNextPhase = Mathf.Min(Phase + 1, BossTotalPhases);
+            PhaseChanged?.Invoke(Phase);
+            yield return PlayAnimationInPlace(PhaseChangeId);
+            _phaseRoutine = null;
+            SetState(BossState.Waiting);
+        }
+
+        protected virtual IEnumerator PreparePhaseTransition()
+        {
+            yield break;
         }
 
         protected virtual void HandlePhaseChange(int phaseNumber)
@@ -181,9 +362,6 @@ namespace Game50033
             Attacks.SetPhase(phaseNumber);
             Attacks.SetAttackIntervalTime(2);
             Attacks.SetProjectileSpeed(1.5f);
-
-            try { StartCoroutine(PlayAnimationInPlace(PhaseChangeId)); }
-            catch { Debug.LogWarning("Animator does not include Phase Change Animation"); }
         }
 
         public void SetVisibility(bool visibility)
@@ -197,19 +375,26 @@ namespace Game50033
             transform.position = position;
         }
 
-        public virtual System.Collections.IEnumerator PlayAnimationInPlace(int animationId)
+        private IEnumerator PlayAnimationInPlace(int animationId)
         {
             if (!_attackAnimator || !System.Array.Exists(_attackAnimator.parameters,
                 parameter => parameter.nameHash == animationId && parameter.type == AnimatorControllerParameterType.Trigger))
                 yield break;
 
-            Debug.Log("Playing Phase Changing Animation");
-            Attacks.enabled = false;
-            yield return null;
+            var initialState = _attackAnimator.GetCurrentAnimatorStateInfo(0).fullPathHash;
             _attackAnimator.SetTrigger(animationId);
-            yield return null;
-            yield return new WaitUntil(() => _attackAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime >= 1f);
-            Attacks.enabled = true;
+
+            // the animation may be missing or interrupted. never stall the encounter on its trigger.
+            var deadline = Time.time + 5f;
+            var entered = false;
+            while (Time.time < deadline && _attackAnimator.isActiveAndEnabled)
+            {
+                yield return null;
+                var state = _attackAnimator.GetCurrentAnimatorStateInfo(0);
+                if (state.fullPathHash != initialState) entered = true;
+                if (entered && (state.fullPathHash == initialState || state.normalizedTime >= 1f))
+                    yield break;
+            }
         }
     }
 }

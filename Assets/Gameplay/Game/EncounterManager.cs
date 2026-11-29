@@ -73,6 +73,8 @@ namespace Game50033
         /// <summary>Previous level, new level. Fires going up and coming back down; treat the level as a state.</summary>
         public event Action<int, int> DiscordanceLevelChanged;
 
+        internal bool ManagesBoss(IEncounterBoss boss) => gameManager && _bosses.Contains(boss);
+
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
@@ -177,7 +179,10 @@ namespace Game50033
                 for (var i = 0; i < roster.Count; i++)
                     if (roster[i] != null) roster[i].Health.PreventRevival();
                 foreach (var boss in _bosses)
+                {
                     boss.SetTargets(Array.Empty<Player>());
+                    boss.RequestEncounterCancellation();
+                }
             }
 
             if (_defeatPending && !deathAnimationPlaying)
@@ -220,7 +225,11 @@ namespace Game50033
             {
                 case GameState.Encounter:
                     _defeatPending = false;
-                    foreach (var boss in _bosses) boss.SetTargets(LivingPlayers);
+                    foreach (var boss in _bosses)
+                    {
+                        boss.SetTargets(LivingPlayers);
+                        boss.StartEncounter();
+                    }
                     _damage.Clear();
                     _startedAt = Time.time;
                     _endedAt = -1f;
@@ -232,7 +241,6 @@ namespace Game50033
                 case GameState.Victory:
                 case GameState.Defeat:
                     _endedAt = Time.time;
-                    if (next == GameState.Victory) FreezeBosses();
                     if (victoryGroup) victoryGroup.SetActive(next == GameState.Victory);
                     if (defeatGroup) defeatGroup.SetActive(next == GameState.Defeat);
                     var stats = BuildStats();
@@ -306,12 +314,6 @@ namespace Game50033
             var previous = DiscordanceLevel;
             DiscordanceLevel = level;
             DiscordanceLevelChanged?.Invoke(previous, level);
-        }
-
-        private void FreezeBosses()
-        {
-            foreach (var boss in bosses)
-                if (boss != null) boss.enabled = false;
         }
 
         private string BuildStats()

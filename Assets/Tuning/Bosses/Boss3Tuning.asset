@@ -14,7 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3Tuning
   maxHealth: 30000
   phaseTwoHealth: 20000
-  attackRangeChaseBuffer: 0.35
   beamDamage: 1
   beamWidth: 0.36
   beamSpeed: 200

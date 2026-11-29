@@ -35,13 +35,13 @@ namespace Game50033
         private int projectileCount;
 
         private readonly List<BaseBossProjectile> _controlledProjectiles = new();
-        private readonly List<BaseTelegraph> _controlTelegraphs = new();
+        private readonly List<BaseTelegraph> _activeTelegraphs = new();
         private int _pendingControlShots;
         private bool _controlReleased;
         private bool _controlStarted;
 
         public override bool ControlsBoss => _projectile != null && _projectile.ControlsBoss;
-        public override bool CanStart => !ControlsBoss || _targetedPlayers.Count > 0;
+        public override bool CanStart => _targetedPlayers.Count > 0;
 
         public override float BossControlTimeout
         {
@@ -83,13 +83,13 @@ namespace Game50033
             _targetCandidates.Clear();
             var targets = boss.Targets;
             var count = targets.Count;
+            var from = boss.transform.position;
             for (var i = 0; i < count; i++)
             {
                 var target = targets[i];
-                if (target == null) continue;
+                if (target == null || !PositioningSettings.AllowsTarget(from, target.transform.position)) continue;
                 if (ControlsBoss)
                 {
-                    var from = boss.transform.position;
                     var end = GetTelegraphEnd(from, RetrievePlayerPosition(target));
 
                     // Exclude blocked targets
@@ -123,13 +123,12 @@ namespace Game50033
         public override void Cancel()
         {
             CancelInvoke();
-            if (!ControlsBoss) return;
-
             StopAllCoroutines();
             _pendingControlShots = 0;
-            foreach (var telegraph in _controlTelegraphs)
+            foreach (var telegraph in _activeTelegraphs)
                 if (telegraph != null) Destroy(telegraph.gameObject);
-            _controlTelegraphs.Clear();
+            _activeTelegraphs.Clear();
+            if (!ControlsBoss) return;
 
             while (_controlledProjectiles.Count > 0)
             {
@@ -228,7 +227,7 @@ namespace Game50033
             {
                 telegraph = Instantiate(telegraphPrefab);
                 telegraph.Begin(from, end, windUpTime);
-                if (ControlsBoss) _controlTelegraphs.Add(telegraph);
+                _activeTelegraphs.Add(telegraph);
             }
 
             if (bossWindUpAnimationId != 0 & windUpTime > 0f)
@@ -253,7 +252,7 @@ namespace Game50033
 
             if (telegraph != null)
             {
-                _controlTelegraphs.Remove(telegraph);
+                _activeTelegraphs.Remove(telegraph);
                 Destroy(telegraph.gameObject);
             }
 

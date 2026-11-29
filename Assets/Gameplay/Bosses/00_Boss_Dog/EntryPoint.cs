@@ -22,7 +22,7 @@ namespace Game50033
         {
             _session = FindFirstObjectByType<GameSession>();
             // only the boss paired with this camera intro waits for its cue.
-            bossPrefab.fightStarted = false;
+            bossPrefab.DeferEncounterStart();
         }
 
         private void OnTriggerEnter(Collider other)
@@ -53,7 +53,7 @@ namespace Game50033
             gameObject.SetActive(false);
             TeleportAllPlayers();
             arenaCollider.gameObject.SetActive(true);
-            bossPrefab.fightStarted = true;
+            bossPrefab.ReleaseEncounterStart();
         }
 
         private void TeleportAllPlayers()

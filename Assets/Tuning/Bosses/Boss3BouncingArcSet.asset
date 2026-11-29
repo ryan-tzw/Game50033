@@ -15,9 +15,45 @@ MonoBehaviour:
   attacks:
   - attack: {fileID: 8913880932602531115, guid: 8a952ed091612bf1aa1cfe8e1ee17a5b, type: 3}
     count: 1
+    positioning:
+      mode: 3
+      preferredDistance: 0.28
+      minimumCastDistance: 0
+      maximumCastDistance: 0
+      resumeBuffer: 0.18
+      timeout: 3
+      requireArrival: 0
+      castBeforeArrival: 0
   - attack: {fileID: 7747605692474205602, guid: 87f531f5afb37917585a7e2c48a088b5, type: 3}
     count: 1
+    positioning:
+      mode: 1
+      preferredDistance: 4
+      minimumCastDistance: 0
+      maximumCastDistance: 0
+      resumeBuffer: 0.35
+      timeout: 4
+      requireArrival: 0
+      castBeforeArrival: 0
   - attack: {fileID: 5544733729588371152, guid: bd86cf1cbe455893abb8b216017a339a, type: 3}
     count: 1
+    positioning:
+      mode: 1
+      preferredDistance: 3.85
+      minimumCastDistance: 0
+      maximumCastDistance: 4.2
+      resumeBuffer: 0.35
+      timeout: 4
+      requireArrival: 0
+      castBeforeArrival: 1
   - attack: {fileID: 3842476343253925731, guid: ca2bfe03df6c0e513992ec9599cdb34d, type: 3}
     count: 1
+    positioning:
+      mode: 0
+      preferredDistance: 0
+      minimumCastDistance: 0
+      maximumCastDistance: 0
+      resumeBuffer: 0
+      timeout: 0
+      requireArrival: 0
+      castBeforeArrival: 0

@@ -53,7 +53,6 @@ namespace Game50033
         protected override void InitializeHealth()
         {
             Movement.UpdatesFacing = false;
-            Movement.AttackRangeChaseBuffer = Mathf.Max(0f, tuning.attackRangeChaseBuffer);
             _batonAnimator = GetComponentInChildren<Animator>();
             if (_batonAnimator) _spriteRestY = _batonAnimator.transform.localPosition.y;
             Health.Initialize(BossTotalPhases, tuning.maxHealth, Mathf.Clamp(tuning.phaseTwoHealth, 0f, tuning.maxHealth));
@@ -109,14 +108,13 @@ namespace Game50033
                 }
             }
 
-            var target = Movement.FollowTarget;
-            if (!Attacks.IsAttacking && target && target.isActiveAndEnabled && !target.Health.IsDowned)
-            {
-                var toTargetX = target.transform.position.x - transform.position.x;
-                if (Mathf.Abs(toTargetX) > 0.01f) _sr.flipX = toTargetX < 0f;
-            }
-            // choose facing before the shared update can start the next cast.
             base.Update();
+        }
+
+        protected override void FacePositioningTarget(Player player)
+        {
+            var x = player.transform.position.x - transform.position.x;
+            if (Mathf.Abs(x) > 0.01f) _sr.flipX = x < 0f;
         }
 
         private void LateUpdate()
@@ -221,10 +219,6 @@ namespace Game50033
 
         protected override void HandlePhaseChange(int phaseNumber)
         {
-            if (ActiveArc != null) ActiveArc.Cancel();
-            if (ActiveSparkAttack != null) ActiveSparkAttack.Cancel();
-            if (ActiveSpiralSurge != null) ActiveSpiralSurge.Cancel();
-            if (ActiveElectricKnives != null) ActiveElectricKnives.Cancel();
             ClearSparks();
             ClearSpiralBolts();
             ClearKnives();
