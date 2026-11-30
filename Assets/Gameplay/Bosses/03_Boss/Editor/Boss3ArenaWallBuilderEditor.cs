@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace Game50033
 {
@@ -67,6 +67,14 @@ namespace Game50033
                 return;
             }
             towardCamera.Normalize();
+            var fade = serializedObject.FindProperty("foregroundFade").boolValue;
+            var fadeMaterial = (Material)serializedObject.FindProperty("foregroundFadeMaterial").objectReferenceValue;
+            var transparentLayer = LayerMask.NameToLayer("PixelWorldVFX");
+            if (fade && (!fadeMaterial || fadeMaterial.renderQueue < (int)RenderQueue.Transparent || transparentLayer < 0))
+            {
+                _error = "Assign Boss3ForegroundWall as the Foreground Fade Material before generating transparent walls.";
+                return;
+            }
 
             var visuals = new List<(MeshFilter filter, MeshRenderer renderer, Matrix4x4 toAssembly, Vector3[] vertices)>();
             var bounds = new Bounds();
@@ -153,7 +161,8 @@ namespace Game50033
                     var mid = (start + end) * 0.5f;
                     var angleFromCentre = new Vector3(mid.x / radiusX, 0f, mid.z / radiusZ).normalized;
                     var foreground = Mathf.Max(0f, Vector3.Dot(angleFromCentre, towardCamera));
-                    var cutHeight = Mathf.SmoothStep(height, minHeight, foreground);
+                    var transparent = fade && foreground > Epsilon;
+                    var cutHeight = fade ? height : Mathf.SmoothStep(height, minHeight, foreground);
                     var segment = new GameObject($"Wall {i + 1:00}").transform;
                     segment.SetParent(root.transform, false);
                     segment.localPosition = mid;
@@ -208,13 +217,18 @@ namespace Game50033
                             clone.RecalculateBounds();
                         }
 
-                        var visual = new GameObject(renderer.name) { layer = renderer.gameObject.layer };
+                        var visual = new GameObject(renderer.name)
+                        {
+                            layer = transparent ? transparentLayer : renderer.gameObject.layer
+                        };
                         visual.transform.SetParent(segment, false);
                         visual.AddComponent<MeshFilter>().sharedMesh = clone;
                         var copy = visual.AddComponent<MeshRenderer>();
-                        copy.sharedMaterials = renderer.sharedMaterials;
+                        var materials = renderer.sharedMaterials;
+                        if (transparent) Array.Fill(materials, fadeMaterial);
+                        copy.sharedMaterials = materials;
                         copy.renderingLayerMask = renderer.renderingLayerMask;
-                        copy.shadowCastingMode = renderer.shadowCastingMode;
+                        copy.shadowCastingMode = transparent ? ShadowCastingMode.Off : renderer.shadowCastingMode;
                         copy.receiveShadows = renderer.receiveShadows;
                         copy.enabled = renderer.enabled;
                     }

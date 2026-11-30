@@ -21,6 +21,10 @@ namespace Game50033
         private float wallOverlap = 0.1f;
         [SerializeField, Min(0.01f), Tooltip("Height in world units above the floor for the closest wall. The cut can go through or below the stripe.")]
         private float minimumForegroundHeight = 0.82f;
+        [SerializeField, Tooltip("Keeps full-height foreground walls and draws them with the transparent material.")]
+        private bool foregroundFade;
+        [SerializeField, Tooltip("Transparent toon material used while Foreground Fade is enabled.")]
+        private Material foregroundFadeMaterial;
         [SerializeField] private Camera foregroundCamera;
         [SerializeField, Min(0.01f)] private float colliderHeight = 3f;
 
