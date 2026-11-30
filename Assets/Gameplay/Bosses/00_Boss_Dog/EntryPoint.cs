@@ -52,6 +52,7 @@ namespace Game50033
             TeleportAllPlayers();
             arenaCollider.gameObject.SetActive(true);
             bossPrefab.fightStarted = true;
+            bossPrefab.DisplayBossUI(true);
         }
 
         private void TeleportAllPlayers()

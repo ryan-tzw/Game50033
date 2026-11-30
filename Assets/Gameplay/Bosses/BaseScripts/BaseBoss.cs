@@ -39,6 +39,7 @@ namespace Game50033
 
         protected bool InRange = false;
         protected Player TargetedPlayer;
+        protected CanvasGroup _bossUi;
 
         [SerializeField] private string _bossName;
         [SerializeField] private Slider _healthBar;
@@ -68,6 +69,8 @@ namespace Game50033
 
             _bossText = GameObject.Find("BossText").GetComponent<Text>();
             _healthBar = GameObject.Find("BossHealthBar").GetComponent<Slider>();
+            _bossUi = _bossText.GetComponentInParent<CanvasGroup>();
+            DisplayBossUI(false);
             HandleHealthChange(Health.CurrentHealth, Health.MaxHealth);
 
             if (BossNextPhase != 2) BossNextPhase = 2;
@@ -200,6 +203,11 @@ namespace Game50033
             yield return null;
             yield return new WaitUntil(() => _attackAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime >= 1f);
             Attacks.enabled = true;
+        }
+
+        public void DisplayBossUI(bool visible)
+        {
+            if (_bossUi != null) _bossUi.alpha = visible ? 1f : 0f;
         }
     }
 }
