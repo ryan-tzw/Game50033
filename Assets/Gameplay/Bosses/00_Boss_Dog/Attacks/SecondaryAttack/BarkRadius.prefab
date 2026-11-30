@@ -166,7 +166,7 @@ GameObject:
   - component: {fileID: 1122841163250531656}
   - component: {fileID: 860646916349314755}
   - component: {fileID: 7721663304493955954}
-  m_Layer: 16
+  m_Layer: 11
   m_Name: SpriteRenderer
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -279,6 +279,6 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8d6a60f0154d04cdd953e38013762f3d, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.DogHowlWaveVisual
   animationClip: {fileID: 7400000, guid: 4e59894a9e9c2b44a9eab57a56907088, type: 2}

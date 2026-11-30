@@ -50,6 +50,8 @@ MonoBehaviour:
   _projectile: {fileID: 6759275388771745837, guid: c197b35afe9946c4798bb58b898713b1, type: 3}
   _numberOfProjectiles: 3
   _numberOfTargets: 4
+  _numberOfInterval: 1
+  _intervalTime: 0
   audioTuning: {fileID: 11400000, guid: c56ad7fadf1144cb3bb44e6e08f82523, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
@@ -57,7 +59,7 @@ MonoBehaviour:
   homing: 0
   destroyOnArrival: 0
   bouncy: 0
-  blockedByObstacles: 1
+  blockedByObstacles: 0
   lingeringEffect: 0
   piercing: 0
   projectileSpeed: 7
