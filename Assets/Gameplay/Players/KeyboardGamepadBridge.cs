@@ -28,7 +28,7 @@ namespace Game50033
         [Header("Flute Buttons")]
         [SerializeField] private Key primaryKey = Key.H;
         [SerializeField] private Key secondaryKey = Key.U;
-        [SerializeField] private Key specialKey = Key.Enter;
+        [SerializeField] private Key specialKey = Key.P;
         [SerializeField] private Key defensiveKey = Key.O;
         [SerializeField] private Key dashKey = Key.RightShift;
 

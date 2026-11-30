@@ -53,6 +53,8 @@ namespace Game50033
         public int ReadyCount => _ready.Count;
         public int PlayerCount => Players.Count;
         public bool IsReady(Player player) => _ready.Contains(player);
+        public bool IsGamePaused { get; private set; }
+        [SerializeField] private GameObject pauseMenu;
 
         private void Awake()
         {
@@ -72,6 +74,7 @@ namespace Game50033
             if (_session == null) return;
             _session.PlayerRegistered += HandlePlayerRegistered;
             _session.PlayerUnregistered += HandlePlayerUnregistered;
+            IsGamePaused = false;
         }
 
         private void OnDisable()
@@ -103,6 +106,10 @@ namespace Game50033
 
         private void Update()
         {
+            if ((Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
+            {
+                TogglePauseMenu();
+            }
             if (State != GameState.Defeat || _loading || Time.time < _readyOpensAt) return;
 
             var players = Players;
@@ -127,6 +134,7 @@ namespace Game50033
         public void LoadNext() => LoadScene(flow.NextAfter(SceneManager.GetActiveScene().name));
 
         public void ReturnToLobby() => LoadScene(flow.lobbyScene);
+        public void ReturnToMainMenu() => LoadScene(flow.homeScene);
 
         /// <summary>Encounter scene start: reset every player and begin the fight.</summary>
         public void BeginEncounter()
@@ -166,7 +174,18 @@ namespace Game50033
             if (State == GameState.Victory) LoadNext();
             else if (State == GameState.Defeat) ReturnToLobby();
         }
-
+        public void TogglePauseMenu()
+        {
+            IsGamePaused = !IsGamePaused;
+            pauseMenu.SetActive(IsGamePaused);
+            Time.timeScale = IsGamePaused ? 0.0f : 1.0f;
+            var inputType = IsGamePaused ? "UI" : "Player";
+            foreach (var player in PlayerInput.all)
+            {
+                player.SwitchCurrentActionMap(inputType);
+                Debug.Log(inputType);
+            }
+        }
         private void LoadScene(string sceneName)
         {
             if (_loading || string.IsNullOrEmpty(sceneName)) return;

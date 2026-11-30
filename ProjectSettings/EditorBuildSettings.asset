@@ -14,7 +14,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/CutScenes/Cutscene1.unity
     guid: 62e0f508f847b864ca222c39635b3d28
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/Game.unity
     guid: 4252a12f9c9179a40a379b43181ea5d8
   - enabled: 1
