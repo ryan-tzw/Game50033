@@ -117,9 +117,10 @@ namespace Game50033
 
                 attack.Attack();
                 bossAttackIntervalTimer = BossAttackInterval;
-                float recovery = attack.windUpTime + attack.recoveryTime;
-                Invoke(nameof(EndAttack), recovery);
-                Destroy(currentAttack, recovery);
+                float attackRecovery = attack.windUpTime + attack.recoveryTime;
+                Invoke(nameof(EndAttack), attackRecovery);
+                float attacklifeTime = attack.windUpTime + attack.ExtraDuration + attack.recoveryTime;
+                Destroy(currentAttack, attacklifeTime);
                 return;
             }
         }

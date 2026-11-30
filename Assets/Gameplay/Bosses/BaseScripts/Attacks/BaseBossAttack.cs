@@ -8,6 +8,7 @@ namespace Game50033
         public float windUpTime;
         public float activeTime;
         public float recoveryTime;
+        public virtual float ExtraDuration => 0f;
         protected BaseBoss boss;
 
         public bool IsChanneling { get; protected set; }

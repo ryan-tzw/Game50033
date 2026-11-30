@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7917414448779212677
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1518742607887348724}
+  - component: {fileID: 2241666955271808961}
+  m_Layer: 0
+  m_Name: Piano
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1518742607887348724
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7917414448779212677}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.25341, y: 2.19183, z: -3.12204}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2241666955271808961
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7917414448779212677}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f84c3e1209467f44a247eb2347738c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.TargetedBossAttack
+  windUpTime: 1.3
+  activeTime: 1
+  recoveryTime: 5
+  _projectile: {fileID: 5987713155760269328, guid: c599e1721a4f4a945a40e6d5a326cc14, type: 3}
+  _numberOfProjectiles: 1
+  _numberOfTargets: 4
+  _numberOfInterval: 2
+  _intervalTime: 1
+  TriggerAttack: 0
+  _targetedPlayers: []
+  lingeringObject: {fileID: 0}
+  homing: 1
+  destroyOnArrival: 1
+  bouncy: 0
+  blockedByObstacles: 0
+  lingeringEffect: 0
+  piercing: 0
+  projectileSpeed: 40
+  projectileSpeedMultiplier: 1
+  projectileHomingHeight: 10
+  spreadAngle: 0
+  spreadRadius: 0
+  telegraphPrefab: {fileID: 682573474394280341, guid: 597a93351ba0499489d06a89b26d5133, type: 3}
+  extendToWall: 0
+  maxDistance: 30
+  bossWindUpAnimationName: 
+  bossAttackAnimationName: 

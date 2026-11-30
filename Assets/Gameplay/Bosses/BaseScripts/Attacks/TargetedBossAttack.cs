@@ -10,6 +10,9 @@ namespace Game50033
         [SerializeField] protected BaseBossProjectile _projectile;
         [SerializeField] private int _numberOfProjectiles;
         [SerializeField] private int _numberOfTargets;
+        [SerializeField, Min(1)] private int _numberOfInterval;
+        [SerializeField] private float _intervalTime;
+        public override float ExtraDuration => Mathf.Max(0, _numberOfInterval - 1) * _intervalTime;
 
         public bool TriggerAttack;
         private readonly List<Player> _targetCandidates = new(4);
@@ -59,6 +62,11 @@ namespace Game50033
 
                 return Mathf.Max(0f, windUpTime) + travel + Time.maximumDeltaTime;
             }
+        }
+
+        protected void OnValidate()
+        {
+            _numberOfInterval = Mathf.Max(1, _numberOfInterval);
         }
 
         protected override void Awake()
@@ -212,7 +220,7 @@ namespace Game50033
 
         protected virtual void FireAttack(Player player)
         {
-            StartCoroutine(FireAfterWindUp(player));
+            StartCoroutine(FireWaves(player));   
         }
 
         protected virtual IEnumerator FireAfterWindUp(Player player)
@@ -296,6 +304,19 @@ namespace Game50033
                     closest = Mathf.Max(hit.distance - 0.5f, 0f);
             }
             return from + direction * closest;
+        }
+
+        protected IEnumerator FireWaves(Player player)
+        {
+            for (int i = 0; i < _numberOfInterval; i++)
+            {
+                StartCoroutine(FireAfterWindUp(player));
+
+                if(i < _numberOfInterval - 1)
+                {
+                    yield return new WaitForSeconds(_intervalTime);
+                }
+            }
         }
 
         public void SetProjectileSpeedMultiplier(float multiplierValue)
