@@ -9,12 +9,19 @@ float3 AdjustSaturation(float3 color, float saturation)
     return luminance.xxx + saturation.xxx * (color - luminance.xxx);
 }
 
-#if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS)
-    // replace only the main-light shadow lookup used by URP lighting; retain its PBR and additional-light paths.
+#if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS) || defined(_RECEIVE_FILTERED_SPOT_SHADOWS)
     #include "../PlayerShadows/PlayerShadows.hlsl"
+#endif
+#if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS)
     #define MainLightShadow PlayerMainLightShadow
 #endif
+#ifdef FILTERED_SPOT_SHADOWS
+    #define AdditionalLightShadow FilteredSpotLightShadow
+#endif
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+#ifdef FILTERED_SPOT_SHADOWS
+    #undef AdditionalLightShadow
+#endif
 #if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS)
     #undef MainLightShadow
 #endif
@@ -57,7 +64,7 @@ struct Varyings
     half4 tangentWS                : TEXCOORD3;    // xyz: tangent, w: sign
 #endif
 
-#if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS)
+#if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS) || defined(_RECEIVE_FILTERED_SPOT_SHADOWS)
     float3 casterPositionWS         : TEXCOORD4;
 #endif
 
@@ -187,7 +194,7 @@ Varyings LitPassVertex(Attributes input)
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
     VertexPositionInputs vertexInput = GetVertexPositionInputs(input.positionOS.xyz);
-#if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS)
+#if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS) || defined(_RECEIVE_FILTERED_SPOT_SHADOWS)
     output.casterPositionWS = vertexInput.positionWS;
 #endif
     
@@ -369,6 +376,10 @@ void LitPassFragment(
 
     InitializeBakedGIData(input, inputData);
 
+#ifdef FILTERED_SPOT_SHADOWS
+    // sample the physical caster surface while keeping billboard position for lighting.
+    filteredSpotReceiverWS = input.casterPositionWS;
+#endif
     half4 color = UniversalFragmentPBR(inputData, surfaceData);
     color.rgb = MixFog(color.rgb, inputData.fogCoord);
     

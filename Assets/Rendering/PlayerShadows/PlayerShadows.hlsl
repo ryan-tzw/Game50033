@@ -70,4 +70,55 @@ half PlayerMainLightShadow(float4 shadowCoord, float3 positionWS, half4 shadowMa
     return MixRealtimeAndBakedShadows(realtimeShadow, bakedShadow, GetMainLightShadowFade(positionWS));
 }
 
+#if defined(ADDITIONAL_LIGHT_CALCULATE_SHADOWS) && !USE_CLUSTER_LIGHT_LOOP
+// use URP's Forward additional-light indices to select the environment-only spot tile.
+#define FILTERED_SPOT_SHADOWS
+TEXTURE2D_SHADOW(_FilteredSpotShadowMap);
+float4x4 _FilteredSpotWorldToShadow[8];
+float4 _FilteredSpotShadowTiles[8];
+float4 _FilteredSpotShadowMapSize;
+int _FilteredSpotShadowCount;
+static float3 filteredSpotReceiverWS;
+
+half FilteredSpotLightShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowMask, half4 occlusionProbeChannels)
+{
+    UNITY_LOOP
+    for (int i = 0; i < _FilteredSpotShadowCount; i++)
+    {
+        float4 tile = _FilteredSpotShadowTiles[i];
+        if (lightIndex != (int)tile.w) continue;
+
+        half4 shadowParams = GetAdditionalLightShadowParams(lightIndex);
+        half realtimeShadow = 1.0h;
+        if (tile.z > 0.0)
+        {
+            float4 coord = mul(_FilteredSpotWorldToShadow[i], float4(filteredSpotReceiverWS, 1.0));
+            if (coord.w > 0.0)
+            {
+                coord.xyz /= coord.w;
+                if (all(coord.xy >= 0.0) && all(coord.xy <= 1.0))
+                {
+                    ShadowSamplingData sampling = GetAdditionalLightShadowSamplingData(lightIndex);
+                    sampling.shadowmapSize = _FilteredSpotShadowMapSize;
+                    sampling.shadowOffset0 = _FilteredSpotShadowMapSize.xyxy * float4(-0.5, -0.5, 0.5, -0.5);
+                    sampling.shadowOffset1 = _FilteredSpotShadowMapSize.xyxy * float4(-0.5, 0.5, 0.5, 0.5);
+                    // keep soft-shadow taps inside this spot's tile.
+                    float2 margin = _FilteredSpotShadowMapSize.xy * 4.0;
+                    coord.xy = tile.xy + clamp(coord.xy * tile.z, margin, tile.z - margin);
+                    realtimeShadow = SampleShadowmap(TEXTURE2D_ARGS(_FilteredSpotShadowMap, sampler_LinearClampCompare),
+                        coord, sampling, shadowParams, false);
+                }
+            }
+        }
+#ifdef CALCULATE_BAKED_SHADOWS
+        half bakedShadow = BakedShadow(shadowMask, occlusionProbeChannels, shadowParams);
+#else
+        half bakedShadow = 1.0h;
+#endif
+        return MixRealtimeAndBakedShadows(realtimeShadow, bakedShadow, GetAdditionalLightShadowFade(positionWS));
+    }
+    return AdditionalLightShadow(lightIndex, positionWS, lightDirection, shadowMask, occlusionProbeChannels);
+}
+#endif
+
 #endif
