@@ -81,9 +81,9 @@ namespace Game50033
             }
         }
 
-        protected override IEnumerator FireAfterWindUp(Player player)
+        protected override IEnumerator FireShot(Player player, float angle, bool isFirstShot)
         {
-            boss.GetComponentInChildren<Animator>().SetBool("FinishedAttack", _finishedAttack);
+            if (isFirstShot) boss.GetComponentInChildren<Animator>().SetBool("FinishedAttack", _finishedAttack);
             if (lingeringEffect && lingeringObject) lingeringLifeTime = lingeringObject.GetComponent<LingeringEffect>().lifetime;
             yield return new WaitUntil(() => boss.Movement.MoveToCenter() && boss.Movement.canMove == false);
             // transform.SetParent(boss.transform);
@@ -129,6 +129,17 @@ namespace Game50033
                 _rotating = true;
             }
         }
+
+        //protected override void FireAttack(Player player)
+        //{
+        //    StartCoroutine(FireShot(player, 0f, true));
+        //}
+
+        //public override void Attack()
+        //{
+        //    base.Attack();
+        //    FireAttack(null);  
+        //}
 
         IEnumerator BlinkWarning(MeshRenderer child)
         {

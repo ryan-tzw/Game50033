@@ -12,6 +12,8 @@ namespace Game50033
         [SerializeField] private int _numberOfTargets;
         [SerializeField, Min(1)] private int _numberOfInterval;
         [SerializeField] private float _intervalTime;
+        [SerializeField] private bool alternatingBarrage;
+
         public override float ExtraDuration => Mathf.Max(0, _numberOfInterval - 1) * _intervalTime;
 
         [Header("Audio")]
@@ -50,6 +52,8 @@ namespace Game50033
 
         public override bool ControlsBoss => _projectile != null && _projectile.ControlsBoss;
         public override bool CanStart => !ControlsBoss || _targetedPlayers.Count > 0;
+
+
 
         public override float BossControlTimeout
         {
@@ -155,39 +159,39 @@ namespace Game50033
             TryReleaseBossControl();
         }
 
-        public override void Attack()
-        {
+        //public override void Attack()
+        //{
 
-            if (ControlsBoss && _controlStarted) return;
-            base.Attack();
-            _releaseSoundPlayed = false;
-            if (audioTuning != null) PlaySound(audioTuning.windUpSound);
+        //    if (ControlsBoss && _controlStarted) return;
+        //    base.Attack();
+        //    _releaseSoundPlayed = false;
+        //    if (audioTuning != null) PlaySound(audioTuning.windUpSound);
 
-            if (ControlsBoss)
-            {
-                _controlStarted = true;
-                foreach (var player in _targetedPlayers)
-                    if (player != null) _pendingControlShots += Mathf.Max(0, _numberOfProjectiles);
-            }
+        //    if (ControlsBoss)
+        //    {
+        //        _controlStarted = true;
+        //        foreach (var player in _targetedPlayers)
+        //            if (player != null) _pendingControlShots += Mathf.Max(0, _numberOfProjectiles);
+        //    }
 
-            var facingSet = false;
-            foreach (Player player in _targetedPlayers)
-            {
-                if (player == null) continue;
-                if (!facingSet)
-                {
-                    boss.Movement.FaceTowards(RetrievePlayerPosition(player));
-                    facingSet = true;
-                }
+        //    var facingSet = false;
+        //    foreach (Player player in _targetedPlayers)
+        //    {
+        //        if (player == null) continue;
+        //        if (!facingSet)
+        //        {
+        //            boss.Movement.FaceTowards(RetrievePlayerPosition(player));
+        //            facingSet = true;
+        //        }
 
-                for (projectileCount = 1; projectileCount <= _numberOfProjectiles; projectileCount++)
-                {
-                    FireAttack(player);
-                }
-                projectileCount = 1;
-            }
-            if (ControlsBoss) TryReleaseBossControl();
-        }
+        //        for (projectileCount = 1; projectileCount <= _numberOfProjectiles; projectileCount++)
+        //        {
+        //            FireAttack(player);
+        //        }
+        //        projectileCount = 1;
+        //    }
+        //    if (ControlsBoss) TryReleaseBossControl();
+        //}
 
         internal void ReleaseBossControl(BaseBossProjectile projectile)
         {
@@ -202,91 +206,104 @@ namespace Game50033
             NotifyBossControlReleased();
         }
 
-        protected Vector3 CalculateBulletSpread(Vector3 currentPosition)
-        {
-            float angle;
-            float spreadX;
-            float spreadY;
+        //protected Vector3 CalculateBulletSpread(Vector3 currentPosition)
+        //{
+        //    if (homing || _numberOfProjectiles == 1 || projectileCount == 1) { return currentPosition; }
 
-            if (homing || _numberOfProjectiles == 1 || projectileCount == 1) { return currentPosition; }
+        //    Vector3 from = boss.transform.position;
 
-            if (projectileCount % 2 == 0)
-            {
-                angle = spreadAngle * (projectileCount / 2) * Mathf.Deg2Rad;
-                spreadX = spreadRadius * Mathf.Cos(angle);
-                spreadY = spreadRadius * Mathf.Sin(angle);
-            }
-            else
-            {
-                angle = spreadAngle * (projectileCount / 2) * Mathf.Deg2Rad;
-                spreadX = -spreadRadius * Mathf.Cos(angle);
-                spreadY = -spreadRadius * Mathf.Sin(angle);
-            }
+        //    int step = projectileCount / 2;                         // 2,3 → 1   4,5 → 2
+        //    float sign = projectileCount % 2 == 0 ? 1f : -1f;       // even = one side, odd = other side
+        //    float angle = spreadAngle * step * sign;                // degrees away from straight
 
-            return currentPosition + new Vector3(spreadX, 0f, spreadY);
-        }
+        //    Vector3 aim = currentPosition - from;
+        //    aim.y = 0f;
+        //    Vector3 rotated = Quaternion.Euler(0f, angle, 0f) * aim;   // turn the aim left/right around the boss
+
+        //    return new Vector3(from.x + rotated.x, currentPosition.y, from.z + rotated.z);
+        //}
 
         protected virtual void FireAttack(Player player)
         {
-            StartCoroutine(FireWaves(player));   
+            StartCoroutine(FireWaves(player));
         }
 
-        protected virtual IEnumerator FireAfterWindUp(Player player)
+        public override void Attack()
         {
-            Vector3 target = CalculateBulletSpread(RetrievePlayerPosition(player));
-            Vector3 from = boss.transform.position;
-            Vector3 end = GetTelegraphEnd(from, target);
-
-            Vector3 basePosition = player != null ? RetrievePlayerPosition(player) : from;
-
-            BaseTelegraph telegraph = null;
-            if (telegraphPrefab != null && windUpTime > 0f)
+            base.Attack();
+            if(_numberOfTargets == 0)
             {
-                telegraph = Instantiate(telegraphPrefab);
-                telegraph.Begin(from, end, windUpTime);
-                if (ControlsBoss) _controlTelegraphs.Add(telegraph);
+                FireAttack(null);
+                return;
             }
 
-            if (bossWindUpAnimationId != 0 & windUpTime > 0f)
+            if(_targetedPlayers.Count > 0)
             {
-                boss.PlayAnimationTrigger(bossWindUpAnimationId);
+                boss.Movement.FaceTowards(RetrievePlayerPosition(_targetedPlayers[0]));
             }
 
-            //yield return new WaitForSeconds(windUpTime);
-            float waited = 0f;
-            while (waited < windUpTime)
+            foreach (Player player in _targetedPlayers)
             {
-                waited += Time.deltaTime;
-
-                if (homing && player != null)
-                {
-                    end = RetrievePlayerPosition(player);   // follow the player during the wind-up
-                    if (telegraph != null) telegraph.SetTarget(from, end);
-                }
-                yield return null;
+                FireAttack(player);
             }
-
-
-            if (telegraph != null)
-            {
-                _controlTelegraphs.Remove(telegraph);
-                Destroy(telegraph.gameObject);
-            }
-
-            if (!_releaseSoundPlayed)
-            {
-                _releaseSoundPlayed = true;
-                if (audioTuning != null) PlaySound(audioTuning.releaseSound);
-            }
-            if (bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
-            var projectile = Instantiate(_projectile, transform.position, Quaternion.identity);
-            if (ControlsBoss)
-            {
-                _controlledProjectiles.Add(projectile);
-                _pendingControlShots--;
-            }
-            projectile.InitializeProjectile(player, boss, end, this);
         }
+
+        //protected virtual IEnumerator FireAfterWindUp(Player player)
+        //{
+        //    Vector3 target = CalculateBulletSpread(RetrievePlayerPosition(player));
+        //    Vector3 from = boss.transform.position;
+        //    Vector3 end = GetTelegraphEnd(from, target);
+
+        //    Vector3 basePosition = player != null ? RetrievePlayerPosition(player) : from;
+
+        //    BaseTelegraph telegraph = null;
+        //    if (telegraphPrefab != null && windUpTime > 0f)
+        //    {
+        //        telegraph = Instantiate(telegraphPrefab);
+        //        telegraph.Begin(from, end, windUpTime);
+        //        if (ControlsBoss) _controlTelegraphs.Add(telegraph);
+        //    }
+
+        //    if (bossWindUpAnimationId != 0 & windUpTime > 0f)
+        //    {
+        //        boss.PlayAnimationTrigger(bossWindUpAnimationId);
+        //    }
+
+        //    //yield return new WaitForSeconds(windUpTime);
+        //    float waited = 0f;
+        //    while (waited < windUpTime)
+        //    {
+        //        waited += Time.deltaTime;
+
+        //        if (homing && player != null)
+        //        {
+        //            end = RetrievePlayerPosition(player);   // follow the player during the wind-up
+        //            if (telegraph != null) telegraph.SetTarget(from, end);
+        //        }
+        //        yield return null;
+        //    }
+
+
+        //    if (telegraph != null)
+        //    {
+        //        _controlTelegraphs.Remove(telegraph);
+        //        Destroy(telegraph.gameObject);
+        //    }
+
+        //    if (!_releaseSoundPlayed)
+        //    {
+        //        _releaseSoundPlayed = true;
+        //        if (audioTuning != null) PlaySound(audioTuning.releaseSound);
+        //    }
+        //    if (bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
+        //    var projectile = Instantiate(_projectile, transform.position, Quaternion.identity);
+        //    if (ControlsBoss)
+        //    {
+        //        _controlledProjectiles.Add(projectile);
+        //        _pendingControlShots--;
+        //    }
+        //    projectile.InitializeProjectile(player, boss, end, this);
+        //}
 
         private void PlaySound(AudioClip clip)
         {
@@ -328,17 +345,80 @@ namespace Game50033
 
         protected IEnumerator FireWaves(Player player)
         {
-            for (int i = 0; i < _numberOfInterval; i++)
-            {
-                StartCoroutine(FireAfterWindUp(player));
+            int waveCount = Mathf.Max(1, _numberOfInterval);
+            int shotsPerWave = Mathf.Max(1, _numberOfProjectiles);
 
-                if(i < _numberOfInterval - 1)
+            for (int wave = 0; wave < waveCount; wave++)
+            {
+                if (bossWindUpAnimationId != 0) boss.PlayAnimationTrigger(bossWindUpAnimationId);
+
+                bool isGapWave = alternatingBarrage && (wave % 2 == 1) && (shotsPerWave > 1);
+                int shotsThisWave = isGapWave ? shotsPerWave - 1 : shotsPerWave;
+
+                for (int shot = 0; shot < shotsThisWave; shot++)
+                {
+                    float angle = GetShotAngle(shot, shotsThisWave);
+                    bool isFirstShot = shot == 0;
+                    StartCoroutine(FireShot(player, angle, isFirstShot));
+                }
+
+                bool isLastWave = wave == waveCount - 1;
+                if (!isLastWave)
                 {
                     yield return new WaitForSeconds(_intervalTime);
                 }
-            }
+            } 
         }
 
+        protected virtual IEnumerator FireShot (Player player, float angle, bool isFirstShot)
+        {
+            Vector3 bossPosition = boss.transform.position;
+            Vector3 aimPoint = player != null ? RetrievePlayerPosition(player) : bossPosition;
+            Vector3 target = AimAround(bossPosition, aimPoint, angle);
+            Vector3 end = GetTelegraphEnd(bossPosition, target);
+
+            BaseTelegraph telegraph = null;
+            if (telegraphPrefab != null & windUpTime > 0)
+            {
+                telegraph = Instantiate(telegraphPrefab);
+                telegraph.Begin(bossPosition, end, windUpTime);
+            }
+
+            float waited = 0f;
+            while (waited < windUpTime)
+            {
+                waited += Time.deltaTime;
+
+                if  (homing && player != null)
+                {
+                    end = RetrievePlayerPosition(player);
+                    if (telegraph != null) telegraph.SetTarget(bossPosition, end);
+                }
+                yield return null;
+            }
+
+            if (telegraph != null) Destroy(telegraph.gameObject);
+            if (isFirstShot && bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
+
+            var projectile = Instantiate(_projectile, transform.position, Quaternion.identity);
+            projectile.InitializeProjectile(player, boss, end, this);
+        }
+
+        protected float GetShotAngle(int shot, int projCount)
+        {
+            if (homing) return 0f;
+            float center = (projCount - 1) / 2f;
+            return (shot - center) * spreadAngle;
+        }
+
+        protected Vector3 AimAround(Vector3 from, Vector3 target, float angle)
+        {
+            if (Mathf.Approximately(angle, 0f)) return target;
+            Vector3 aim = target - from;
+            aim.y = 0f;
+            Vector3 rotated = Quaternion.Euler(0f, angle, 0f) * aim;
+            return new Vector3(from.x + rotated.x, target.y, from.z + rotated.z);
+        }
         public void SetProjectileSpeedMultiplier(float multiplierValue)
         {
             projectileSpeedMultiplier = multiplierValue;

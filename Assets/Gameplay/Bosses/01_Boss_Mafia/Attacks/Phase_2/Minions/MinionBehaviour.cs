@@ -58,18 +58,23 @@ namespace Game50033
             }
         }
 
-        protected override IEnumerator FireAfterWindUp(Player player)
+        protected override IEnumerator FireShot(Player player, float angle, bool isFirstShot)
         {
-            _animator.SetTrigger(AttackId);
+            if (isFirstShot) _animator.SetTrigger(AttackId);
             yield return null;
 
             _locked = true;
             _lockedPosition = transform.position;
 
-            Vector3 currentPlayerPosition = RetrievePlayerPosition(player);
-            Vector3 rayEndPosition = (currentPlayerPosition - _lockedPosition).normalized * maxDistance;
+            Vector3 playerPosition = player != null ? RetrievePlayerPosition(player) : _lockedPosition + transform.forward;
+            Vector3 aimPoint = AimAround(_lockedPosition, playerPosition, angle);
 
-            _lineRenderer.SetPosition(1, rayEndPosition);
+            Vector3 direction = aimPoint - _lockedPosition;
+            direction.y = 0f;
+            Vector3 rayOffset = direction.normalized * maxDistance;  
+            Vector3 rayEndWorld = _lockedPosition + rayOffset;
+
+            _lineRenderer.SetPosition(1, rayOffset);
 
             for (int i = 0; i < 3; i++)
             {
@@ -79,10 +84,12 @@ namespace Game50033
                 SetLRColor(_opaque);
             }
 
-            var hit = Physics.Linecast(_lockedPosition, rayEndPosition, out _hitInfo, layerMask);
+            var hit = Physics.Linecast(_lockedPosition, rayEndWorld, out _hitInfo, layerMask);
+            Debug.Log(hit ? $"Line hit: {_hitInfo.collider.name} (trigger: {_hitInfo.collider.isTrigger})" : "Line hit nothing");
+            Debug.DrawLine(_lockedPosition, rayEndWorld, Color.red, 2f);
             var session = player != null ? player.Session : FindAnyObjectByType<GameSession>();
             if (session?.Debug is { ShowHitboxes: true, ShowBossAttacks: true } debug)
-                debug.RecordAttack(DebugAttackSnapshot.BossLine(_lockedPosition, hit ? _hitInfo.point : rayEndPosition));
+                debug.RecordAttack(DebugAttackSnapshot.BossLine(_lockedPosition, hit ? _hitInfo.point : rayEndWorld));
             if (hit)
             {
                 var hitPlayer = _hitInfo.collider.GetComponentInParent<Player>();
@@ -97,6 +104,46 @@ namespace Game50033
             _locked = false;
             SetLRColor(_transparent);
         }
+
+        //protected override IEnumerator FireAfterWindUp(Player player)
+        //{
+        //    _animator.SetTrigger(AttackId);
+        //    yield return null;
+
+        //    _locked = true;
+        //    _lockedPosition = transform.position;
+
+        //    Vector3 currentPlayerPosition = RetrievePlayerPosition(player);
+        //    Vector3 rayEndPosition = (currentPlayerPosition - _lockedPosition).normalized * maxDistance;
+
+        //    _lineRenderer.SetPosition(1, rayEndPosition);
+
+        //    for (int i = 0; i < 3; i++)
+        //    {
+        //        yield return new WaitForSeconds(windUpTime / 6);
+        //        SetLRColor(_translucent);
+        //        yield return new WaitForSeconds(windUpTime / 6);
+        //        SetLRColor(_opaque);
+        //    }
+
+        //    var hit = Physics.Linecast(_lockedPosition, rayEndPosition, out _hitInfo, layerMask);
+        //    var session = player != null ? player.Session : FindAnyObjectByType<GameSession>();
+        //    if (session?.Debug is { ShowHitboxes: true, ShowBossAttacks: true } debug)
+        //        debug.RecordAttack(DebugAttackSnapshot.BossLine(_lockedPosition, hit ? _hitInfo.point : rayEndPosition));
+        //    if (hit)
+        //    {
+        //        var hitPlayer = _hitInfo.collider.GetComponentInParent<Player>();
+        //        if (hitPlayer != null && hitPlayer.Health.TryTakeDamage(1, _lockedPosition - hitPlayer.transform.position))
+        //            Debug.Log("Damaging Player");
+        //    }
+
+        //    // Debug.DrawLine(_lockedPosition, rayEndPosition, new Color(0f, 0f, 1f), 2f);
+
+        //    yield return new WaitUntil(() => !_animator.GetCurrentAnimatorStateInfo(0).IsName("MafiaMinion_Attacking"));
+        //    _isWalking = true;
+        //    _locked = false;
+        //    SetLRColor(_transparent);
+        //}
 
         void SetLRColor(Color color)
         {

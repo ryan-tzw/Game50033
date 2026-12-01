@@ -14,4 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.AttackSet
   attacks:
   - attack: {fileID: 7917414448779212677, guid: 694183635e60dd9499978c9e5803eda2, type: 3}
-    count: 10
+    count: 2
+  - attack: {fileID: 1964399584000367807, guid: c07b611e6eb37034b918b2856ef94605, type: 3}
+    count: 8

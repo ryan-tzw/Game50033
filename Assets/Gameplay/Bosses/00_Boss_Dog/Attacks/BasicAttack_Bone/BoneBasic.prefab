@@ -52,6 +52,7 @@ MonoBehaviour:
   _numberOfTargets: 4
   _numberOfInterval: 1
   _intervalTime: 0
+  alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: c56ad7fadf1144cb3bb44e6e08f82523, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
@@ -65,8 +66,8 @@ MonoBehaviour:
   projectileSpeed: 7
   projectileSpeedMultiplier: 1
   projectileHomingHeight: 0
-  spreadAngle: 90
-  spreadRadius: 5
+  spreadAngle: 30
+  spreadRadius: 90
   telegraphPrefab: {fileID: 0}
   extendToWall: 0
   maxDistance: 30
