@@ -48,6 +48,7 @@ namespace Game50033
         [SerializeField] private string _bossName;
         [SerializeField] private Slider _healthBar;
         [SerializeField] private Text _bossText;
+        private CanvasGroup _bossUi;
 
         public string DisplayName => string.IsNullOrWhiteSpace(_bossName) ? name : _bossName;
 
@@ -89,6 +90,8 @@ namespace Game50033
 
             if (!_bossText) _bossText = GameObject.Find("BossText")?.GetComponent<Text>();
             if (!_healthBar) _healthBar = GameObject.Find("BossHealthBar")?.GetComponent<Slider>();
+            if (_bossText) _bossUi = _bossText.GetComponentInParent<CanvasGroup>();
+            if (_waitForIntro) SetBossUiVisible(false);
             HandleHealthChange(Health.CurrentHealth, Health.MaxHealth);
 
             if (BossNextPhase != 2) BossNextPhase = 2;
@@ -108,11 +111,16 @@ namespace Game50033
             if (!_waitForIntro) SetState(BossState.Waiting);
         }
 
-        internal void DeferEncounterStart() => _waitForIntro = true;
+        internal void DeferEncounterStart()
+        {
+            _waitForIntro = true;
+            SetBossUiVisible(false);
+        }
 
         internal void ReleaseEncounterStart()
         {
             _waitForIntro = false;
+            SetBossUiVisible(true);
             if (_startRequested) StartEncounter();
         }
 
@@ -432,6 +440,11 @@ namespace Game50033
                 if (entered && (state.fullPathHash == initialState || state.normalizedTime >= 1f))
                     yield break;
             }
+        }
+
+        private void SetBossUiVisible(bool visible)
+        {
+            if (_bossUi != null) _bossUi.alpha = visible ? 1f : 0f;
         }
     }
 }

@@ -33,6 +33,7 @@ namespace Game50033
         private DebugProjectileTrace _debugTrace;
         private bool _pulsing;
         private bool _bigHit;
+        private bool _hitSoundPlayed;
         private IHittable _pulseTarget;
         private Component _pulseReceiver;
         private Vector3 _contactOffset;
@@ -130,6 +131,8 @@ namespace Game50033
                 _noteHead.sprite = tuning.melody.noteSprite;
                 _noteHead.sharedMaterial = visual.noteMaterial;
                 _noteHead.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _noteHead.enabled = kind == Kind.Primary
+                    ? tuning.melody.showPrimaryNoteHead : tuning.melody.showSpecialNoteHead;
                 var size = kind == Kind.Primary ? tuning.melody.primaryNoteSize : tuning.melody.chargedNoteSize;
                 _visualScale = Vector3.one * (size / Mathf.Max(0.001f, _noteHead.sprite.bounds.size.y));
                 visualRoot.localScale = _visualScale;
@@ -465,9 +468,17 @@ namespace Game50033
 
         private void PlayHit(Vector3 point, float damage)
         {
+            // Homing and Rapid Shot make the player's flute hit sound 
+            // Rapid Shot on every pulse (a "du-du-du") will play
+            var ownSound = kind != Kind.Charged;
             if (tuning.visuals.hitEffect != null)
             {
-                tuning.visuals.hitEffect.Play(new HitEffectRequest(point, _direction, damage, _bigHit));
+                tuning.visuals.hitEffect.Play(new HitEffectRequest(point, _direction, damage, _bigHit), !ownSound);
+            }
+            if (ownSound && (kind == Kind.Secondary || !_hitSoundPlayed) && _source != null && _source.TryGetComponent<FluteAbilities>(out var abilities))
+            {
+                _hitSoundPlayed = true;
+                abilities.PlayHitSound(kind);
             }
         }
 
@@ -614,6 +625,7 @@ namespace Game50033
             public void Replay(float damageMultiplier)
             {
                 if (_owner == null || _prefab == null) return;
+                if (_owner.Abilities is FluteAbilities voice) voice.PlayReplayEcho(_prefab.kind);
                 var shot = Instantiate(_prefab, _origin, Quaternion.LookRotation(_direction, Vector3.up));
                 shot._replay = this;
                 shot._hitVolume.radius = _radius;

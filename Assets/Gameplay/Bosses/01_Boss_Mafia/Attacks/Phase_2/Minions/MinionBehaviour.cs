@@ -15,6 +15,8 @@ namespace Game50033
 
         private bool _isWalking;
 
+        private bool _wasReloading;
+        private float _walked;
         private bool _locked;
         private Vector3 _lockedPosition;
 
@@ -27,9 +29,9 @@ namespace Game50033
         private RaycastHit _hitInfo;
 
         // public override void Setup(BaseBoss owner)
-        void Awake()
+        protected override void Awake()
         {
-            // base.Setup(owner);
+            base.Awake();
             _startPosition = transform.position;
             _endPosition = new Vector3(_startPosition.x, _startPosition.y, -_startPosition.z);
 
@@ -38,13 +40,27 @@ namespace Game50033
             boss = FindFirstObjectByType<BaseBoss>();
 
             _lineRenderer = GetComponentInChildren<LineRenderer>();
+            if (boss != null) Setup(boss);
         }
 
         new void Update()
         {
             if (_targetedPlayers.Count == 0) CalculateTargets();
             if (TriggerAttack) Attack(); _isWalking = false; TriggerAttack = false;
+            var before = transform.position;
             Move();
+            if (AudioSettings != null)
+            {
+                _walked += Vector3.Distance(before, transform.position);
+                if (_walked >= AudioSettings.stepDistance)
+                {
+                    _walked = 0f;
+                    AudioSettings.minionStep.Play(AudioSettings.output);
+                }
+                bool reload = _animator.GetCurrentAnimatorStateInfo(0).IsName("MafiaMinion_Reload");
+                if (reload && !_wasReloading) AudioSettings.reload.Play(AudioSettings.output);
+                _wasReloading = reload;
+            }
             _animator.SetBool("IsWalking", _isWalking);
         }
 
@@ -79,6 +95,7 @@ namespace Game50033
                 SetLRColor(_opaque);
             }
 
+            PlayReleaseSound();
             var hit = Physics.Linecast(_lockedPosition, rayEndPosition, out _hitInfo, layerMask);
             var session = player != null ? player.Session : FindAnyObjectByType<GameSession>();
             if (session?.Debug is { ShowHitboxes: true, ShowBossAttacks: true } debug)

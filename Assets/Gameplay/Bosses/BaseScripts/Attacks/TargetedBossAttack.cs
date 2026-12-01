@@ -10,6 +10,16 @@ namespace Game50033
         [SerializeField] protected BaseBossProjectile _projectile;
         [SerializeField] private int _numberOfProjectiles;
         [SerializeField] private int _numberOfTargets;
+        [SerializeField, Min(1)] private int _numberOfInterval;
+        [SerializeField] private float _intervalTime;
+        public override float ExtraDuration => Mathf.Max(0, _numberOfInterval - 1) * _intervalTime;
+        internal override float CastDuration => base.CastDuration + ExtraDuration;
+
+        [Header("Audio")]
+        [SerializeField] private BossAttackAudioTuning audioTuning;
+        protected BossAttackAudioTuning AudioSettings => audioTuning;
+        private AudioSource _sfxSource;
+        private bool _releaseSoundPlayed;
 
         public bool TriggerAttack;
         private readonly List<Player> _targetCandidates = new(4);
@@ -61,6 +71,11 @@ namespace Game50033
             }
         }
 
+        protected void OnValidate()
+        {
+            _numberOfInterval = Mathf.Max(1, _numberOfInterval);
+        }
+
         protected override void Awake()
         {
             base.Awake();
@@ -72,6 +87,7 @@ namespace Game50033
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);
+            _sfxSource = owner != null ? owner.GetComponent<AudioSource>() : null;
             CalculateTargets();
         }
 
@@ -145,6 +161,8 @@ namespace Game50033
 
             if (ControlsBoss && _controlStarted) return;
             base.Attack();
+            _releaseSoundPlayed = false;
+            if (audioTuning != null) PlaySound(audioTuning.windUpSound);
 
             if (ControlsBoss)
             {
@@ -211,7 +229,7 @@ namespace Game50033
 
         protected virtual void FireAttack(Player player)
         {
-            StartCoroutine(FireAfterWindUp(player));
+            StartCoroutine(FireWaves(player));   
         }
 
         protected virtual IEnumerator FireAfterWindUp(Player player)
@@ -256,6 +274,7 @@ namespace Game50033
                 Destroy(telegraph.gameObject);
             }
 
+            PlayReleaseSound();
             if (bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
             var projectile = Instantiate(_projectile, transform.position, Quaternion.identity);
             if (ControlsBoss)
@@ -264,6 +283,35 @@ namespace Game50033
                 _pendingControlShots--;
             }
             projectile.InitializeProjectile(player, boss, end, this);
+        }
+
+        // custom attacks call this when damage or command goes live
+        // one release per Attack however many targets or frames
+        protected void PlayReleaseSound()
+        {
+            if (audioTuning == null) return;
+            if (audioTuning.repeatReleaseInterval > 0f)
+            {
+                float now = Time.time;
+                if (now >= audioTuning.lastRelease && now - audioTuning.lastRelease < audioTuning.repeatReleaseInterval) return;
+                audioTuning.lastRelease = now;
+            }
+            else if (_releaseSoundPlayed) return;
+            _releaseSoundPlayed = true;
+            if (audioTuning != null) PlaySound(audioTuning.releaseSound);
+        }
+
+        // projectiles call this on a player hit and each hit counts
+        public void PlayImpactSound()
+        {
+            if (audioTuning != null) PlaySound(audioTuning.impactSound);
+        }
+
+        private void PlaySound(AudioClip clip)
+        {
+            // The boss owns the source so attack cleanup does not cut off the sound.
+            if (_sfxSource != null && _sfxSource.isActiveAndEnabled && clip != null)
+                _sfxSource.PlayOneShot(clip, audioTuning.volume);
         }
 
         public Vector3 RetrievePlayerPosition(Player player)
@@ -295,6 +343,19 @@ namespace Game50033
                     closest = Mathf.Max(hit.distance - 0.5f, 0f);
             }
             return from + direction * closest;
+        }
+
+        protected IEnumerator FireWaves(Player player)
+        {
+            for (int i = 0; i < _numberOfInterval; i++)
+            {
+                StartCoroutine(FireAfterWindUp(player));
+
+                if(i < _numberOfInterval - 1)
+                {
+                    yield return new WaitForSeconds(_intervalTime);
+                }
+            }
         }
 
         public void SetProjectileSpeedMultiplier(float multiplierValue)

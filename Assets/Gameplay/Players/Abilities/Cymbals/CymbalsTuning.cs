@@ -188,7 +188,7 @@ namespace Game50033
             [Min(0.01f)] public float recovery = 0.35f;
 
             [Header("Area")]
-            [Tooltip("Damage once per target in the triangle.")]
+            [Tooltip("Damage once per target in the triangle or in the combo hit circle at its tip.")]
             [Min(0f)] public float damage = 4f;
             [Tooltip("Triangle length, from its tip at the combo hitting point forward along the aim.")]
             [Min(0.1f)] public float length = 3f;

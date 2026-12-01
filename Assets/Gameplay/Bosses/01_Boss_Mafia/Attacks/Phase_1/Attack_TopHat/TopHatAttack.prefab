@@ -50,6 +50,7 @@ MonoBehaviour:
   _projectile: {fileID: 3245715208617110006, guid: feed874b2e9ac3c4aa85a366d6a72118, type: 3}
   _numberOfProjectiles: 1
   _numberOfTargets: 1
+  audioTuning: {fileID: 11400000, guid: c1323d66f91694842885240f1fad7eec, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
   lingeringObject: {fileID: 0}

@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40623d03df6448c39092cdf6d5a7a02b, type: 3}
+  m_Name: GuitarAudio
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.GuitarAudioTuning
+  comboStrikes:
+  - clips:
+    - {fileID: 8300000, guid: de40b24095de43ecbc4cf695a1d19917, type: 3}
+    volume: 0.72
+    pitchVariation: 0.015
+    minInterval: 0.05
+    important: 0
+  - clips:
+    - {fileID: 8300000, guid: cc70b8a204b940dc861420979a3b2b89, type: 3}
+    volume: 0.72
+    pitchVariation: 0.015
+    minInterval: 0.05
+    important: 0
+  - clips:
+    - {fileID: 8300000, guid: 35b95f1055724c1fb86a145fd955477b, type: 3}
+    volume: 0.72
+    pitchVariation: 0.015
+    minInterval: 0.05
+    important: 0
+  empoweredStrike:
+    clips:
+    - {fileID: 8300000, guid: 11320bfa72604afda9498db747960ce9, type: 3}
+    volume: 0.73
+    pitchVariation: 0.015
+    minInterval: 0.05
+    important: 0
+  strumCast:
+    clips:
+    - {fileID: 8300000, guid: 0d1cefc8921341578cd0c21f9fe5abf8, type: 3}
+    volume: 0.72
+    pitchVariation: 0.015
+    minInterval: 0.05
+    important: 0
+  strumTravel:
+    clips:
+    - {fileID: 8300000, guid: d5c17dc9c79e45bb91b34568488f389d, type: 3}
+    volume: 0.69
+    pitchVariation: 0.015
+    minInterval: 0.05
+    important: 0
+  backstepSweep:
+    clips:
+    - {fileID: 8300000, guid: 192c8dd454584aa0bb1ca11202554783, type: 3}
+    volume: 0.67
+    pitchVariation: 0.015
+    minInterval: 0.05
+    important: 0
+  smashWindup:
+    clips:
+    - {fileID: 8300000, guid: fd7628449c024db2ada965de9e658659, type: 3}
+    volume: 0.62
+    pitchVariation: 0.015
+    minInterval: 0.05
+    important: 0
+  smashImpact:
+    clips:
+    - {fileID: 8300000, guid: eb4c2a8531704addb84a724b6e0c0246, type: 3}
+    volume: 0.82
+    pitchVariation: 0.015
+    minInterval: 0.05
+    important: 1

@@ -42,6 +42,7 @@ namespace Game50033
         public void Replay(float damageMultiplier)
         {
             if (_owner == null) return;
+            if (_owner.Abilities is GuitarAbilities voice) voice.PlayReplayEcho();
             _owner.Session?.Debug.RecordAttack(new DebugAttackSnapshot(_centre, _direction, 0f, _radius,
                 360f, Vector3.forward, 1f, _sweetSpotRadius, sweetSpotInside: true, reverberation: true));
             var colliders = new Collider[32];

@@ -74,6 +74,7 @@ namespace Game50033
             }
             if (_alreadyBlinked && _rotating)
             {
+                PlayReleaseSound();
                 if (bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
                 if (_lingering)
                 {
@@ -116,6 +117,7 @@ namespace Game50033
                 float z = zScaled * radius;
 
                 AttackTowardPoint(new Vector3(x, boss.transform.position.y, z));
+                if (!rotating) PlayReleaseSound();
             }
             transform.rotation *= _randomStartRotation;
 

@@ -9,5 +9,6 @@ namespace Game50033
         public const string Lobby = "Lobby";
         public const string Cutscene1 = "Cutscene1";
         public const string Game = "Game";
+        public const string MainMenu = "MainMenu";
     }
 }

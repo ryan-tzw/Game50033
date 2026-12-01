@@ -14,6 +14,7 @@ namespace Game50033
     {
         [Tooltip("Scene where players join and pick characters. Runs start here and return here.")]
         public string lobbyScene = SceneNames.Lobby;
+        public string homeScene = SceneNames.MainMenu;
 
         [Tooltip("Scenes played in order after the lobby. After the last one the game returns to the lobby.")]
         public string[] runScenes = { SceneNames.Cutscene1, SceneNames.Game };
