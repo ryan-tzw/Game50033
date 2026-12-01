@@ -19,6 +19,7 @@ namespace Game50033
                 var heading = property.name switch
                 {
                     nameof(Boss3Tuning.beamDamage) => "Bouncing Arc",
+                    nameof(Boss3Tuning.refractionAngle) => "Bouncing Arc Refraction",
                     nameof(Boss3Tuning.sparkDamage) => "Homing Spark",
                     nameof(Boss3Tuning.spiralCloseRange) => "Spiral Surge",
                     nameof(Boss3Tuning.knifeBlastDamage) => "Electric Knives",

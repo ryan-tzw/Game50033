@@ -64,8 +64,8 @@ namespace Game50033
         [Min(0f)] public float beamDashStartDistance = 4f;
         [Min(0.01f)] public float beamWidth = 0.36f;
         [Min(1f)] public float beamSpeed = 200f;
+        [Tooltip("Number of wall reflections before the beam stops at its next wall contact.")]
         [Range(0, 12)] public int maxRicochets = 3;
-        [Min(0.01f)] public float beamLifetime = 0.33f;
         [Min(0.01f)] public float telegraphDuration = 0.8f;
         [Min(0f)] public float dissipationDuration = 0.16f;
         [Min(0f)] public float recoveryDuration = 0.5f;
@@ -75,6 +75,11 @@ namespace Game50033
         public Vector2 lightningFlashDuration = new(0.025f, 0.055f);
         [Min(0.05f)] public float lightningFlashInterval = 0.095f;
         [Min(0f)] public float beamSideFlashReach = 0.75f;
+
+        [Tooltip("Angle each branch turns away from the incoming beam at the embedded kunai.")]
+        [Range(1f, 89f)] public float refractionAngle = 30f;
+        [Tooltip("Number of wall reflections per branch before that branch stops at its next wall contact.")]
+        [Range(0, 12)] public int refractionBranchRicochets = 2;
 
         [Min(1)] public int sparkDamage = 1;
         [Min(0.01f)] public float sparkRadius = 0.2f;

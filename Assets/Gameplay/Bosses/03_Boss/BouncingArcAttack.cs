@@ -11,8 +11,25 @@ namespace Game50033
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
         private const float EdgeInset = 0.001f;
 
-        private readonly List<Vector3> _points = new(14);
-        private readonly List<float> _distances = new(14);
+        private sealed class BeamPath
+        {
+            public readonly List<Vector3> Points = new(14);
+            public readonly List<float> Distances = new(14);
+            public LineRenderer Line;
+            public float Length;
+            public float Traversed;
+
+            public void Add(Vector3 point, float distance)
+            {
+                Length += distance;
+                Points.Add(point);
+                Distances.Add(Length);
+            }
+        }
+
+        [SerializeField] private bool refracts;
+        private readonly BeamPath _main = new();
+        private BeamPath[] _branches;
         private readonly HashSet<Player> _contacted = new();
         private readonly LineRenderer[] _sideFlashes = new LineRenderer[3];
 
@@ -21,12 +38,11 @@ namespace Game50033
         private LineRenderer _line;
         private MaterialPropertyBlock _properties;
         private float _startedAt;
-        private float _beamLength;
-        private float _traversed;
+        private float _travelLength;
         private bool _running;
         private bool _fired;
 
-        public override bool CanStart => _points.Count >= 2;
+        public override bool CanStart => _travelLength > EdgeInset;
         public override bool ControlsBoss => true;
         public override float BossControlTimeout => windUpTime + activeTime + 1f;
 
@@ -35,6 +51,7 @@ namespace Game50033
             base.Awake();
             _line = GetComponent<LineRenderer>();
             _line.enabled = false;
+            _main.Line = _line;
             _properties = new MaterialPropertyBlock();
             // the shared scheduler instantiates attacks with identity rotation.
             transform.rotation = Quaternion.Euler(90f, 0f, 0f);
@@ -107,32 +124,76 @@ namespace Game50033
 
             windUpTime = _tuning.telegraphDuration;
             recoveryTime = _tuning.recoveryDuration;
-            _points.Add(point);
-            _distances.Add(0f);
-            var remaining = _tuning.beamSpeed * _tuning.beamLifetime;
-            // both the warning and the live sweep read this path, including exact corner reflections.
-            for (var bounce = 0; bounce <= _tuning.maxRicochets && remaining > EdgeInset; bounce++)
+            _main.Add(point, 0f);
+            if (refracts && _bot.Phase >= 2 && TryChooseKnife(point, walls, bounds, out var split))
+            {
+                var incoming = split - point;
+                _main.Add(split, incoming.magnitude);
+                _branches = new BeamPath[2];
+                var longestBranch = 0f;
+                for (var i = 0; i < _branches.Length; i++)
+                {
+                    var branch = new BeamPath { Line = CreateBranchRenderer() };
+                    branch.Add(split, 0f);
+                    var angle = i == 0 ? -_tuning.refractionAngle : _tuning.refractionAngle;
+                    var outgoing = Quaternion.AngleAxis(angle, Vector3.up) * incoming.normalized;
+                    if (!TraceReflections(branch, outgoing, _tuning.refractionBranchRicochets, walls, bounds)) return;
+                    _branches[i] = branch;
+                    longestBranch = Mathf.Max(longestBranch, branch.Length);
+                }
+                _travelLength = _main.Length + longestBranch;
+            }
+            else
+            {
+                if (!TraceReflections(_main, direction, _tuning.maxRicochets, walls, bounds)) return;
+                _travelLength = _main.Length;
+            }
+            activeTime = _travelLength / _tuning.beamSpeed + _tuning.dissipationDuration;
+        }
+
+        private bool TryChooseKnife(Vector3 origin, Boss3ArenaWallBuilder walls, Bounds bounds, out Vector3 split)
+        {
+            split = default;
+            var candidates = 0;
+            foreach (var knife in _bot.Knives)
+            {
+                if (!knife || !knife.isActiveAndEnabled || !knife.IsEmbedded) continue;
+                var point = knife.transform.position;
+                point.y = origin.y;
+                var offset = point - origin;
+                var distance = offset.magnitude;
+                if (distance <= EdgeInset) continue;
+                if (walls)
+                {
+                    if (walls.WallCollider.Raycast(new Ray(origin, offset / distance), out _, distance)) continue;
+                }
+                else if (point.x < bounds.min.x || point.x > bounds.max.x || point.z < bounds.min.z || point.z > bounds.max.z)
+                    continue;
+
+                if (Random.Range(0, ++candidates) == 0) split = point;
+            }
+            return candidates > 0;
+        }
+
+        private static bool TraceReflections(BeamPath path, Vector3 direction, int ricochets,
+            Boss3ArenaWallBuilder walls, Bounds bounds)
+        {
+            var point = path.Points[0];
+            // zero ricochets still allows the final leg into a wall.
+            for (var bounce = 0; bounce <= ricochets; bounce++)
             {
                 if (walls)
                 {
                     // offset the next ray without shifting the recorded impact off the wall.
                     var offset = bounce == 0 ? 0f : EdgeInset;
-                    if (!walls.WallCollider.Raycast(new Ray(point + direction * offset, direction), out var hit, remaining - offset))
-                    {
-                        point += direction * remaining;
-                        _beamLength += remaining;
-                        _points.Add(point);
-                        _distances.Add(_beamLength);
-                        break;
-                    }
+                    if (!walls.WallCollider.Raycast(new Ray(point + direction * offset, direction), out var hit, Mathf.Infinity))
+                        return false;
 
                     var distance = hit.distance + offset;
-                    if (distance <= EdgeInset) break;
+                    if (distance <= EdgeInset) return false;
                     point = hit.point;
-                    remaining -= distance;
-                    _beamLength += distance;
-                    _points.Add(point);
-                    _distances.Add(_beamLength);
+                    path.Add(point, distance);
+                    if (bounce == ricochets) break;
                     var normal = Vector3.ProjectOnPlane(hit.normal, Vector3.up).normalized;
                     var reflected = Vector3.Reflect(direction, normal);
                     // at an exact corner, reverse if either face would send the beam out of the ring.
@@ -146,21 +207,31 @@ namespace Game50033
                     : ((direction.x > 0f ? bounds.max.x : bounds.min.x) - point.x) / direction.x;
                 var toZ = Mathf.Abs(direction.z) < 0.00001f ? float.PositiveInfinity
                     : ((direction.z > 0f ? bounds.max.z : bounds.min.z) - point.z) / direction.z;
-                var toEdge = Mathf.Max(0f, Mathf.Min(toX, toZ));
-                var travel = Mathf.Min(remaining, toEdge);
-                if (travel > EdgeInset)
-                {
-                    point += direction * travel;
-                    _beamLength += travel;
-                    remaining -= travel;
-                    _points.Add(point);
-                    _distances.Add(_beamLength);
-                }
-                if (travel < toEdge) break;
+                var toEdge = Mathf.Min(toX, toZ);
+                if (toEdge <= EdgeInset || float.IsInfinity(toEdge)) return false;
+                point += direction * toEdge;
+                path.Add(point, toEdge);
+                if (bounce == ricochets) break;
                 if (Mathf.Abs(toX - toEdge) <= EdgeInset) direction.x = -direction.x;
                 if (Mathf.Abs(toZ - toEdge) <= EdgeInset) direction.z = -direction.z;
             }
-            activeTime = _beamLength / _tuning.beamSpeed + _tuning.dissipationDuration;
+            return path.Points.Count >= 2;
+        }
+
+        private LineRenderer CreateBranchRenderer()
+        {
+            var effect = new GameObject("Refraction Branch") { layer = gameObject.layer };
+            effect.transform.SetParent(transform, false);
+            var line = effect.AddComponent<LineRenderer>();
+            line.sharedMaterial = _line.sharedMaterial;
+            line.alignment = _line.alignment;
+            line.widthMultiplier = _tuning.beamWidth;
+            line.numCapVertices = _line.numCapVertices;
+            line.numCornerVertices = _line.numCornerVertices;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.enabled = false;
+            return line;
         }
 
         public override void Attack()
@@ -171,7 +242,10 @@ namespace Game50033
             _bot.BeginBatonWindup(windUpTime);
             _line.widthMultiplier = _tuning.beamWidth;
             _properties.SetVector(TelegraphColorId, _tuning.GetWarningPulseColor(0f));
-            DrawPath(_beamLength, telegraph: true, opacity: 1f);
+            DrawPath(_main, _main.Length, telegraph: true, opacity: 1f);
+            if (_branches != null)
+                foreach (var branch in _branches)
+                    DrawPath(branch, branch.Length, telegraph: true, opacity: 1f);
         }
 
         private void Update()
@@ -188,6 +262,9 @@ namespace Game50033
             {
                 _properties.SetVector(TelegraphColorId, _tuning.GetWarningPulseColor(Time.time - _startedAt));
                 _line.SetPropertyBlock(_properties);
+                if (_branches != null)
+                    foreach (var branch in _branches)
+                        branch.Line.SetPropertyBlock(_properties);
                 return;
             }
             if (!_fired)
@@ -196,44 +273,15 @@ namespace Game50033
                 _bot.SlashBaton();
             }
 
-            var head = Mathf.Min(elapsed * _tuning.beamSpeed, _beamLength);
-            if (head > _traversed)
-            {
-                var radius = _tuning.beamWidth * 0.5f;
-                for (var segment = 1; segment < _points.Count; segment++)
-                {
-                    var from = Mathf.Max(_traversed, _distances[segment - 1]);
-                    var to = Mathf.Min(head, _distances[segment]);
-                    if (to <= from) continue;
+            var head = elapsed * _tuning.beamSpeed;
+            var primaryHead = Mathf.Min(head, _main.Length);
+            AdvanceDamage(_main, primaryHead);
+            var branchDistance = Mathf.Max(0f, head - _main.Length);
+            if (_branches != null)
+                foreach (var branch in _branches)
+                    AdvanceDamage(branch, Mathf.Min(branchDistance, branch.Length));
 
-                    var span = _distances[segment] - _distances[segment - 1];
-                    var start = Vector3.Lerp(_points[segment - 1], _points[segment], (from - _distances[segment - 1]) / span);
-                    var end = Vector3.Lerp(_points[segment - 1], _points[segment], (to - _distances[segment - 1]) / span);
-                    var motion = end - start;
-                    var motionLengthSquared = motion.sqrMagnitude;
-                    if (motionLengthSquared <= 0f) continue;
-                    var targets = boss.Targets;
-                    // a hit can down a player and remove them from the live roster immediately.
-                    for (var i = targets.Count - 1; i >= 0; i--)
-                    {
-                        var player = targets[i];
-                        if (!player || _contacted.Contains(player) || !player.Hurtbox || !player.Hurtbox.IsAvailable) continue;
-
-                        player.Hurtbox.GetWorldCapsule(out var bottom, out _, out var playerRadius);
-                        bottom.y = start.y;
-                        var along = Mathf.Clamp01(Vector3.Dot(bottom - start, motion) / motionLengthSquared);
-                        var contact = start + motion * along;
-                        var reach = radius + playerRadius;
-                        if ((bottom - contact).sqrMagnitude > reach * reach) continue;
-
-                        _contacted.Add(player);
-                        player.Health.TryTakeDamage(_tuning.beamDamage, -motion, boss);
-                    }
-                }
-                _traversed = head;
-            }
-
-            var fadeTime = elapsed - _beamLength / _tuning.beamSpeed;
+            var fadeTime = elapsed - _travelLength / _tuning.beamSpeed;
             if (fadeTime > _tuning.dissipationDuration)
             {
                 Cancel();
@@ -241,24 +289,70 @@ namespace Game50033
             }
 
             var opacity = fadeTime <= 0f ? 1f : 1f - fadeTime / _tuning.dissipationDuration;
-            DrawPath(head, telegraph: false, opacity);
+            DrawPath(_main, primaryHead, telegraph: false, opacity);
+            DrawSideFlashes(primaryHead);
+            if (_branches != null)
+                foreach (var branch in _branches)
+                    DrawPath(branch, Mathf.Min(branchDistance, branch.Length), telegraph: false, opacity);
         }
 
-        private void DrawPath(float length, bool telegraph, float opacity)
+        private void AdvanceDamage(BeamPath path, float head)
         {
-            var segment = 1;
-            while (segment < _points.Count - 1 && _distances[segment] < length) segment++;
+            if (head <= path.Traversed) return;
 
-            _line.enabled = length > EdgeInset;
-            _line.positionCount = segment + 1;
-            for (var i = 0; i < segment; i++) _line.SetPosition(i, _points[i]);
-            var t = (length - _distances[segment - 1]) / (_distances[segment] - _distances[segment - 1]);
-            _line.SetPosition(segment, Vector3.Lerp(_points[segment - 1], _points[segment], t));
+            var radius = _tuning.beamWidth * 0.5f;
+            for (var segment = 1; segment < path.Points.Count; segment++)
+            {
+                var from = Mathf.Max(path.Traversed, path.Distances[segment - 1]);
+                var to = Mathf.Min(head, path.Distances[segment]);
+                if (to <= from) continue;
+
+                var span = path.Distances[segment] - path.Distances[segment - 1];
+                var start = Vector3.Lerp(path.Points[segment - 1], path.Points[segment], (from - path.Distances[segment - 1]) / span);
+                var end = Vector3.Lerp(path.Points[segment - 1], path.Points[segment], (to - path.Distances[segment - 1]) / span);
+                var motion = end - start;
+                var motionLengthSquared = motion.sqrMagnitude;
+                if (motionLengthSquared <= 0f) continue;
+                var targets = boss.Targets;
+                // a hit can down a player and remove them from the live roster immediately.
+                for (var i = targets.Count - 1; i >= 0; i--)
+                {
+                    var player = targets[i];
+                    if (!player || _contacted.Contains(player) || !player.Hurtbox || !player.Hurtbox.IsAvailable) continue;
+
+                    player.Hurtbox.GetWorldCapsule(out var bottom, out _, out var playerRadius);
+                    bottom.y = start.y;
+                    var along = Mathf.Clamp01(Vector3.Dot(bottom - start, motion) / motionLengthSquared);
+                    var contact = start + motion * along;
+                    var reach = radius + playerRadius;
+                    if ((bottom - contact).sqrMagnitude > reach * reach) continue;
+
+                    _contacted.Add(player);
+                    player.Health.TryTakeDamage(_tuning.beamDamage, -motion, boss);
+                }
+            }
+            path.Traversed = head;
+        }
+
+        private void DrawPath(BeamPath path, float length, bool telegraph, float opacity)
+        {
+            var line = path.Line;
+            line.enabled = length > EdgeInset;
+            if (!line.enabled) return;
+
+            var segment = 1;
+            while (segment < path.Points.Count - 1 && path.Distances[segment] < length) segment++;
+            line.positionCount = segment + 1;
+            for (var i = 0; i < segment; i++) line.SetPosition(i, path.Points[i]);
+            var t = (length - path.Distances[segment - 1]) / (path.Distances[segment] - path.Distances[segment - 1]);
+            line.SetPosition(segment, Vector3.Lerp(path.Points[segment - 1], path.Points[segment], t));
             _properties.SetFloat(TelegraphId, telegraph ? 1f : 0f);
             _properties.SetFloat(FadeId, opacity);
-            _line.SetPropertyBlock(_properties);
-            if (telegraph) return;
+            line.SetPropertyBlock(_properties);
+        }
 
+        private void DrawSideFlashes(float length)
+        {
             // keep each side strike fixed until it switches off. only decorate the portion already traversed.
             var interval = Mathf.Max(0.05f, _tuning.lightningFlashInterval);
             for (var i = 0; i < _sideFlashes.Length; i++)
@@ -268,7 +362,7 @@ namespace Game50033
                 var seed = Mathf.Repeat(GetInstanceID() * 0.03125f, 89f) + cycle * 17.3f + i * 53.1f;
                 var sample = Mathf.Repeat(Mathf.Sin(seed * 11.31f) * 4731.83f, 1f);
                 var duration = Mathf.Lerp(_tuning.lightningFlashDuration.x, _tuning.lightningFlashDuration.y, sample);
-                var distance = (i + Mathf.Lerp(0.18f, 0.84f, sample)) / _sideFlashes.Length * _beamLength;
+                var distance = (i + Mathf.Lerp(0.18f, 0.84f, sample)) / _sideFlashes.Length * _main.Length;
                 var flash = _sideFlashes[i];
                 if (_tuning.beamSideFlashReach <= 0f || (clock - cycle) * interval >= duration || distance > length)
                 {
@@ -290,10 +384,10 @@ namespace Game50033
                 }
 
                 var leg = 1;
-                while (leg < _points.Count - 1 && _distances[leg] < distance) leg++;
-                var forward = (_points[leg] - _points[leg - 1]).normalized;
+                while (leg < _main.Points.Count - 1 && _main.Distances[leg] < distance) leg++;
+                var forward = (_main.Points[leg] - _main.Points[leg - 1]).normalized;
                 var side = Vector3.Cross(Vector3.up, forward) * (sample < 0.5f ? -1f : 1f);
-                var origin = _points[leg - 1] + forward * (distance - _distances[leg - 1]);
+                var origin = _main.Points[leg - 1] + forward * (distance - _main.Distances[leg - 1]);
                 var reach = _tuning.beamSideFlashReach * Mathf.Lerp(0.55f, 1f, sample);
                 flash.SetPosition(0, origin);
                 flash.SetPosition(1, origin + reach * (side * 0.32f + forward * 0.24f));
@@ -311,6 +405,9 @@ namespace Game50033
             _line.enabled = false;
             foreach (var flash in _sideFlashes)
                 if (flash) flash.enabled = false;
+            if (_branches != null)
+                foreach (var branch in _branches)
+                    branch.Line.enabled = false;
             if (_bot && _bot.ActiveArc == this)
             {
                 _bot.EndBatonCharge();

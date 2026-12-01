@@ -36,13 +36,14 @@ MonoBehaviour:
   beamWidth: 0.5
   beamSpeed: 200
   maxRicochets: 5
-  beamLifetime: 11
   telegraphDuration: 0.8
   dissipationDuration: 0.25
   recoveryDuration: 0.5
   lightningFlashDuration: {x: 0.025, y: 0.055}
   lightningFlashInterval: 0.095
   beamSideFlashReach: 0.75
+  refractionAngle: 30
+  refractionBranchRicochets: 2
   sparkDamage: 1
   sparkRadius: 0.2
   sparkSpeed: 5
