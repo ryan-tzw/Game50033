@@ -11,6 +11,21 @@ namespace Game50033
         [Header("Phase Changes")]
         public GameObject terrainBossBlockage; // Attack to run during phase change
 
+        protected override void Die()
+        {
+            foreach (MinionBehaviour minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                minion.gameObject.SetActive(false);
+            GameObject ringOfFire = FindFirstObjectByType<TerrainBossBlockage>().gameObject;
+            foreach (Transform fireChild in ringOfFire.transform)
+            {
+                fireChild.gameObject.GetComponentInChildren<Animator>().Play("Hit");
+                Destroy(fireChild.gameObject);
+            }
+
+            Destroy(ringOfFire);
+            base.Die();
+        }
+
         protected override void HandlePhaseChange(int phaseNumber)
         {
             foreach (MinionBehaviour minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
