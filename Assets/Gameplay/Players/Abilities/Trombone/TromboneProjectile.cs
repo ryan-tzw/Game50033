@@ -288,6 +288,7 @@ namespace Game50033
             public void Replay(float damageMultiplier)
             {
                 if (_owner == null) return;
+                if (_owner.Abilities is TromboneAbilities voice) voice.PlayReplayEcho(_prefab.kind);
 
                 var shot = Instantiate(_prefab, _origin, Quaternion.LookRotation(_direction));
                 shot._replayDistance = _remainingDistance;

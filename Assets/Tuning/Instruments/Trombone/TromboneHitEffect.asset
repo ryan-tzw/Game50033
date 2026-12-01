@@ -52,11 +52,14 @@ MonoBehaviour:
       lifetime: 0.8
   sound:
     output: {fileID: -8908325673530910376, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
+    minInterval: 0.06
     normal:
-      clips: []
-      volume: 0.8
-      pitch: {x: 0.95, y: 1.05}
+      clips:
+      - {fileID: 8300000, guid: df73269484ad4ddba580a13eceee2f87, type: 3}
+      volume: 0.46
+      pitch: {x: 0.98, y: 1.02}
     big:
-      clips: []
-      volume: 1
-      pitch: {x: 0.95, y: 1.05}
+      clips:
+      - {fileID: 8300000, guid: 9b408f5747ab4088ae9370548b654ba5, type: 3}
+      volume: 0.83
+      pitch: {x: 0.98, y: 1.02}

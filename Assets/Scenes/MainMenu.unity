@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 1365308286}
   - component: {fileID: 1365308285}
   - component: {fileID: 1365308284}
+  - component: {fileID: 8800000000000000001}
   m_Layer: 0
   m_Name: MainMenu
   m_TagString: Untagged
@@ -313,7 +314,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.SceneMusic
   managerPrefab: {fileID: 8043525856093902856, guid: d9d28f44c8c38486bb968d4aa66b3136, type: 3}
   mode: 1
-  music: {fileID: 0}
+  music: {fileID: 8300000, guid: 515cf6af4f6e4d93addda4467aaee192, type: 3}
+  volume: 0.28
 --- !u!4 &2102335162
 Transform:
   m_ObjectHideFlags: 0
@@ -336,3 +338,17 @@ SceneRoots:
   - {fileID: 1943639331}
   - {fileID: 1365308286}
   - {fileID: 2102335162}
+--- !u!114 &8800000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1365308283}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06f0d3d966513432c83cd2f380d735f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.UIAudio
+  tuning: {fileID: 11400000, guid: 58f741be1d90490488317648c37dab95, type: 2}
+  document: {fileID: 0}

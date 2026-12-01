@@ -7,6 +7,35 @@ namespace Game50033
     {
         public float lifetime;
         public bool persistOnContact;
+        [SerializeField] private BossAttackAudioTuning hazardAudio;
+        private static AudioSource _audibleFire;
+        private AudioSource _fire;
+        private GameManager _game;
+
+        private IEnumerator FireAudio()
+        {
+            _game = FindFirstObjectByType<GameManager>();
+            if (_game != null && _game.IsShowingResults) yield break;
+            hazardAudio.landing.Play(hazardAudio.output);
+            while (_elapsed < lifetime && (_game == null || !_game.IsShowingResults))
+            {
+                if (_audibleFire == null)
+                {
+                    _fire = gameObject.AddComponent<AudioSource>();
+                    _fire.outputAudioMixerGroup = hazardAudio.output;
+                    hazardAudio.fireLoop.PlayOn(_fire, 0f, true);
+                    _audibleFire = _fire;
+                }
+                if (_fire != null)
+                    _fire.volume = hazardAudio.fireLoop.volume * Mathf.Clamp01(Mathf.Min(_elapsed, lifetime - _elapsed) * 5f);
+                yield return null;
+            }
+            if (_fire != null)
+            {
+                _fire.Stop();
+                if (_audibleFire == _fire) _audibleFire = null;
+            }
+        }
 
         void Awake()
         {
@@ -21,6 +50,7 @@ namespace Game50033
             _projectileSpeed = 1.0f;
             _elapsed = 0f;
             _initialized = true;
+            if (hazardAudio != null && !hazardAudio.fireLoop.IsEmpty) StartCoroutine(FireAudio());
             if (persistOnContact) _piercing = true;
 
             try { _animator = GetComponentInChildren<Animator>(); }
