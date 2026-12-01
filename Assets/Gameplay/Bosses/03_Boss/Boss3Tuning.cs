@@ -81,6 +81,9 @@ namespace Game50033
         [Tooltip("Number of wall reflections per branch before that branch stops at its next wall contact.")]
         [Range(0, 12)] public int refractionBranchRicochets = 2;
 
+        [Tooltip("Maximum number of distinct embedded kunai visited by the beam. With fewer than two reachable anchors, it uses normal Bouncing Arc.")]
+        [Range(2, 8)] public int ricochetNetworkAnchorCount = 4;
+
         [Min(1)] public int sparkDamage = 1;
         [Min(0.01f)] public float sparkRadius = 0.2f;
         [Min(0.01f)] public float sparkSpeed = 5f;

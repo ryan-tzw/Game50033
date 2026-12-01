@@ -44,6 +44,7 @@ MonoBehaviour:
   beamSideFlashReach: 0.75
   refractionAngle: 30
   refractionBranchRicochets: 2
+  ricochetNetworkAnchorCount: 4
   sparkDamage: 1
   sparkRadius: 0.2
   sparkSpeed: 5

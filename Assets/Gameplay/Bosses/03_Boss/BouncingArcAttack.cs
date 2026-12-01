@@ -28,6 +28,7 @@ namespace Game50033
         }
 
         [SerializeField] private bool refracts;
+        [SerializeField] private bool routesThroughKnives;
         private readonly BeamPath _main = new();
         private BeamPath[] _branches;
         private readonly HashSet<Player> _contacted = new();
@@ -125,7 +126,7 @@ namespace Game50033
             windUpTime = _tuning.telegraphDuration;
             recoveryTime = _tuning.recoveryDuration;
             _main.Add(point, 0f);
-            if (refracts && _bot.Phase >= 2 && TryChooseKnife(point, walls, bounds, out var split))
+            if (refracts && _bot.Phase >= 2 && TryChooseKnife(point, walls, bounds, out var split, out _))
             {
                 var incoming = split - point;
                 _main.Add(split, incoming.magnitude);
@@ -145,19 +146,44 @@ namespace Game50033
             }
             else
             {
-                if (!TraceReflections(_main, direction, _tuning.maxRicochets, walls, bounds)) return;
+                var routed = routesThroughKnives && _bot.Phase >= 2 && TryBuildKnifeRoute(point, walls, bounds);
+                if (!routed && !TraceReflections(_main, direction, _tuning.maxRicochets, walls, bounds)) return;
                 _travelLength = _main.Length;
             }
             activeTime = _travelLength / _tuning.beamSpeed + _tuning.dissipationDuration;
         }
 
-        private bool TryChooseKnife(Vector3 origin, Boss3ArenaWallBuilder walls, Bounds bounds, out Vector3 split)
+        private bool TryBuildKnifeRoute(Vector3 origin, Boss3ArenaWallBuilder walls, Bounds bounds)
         {
-            split = default;
+            var limit = Mathf.Clamp(_tuning.ricochetNetworkAnchorCount, 2, 8);
+            var visited = new HashSet<ElectricKnifeProjectile>(limit);
+            var route = new List<Vector3>(limit);
+            while (route.Count < limit && TryChooseKnife(origin, walls, bounds, out var point, out var knife, visited))
+            {
+                visited.Add(knife);
+                route.Add(point);
+                origin = point;
+            }
+
+            if (route.Count < 2) return false;
+            origin = _main.Points[0];
+            foreach (var point in route)
+            {
+                _main.Add(point, Vector3.Distance(origin, point));
+                origin = point;
+            }
+            return true;
+        }
+
+        private bool TryChooseKnife(Vector3 origin, Boss3ArenaWallBuilder walls, Bounds bounds, out Vector3 destination,
+            out ElectricKnifeProjectile selected, HashSet<ElectricKnifeProjectile> visited = null)
+        {
+            destination = default;
+            selected = null;
             var candidates = 0;
             foreach (var knife in _bot.Knives)
             {
-                if (!knife || !knife.isActiveAndEnabled || !knife.IsEmbedded) continue;
+                if (!knife || !knife.isActiveAndEnabled || !knife.IsEmbedded || visited?.Contains(knife) == true) continue;
                 var point = knife.transform.position;
                 point.y = origin.y;
                 var offset = point - origin;
@@ -170,7 +196,9 @@ namespace Game50033
                 else if (point.x < bounds.min.x || point.x > bounds.max.x || point.z < bounds.min.z || point.z > bounds.max.z)
                     continue;
 
-                if (Random.Range(0, ++candidates) == 0) split = point;
+                if (Random.Range(0, ++candidates) != 0) continue;
+                destination = point;
+                selected = knife;
             }
             return candidates > 0;
         }
