@@ -179,9 +179,8 @@ namespace Game50033
         public ElectricalImpact knifeImpact = new() { radius = 0.86f, intensity = 1.8f, duration = 0.36f, directionVariation = 22f };
 
         [Range(1, 4)] public int chainLinkCount = 2;
+        public Boss3TetherNetwork tetherNetworkPrefab;
         [Min(0.01f)] public float chainTelegraphDuration = 0.8f;
-        [Min(0.01f)] public float chainActiveDuration = 0.65f;
-        [Min(0f)] public float chainRecoveryDuration = 0.45f;
         [Tooltip("Full width of the warning and damage lane, in world units.")]
         [Min(0.01f)] public float chainWidth = 0.36f;
         [Min(1)] public int chainDamage = 1;

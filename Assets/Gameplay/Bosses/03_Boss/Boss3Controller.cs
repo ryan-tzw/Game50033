@@ -44,6 +44,7 @@ namespace Game50033
         private readonly List<ElectricKnifeProjectile> _activeKnives = new(8);
         private ObjectPool<ElectricKnifeProjectile> _knifePool;
         private float _knifeBatchExpiresAt = float.PositiveInfinity;
+        private Boss3TetherNetwork _knifeTethers;
 
         private readonly List<ElectricalImpactVFX> _activeImpacts = new(16);
         private ObjectPool<ElectricalImpactVFX> _impactPool;
@@ -56,7 +57,6 @@ namespace Game50033
         internal Vector3 ArenaCenter => ArenaWalls ? arenaWalls.transform.position : arenaFloor.bounds.center;
         internal Bounds ArenaBounds => ArenaWalls ? arenaWalls.WallCollider.bounds : arenaFloor.bounds;
         internal SpriteRenderer KunaiOverlay => kunaiOverlay;
-        internal IReadOnlyList<ElectricKnifeProjectile> Knives => _activeKnives;
         internal Player SpiralTarget => PositioningTarget;
         internal bool IsPositioningForSpiral => PlannedAttack is SpiralSurgeAttack;
         internal BouncingArcAttack ActiveArc { get; set; }
@@ -64,6 +64,7 @@ namespace Game50033
         internal SpiralSurgeAttack ActiveSpiralSurge { get; set; }
         internal ElectricKnivesAttack ActiveElectricKnives { get; set; }
         internal bool HasKnifeBatch => ActiveElectricKnives || _activeKnives.Count > 0;
+        internal bool HasKnifeTethers => _knifeTethers && _knifeTethers.HasLinks;
         protected override bool PlayAttackAnimationOnStart => false;
 
         internal Vector3 ClampToArena(Vector3 point, float inset)
@@ -166,6 +167,7 @@ namespace Game50033
             }
 
             base.Update();
+            if (State == BossState.Inactive && _knifeTethers) ClearKnives();
         }
 
         protected override void FacePositioningTarget(Player player)
@@ -190,12 +192,12 @@ namespace Game50033
         {
             var offset = destination - Movement.Position;
             offset.y = 0f;
-            return dashStartDistance > 0f && offset.sqrMagnitude >= dashStartDistance * dashStartDistance;
+            return !HasKnifeTethers && dashStartDistance > 0f && offset.sqrMagnitude >= dashStartDistance * dashStartDistance;
         }
 
         protected override bool TryRepositionBeforeCast(BaseBossAttack attack, Player target)
         {
-            if (Movement is not Boss3Movement dash) return false;
+            if (HasKnifeTethers || Movement is not Boss3Movement dash) return false;
 
             var settings = Attacks.ReservedAttack.positioning;
             var dashStartDistance = attack switch
@@ -429,14 +431,25 @@ namespace Game50033
         internal void KnifeEmbedded()
         {
             foreach (var knife in _activeKnives)
-                if (!knife.IsEmbedded) return;
+                if (knife && !knife.IsEmbedded) return;
             _knifeBatchExpiresAt = Time.time + tuning.knifeAnchorLifetime;
+            if (Attacks.CurrentPhase == 2 && tuning.tetherNetworkPrefab)
+            {
+                _knifeTethers = Instantiate(tuning.tetherNetworkPrefab, transform);
+                _knifeTethers.Begin(this, _activeKnives);
+            }
         }
 
         private void ClearKnives()
         {
+            if (_knifeTethers)
+            {
+                _knifeTethers.gameObject.SetActive(false);
+                Destroy(_knifeTethers.gameObject);
+                _knifeTethers = null;
+            }
             foreach (var knife in _activeKnives)
-                _knifePool.Release(knife);
+                if (knife) _knifePool.Release(knife);
             _activeKnives.Clear();
             _knifeBatchExpiresAt = float.PositiveInfinity;
         }

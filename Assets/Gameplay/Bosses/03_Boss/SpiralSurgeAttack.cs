@@ -64,7 +64,7 @@ namespace Game50033
                 return new BossPositioning(start, canCast: true, arrived: true);
 
             // hold the long-range approach until the cast is ready so it can start with a dash.
-            if (!isRunningUp && distance >= dashRange && !owner.Attacks.CanCast)
+            if (!bot.HasKnifeTethers && !isRunningUp && distance >= dashRange && !owner.Attacks.CanCast)
                 return new BossPositioning(start, canCast: true, arrived: true);
 
             var approach = start + toTarget.normalized * (distance - gap);

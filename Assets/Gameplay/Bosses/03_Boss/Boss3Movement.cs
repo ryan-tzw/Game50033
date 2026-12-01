@@ -37,7 +37,7 @@ namespace Game50033
 
         internal bool CanDash => isActiveAndEnabled && _boss && _boss.isActiveAndEnabled && _boss.HasArena && _capsule && _sprite
             && (_boss.State is BossState.Positioning or BossState.Waiting) && !_boss.Attacks.IsAttacking
-            && !IsDashing;
+            && !IsDashing && !_boss.HasKnifeTethers;
 
         private void Awake()
         {
@@ -174,6 +174,12 @@ namespace Game50033
         {
             if (_dashPhase == DashPhase.Anticipation)
             {
+                if (_boss.HasKnifeTethers)
+                {
+                    FinishDash(completed: false);
+                    return;
+                }
+
                 if (Time.time < _dashEndsAt)
                 {
                     var progress = Mathf.InverseLerp(_anticipationStartedAt, _dashEndsAt, Time.time);
