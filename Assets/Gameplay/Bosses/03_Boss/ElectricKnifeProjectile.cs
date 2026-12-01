@@ -102,7 +102,7 @@ namespace Game50033
 
             // the blade's pivot is at the tip. plant it on the floor below the raised landing marker.
             blade.transform.SetPositionAndRotation(
-                new Vector3(_landing.x, _owner.ArenaFloor.bounds.max.y, _landing.z), Quaternion.identity);
+                new Vector3(_landing.x, _owner.ArenaGroundY, _landing.z), Quaternion.identity);
             // the upright mesh and the billboard use the same flip, so the shadow follows the blade.
             blade.flipX = _embeddedFlipX;
             _properties.Clear();

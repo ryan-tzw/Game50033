@@ -35,7 +35,6 @@ namespace Game50033
         private MeshRenderer[] _warningRenderers;
         private readonly BossWarningRing[] _warningOutlines = new BossWarningRing[KnivesPerCast];
         private MaterialPropertyBlock _warningProperties;
-        private Bounds _arena;
         private float _impactRadius;
         private float _targetingDuration;
         private float _reactionDuration;
@@ -72,16 +71,16 @@ namespace Game50033
         {
             base.Setup(owner);
             _bot = owner as Boss3Controller;
-            if (!_bot || !_bot.ArenaFloor || !_bot.Tuning || !projectilePrefab || !lightningMaterial) return;
+            if (!_bot || !_bot.HasArena || !_bot.Tuning || !projectilePrefab || !lightningMaterial) return;
 
             var tuning = _bot.Tuning;
-            _arena = _bot.ArenaFloor.bounds;
+            var arena = _bot.ArenaBounds;
             _impactRadius = Mathf.Max(0.01f, tuning.knifeBlastRadius);
-            if (_arena.extents.x < _impactRadius || _arena.extents.z < _impactRadius) return;
+            if (arena.extents.x < _impactRadius || arena.extents.z < _impactRadius) return;
 
             _animator = _bot.GetComponentInChildren<Animator>();
             _origin = _bot.transform.position;
-            _origin.y = _arena.max.y + 0.05f;
+            _origin.y = _bot.ArenaGroundY + 0.05f;
             var meter = _bot.GetComponent<BossDiscordance>();
             _speed = tuning.knifeSpeed * (meter ? meter.ProjectileSpeedMultiplier : 1f);
 
@@ -196,7 +195,7 @@ namespace Game50033
         private Vector3 ClampLanding(Vector3 point)
         {
             point.y = _origin.y;
-            return SpiralSurgeProjectile.ClampToArena(_arena, point, _impactRadius);
+            return _bot.ClampToArena(point, _impactRadius);
         }
 
         private Vector3 RadialLanding(float angle, int existingCount, int skip)

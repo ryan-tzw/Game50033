@@ -22,6 +22,7 @@ namespace Game50033
 
         [SerializeField] private Boss3Tuning tuning;
         [SerializeField] private BoxCollider arenaFloor;
+        [SerializeField] private Boss3ArenaWallBuilder arenaWalls;
         [SerializeField] private SpriteRenderer kunaiOverlay;
 
         private Animator _batonAnimator;
@@ -44,6 +45,11 @@ namespace Game50033
 
         internal Boss3Tuning Tuning => tuning;
         internal BoxCollider ArenaFloor => arenaFloor;
+        internal Boss3ArenaWallBuilder ArenaWalls => arenaWalls && arenaWalls.WallCollider ? arenaWalls : null;
+        internal bool HasArena => ArenaWalls || arenaFloor;
+        internal float ArenaGroundY => ArenaWalls ? arenaWalls.transform.position.y : arenaFloor.bounds.max.y;
+        internal Vector3 ArenaCenter => ArenaWalls ? arenaWalls.transform.position : arenaFloor.bounds.center;
+        internal Bounds ArenaBounds => ArenaWalls ? arenaWalls.WallCollider.bounds : arenaFloor.bounds;
         internal SpriteRenderer KunaiOverlay => kunaiOverlay;
         internal IReadOnlyList<ElectricKnifeProjectile> Knives => _activeKnives;
         internal Player SpiralTarget => PositioningTarget;
@@ -53,6 +59,31 @@ namespace Game50033
         internal SpiralSurgeAttack ActiveSpiralSurge { get; set; }
         internal ElectricKnivesAttack ActiveElectricKnives { get; set; }
         protected override bool PlayAttackAnimationOnStart => false;
+
+        internal Vector3 ClampToArena(Vector3 point, float inset)
+        {
+            if (ArenaWalls) return arenaWalls.ConstrainToWallRing(point, inset);
+
+            var bounds = arenaFloor.bounds;
+            point.x = Mathf.Clamp(point.x, bounds.min.x + inset, bounds.max.x - inset);
+            point.z = Mathf.Clamp(point.z, bounds.min.z + inset, bounds.max.z - inset);
+            return point;
+        }
+
+        internal float DistanceToArenaWall(Vector3 point, Vector3 direction, float inset, out Vector3 inward)
+        {
+            if (ArenaWalls) return arenaWalls.DistanceToWall(point, direction, inset, out inward);
+
+            var bounds = arenaFloor.bounds;
+            var x = Mathf.Abs(direction.x) < 0.00001f ? float.PositiveInfinity
+                : ((direction.x > 0f ? bounds.max.x - inset : bounds.min.x + inset) - point.x) / direction.x;
+            var z = Mathf.Abs(direction.z) < 0.00001f ? float.PositiveInfinity
+                : ((direction.z > 0f ? bounds.max.z - inset : bounds.min.z + inset) - point.z) / direction.z;
+            inward = Vector3.zero;
+            if (x <= z + 0.0001f) inward.x = -Mathf.Sign(direction.x);
+            if (z <= x + 0.0001f) inward.z = -Mathf.Sign(direction.z);
+            return Mathf.Max(0f, Mathf.Min(x, z));
+        }
 
         protected override void InitializeHealth()
         {

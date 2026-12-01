@@ -10593,6 +10593,79 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 38c934cb12ac796f09a6215d45ffc78f, type: 3}
   m_PrefabInstance: {fileID: 1486190938}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1490598657
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -9.69
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3.79
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 3.4
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.92395616
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0.3824985
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: -44.977
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
+      propertyPath: m_Name
+      value: table-display-small
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 591e83d92a49ef0758e79e2fe7a63d4e, type: 3}
 --- !u!1001 &1501501165
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11204,7 +11277,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 0, y: NaN, z: NaN, w: NaN}
+  m_BoundingSphereOverride: {x: 0, y: 8.4e-44, z: NaN, w: 1.4e-44}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
@@ -12455,7 +12528,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: -2.6861169e-32, y: 61.20577, z: 8.693053e+14, w: 6.136166e-12}
+  m_BoundingSphereOverride: {x: 6.817e-42, y: 0, z: 0, w: 1e-45}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
@@ -15378,7 +15451,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_BoundingSphereOverride: {x: 1.728e-42, y: 6.4591417e+31, z: 4.5647e-41, w: 3.52e-43}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
@@ -15836,6 +15909,10 @@ PrefabInstance:
       propertyPath: arenaFloor
       value: 
       objectReference: {fileID: 0}
+    - target: {fileID: 7837003075654805024, guid: d2dbfc2f6a43354ba8feafdc5eae3942, type: 3}
+      propertyPath: arenaWalls
+      value:
+      objectReference: {fileID: 1878780117}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -15957,3 +16034,4 @@ SceneRoots:
   - {fileID: 9094780277947597182}
   - {fileID: 1878780118}
   - {fileID: 1440615812}
+  - {fileID: 1490598657}

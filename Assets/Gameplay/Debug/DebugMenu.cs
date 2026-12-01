@@ -442,10 +442,10 @@ namespace Game50033
                     _suppressDashClick = true;
                     var boss = SelectedBoss as Boss3Controller;
                     var camera = Camera.main;
-                    if (boss && boss.ArenaFloor && camera && boss.Movement is Boss3Movement dash)
+                    if (boss && boss.HasArena && camera && boss.Movement is Boss3Movement dash)
                     {
                         var ray = camera.ScreenPointToRay(mousePosition);
-                        var floor = new Plane(Vector3.up, boss.ArenaFloor.bounds.max);
+                        var floor = new Plane(Vector3.up, new Vector3(0f, boss.ArenaGroundY, 0f));
                         if (floor.Raycast(ray, out var distance) && dash.TryDash(ray.GetPoint(distance)))
                             _dashArmed = false;
                         else _dashHint.text = dash.CanDash ? "Landing blocked. Pick another point." : "Dash unavailable. Try again shortly.";

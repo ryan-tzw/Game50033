@@ -23,7 +23,7 @@ namespace Game50033
         {
             base.Setup(owner);
             _bot = owner as Boss3Controller;
-            if (_bot == null || !_bot.ArenaFloor || !_bot.Tuning || !projectilePrefab || !lightningMaterial) return;
+            if (_bot == null || !_bot.HasArena || !_bot.Tuning || !projectilePrefab || !lightningMaterial) return;
 
             var tuning = _bot.Tuning;
             var meter = _bot.GetComponent<BossDiscordance>();
@@ -59,7 +59,7 @@ namespace Game50033
 
             if (Time.time < _nextReleaseAt) return;
             var origin = _bot.transform.position;
-            origin.y = _bot.ArenaFloor.bounds.max.y + 0.19f;
+            origin.y = _bot.ArenaGroundY + 0.19f;
             var fired = false;
             foreach (var target in _targets)
             {

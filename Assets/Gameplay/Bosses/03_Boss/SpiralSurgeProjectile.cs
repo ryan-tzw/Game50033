@@ -18,7 +18,7 @@ namespace Game50033
         private Boss3Controller _owner;
         private MaterialPropertyBlock _trailProperties;
         private Material _impactMaterial;
-        private Bounds _arena;
+        private Vector3 _wallInward;
         private Vector3 _direction;
         private float _speed;
         private float _radius;
@@ -37,9 +37,8 @@ namespace Game50033
             var tuning = owner.Tuning;
             _radius = tuning.spiralRadius;
             _damage = tuning.spiralDamage;
-            _arena = owner.ArenaFloor.bounds;
-            center = ClampToArena(_arena, center, _radius);
-            var toWall = DistanceToEdge(_arena, center, direction, _radius);
+            center = owner.ClampToArena(center, _radius);
+            var toWall = owner.DistanceToArenaWall(center, direction, _radius, out _wallInward);
             var lifetimeDistance = speed * tuning.spiralLifetime;
             _endsAtWall = toWall <= lifetimeDistance;
             _remainingDistance = Mathf.Min(lifetimeDistance, toWall);
@@ -91,22 +90,6 @@ namespace Game50033
             trail.emitting = false;
             bolt.enabled = false;
             _owner.PlayElectricalImpact(contact, _impactMaterial, _owner.Tuning.spiralBoltImpact, inward: inward);
-        }
-
-        internal static Vector3 ClampToArena(Bounds bounds, Vector3 position, float radius)
-        {
-            position.x = Mathf.Clamp(position.x, bounds.min.x + radius, bounds.max.x - radius);
-            position.z = Mathf.Clamp(position.z, bounds.min.z + radius, bounds.max.z - radius);
-            return position;
-        }
-
-        internal static float DistanceToEdge(Bounds bounds, Vector3 position, Vector3 direction, float radius)
-        {
-            var alongX = Mathf.Abs(direction.x) < 0.00001f ? float.PositiveInfinity
-                : ((direction.x > 0f ? bounds.max.x - radius : bounds.min.x + radius) - position.x) / direction.x;
-            var alongZ = Mathf.Abs(direction.z) < 0.00001f ? float.PositiveInfinity
-                : ((direction.z > 0f ? bounds.max.z - radius : bounds.min.z + radius) - position.z) / direction.z;
-            return Mathf.Max(0f, Mathf.Min(alongX, alongZ));
         }
 
         private void FixedUpdate()
@@ -173,12 +156,7 @@ namespace Game50033
                 return;
             }
 
-            var contact = transform.position;
-            if (_direction.x > 0f && contact.x >= _arena.max.x - _radius - 0.0001f) contact.x = _arena.max.x;
-            if (_direction.x < 0f && contact.x <= _arena.min.x + _radius + 0.0001f) contact.x = _arena.min.x;
-            if (_direction.z > 0f && contact.z >= _arena.max.z - _radius - 0.0001f) contact.z = _arena.max.z;
-            if (_direction.z < 0f && contact.z <= _arena.min.z + _radius + 0.0001f) contact.z = _arena.min.z;
-            BeginImpact(contact, (transform.position - contact).normalized);
+            BeginImpact(transform.position - _wallInward * _radius, _wallInward.normalized);
         }
     }
 }

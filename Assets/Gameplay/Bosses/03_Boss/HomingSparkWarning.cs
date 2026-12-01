@@ -62,7 +62,7 @@ namespace Game50033
             var elapsed = Time.time - (_launchAt - _windup);
             var progress = Mathf.InverseLerp(0f, _windup, elapsed);
             var innerColor = tuning.GetWarningPulseColor(elapsed);
-            var floorHeight = _owner.ArenaFloor.bounds.max.y;
+            var floorHeight = _owner.ArenaGroundY;
             for (var i = 0; i < _rings.Length; i++)
             {
                 var player = _targets[i];

@@ -25,7 +25,6 @@ namespace Game50033
         private Boss3Controller _owner;
         private Player _target;
         private Vector3 _direction;
-        private Bounds _arena;
         private float _expiresAt;
         private float _speed;
         private float _radius;
@@ -44,7 +43,6 @@ namespace Game50033
         {
             _owner = owner;
             _target = target;
-            _arena = owner.ArenaFloor.bounds;
             _contacted.Clear();
             var tuning = owner.Tuning;
             _expiresAt = Time.time + tuning.sparkLifetime;
@@ -53,8 +51,7 @@ namespace Game50033
             _turnRate = tuning.sparkTurnRate * Mathf.Deg2Rad;
             _damage = tuning.sparkDamage;
 
-            position.x = Mathf.Clamp(position.x, _arena.min.x + _radius, _arena.max.x - _radius);
-            position.z = Mathf.Clamp(position.z, _arena.min.z + _radius, _arena.max.z - _radius);
+            position = owner.ClampToArena(position, _radius);
             _direction = target.transform.position - position;
             _direction.y = 0f;
             _direction = _direction.sqrMagnitude > 0.0001f ? _direction.normalized : Vector3.forward;
@@ -180,11 +177,7 @@ namespace Game50033
                 _direction = Vector3.RotateTowards(_direction, towardTarget.normalized, _turnRate * Time.fixedDeltaTime, 0f);
 
             var step = _speed * Time.fixedDeltaTime;
-            var toXWall = Mathf.Abs(_direction.x) < 0.00001f ? float.PositiveInfinity
-                : ((_direction.x > 0f ? _arena.max.x - _radius : _arena.min.x + _radius) - start.x) / _direction.x;
-            var toZWall = Mathf.Abs(_direction.z) < 0.00001f ? float.PositiveInfinity
-                : ((_direction.z > 0f ? _arena.max.z - _radius : _arena.min.z + _radius) - start.z) / _direction.z;
-            var toWall = Mathf.Max(0f, Mathf.Min(toXWall, toZWall));
+            var toWall = _owner.DistanceToArenaWall(start, _direction, _radius, out var inward);
             var distance = Mathf.Min(step, toWall);
 
             // check the full step against living players, resolving the nearest contact first.
@@ -224,10 +217,7 @@ namespace Game50033
             transform.SetPositionAndRotation(start + _direction * distance, Quaternion.LookRotation(_direction));
             if (toWall <= step)
             {
-                var contact = transform.position;
-                if (toXWall <= toZWall + 0.0001f) contact.x = _direction.x > 0f ? _arena.max.x : _arena.min.x;
-                if (toZWall <= toXWall + 0.0001f) contact.z = _direction.z > 0f ? _arena.max.z : _arena.min.z;
-                BeginEnding(Ending.Impact, contact, (transform.position - contact).normalized);
+                BeginEnding(Ending.Impact, transform.position - inward * _radius, inward.normalized);
             }
         }
     }

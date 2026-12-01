@@ -47,7 +47,7 @@ namespace Game50033
             _tuning = tuning;
             _startedAt = Time.time;
             _shockwaveRadius = shockwaveRadius ?? tuning.radius;
-            _ground = new Vector3(contact.x, owner.ArenaFloor.bounds.max.y + 0.045f, contact.z);
+            _ground = new Vector3(contact.x, owner.ArenaGroundY + 0.045f, contact.z);
             // keep the flash on the arena side of opaque walls while the ground wave stays at contact.
             _origin = contact + inward * (tuning.radius * 0.28f);
             _origin.y = Mathf.Max(_origin.y, _ground.y + tuning.radius * 0.15f);

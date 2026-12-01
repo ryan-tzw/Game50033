@@ -42,12 +42,15 @@ namespace Game50033
 
         public override Vector3 GetPositioningDestination(BaseBoss owner, BossAttackPositioning settings)
         {
-            if (settings.mode != BossPositioningMode.ArenaPerimeter || owner is not Boss3Controller bot || !bot.ArenaFloor)
+            if (settings.mode != BossPositioningMode.ArenaPerimeter || owner is not Boss3Controller bot || !bot.HasArena)
                 return base.GetPositioningDestination(owner, settings);
 
-            var bounds = bot.ArenaFloor.bounds;
             var origin = owner.transform.position;
             const float inset = 1f;
+            if (bot.ArenaWalls)
+                return bot.ArenaWalls.ConstrainToWallRing(origin, inset, perimeter: true);
+
+            var bounds = bot.ArenaFloor.bounds;
             var left = bounds.min.x + inset;
             var right = bounds.max.x - inset;
             var back = bounds.min.z + inset;
@@ -63,7 +66,7 @@ namespace Game50033
 
         public override BossPositioning EvaluatePositioning(BaseBoss owner, Player target,
             BossAttackPositioning settings, Vector3 destination, bool holding) =>
-            settings.mode == BossPositioningMode.ArenaPerimeter && owner is Boss3Controller bot && bot.ArenaFloor
+            settings.mode == BossPositioningMode.ArenaPerimeter && owner is Boss3Controller bot && bot.HasArena
                 ? bot.EvaluateArenaDashPositioning(settings, destination, holding, bot.Tuning.beamDashStartDistance)
                 : base.EvaluatePositioning(owner, target, settings, destination, holding);
 
@@ -71,7 +74,7 @@ namespace Game50033
         {
             base.Setup(owner);
             _bot = owner as Boss3Controller;
-            if (_bot == null || !_bot.ArenaFloor || !_bot.Tuning) return;
+            if (_bot == null || !_bot.HasArena || !_bot.Tuning) return;
 
             var target = Vector3.zero;
             var closest = float.PositiveInfinity;
@@ -86,11 +89,17 @@ namespace Game50033
 
             if (float.IsPositiveInfinity(closest)) return;
             _tuning = _bot.Tuning;
-            var bounds = _bot.ArenaFloor.bounds;
+            var walls = _bot.ArenaWalls;
+            var bounds = walls ? default : _bot.ArenaFloor.bounds;
             var point = owner.transform.position;
-            point.x = Mathf.Clamp(point.x, bounds.min.x + EdgeInset, bounds.max.x - EdgeInset);
-            point.y = bounds.max.y + 0.10f;
-            point.z = Mathf.Clamp(point.z, bounds.min.z + EdgeInset, bounds.max.z - EdgeInset);
+            point.y = _bot.ArenaGroundY + 0.10f;
+            if (walls)
+                point = walls.ConstrainToWallRing(point, EdgeInset);
+            else
+            {
+                point.x = Mathf.Clamp(point.x, bounds.min.x + EdgeInset, bounds.max.x - EdgeInset);
+                point.z = Mathf.Clamp(point.z, bounds.min.z + EdgeInset, bounds.max.z - EdgeInset);
+            }
             var direction = target - point;
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.0001f) direction = Vector3.forward;
@@ -104,6 +113,35 @@ namespace Game50033
             // both the warning and the live sweep read this path, including exact corner reflections.
             for (var bounce = 0; bounce <= _tuning.maxRicochets && remaining > EdgeInset; bounce++)
             {
+                if (walls)
+                {
+                    // offset the next ray without shifting the recorded impact off the wall.
+                    var offset = bounce == 0 ? 0f : EdgeInset;
+                    if (!walls.WallCollider.Raycast(new Ray(point + direction * offset, direction), out var hit, remaining - offset))
+                    {
+                        point += direction * remaining;
+                        _beamLength += remaining;
+                        _points.Add(point);
+                        _distances.Add(_beamLength);
+                        break;
+                    }
+
+                    var distance = hit.distance + offset;
+                    if (distance <= EdgeInset) break;
+                    point = hit.point;
+                    remaining -= distance;
+                    _beamLength += distance;
+                    _points.Add(point);
+                    _distances.Add(_beamLength);
+                    var normal = Vector3.ProjectOnPlane(hit.normal, Vector3.up).normalized;
+                    var reflected = Vector3.Reflect(direction, normal);
+                    // at an exact corner, reverse if either face would send the beam out of the ring.
+                    var probe = point + reflected * (EdgeInset * 2f);
+                    direction = (walls.ConstrainToWallRing(probe, 0f) - probe).sqrMagnitude > EdgeInset * EdgeInset * 0.01f
+                        ? -direction : reflected;
+                    continue;
+                }
+
                 var toX = Mathf.Abs(direction.x) < 0.00001f ? float.PositiveInfinity
                     : ((direction.x > 0f ? bounds.max.x : bounds.min.x) - point.x) / direction.x;
                 var toZ = Mathf.Abs(direction.z) < 0.00001f ? float.PositiveInfinity

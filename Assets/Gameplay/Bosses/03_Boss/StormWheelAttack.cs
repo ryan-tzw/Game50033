@@ -13,7 +13,6 @@ namespace Game50033
 
         private Boss3Controller _owner;
         private Boss3Tuning _tuning;
-        private Bounds _arena;
         private Vector3 _origin;
         private LineRenderer[] _spokes;
         private LineRenderer _directionArc;
@@ -33,24 +32,23 @@ namespace Game50033
         public override float BossControlTimeout => windUpTime + activeTime + 1f;
 
         public override Vector3 GetPositioningDestination(BaseBoss owner, BossAttackPositioning settings) =>
-            owner is Boss3Controller { ArenaFloor: not null } bot ? bot.ArenaFloor.bounds.center : owner.Movement.Position;
+            owner is Boss3Controller bot && bot.HasArena ? bot.ArenaCenter : owner.Movement.Position;
 
         public override BossPositioning EvaluatePositioning(BaseBoss owner, Player target,
             BossAttackPositioning settings, Vector3 destination, bool holding) =>
-            settings.mode == BossPositioningMode.ArenaCenter && owner is Boss3Controller bot && bot.ArenaFloor
+            settings.mode == BossPositioningMode.ArenaCenter && owner is Boss3Controller bot && bot.HasArena
                 ? bot.EvaluateArenaDashPositioning(settings, destination, holding, bot.Tuning.stormWheelDashStartDistance)
                 : base.EvaluatePositioning(owner, target, settings, destination, holding);
 
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);
-            if (owner is not Boss3Controller bot || !bot.ArenaFloor || !bot.Tuning || !lightningMaterial) return;
+            if (owner is not Boss3Controller bot || !bot.HasArena || !bot.Tuning || !lightningMaterial) return;
 
             _owner = bot;
             _tuning = bot.Tuning;
-            _arena = bot.ArenaFloor.bounds;
-            _origin = bot.Movement.Position;
-            _origin.y = _arena.max.y + 0.10f;
+            _origin = bot.ClampToArena(bot.Movement.Position, _tuning.stormWheelSpokeWidth * 0.5f);
+            _origin.y = bot.ArenaGroundY + 0.10f;
             windUpTime = _tuning.stormWheelTelegraphDuration;
             activeTime = _tuning.stormWheelActiveDuration;
             recoveryTime = _tuning.stormWheelRecoveryDuration;
@@ -195,7 +193,7 @@ namespace Game50033
 
         private Vector3 SpokeEnd(Vector3 direction, float halfWidth) =>
             _origin + direction * Mathf.Min(_tuning.stormWheelSpokeLength,
-                SpiralSurgeProjectile.DistanceToEdge(_arena, _origin, direction, halfWidth));
+                _owner.DistanceToArenaWall(_origin, direction, halfWidth, out _));
 
         private LineRenderer CreateLine(string name, int points, float width)
         {

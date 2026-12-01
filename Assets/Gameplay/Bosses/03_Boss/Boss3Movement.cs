@@ -27,7 +27,7 @@ namespace Game50033
         internal bool IsDashing { get; private set; }
         internal event Action<bool> DashEnded;
 
-        internal bool CanDash => isActiveAndEnabled && _boss && _boss.isActiveAndEnabled && _boss.ArenaFloor && _capsule && _sprite
+        internal bool CanDash => isActiveAndEnabled && _boss && _boss.isActiveAndEnabled && _boss.HasArena && _capsule && _sprite
             && (_boss.State is BossState.Positioning or BossState.Waiting) && !_boss.Attacks.IsAttacking
             && !IsDashing;
 
@@ -47,12 +47,11 @@ namespace Game50033
             if (!CanDash || !float.IsFinite(destination.x) || !float.IsFinite(destination.z)) return false;
 
             var start = _body.position;
-            var floor = _boss.ArenaFloor;
-            var arena = floor.bounds;
             var scale = transform.lossyScale;
             var radius = _capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
             var halfLine = Mathf.Max(0f, _capsule.height * Mathf.Abs(scale.y) * 0.5f - radius);
-            destination = ClampBodyToArena(start, destination, arena, radius);
+            destination.y = start.y;
+            destination = _boss.ClampToArena(destination, radius + Physics.defaultContactOffset);
             if ((destination - start).sqrMagnitude < 0.04f) return false;
 
             var center = destination + transform.TransformVector(_capsule.center);
@@ -85,7 +84,7 @@ namespace Game50033
                 var dust = new GameObject("Boss 3 Dash Dust") { layer = layer };
                 SceneManager.MoveGameObjectToScene(dust, gameObject.scene);
                 _dust = dust.AddComponent<Boss3DashVFX>();
-                _dust.Play(start, destination, arena.max.y + 0.035f, _tuning, concealment);
+                _dust.Play(start, destination, _boss.ArenaGroundY + 0.035f, _tuning, concealment);
             }
             return true;
         }
@@ -95,7 +94,8 @@ namespace Game50033
             var start = _body.position;
             var scale = transform.lossyScale;
             var radius = _capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
-            var destination = ClampBodyToArena(start, target, _boss.ArenaFloor.bounds, radius);
+            target.y = start.y;
+            var destination = _boss.ClampToArena(target, radius + Physics.defaultContactOffset);
             var delta = destination - start;
             var span = delta.magnitude;
             if (span <= 0.001f) return start;
@@ -109,14 +109,6 @@ namespace Game50033
                     distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - Physics.defaultContactOffset));
             }
             return start + direction * distance;
-        }
-
-        private static Vector3 ClampBodyToArena(Vector3 start, Vector3 target, Bounds arena, float radius)
-        {
-            var inset = radius + Physics.defaultContactOffset;
-            if (arena.extents.x <= inset || arena.extents.z <= inset) return start;
-            return new Vector3(Mathf.Clamp(target.x, arena.min.x + inset, arena.max.x - inset), start.y,
-                Mathf.Clamp(target.z, arena.min.z + inset, arena.max.z - inset));
         }
 
         private bool BlocksBody(Collider obstacle) => obstacle && obstacle != _boss.ArenaFloor

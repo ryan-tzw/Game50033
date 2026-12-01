@@ -24,7 +24,6 @@ namespace Game50033
         private MeshRenderer _landingDisc;
         private Mesh _landingMesh;
         private MaterialPropertyBlock _landingProperties;
-        private Bounds _arena;
         private Vector3 _origin;
         private Vector3 _firstDirection;
         private float _speed;
@@ -76,17 +75,16 @@ namespace Game50033
         {
             base.Setup(owner);
             _bot = owner as Boss3Controller;
-            if (_bot == null || !_bot.ArenaFloor || !_bot.Tuning || !projectilePrefab || !lightningMaterial
+            if (_bot == null || !_bot.HasArena || !_bot.Tuning || !projectilePrefab || !lightningMaterial
                 || !_bot.SpiralTarget || _bot.Movement is not Boss3Movement movement) return;
 
             var tuning = _bot.Tuning;
-            _arena = _bot.ArenaFloor.bounds;
             _takeoffPosition = movement.Position;
             var targetPosition = _bot.SpiralTarget.transform.position;
             _landingPosition = movement.GetSpiralLandingPoint(targetPosition);
             var center = _landingPosition;
-            center.y = _arena.max.y + 0.15f;
-            _origin = SpiralSurgeProjectile.ClampToArena(_arena, center, tuning.spiralRadius);
+            center.y = _bot.ArenaGroundY + 0.15f;
+            _origin = _bot.ClampToArena(center, tuning.spiralRadius);
             var toTarget = targetPosition - _takeoffPosition;
             toTarget.y = 0f;
             _firstDirection = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : Vector3.forward;
@@ -114,17 +112,17 @@ namespace Game50033
             var tuning = _bot.Tuning;
             _landingRadius = tuning.spiralLandingRadius;
             _landingCenter = _landingPosition;
-            _landingCenter.y = _arena.max.y + 0.025f;
+            _landingCenter.y = _bot.ArenaGroundY + 0.025f;
             CreateLandingDisc();
             _landingProperties = new MaterialPropertyBlock();
             _boltWarnings = new BoltWarning[_shotCount];
-            var warningOrigin = new Vector3(_origin.x, _arena.max.y + 0.04f, _origin.z);
+            var warningOrigin = new Vector3(_origin.x, _bot.ArenaGroundY + 0.04f, _origin.z);
             var lifetimeDistance = _speed * tuning.spiralLifetime;
             for (var i = 0; i < _boltWarnings.Length; i++)
             {
                 var direction = Quaternion.AngleAxis(i * tuning.spiralDegreesPerShot, Vector3.up) * _firstDirection;
                 var distance = Mathf.Min(lifetimeDistance,
-                    SpiralSurgeProjectile.DistanceToEdge(_arena, _origin, direction, tuning.spiralRadius));
+                    _bot.DistanceToArenaWall(_origin, direction, tuning.spiralRadius, out _));
                 var lane = CreateLightningLine("Spiral Bolt Warning", 2, tuning.spiralRadius * 2f);
                 lane.SetPosition(0, warningOrigin);
                 lane.SetPosition(1, warningOrigin + direction * distance);

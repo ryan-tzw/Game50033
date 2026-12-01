@@ -43,7 +43,7 @@ namespace Game50033
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);
-            if (owner is not Boss3Controller bot || !bot.ArenaFloor || !bot.Tuning || !lightningMaterial) return;
+            if (owner is not Boss3Controller bot || !bot.HasArena || !bot.Tuning || !lightningMaterial) return;
             _owner = bot;
             _tuning = bot.Tuning;
             windUpTime = _tuning.chainTelegraphDuration;
@@ -109,7 +109,7 @@ namespace Game50033
             _properties.SetFloat(TelegraphId, warning ? 1f : 0f);
             _properties.SetVector(TelegraphColorId, pulse);
             var origin = _owner.Movement.Position;
-            origin.y = _owner.ArenaFloor.bounds.max.y + 0.10f;
+            origin.y = _owner.ArenaGroundY + 0.10f;
             var connected = false;
             for (var linkIndex = 0; linkIndex < _links.Count; linkIndex++)
             {
