@@ -28,6 +28,7 @@ namespace Game50033
         private bool _returning;
 
         internal bool IsEmbedded => _embedded;
+        internal Vector3 TetherPoint => blade ? blade.transform.position : transform.position;
 
         internal void Launch(Boss3Controller owner, Vector3 origin, Vector3 landing, float speed, float releaseHeight,
             float impactRadius, MeshFilter marker)

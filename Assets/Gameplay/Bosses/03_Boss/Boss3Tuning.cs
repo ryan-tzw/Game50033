@@ -155,7 +155,16 @@ namespace Game50033
         [Min(1)] public int knifeBlastDamage = 1;
         [Min(0.01f)] public float knifeBlastRadius = 0.62f;
         [Min(0.01f)] public float knifeSpeed = 14f;
-        [Min(0.01f)] public float knifeThrowRadius = 4.25f;
+        [Tooltip("Maximum distance from the arena centre at which Electric Knives can start.")]
+        [Min(0.05f)] public float knifeCentralCastRadius = 3f;
+        [Tooltip("Preferred minimum separation between a filler kunai and any other kunai.")]
+        [Min(0f)] public float knifeFillerSpacing = 2f;
+        [Tooltip("Minimum clearance between a filler landing point and the arena wall.")]
+        [Min(0f)] public float knifeFillerWallClearance = 1.2f;
+        [InspectorName("Filler Placement Spread"), Tooltip("Base sampling radius for filler kunai measured from the arena centre.")]
+        [Min(0.01f)] public float knifeThrowRadius = 6.5f;
+        [Tooltip("Maximum forward drift on the jump if the boss has just finished approaching the centre.")]
+        [Min(0f)] public float knifeApproachDrift = 0.75f;
         [Tooltip("Total time from release to recovery end, including the post-release hold and drop. Minimum is the sum of those two durations.")]
         [Min(0f)] public float knifeRecoveryDuration = 0.55f;
         [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]

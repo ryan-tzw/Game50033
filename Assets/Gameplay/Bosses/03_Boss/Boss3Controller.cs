@@ -67,7 +67,7 @@ namespace Game50033
         internal SpiralSurgeAttack ActiveSpiralSurge { get; set; }
         internal ElectricKnivesAttack ActiveElectricKnives { get; set; }
         internal bool HasKnifeBatch => ActiveElectricKnives || _activeKnives.Count > 0 || _resolvingKnifeBatch;
-        internal bool HasKnifeTethers => _knifeTethers && _knifeTethers.HasLinks;
+        internal bool HasKnifeTethers => _knifeTethers && _knifeTethers.HasGroundedLinks;
         internal bool HasActiveKnifeTethers => _knifeTethers && _knifeTethers.HasActiveLinks;
         internal IReadOnlyList<ElectricKnifeProjectile> Knives => _activeKnives;
         internal bool CanResolveKnifeBatch => Phase == 2 && !_resolvingKnifeBatch
@@ -455,6 +455,13 @@ namespace Game50033
             ClearElectricalImpacts();
         }
 
+        internal void BeginKnifeTetherWarning(IReadOnlyList<MeshRenderer> markers, Transform throwVisual)
+        {
+            if (Phase != 2 || !tuning.tetherNetworkPrefab) return;
+            _knifeTethers = Instantiate(tuning.tetherNetworkPrefab, transform);
+            _knifeTethers.Begin(this, markers, throwVisual);
+        }
+
         internal void LaunchKnife(ElectricKnifeProjectile prefab, Vector3 origin, Vector3 landing, float speed, float releaseHeight,
             float impactRadius, MeshFilter warning)
         {
@@ -473,6 +480,7 @@ namespace Game50033
             _activeKnives.Add(projectile);
             projectile.transform.SetParent(null, true);
             projectile.Launch(this, origin, landing, speed, releaseHeight, impactRadius, warning);
+            if (_knifeTethers) _knifeTethers.AttachKnife(warning.transform, projectile);
         }
 
         internal void KnifeEmbedded()
@@ -480,11 +488,7 @@ namespace Game50033
             foreach (var knife in _activeKnives)
                 if (knife && !knife.IsEmbedded) return;
             _knifeBatchExpiresAt = Time.time + tuning.knifeAnchorLifetime;
-            if (Attacks.CurrentPhase == 2 && tuning.tetherNetworkPrefab)
-            {
-                _knifeTethers = Instantiate(tuning.tetherNetworkPrefab, transform);
-                _knifeTethers.Begin(this, _activeKnives);
-            }
+            if (_knifeTethers) _knifeTethers.BeginGroundWarning();
         }
 
         internal bool BeginKnifeResolution()
@@ -500,7 +504,7 @@ namespace Game50033
             if (_activeKnives.Remove(knife) && knife) _knifePool.Release(knife);
         }
 
-        private void ClearKnifeTethers()
+        internal void ClearKnifeTethers()
         {
             if (_knifeTethers)
             {

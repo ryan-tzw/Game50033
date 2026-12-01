@@ -104,7 +104,11 @@ MonoBehaviour:
   knifeBlastDamage: 1
   knifeBlastRadius: 0.62
   knifeSpeed: 14
-  knifeThrowRadius: 4.25
+  knifeCentralCastRadius: 3
+  knifeFillerSpacing: 2
+  knifeFillerWallClearance: 1.2
+  knifeThrowRadius: 6.5
+  knifeApproachDrift: 0.75
   knifeRecoveryDuration: 0.71000004
   knifePostAttackIdle: 0.75
   knifeAnchorLifetime: 30

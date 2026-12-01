@@ -31,8 +31,10 @@ namespace Game50033
         private MaterialPropertyBlock _dashProperties;
         private Boss3DashVFX _anticipation;
         private Boss3DashVFX _dust;
+        private float _knifeApproachStoppedAt = float.NegativeInfinity;
 
         internal bool IsDashing => _dashPhase != DashPhase.None;
+        internal bool JustFinishedKnifeApproach => Time.time - _knifeApproachStoppedAt <= Time.fixedDeltaTime * 2f;
         internal event Action<bool> DashEnded;
 
         internal bool CanDash => isActiveAndEnabled && _boss && _boss.isActiveAndEnabled && _boss.HasArena && _capsule && _sprite
@@ -284,6 +286,12 @@ namespace Game50033
 
         public override void StopMovement()
         {
+            if (_boss && _boss.State == BossState.Positioning && IsMoving)
+            {
+                var attack = _boss.Attacks.ReservedAttack.attack;
+                _knifeApproachStoppedAt = attack && attack.TryGetComponent<ElectricKnivesAttack>(out _)
+                    ? Time.time : float.NegativeInfinity;
+            }
             base.StopMovement();
             _mode = MovementMode.Walking;
             if (_animator) _animator.SetBool(IsRunningId, false);
