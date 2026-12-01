@@ -18,6 +18,7 @@ namespace Game50033
 
         [Header("Audio")]
         [SerializeField] private BossAttackAudioTuning audioTuning;
+        protected BossAttackAudioTuning AudioSettings => audioTuning;
         private AudioSource _sfxSource;
         private bool _releaseSoundPlayed;
 
@@ -89,7 +90,7 @@ namespace Game50033
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);
-            _sfxSource = owner.GetComponent<AudioSource>();
+            _sfxSource = owner != null ? owner.GetComponent<AudioSource>() : null;
             CalculateTargets();
         }
 
@@ -290,11 +291,7 @@ namespace Game50033
         //        Destroy(telegraph.gameObject);
         //    }
 
-        //    if (!_releaseSoundPlayed)
-        //    {
-        //        _releaseSoundPlayed = true;
-        //        if (audioTuning != null) PlaySound(audioTuning.releaseSound);
-        //    }
+        //    PlayReleaseSound();
         //    if (bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
         //    var projectile = Instantiate(_projectile, transform.position, Quaternion.identity);
         //    if (ControlsBoss)
@@ -304,6 +301,28 @@ namespace Game50033
         //    }
         //    projectile.InitializeProjectile(player, boss, end, this);
         //}
+
+        // custom attacks call this when damage or command goes live
+        // one release per Attack however many targets or frames
+        protected void PlayReleaseSound()
+        {
+            if (audioTuning == null) return;
+            if (audioTuning.repeatReleaseInterval > 0f)
+            {
+                float now = Time.time;
+                if (now >= audioTuning.lastRelease && now - audioTuning.lastRelease < audioTuning.repeatReleaseInterval) return;
+                audioTuning.lastRelease = now;
+            }
+            else if (_releaseSoundPlayed) return;
+            _releaseSoundPlayed = true;
+            if (audioTuning != null) PlaySound(audioTuning.releaseSound);
+        }
+
+        // projectiles call this on a player hit and each hit counts
+        public void PlayImpactSound()
+        {
+            if (audioTuning != null) PlaySound(audioTuning.impactSound);
+        }
 
         private void PlaySound(AudioClip clip)
         {
@@ -398,6 +417,7 @@ namespace Game50033
             }
 
             if (telegraph != null) Destroy(telegraph.gameObject);
+            PlayReleaseSound();
             if (isFirstShot && bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
 
             var projectile = Instantiate(_projectile, transform.position, Quaternion.identity);

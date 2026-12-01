@@ -36,9 +36,11 @@ namespace Game50033
         private Label _hint;
         private Focusable _defaultFocus;
         private bool _loading;
+        private UIAudio _audio;
 
         private void OnEnable()
         {
+            _audio = GetComponent<UIAudio>();
             var root = GetComponent<UIDocument>().rootVisualElement;
             _mainPanel = root.Q("main-panel");
             _settingsPanel = root.Q("settings-panel");
@@ -125,10 +127,15 @@ namespace Game50033
             _mainPanel.schedule.Execute(() => focus.Focus());
         }
 
-        private void OpenSettings() => ShowPanel(settings: true, _master);
+        private void OpenSettings()
+        {
+            if (_audio != null) _audio.PlaySettingsOpen();
+            ShowPanel(settings: true, _master);
+        }
 
         private void CloseSettings()
         {
+            if (_audio != null) _audio.PlayBack();
             VolumeSettings.Save();
             ShowPanel(settings: false, _settings);
         }
@@ -144,12 +151,14 @@ namespace Game50033
         {
             if (_loading) return;
             _loading = true;
+            if (_audio != null) _audio.PlayConfirm();
             _start.SetEnabled(false);
             SceneManager.LoadScene(flow != null ? flow.lobbyScene : SceneNames.Lobby);
         }
 
         private void Quit()
         {
+            if (_audio != null) _audio.PlayConfirm();
             VolumeSettings.Save();
 #if UNITY_EDITOR
             Debug.Log("Quit pressed (ignored in the Editor).", this);

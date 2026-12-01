@@ -2,7 +2,7 @@ namespace Game50033
 {
     using UnityEngine;
 
-    public enum SceneMusicMode { Keep, Play, Silence }
+    public enum SceneMusicMode { Keep, Play, Silence, OnReveal }
 
     [DefaultExecutionOrder(-800)]
     [DisallowMultipleComponent]
@@ -11,18 +11,24 @@ namespace Game50033
         [SerializeField] private MusicManager managerPrefab;
         [SerializeField] private SceneMusicMode mode = SceneMusicMode.Play;
         [SerializeField] private AudioClip music;
+        [Tooltip("Track level before the Music group and slider")]
+        [SerializeField, Range(0f, 1f)] private float volume = 1f;
 
         private void Awake()
         {
             if (MusicManager.Current == null && managerPrefab != null) Instantiate(managerPrefab);
         }
-        private void Start() => Apply();
+        private void Start()
+        {
+            if (mode == SceneMusicMode.OnReveal) MusicManager.Current?.StopMusic();
+            else Apply();
+        }
         public void Apply()
         {
             var manager = MusicManager.Current;
             if (manager == null || mode == SceneMusicMode.Keep) return;
             if (mode == SceneMusicMode.Silence) manager.StopMusic();
-            else manager.PlayMusic(music);
+            else manager.PlayMusic(music, volume);
         }
     }
 }

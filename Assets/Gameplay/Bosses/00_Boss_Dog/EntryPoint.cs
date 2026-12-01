@@ -6,6 +6,7 @@ namespace Game50033
     public class EntryPoint : MonoBehaviour
     {
         [SerializeField] private BaseBoss bossPrefab;
+        [SerializeField] private BossIntroTuning tuning;
         [SerializeField] private CameraMovement _camera;
         [SerializeField] private float panTime;
         [SerializeField] private float focusTime;
@@ -16,6 +17,10 @@ namespace Game50033
       ?? (_session != null ? _session.LivingPlayers : System.Array.Empty<Player>());
         [SerializeField] private Transform arenaSpawnPosition;
         [SerializeField] private float spacing = 1.5f;
+
+        private float PanTime => tuning != null ? tuning.panTime : panTime;
+        private float FocusTime => tuning != null ? tuning.focusTime : focusTime;
+        private float Spacing => tuning != null ? tuning.playerSpacing : spacing;
 
         private bool isTriggered = false;
         private void Awake()
@@ -28,10 +33,13 @@ namespace Game50033
             if (!isTriggered)
             {
                 isTriggered = true;
-                _camera.FocusOn(bossPrefab.transform, panTime, focusTime);
+                // frame the arena between player start and boss then stop following
+                if (tuning != null && tuning.holdCameraOnEncounter)
+                    _camera.HoldAt((bossPrefab.transform.position + arenaSpawnPosition.position) * 0.5f);
+                _camera.FocusOn(bossPrefab.transform, PanTime, FocusTime);
                 foreach (var _player in Players)
                 {
-                    _player.Hitstop.Request(panTime + focusTime + 1);
+                    _player.Hitstop.Request(PanTime + FocusTime + 1);
                 }
             }
         }
@@ -57,10 +65,10 @@ namespace Game50033
 
         private void TeleportAllPlayers()
         {
-            for (int i = 0; i < Players.Count; i ++)
+            for (int i = 0; i < Players.Count; i++)
             {
                 Player _player = Players[i];
-                float sideOffset = (i - (Players.Count - 1) / 2f) * spacing;
+                float sideOffset = (i - (Players.Count - 1) / 2f) * Spacing;
                 Vector3 position = arenaSpawnPosition.position + arenaSpawnPosition.right * sideOffset;
                 _player.transform.position = position;
             }

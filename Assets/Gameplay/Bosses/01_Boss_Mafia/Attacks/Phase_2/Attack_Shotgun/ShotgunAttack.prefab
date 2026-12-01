@@ -45,16 +45,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.TargetedBossAttack
   windUpTime: 0
-  activeTime: 0.1
-  recoveryTime: 0.2
+  activeTime: 0.5
+  recoveryTime: 1.5
   _projectile: {fileID: 3230519977743985606, guid: 531c1a69f7c97f3468a04c1696da44fd, type: 3}
   _numberOfProjectiles: 6
   _numberOfTargets: 1
+  _numberOfInterval: 1
+  _intervalTime: 0
+  alternatingBarrage: 0
+  audioTuning: {fileID: 11400000, guid: 7fffcb2f6c8ac4db4bd1cde5d48c1115, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
   lingeringObject: {fileID: 0}
   homing: 0
-  destroyOnArrival: 1
+  destroyOnArrival: 0
   bouncy: 0
   blockedByObstacles: 0
   lingeringEffect: 0
@@ -62,8 +66,8 @@ MonoBehaviour:
   projectileSpeed: 5
   projectileSpeedMultiplier: 1
   projectileHomingHeight: 0
-  spreadAngle: 20
-  spreadRadius: 1
+  spreadAngle: 15
+  spreadRadius: 90
   telegraphPrefab: {fileID: 0}
   extendToWall: 0
   maxDistance: 30

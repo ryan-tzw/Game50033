@@ -15,6 +15,8 @@ namespace Game50033
 
         private bool _isWalking;
 
+        private bool _wasReloading;
+        private float _walked;
         private bool _locked;
         private Vector3 _lockedPosition;
 
@@ -27,9 +29,9 @@ namespace Game50033
         private RaycastHit _hitInfo;
 
         // public override void Setup(BaseBoss owner)
-        void Awake()
+        protected override void Awake()
         {
-            // base.Setup(owner);
+            base.Awake();
             _startPosition = transform.position;
             _endPosition = new Vector3(_startPosition.x, _startPosition.y, -_startPosition.z);
 
@@ -38,13 +40,32 @@ namespace Game50033
             boss = FindFirstObjectByType<BaseBoss>();
 
             _lineRenderer = GetComponentInChildren<LineRenderer>();
+            if (boss != null) Setup(boss);
         }
 
         new void Update()
         {
             if (_targetedPlayers.Count == 0) CalculateTargets();
-            if (TriggerAttack) Attack(); _isWalking = false; TriggerAttack = false;
+            if (TriggerAttack)
+            {
+                Attack();
+                _isWalking = false;
+                TriggerAttack = false;
+            }
+            var before = transform.position;
             Move();
+            if (AudioSettings != null)
+            {
+                _walked += Vector3.Distance(before, transform.position);
+                if (_walked >= AudioSettings.stepDistance)
+                {
+                    _walked = 0f;
+                    AudioSettings.minionStep.Play(AudioSettings.output);
+                }
+                bool reload = _animator.GetCurrentAnimatorStateInfo(0).IsName("MafiaMinion_Reload");
+                if (reload && !_wasReloading) AudioSettings.reload.Play(AudioSettings.output);
+                _wasReloading = reload;
+            }
             _animator.SetBool("IsWalking", _isWalking);
         }
 
@@ -70,11 +91,14 @@ namespace Game50033
             Vector3 aimPoint = AimAround(_lockedPosition, playerPosition, angle);
 
             Vector3 direction = aimPoint - _lockedPosition;
-            direction.y = 0f;
-            Vector3 rayOffset = direction.normalized * maxDistance;  
-            Vector3 rayEndWorld = _lockedPosition + rayOffset;
+            direction.y = 0f;   
 
-            _lineRenderer.SetPosition(1, rayOffset);
+            Vector3 lineStart = _lockedPosition + Vector3.up * 0.25f;
+            Vector3 lineEnd = lineStart + direction.normalized * maxDistance;
+
+            _lineRenderer.useWorldSpace = true;
+            _lineRenderer.SetPosition(0, lineStart);
+            _lineRenderer.SetPosition(1, lineEnd);
 
             for (int i = 0; i < 3; i++)
             {
@@ -83,21 +107,21 @@ namespace Game50033
                 yield return new WaitForSeconds(windUpTime / 6);
                 SetLRColor(_opaque);
             }
+            PlayReleaseSound();
 
-            var hit = Physics.Linecast(_lockedPosition, rayEndWorld, out _hitInfo, layerMask);
-            Debug.Log(hit ? $"Line hit: {_hitInfo.collider.name} (trigger: {_hitInfo.collider.isTrigger})" : "Line hit nothing");
-            Debug.DrawLine(_lockedPosition, rayEndWorld, Color.red, 2f);
+            var hit = Physics.Linecast(lineStart, lineEnd, out _hitInfo, layerMask, QueryTriggerInteraction.Ignore);
+            Debug.Log(hit ? $"Line hit: {_hitInfo.collider.name}" : "Line hit nothing", this);
+
             var session = player != null ? player.Session : FindAnyObjectByType<GameSession>();
             if (session?.Debug is { ShowHitboxes: true, ShowBossAttacks: true } debug)
-                debug.RecordAttack(DebugAttackSnapshot.BossLine(_lockedPosition, hit ? _hitInfo.point : rayEndWorld));
+                debug.RecordAttack(DebugAttackSnapshot.BossLine(lineStart, hit ? _hitInfo.point : lineEnd));
+
             if (hit)
             {
                 var hitPlayer = _hitInfo.collider.GetComponentInParent<Player>();
                 if (hitPlayer != null && hitPlayer.Health.TryTakeDamage(1, _lockedPosition - hitPlayer.transform.position))
                     Debug.Log("Damaging Player");
             }
-
-            // Debug.DrawLine(_lockedPosition, rayEndPosition, new Color(0f, 0f, 1f), 2f);
 
             yield return new WaitUntil(() => !_animator.GetCurrentAnimatorStateInfo(0).IsName("MafiaMinion_Attacking"));
             _isWalking = true;

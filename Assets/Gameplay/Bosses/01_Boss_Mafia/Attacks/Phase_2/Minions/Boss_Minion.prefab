@@ -309,6 +309,10 @@ MonoBehaviour:
   _projectile: {fileID: 3230519977743985606, guid: 531c1a69f7c97f3468a04c1696da44fd, type: 3}
   _numberOfProjectiles: 1
   _numberOfTargets: 1
+  _numberOfInterval: 1
+  _intervalTime: 0
+  alternatingBarrage: 0
+  audioTuning: {fileID: 11400000, guid: 9dcdb510436284659bd4f1df8a123d91, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
   lingeringObject: {fileID: 0}
@@ -326,6 +330,8 @@ MonoBehaviour:
   telegraphPrefab: {fileID: 0}
   extendToWall: 0
   maxDistance: 20
+  bossWindUpAnimationName: 
+  bossAttackAnimationName: 
   _startPosition: {x: 0, y: 0, z: 0}
   _endPosition: {x: 0, y: 0, z: 0}
   MovementSpeed: 3

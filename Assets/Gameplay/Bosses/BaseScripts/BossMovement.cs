@@ -2,6 +2,7 @@ namespace Game50033
 {
     using UnityEngine;
     using UnityEngine.EventSystems;
+    using UnityEngine.UIElements;
 
     /// <summary>
     /// Handles targeting and movement
@@ -26,12 +27,13 @@ namespace Game50033
 
         public bool movingToCenter = false;
 
-        internal void Initialize()
+        internal void Initialize(SpriteRenderer _bossSr)
         {
             if (_initialized) return;
 
             _rb = GetComponent<Rigidbody>();
-            _sr = GetComponentInChildren<SpriteRenderer>();
+            // _sr = GetComponentInChildren<SpriteRenderer>();
+            _sr = _bossSr;
             _boss = GetComponent<BaseBoss>();
             _initialized = true;
         }
@@ -133,7 +135,9 @@ namespace Game50033
         public bool MoveToCenter()
         {
             movingToCenter = true;
-            if ((Mathf.Abs(transform.position.x) > 0.05f) && (Mathf.Abs(transform.position.z) > 0.05f))
+            float x = 0f - _rb.position.x;
+            FaceDirection(x); 
+            if ((Mathf.Abs(transform.position.x) > 0.01f) && (Mathf.Abs(transform.position.z) > 0.01f))
             {
                 StopMovement(false);
                 Vector3 moveDist = new Vector3(0f, 0f, 0f) - transform.position;
@@ -153,7 +157,7 @@ namespace Game50033
         {
             // if (IsAttacking) return;
             if (Mathf.Abs(x) < 0.01f) return;
-
+            
             bool faceLeft = x < 0f;
             _sr.flipX = !faceLeft;
         }
