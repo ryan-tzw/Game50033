@@ -57,7 +57,7 @@ namespace Game50033
         internal Vector3 ArenaCenter => ArenaWalls ? arenaWalls.transform.position : arenaFloor.bounds.center;
         internal Bounds ArenaBounds => ArenaWalls ? arenaWalls.WallCollider.bounds : arenaFloor.bounds;
         internal SpriteRenderer KunaiOverlay => kunaiOverlay;
-        internal Player SpiralTarget => PositioningTarget;
+        internal Player AttackTarget => PositioningTarget;
         internal bool IsPositioningForSpiral => PlannedAttack is SpiralSurgeAttack;
         internal BouncingArcAttack ActiveArc { get; set; }
         internal HomingSparkAttack ActiveSparkAttack { get; set; }
@@ -65,6 +65,8 @@ namespace Game50033
         internal ElectricKnivesAttack ActiveElectricKnives { get; set; }
         internal bool HasKnifeBatch => ActiveElectricKnives || _activeKnives.Count > 0;
         internal bool HasKnifeTethers => _knifeTethers && _knifeTethers.HasLinks;
+        internal bool HasActiveKnifeTethers => _knifeTethers && _knifeTethers.HasActiveLinks;
+        internal bool IsCastInterrupted => IsPositioningInterrupted;
         protected override bool PlayAttackAnimationOnStart => false;
 
         internal Vector3 ClampToArena(Vector3 point, float inset)

@@ -144,7 +144,7 @@ namespace Game50033
             }
         }
 
-        internal Vector3 GetSpiralLandingPoint(Vector3 target)
+        internal Vector3 GetReachableGroundPoint(Vector3 target)
         {
             var start = _body.position;
             var scale = transform.lossyScale;
@@ -155,7 +155,7 @@ namespace Game50033
             var span = delta.magnitude;
             if (span <= 0.001f) return start;
 
-            // lock the same reachable point for movement, the warning disc and the volley.
+            // Treat physical obstructions like the arena boundary when committing an attack path.
             var direction = delta / span;
             var distance = span;
             foreach (var hit in _body.SweepTestAll(direction, span, QueryTriggerInteraction.Ignore))
@@ -164,6 +164,13 @@ namespace Game50033
                     distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - Physics.defaultContactOffset));
             }
             return start + direction * distance;
+        }
+
+        internal void SetLightningDashVelocity(Vector3 velocity)
+        {
+            velocity.y = _body.linearVelocity.y;
+            _body.linearVelocity = velocity;
+            if (_animator) _animator.SetBool(IsRunningId, true);
         }
 
         private bool BlocksBody(Collider obstacle) => obstacle && obstacle != _boss.ArenaFloor

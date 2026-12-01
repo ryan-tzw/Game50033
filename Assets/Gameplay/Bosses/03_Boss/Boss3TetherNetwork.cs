@@ -30,6 +30,7 @@ namespace Game50033
         private bool _wasDamaging;
 
         internal bool HasLinks => _links.Count > 0;
+        internal bool HasActiveLinks => _wasDamaging && HasLinks;
 
         internal void Begin(Boss3Controller owner, IReadOnlyList<ElectricKnifeProjectile> knives)
         {

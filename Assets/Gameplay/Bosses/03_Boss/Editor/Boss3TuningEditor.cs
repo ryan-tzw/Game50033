@@ -23,6 +23,7 @@ namespace Game50033
                     nameof(Boss3Tuning.spiralCloseRange) => "Spiral Surge",
                     nameof(Boss3Tuning.knifeBlastDamage) => "Electric Knives",
                     nameof(Boss3Tuning.chainLinkCount) => "Kunai Tethers",
+                    nameof(Boss3Tuning.lightningDashWarningDuration) => "Lightning Dash",
                     nameof(Boss3Tuning.stormWheelSpokeCount) => "Storm Wheel",
                     _ => null
                 };

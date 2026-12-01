@@ -76,12 +76,12 @@ namespace Game50033
             base.Setup(owner);
             _bot = owner as Boss3Controller;
             if (_bot == null || !_bot.HasArena || !_bot.Tuning || !projectilePrefab || !lightningMaterial
-                || !_bot.SpiralTarget || _bot.Movement is not Boss3Movement movement) return;
+                || !_bot.AttackTarget || _bot.Movement is not Boss3Movement movement) return;
 
             var tuning = _bot.Tuning;
             _takeoffPosition = movement.Position;
-            var targetPosition = _bot.SpiralTarget.transform.position;
-            _landingPosition = movement.GetSpiralLandingPoint(targetPosition);
+            var targetPosition = _bot.AttackTarget.transform.position;
+            _landingPosition = movement.GetReachableGroundPoint(targetPosition);
             var center = _landingPosition;
             center.y = _bot.ArenaGroundY + 0.15f;
             _origin = _bot.ClampToArena(center, tuning.spiralRadius);

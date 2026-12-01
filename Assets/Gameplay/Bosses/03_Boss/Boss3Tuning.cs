@@ -185,6 +185,17 @@ namespace Game50033
         [Min(0.01f)] public float chainWidth = 0.36f;
         [Min(1)] public int chainDamage = 1;
 
+        [Min(0.05f)] public float lightningDashWarningDuration = 0.8f;
+        [Min(0.1f)] public float lightningDashSpeed = 22f;
+        [Min(0.01f), Tooltip("Radius of the contact damage around the moving boss. The warning lane is twice this wide.")]
+        public float lightningDashContactRadius = 0.50f;
+        [Min(1)] public int lightningDashDamage = 1;
+        [Min(0f)] public float lightningDashRecoveryDuration = 0.4f;
+        [Min(0.05f)] public float lightningDashAfterimageSpacing = 0.85f;
+        [Min(0.01f)] public float lightningDashAfterimageLifetime = 0.20f;
+        [Min(0.01f)] public float lightningDashStreakLength = 1.7f;
+        public Material lightningDashAfterimageMaterial;
+
         [Range(2, 8)] public int stormWheelSpokeCount = 4;
         [Tooltip("Horizontal distance to the arena centre at which Storm Wheel starts with a dash. Zero disables it.")]
         [Min(0f)] public float stormWheelDashStartDistance = 6f;

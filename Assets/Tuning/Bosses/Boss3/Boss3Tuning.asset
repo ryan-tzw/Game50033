@@ -128,6 +128,15 @@ MonoBehaviour:
   chainTelegraphDuration: 0.8
   chainWidth: 0.36
   chainDamage: 1
+  lightningDashWarningDuration: 0.8
+  lightningDashSpeed: 22
+  lightningDashContactRadius: 0.5
+  lightningDashDamage: 1
+  lightningDashRecoveryDuration: 0.4
+  lightningDashAfterimageSpacing: 0.85
+  lightningDashAfterimageLifetime: 0.2
+  lightningDashStreakLength: 1.7
+  lightningDashAfterimageMaterial: {fileID: 2100000, guid: c0a26aceff462b5d1bce50708f87d6e8, type: 2}
   stormWheelSpokeCount: 5
   stormWheelDashStartDistance: 6
   stormWheelSpokeLength: 0
