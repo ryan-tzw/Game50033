@@ -37,7 +37,7 @@ namespace Game50033
 
         internal bool CanDash => isActiveAndEnabled && _boss && _boss.isActiveAndEnabled && _boss.HasArena && _capsule && _sprite
             && (_boss.State is BossState.Positioning or BossState.Waiting) && !_boss.Attacks.IsAttacking
-            && !IsDashing && !_boss.HasKnifeTethers;
+            && !IsDashing && !_boss.HasKnifeTethers && !_boss.Attacks.IsPostAttackIdle;
 
         private void Awake()
         {

@@ -58,6 +58,8 @@ namespace Game50033
         [Min(0f)] public float warningPulseHz = 3.6f;
 
         [Min(1)] public int beamDamage = 1;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float beamPostAttackIdle = 0.75f;
         [Tooltip("Horizontal distance to the perimeter cast point at which Bouncing Arc starts with a dash. Zero disables it.")]
         [Min(0f)] public float beamDashStartDistance = 4f;
         [Min(0.01f)] public float beamWidth = 0.36f;
@@ -81,6 +83,8 @@ namespace Game50033
         [Min(0.01f)] public float sparkLifetime = 3f;
         [Min(0.01f)] public float sparkTelegraphDuration = 0.6f;
         [Min(0f)] public float sparkRecoveryDuration = 0.55f;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float sparkPostAttackIdle = 0.75f;
 
         [Header("Homing Spark Warning")]
         [Min(0.01f)] public float sparkWarningRadius = 0.55f;
@@ -121,6 +125,8 @@ namespace Game50033
         [Tooltip("Time each bolt's warning stays visible before it fires. Maximum is Spiral Telegraph Duration.")]
         [Min(0.05f)] public float spiralBoltWarningLead = 0.4f;
         [Min(0f)] public float spiralRecoveryDuration = 0.65f;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float spiralPostAttackIdle = 0.75f;
         [Min(1)] public int spiralLandingDamage = 1;
         [Min(0.1f)] public float spiralLandingRadius = 1.4f;
 
@@ -147,6 +153,8 @@ namespace Game50033
         [Min(0.01f)] public float knifeThrowRadius = 4.25f;
         [Tooltip("Total time from release to recovery end, including the post-release hold and drop. Minimum is the sum of those two durations.")]
         [Min(0f)] public float knifeRecoveryDuration = 0.55f;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float knifePostAttackIdle = 0.75f;
         [Tooltip("Seconds the batch stays embedded after the last kunai lands.")]
         [Min(0.01f)] public float knifeAnchorLifetime = 30f;
 
@@ -193,6 +201,8 @@ namespace Game50033
         public float lightningDashContactRadius = 0.50f;
         [Min(1)] public int lightningDashDamage = 1;
         [Min(0f)] public float lightningDashRecoveryDuration = 0.4f;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float lightningDashPostAttackIdle = 0.75f;
         [Header("Endpoint Slash")]
         [Range(1f, 180f)] public float lightningDashSlashAngle = 120f;
         [Min(0.05f)] public float lightningDashSlashReach = 1.85f;
@@ -235,6 +245,8 @@ namespace Game50033
         [Min(0.09f)] public float stormWheelTelegraphDuration = 1.5f;
         [Min(0.01f)] public float stormWheelActiveDuration = 3f;
         [Min(0f)] public float stormWheelRecoveryDuration = 0.4f;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float stormWheelPostAttackIdle = 0.75f;
         [Min(1)] public int stormWheelDamage = 1;
 
         [Header("Electrical Channelling")]

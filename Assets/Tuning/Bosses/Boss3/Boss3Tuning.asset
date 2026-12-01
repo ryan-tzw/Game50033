@@ -31,6 +31,7 @@ MonoBehaviour:
   warningGlow: {x: 1.7, y: 3.4}
   warningPulseHz: 3.6
   beamDamage: 1
+  beamPostAttackIdle: 0.75
   beamDashStartDistance: 4
   beamWidth: 0.5
   beamSpeed: 200
@@ -49,6 +50,7 @@ MonoBehaviour:
   sparkLifetime: 3
   sparkTelegraphDuration: 1
   sparkRecoveryDuration: 0.55
+  sparkPostAttackIdle: 0.75
   sparkWarningRadius: 0.55
   sparkWarningOutlineStartScale: 1.6
   sparkWarningFlashDuration: 0.5
@@ -76,6 +78,7 @@ MonoBehaviour:
   spiralTelegraphDuration: 1.35
   spiralBoltWarningLead: 0.6
   spiralRecoveryDuration: 0.65
+  spiralPostAttackIdle: 1.5
   spiralLandingDamage: 1
   spiralLandingRadius: 1.4
   spiralJumpHeight: 1.5
@@ -102,6 +105,7 @@ MonoBehaviour:
   knifeSpeed: 14
   knifeThrowRadius: 4.25
   knifeRecoveryDuration: 0.71000004
+  knifePostAttackIdle: 0.75
   knifeAnchorLifetime: 30
   knifeTargetingDuration: 1
   knifeLockReactionDuration: 0.1
@@ -134,6 +138,7 @@ MonoBehaviour:
   lightningDashContactRadius: 0.5
   lightningDashDamage: 1
   lightningDashRecoveryDuration: 0.4
+  lightningDashPostAttackIdle: 1.5
   lightningDashSlashAngle: 120
   lightningDashSlashReach: 2.35
   lightningDashSlashInnerFraction: 0.23
@@ -164,6 +169,7 @@ MonoBehaviour:
   stormWheelTelegraphDuration: 1
   stormWheelActiveDuration: 4
   stormWheelRecoveryDuration: 0.4
+  stormWheelPostAttackIdle: 1.5
   stormWheelDamage: 1
   channelShakeAmplitude: 0.033
   channelShakeFrequency: 26

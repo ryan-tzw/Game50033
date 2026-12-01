@@ -19,6 +19,7 @@ namespace Game50033
         private BaseBossAttack _activeAttack;
         private float _attackEndsAt;
         private float _recoveryEndsAt;
+        private float _postAttackIdleUntil;
         private float _retryAt;
         private bool _hasActiveAttack;
         private bool _recovering;
@@ -29,7 +30,8 @@ namespace Game50033
         public int CurrentPhase = 1;
         public bool IsAttacking => _hasActiveAttack;
         internal bool IsRecovering => _recovering;
-        internal bool CanCast => isActiveAndEnabled && !_hasActiveAttack && bossAttackIntervalTimer <= 0f;
+        internal bool IsPostAttackIdle => Time.time < _postAttackIdleUntil;
+        internal bool CanCast => isActiveAndEnabled && !_hasActiveAttack && !IsPostAttackIdle && bossAttackIntervalTimer <= 0f;
         internal AttackEntry ReservedAttack { get; private set; }
         public event Action StartedAttack;
 
@@ -63,7 +65,11 @@ namespace Game50033
             }
 
             if (_recovering && Time.time >= _recoveryEndsAt)
+            {
+                var idleDuration = _activeAttack ? _boss.GetPostAttackIdleDuration(_activeAttack) : 0f;
                 EndCast();
+                _postAttackIdleUntil = Time.time + Mathf.Max(0f, idleDuration);
+            }
         }
 
         private void OnDisable()
@@ -99,6 +105,7 @@ namespace Game50033
 
         internal bool TryReserve()
         {
+            if (IsPostAttackIdle) return false;
             if (ReservedAttack.attack) return true;
             if (!isActiveAndEnabled || Time.time < _retryAt) return false;
 
@@ -194,6 +201,7 @@ namespace Game50033
 
         internal void EndCast()
         {
+            ClearPostAttackIdle();
             var attack = _activeAttack;
             _activeAttack = null;
             _hasActiveAttack = false;
@@ -209,11 +217,14 @@ namespace Game50033
         {
             ClearReservation();
             if (CurrentPhase == phase) return;
+            ClearPostAttackIdle();
             CurrentPhase = phase;
             _stack.RegisterAttacks(GetPhaseAttacks());
             if (!FindEntry(DebugQueuedAttack).attack) DebugQueuedAttack = null;
             if (!FindEntry(DebugRepeatedAttack).attack) DebugRepeatedAttack = null;
         }
+
+        internal void ClearPostAttackIdle() => _postAttackIdleUntil = 0f;
 
         public void SetAttackIntervalTime(float intervalTime) => BossAttackInterval = intervalTime;
 

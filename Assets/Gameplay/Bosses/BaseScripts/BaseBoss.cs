@@ -212,6 +212,7 @@ namespace Game50033
                         return;
                     }
                     SetState(BossState.Waiting);
+                    if (Attacks.IsPostAttackIdle) Movement.StopMovement();
                     break;
                 case BossState.PhaseTransition:
                     Attacks.Tick();
@@ -233,6 +234,7 @@ namespace Game50033
                 _plannedAttack = null;
                 _positioningTarget = null;
                 Attacks.ClearReservation();
+                Attacks.ClearPostAttackIdle();
                 SetState(BossState.Inactive);
                 return;
             }
@@ -247,6 +249,8 @@ namespace Game50033
                 _phaseRoutine = StartCoroutine(RunPhaseTransition(phase));
                 return;
             }
+
+            if (Attacks.IsPostAttackIdle) return;
 
             var targets = Targets;
             if (targets.Count == 0)
@@ -339,6 +343,8 @@ namespace Game50033
         protected virtual void FacePositioningTarget(Player player) => Movement.FaceTowards(player.transform.position);
 
         protected virtual bool TryRepositionBeforeCast(BaseBossAttack attack, Player target) => false;
+
+        internal virtual float GetPostAttackIdleDuration(BaseBossAttack attack) => 0f;
 
         protected bool IsPositioningInterrupted => _cancelRequested || _pendingPhase > Phase;
 

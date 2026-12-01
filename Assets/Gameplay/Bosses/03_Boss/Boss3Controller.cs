@@ -70,6 +70,17 @@ namespace Game50033
         internal bool IsCastInterrupted => IsPositioningInterrupted;
         protected override bool PlayAttackAnimationOnStart => false;
 
+        internal override float GetPostAttackIdleDuration(BaseBossAttack attack) => attack switch
+        {
+            BouncingArcAttack => tuning.beamPostAttackIdle,
+            HomingSparkAttack => tuning.sparkPostAttackIdle,
+            SpiralSurgeAttack => tuning.spiralPostAttackIdle,
+            ElectricKnivesAttack => tuning.knifePostAttackIdle,
+            StormWheelAttack => tuning.stormWheelPostAttackIdle,
+            LightningDashAttack => tuning.lightningDashPostAttackIdle,
+            _ => 0f
+        };
+
         internal Vector3 ClampToArena(Vector3 point, float inset)
         {
             if (ArenaWalls) return arenaWalls.ConstrainToWallRing(point, inset);
@@ -169,7 +180,11 @@ namespace Game50033
                 }
             }
 
+            var wasIdleAfterAttack = Attacks.IsPostAttackIdle;
             base.Update();
+            if (!wasIdleAfterAttack && Attacks.IsPostAttackIdle && State == BossState.Waiting
+                && _batonAnimator && _batonAnimator.isActiveAndEnabled)
+                _batonAnimator.Play(IdleState, 0, 0f);
             if (State == BossState.Inactive && _knifeTethers) ClearKnives();
         }
 
