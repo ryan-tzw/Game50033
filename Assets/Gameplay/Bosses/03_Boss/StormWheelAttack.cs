@@ -69,7 +69,9 @@ namespace Game50033
             if (spin != 0f)
             {
                 // keep the cue between two spokes so it reads separately from the damage lanes.
-                var radius = Mathf.Min(1.7f, _tuning.stormWheelSpokeLength * 0.5f);
+                var radius = _tuning.stormWheelSpokeLength > 0f
+                    ? Mathf.Min(1.7f, _tuning.stormWheelSpokeLength * 0.5f)
+                    : 1.7f;
                 var sign = Mathf.Sign(spin);
                 var endAngle = sign * _spokeSpacing * 0.78f;
                 _directionArc = CreateLine("Storm Wheel Direction", 16, 0.16f);
@@ -191,9 +193,13 @@ namespace Game50033
             _lastAngle = angle;
         }
 
-        private Vector3 SpokeEnd(Vector3 direction, float halfWidth) =>
-            _origin + direction * Mathf.Min(_tuning.stormWheelSpokeLength,
-                _owner.DistanceToArenaWall(_origin, direction, halfWidth, out _));
+        private Vector3 SpokeEnd(Vector3 direction, float halfWidth)
+        {
+            var distance = _owner.DistanceToArenaWall(_origin, direction, halfWidth, out _);
+            if (_tuning.stormWheelSpokeLength > 0f)
+                distance = Mathf.Min(distance, _tuning.stormWheelSpokeLength);
+            return _origin + direction * distance;
+        }
 
         private LineRenderer CreateLine(string name, int points, float width)
         {

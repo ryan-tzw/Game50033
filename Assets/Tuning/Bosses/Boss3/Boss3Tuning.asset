@@ -132,7 +132,7 @@ MonoBehaviour:
   chainDamage: 1
   stormWheelSpokeCount: 4
   stormWheelDashStartDistance: 6
-  stormWheelSpokeLength: 9
+  stormWheelSpokeLength: 0
   stormWheelSpokeWidth: 0.5
   stormWheelRotationSpeed: 45
   stormWheelTelegraphDuration: 1.5

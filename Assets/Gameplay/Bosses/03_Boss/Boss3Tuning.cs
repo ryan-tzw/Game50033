@@ -189,7 +189,8 @@ namespace Game50033
         [Range(2, 8)] public int stormWheelSpokeCount = 4;
         [Tooltip("Horizontal distance to the arena centre at which Storm Wheel starts with a dash. Zero disables it.")]
         [Min(0f)] public float stormWheelDashStartDistance = 6f;
-        [Min(0.01f)] public float stormWheelSpokeLength = 9f;
+        [Min(0f), Tooltip("Maximum spoke reach in world units. Zero lets each spoke reach the arena wall.")]
+        public float stormWheelSpokeLength;
         [Min(0.01f)] public float stormWheelSpokeWidth = 0.5f;
         [Tooltip("Degrees per second. Positive turns clockwise when viewed from above.")]
         [Range(-360f, 360f)] public float stormWheelRotationSpeed = 45f;
