@@ -13,10 +13,19 @@
 .debug-panel Label { color: rgb(238, 241, 248); }
 .debug-title { font-size: 20px; -unity-font-style: bold; margin-bottom: 4px; }
 .debug-hint { font-size: 12px; margin-bottom: 10px; }
-.debug-section { -unity-font-style: bold; margin-bottom: 4px; }
+.debug-foldout {
+    margin-top: 6px;
+    padding-top: 4px;
+    border-top-width: 1px;
+    border-top-color: rgb(100, 112, 135);
+}
+.debug-foldout > Toggle { -unity-font-style: bold; }
+.debug-hint { white-space: normal; }
+.debug-navigation { flex-direction: row; }
+.debug-navigation Button { flex-grow: 1; font-size: 13px; }
 .debug-panel Toggle { margin-top: 5px; margin-bottom: 5px; }
 .debug-panel Button {
-    margin-top: 12px;
+    margin-top: 6px;
     padding: 6px;
     background-color: rgb(54, 63, 80);
     border-width: 1px;

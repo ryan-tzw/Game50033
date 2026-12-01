@@ -122,7 +122,8 @@ namespace Game50033
             if (_inBattle && Time.time >= _nextIdle && boss != null && boss.isActiveAndEnabled)
             {
                 _nextIdle = Time.time + bossAudio.idleInterval;
-                if (boss is BaseBoss idleBoss && idleBoss.CanMove) bossAudio.idle.Play(bossAudio.output);
+                if (boss is BaseBoss { State: BossState.Waiting or BossState.Positioning })
+                    bossAudio.idle.Play(bossAudio.output);
             }
         }
 

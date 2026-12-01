@@ -16,19 +16,72 @@ namespace Game50033
         private static readonly int HitStunnedId = Animator.StringToHash("HitStunned");
         private static readonly int AttackPhaseId = Animator.StringToHash("AttackPhase");
 
+        private static readonly int DyingId = Animator.StringToHash("Base Layer.Dying");
+        private static readonly int DeadId = Animator.StringToHash("Base Layer.Dead");
+        private static readonly int IdleId = Animator.StringToHash("Base Layer.Idle");
+
         private Player _player;
+        private PlayerHealth _health;
+        private bool _showingDownedPose;
         private PlayerAbilities _abilities;
         private SpriteRenderer _sprite;
 
         private void Awake()
         {
             _player = GetComponent<Player>();
+            _health = GetComponent<PlayerHealth>();
             _abilities = GetComponent<PlayerAbilities>();
             _sprite = animator.GetComponent<SpriteRenderer>();
         }
 
+        private void OnEnable()
+        {
+            _health.Downed += ShowDownedPose;
+            _health.Revived += ShowIdle;
+            if (_health.IsDowned)
+            {
+                var state = _health.LifeState == PlayerLifeState.Dead ? DeadId : DyingId;
+                if (animator.GetCurrentAnimatorStateInfo(0).fullPathHash != state) ShowDownedPose();
+            }
+            else if (_showingDownedPose) ShowIdle();
+        }
+
+        private void ShowDownedPose()
+        {
+            _showingDownedPose = true;
+            animator.speed = 1f;
+            // clear any-state conditions before playing the death pose.
+            animator.SetBool(HitStunnedId, false);
+            animator.SetInteger(AttackPhaseId, (int)PlayerAttackPhase.None);
+            animator.SetBool(MovingId, false);
+            animator.SetFloat(SpeedId, 0f);
+            var state = _health.LifeState == PlayerLifeState.Dead ? DeadId : DyingId;
+            animator.Play(state, 0, 0f);
+            animator.Update(0f);
+        }
+
+        private void ShowIdle()
+        {
+            _showingDownedPose = false;
+            animator.Play(IdleId, 0, 0f);
+        }
+
         private void Update()
         {
+            if (_health.IsDowned)
+            {
+                if (_health.LifeState == PlayerLifeState.Dying)
+                {
+                    var state = animator.GetCurrentAnimatorStateInfo(0);
+                    if (state.fullPathHash == DyingId && state.normalizedTime >= 1f)
+                    {
+                        _health.CompleteDeathAnimation();
+                        animator.Play(DeadId, 0, 0f);
+                    }
+                }
+                return;
+            }
+
             animator.SetBool(HitStunnedId, _player.IsHitStunned);
             animator.SetInteger(AttackPhaseId, (int)(_abilities != null && _abilities.isActiveAndEnabled
                 ? _abilities.AnimationPhase : PlayerAttackPhase.None));
@@ -50,6 +103,8 @@ namespace Game50033
 
         private void OnDisable()
         {
+            _health.Downed -= ShowDownedPose;
+            _health.Revived -= ShowIdle;
             if (animator == null) return;
             animator.SetBool(HitStunnedId, false);
             animator.speed = 1f;

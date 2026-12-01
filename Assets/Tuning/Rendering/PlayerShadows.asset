@@ -20,3 +20,4 @@ MonoBehaviour:
   weaponExcludedCasterLayers:
     serializedVersion: 2
     m_Bits: 75776
+  spotAtlasResolution: 2048

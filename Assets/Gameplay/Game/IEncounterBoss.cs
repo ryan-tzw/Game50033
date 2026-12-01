@@ -17,6 +17,9 @@ namespace Game50033
         /// </summary>
         void SetTargets(System.Collections.Generic.IReadOnlyList<Player> livingPlayers);
 
+        void StartEncounter();
+        void RequestEncounterCancellation();
+
         bool IsDefeated { get; }
 
         /// <summary>Current phase, starting at 1.</summary>

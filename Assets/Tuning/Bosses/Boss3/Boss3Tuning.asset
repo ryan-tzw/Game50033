@@ -1,0 +1,185 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 896a28d7d2d29495082d4cc30595f798, type: 3}
+  m_Name: Boss3Tuning
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3Tuning
+  maxHealth: 30000
+  phaseTwoHealth: 20000
+  walkSpeed: 2.2
+  runSpeed: 4.4
+  runStartDistance: 3
+  runStopDistance: 0.2
+  dashAnticipationDuration: 0.4
+  dashStreakCount: 10
+  dashConvergenceRadius: 1.45
+  dashInwardDustIntensity: 0.9
+  dashGlowIntensity: 0.4
+  dashConcealmentDuration: 0.08
+  dashDustDuration: 1
+  dashDustWidth: 0.62
+  dashDustColor: {r: 0.77, g: 0.69, b: 0.59, a: 0.92}
+  dashDustMaterial: {fileID: 2100000, guid: 2705fdc5afc3abb4eab950b8bb786d09, type: 2}
+  warningGlow: {x: 1.7, y: 3.4}
+  warningPulseHz: 3.6
+  beamDamage: 1
+  beamPostAttackIdle: 0.75
+  beamDashStartDistance: 4
+  beamWidth: 0.5
+  beamSpeed: 200
+  maxRicochets: 5
+  beamLifetime: 11
+  telegraphDuration: 0.8
+  dissipationDuration: 0.25
+  recoveryDuration: 0.5
+  lightningFlashDuration: {x: 0.025, y: 0.055}
+  lightningFlashInterval: 0.095
+  beamSideFlashReach: 0.75
+  sparkDamage: 1
+  sparkRadius: 0.2
+  sparkSpeed: 5
+  sparkTurnRate: 105
+  sparkLifetime: 3
+  sparkTelegraphDuration: 1
+  sparkRecoveryDuration: 0.55
+  sparkPostAttackIdle: 0.75
+  sparkWarningRadius: 0.55
+  sparkWarningOutlineStartScale: 1.6
+  sparkWarningFlashDuration: 0.5
+  sparkWarningFlashIntensity: 5.5
+  sparkWarningFadeDuration: 0.4
+  sparkTrailDuration: 0.3
+  sparkTrailWidth: 0.68
+  sparkTrailIntensity: 0.8
+  sparkFizzleDuration: 0.28
+  sparkImpact:
+    radius: 1.05
+    intensity: 1.9
+    duration: 0.36
+    directionVariation: 23
+  spiralCloseRange: 1.4
+  spiralDashStartDistance: 3.5
+  spiralApproachGap: 0.7
+  spiralShotCount: 14
+  spiralDamage: 1
+  spiralRadius: 0.16
+  spiralSpeed: 7.72
+  spiralLifetime: 3
+  spiralShotInterval: 0.14
+  spiralDegreesPerShot: 32
+  spiralTelegraphDuration: 1.35
+  spiralBoltWarningLead: 0.6
+  spiralRecoveryDuration: 0.65
+  spiralPostAttackIdle: 1.5
+  spiralLandingDamage: 1
+  spiralLandingRadius: 1.4
+  spiralJumpHeight: 1.5
+  spiralRiseDuration: 0.05
+  spiralApexHoldDuration: 1
+  spiralApexDriftHeight: 0.1
+  spiralApexPeakFraction: 0.5
+  spiralDropDuration: 0.05
+  spiralBoltLength: 0.86
+  spiralTrailDuration: 0.25
+  spiralTrailWidth: 0.56
+  slamImpact:
+    radius: 1.8
+    intensity: 2.3
+    duration: 0.4
+    directionVariation: 20
+  spiralBoltImpact:
+    radius: 0.57
+    intensity: 1.35
+    duration: 0.3
+    directionVariation: 25
+  knifeBlastDamage: 1
+  knifeBlastRadius: 0.62
+  knifeSpeed: 14
+  knifeThrowRadius: 4.25
+  knifeRecoveryDuration: 0.71000004
+  knifePostAttackIdle: 0.75
+  knifeAnchorLifetime: 30
+  knifeTargetingDuration: 1
+  knifeLockReactionDuration: 0.1
+  knifeTrackingPulseHz: {x: 2, y: 7}
+  knifeLockOutlineStartScale: 1.6
+  knifeLockFlashIntensity: 5.5
+  knifeLockFlashDuration: 0.3
+  knifeLockFadeDuration: 0.3
+  knifeAngularVariation: 15
+  knifeRadiusVariation: 0.2
+  knifeJumpHeight: 1.5
+  knifeRiseDuration: 0.12
+  knifeFrame02HoldFraction: 0.6666667
+  knifeApexDriftFraction: 0.06
+  knifePostReleaseHold: 0.36
+  knifeDropDuration: 0.35
+  knifeImpact:
+    radius: 0.86
+    intensity: 1.8
+    duration: 0.36
+    directionVariation: 22
+  chainLinkCount: 2
+  tetherNetworkPrefab: {fileID: 1048025361899285047, guid: b389ae72dfa3762c1bf7cf5d2e15a659, type: 3}
+  chainTelegraphDuration: 0.8
+  chainWidth: 0.36
+  chainDamage: 1
+  lightningDashWarningDuration: 0.8
+  lightningDashSpeed: 33
+  lightningDashMinimumDistance: 3.5
+  lightningDashContactRadius: 0.5
+  lightningDashDamage: 1
+  lightningDashRecoveryDuration: 0.4
+  lightningDashPostAttackIdle: 1.5
+  lightningDashSlashAngle: 120
+  lightningDashSlashReach: 2.35
+  lightningDashSlashInnerFraction: 0.23
+  lightningDashSlashDamage: 1
+  lightningDashSlashEffectDuration: 0.18
+  lightningDashAfterimageSpacing: 1.4
+  lightningDashAfterimageLifetime: 0.72
+  lightningDashAfterimageOpacity: 0.82
+  lightningDashStreakLength: 1.7
+  lightningDashAfterimageMaterial: {fileID: 2100000, guid: c0a26aceff462b5d1bce50708f87d6e8, type: 2}
+  lightningDashSquash: 0.25
+  lightningDashStretch: 0.18
+  lightningDashScaleRecoveryDuration: 0.16
+  lightningDashShroudMaterial: {fileID: 2100000, guid: fdea5aaf477709d3cab6c6425de05957, type: 2}
+  lightningDashShroudNose: 1.27
+  lightningDashShroudTail: 2.8
+  lightningDashShroudHalfWidth: 1.18
+  lightningDashShroudHeight: 0.74
+  lightningDashShroudFlowSpeed: 9
+  lightningDashShroudFadeDuration: 0.32
+  lightningDashShroudReleaseDistance: 2.15
+  lightningDashShroudReleaseExpansion: 1.65
+  stormWheelSpokeCount: 5
+  stormWheelDashStartDistance: 6
+  stormWheelSpokeLength: 0
+  stormWheelSpokeWidth: 0.5
+  stormWheelRotationSpeed: 45
+  stormWheelTelegraphDuration: 1
+  stormWheelActiveDuration: 4
+  stormWheelRecoveryDuration: 0.4
+  stormWheelPostAttackIdle: 1.5
+  stormWheelDamage: 1
+  channelShakeAmplitude: 0.033
+  channelShakeFrequency: 26
+  channelEmissionIntensity: 0.62
+  channelPulseFrequency: 4
+  channelArcDensity: 15
+  channelSparkRate: 60.6
+  channelMoteRate: 19
+  channelGlowIntensity: 0.602
+  channelGlowBottomRadius: 0.44
+  channelGlowTopRadius: 0.92
+  channelGlowHeight: 2.78
+  channelMoteMaterial: {fileID: 2100000, guid: 2705fdc5afc3abb4eab950b8bb786d09, type: 2}

@@ -43,6 +43,7 @@ namespace Game50033
         [SerializeField] private Text[] readyLabels = System.Array.Empty<Text>();
 
         private readonly List<IEncounterBoss> _bosses = new();
+        private readonly List<BossDiscordance> _bossMeters = new();
         private GameSession _session;
         private readonly Dictionary<Player, float> _damage = new();
         private readonly Dictionary<Player, int> _lastHealth = new();
@@ -50,6 +51,8 @@ namespace Game50033
         private float _endedAt = -1f;
         private int _bossPhase = 1;
         private int _startingPlayers = 1;
+        private bool _defeatPending;
+        private bool UsesLegacyDiscordance => discordance != null && _bossMeters.Count == 0;
 
         public IReadOnlyList<Player> LivingPlayers => _session != null ? _session.LivingPlayers : Array.Empty<Player>();
         private IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
@@ -70,6 +73,8 @@ namespace Game50033
         /// <summary>Previous level, new level. Fires going up and coming back down; treat the level as a state.</summary>
         public event Action<int, int> DiscordanceLevelChanged;
 
+        internal bool ManagesBoss(IEncounterBoss boss) => gameManager && _bosses.Contains(boss);
+
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
@@ -78,7 +83,11 @@ namespace Game50033
 
             foreach (var behaviour in bosses)
             {
-                if (behaviour is IEncounterBoss boss) _bosses.Add(boss);
+                if (behaviour is IEncounterBoss boss)
+                {
+                    _bosses.Add(boss);
+                    if (behaviour.TryGetComponent(out BossDiscordance meter)) _bossMeters.Add(meter);
+                }
                 else if (behaviour != null) Debug.LogError($"{behaviour.name} does not implement {nameof(IEncounterBoss)}.", behaviour);
             }
 
@@ -89,7 +98,7 @@ namespace Game50033
                 return;
             }
 
-            if (discordance == null)
+            if (discordance == null && _bossMeters.Count == 0)
                 Debug.LogWarning($"{nameof(EncounterManager)} has no {nameof(DiscordanceTuning)}; the Discordance meter stays at 0.", this);
         }
 
@@ -98,7 +107,7 @@ namespace Game50033
             if (gameManager == null) return;
             gameManager.StateChanged += HandleStateChanged;
             gameManager.ReadyChanged += RefreshReadyLabels;
-            ResonanceResolver.Activated += HandleResonance;
+            if (UsesLegacyDiscordance) ResonanceResolver.Activated += HandleResonance;
             foreach (var boss in _bosses)
             {
                 boss.Defeated += HandleBossDefeated;
@@ -113,6 +122,8 @@ namespace Game50033
             gameManager.StateChanged -= HandleStateChanged;
             gameManager.ReadyChanged -= RefreshReadyLabels;
             ResonanceResolver.Activated -= HandleResonance;
+            foreach (var meter in _bossMeters)
+                if (meter) meter.StopEncounter();
             foreach (var boss in _bosses)
             {
                 boss.Defeated -= HandleBossDefeated;
@@ -138,9 +149,10 @@ namespace Game50033
         {
             if (gameManager.State != GameState.Encounter) return;
 
-            // defeat: everyone down at the same moment. Polled so players who join mid-fight count too.
+            // register a wipe as soon as everyone is down. results wait for the death poses.
             var players = 0;
             var downed = 0;
+            var deathAnimationPlaying = false;
             var heartsLost = 0;
             var roster = Players;
             for (var i = 0; i < roster.Count; i++)
@@ -149,17 +161,32 @@ namespace Game50033
                 if (player == null) continue;
                 players++;
                 if (player.Health.IsDowned) downed++;
+                deathAnimationPlaying |= player.Health.LifeState == PlayerLifeState.Dying;
 
+                if (!UsesLegacyDiscordance) continue;
                 // a boss hit costs one heart, so every heart lost since last frame is one hit.
                 var health = player.Health.CurrentHealth;
                 if (_lastHealth.TryGetValue(player, out var last) && health < last) heartsLost += last - health;
                 _lastHealth[player] = health;
             }
 
-            if (discordance != null)
+            if (UsesLegacyDiscordance)
                 AddDiscordance(discordance.RateForPhase(_bossPhase) * Time.deltaTime + heartsLost * discordance.gainPerHit);
 
-            if (players > 0 && downed == players) gameManager.EndEncounter(victory: false);
+            if (!_defeatPending && players > 0 && downed == players)
+            {
+                _defeatPending = true;
+                for (var i = 0; i < roster.Count; i++)
+                    if (roster[i] != null) roster[i].Health.PreventRevival();
+                foreach (var boss in _bosses)
+                {
+                    boss.SetTargets(Array.Empty<Player>());
+                    boss.RequestEncounterCancellation();
+                }
+            }
+
+            if (_defeatPending && !deathAnimationPlaying)
+                gameManager.EndEncounter(victory: false);
         }
 
         private void PlacePlayers()
@@ -190,19 +217,30 @@ namespace Game50033
 
         private void HandleStateChanged(GameState previous, GameState next)
         {
+            if (previous == GameState.Encounter && next != GameState.Encounter)
+                foreach (var meter in _bossMeters)
+                    if (meter) meter.StopEncounter();
+
             switch (next)
             {
                 case GameState.Encounter:
+                    _defeatPending = false;
+                    foreach (var boss in _bosses)
+                    {
+                        boss.SetTargets(LivingPlayers);
+                        boss.StartEncounter();
+                    }
                     _damage.Clear();
                     _startedAt = Time.time;
                     _endedAt = -1f;
-                    StartDiscordance();
+                    if (UsesLegacyDiscordance) StartDiscordance();
+                    foreach (var meter in _bossMeters)
+                        if (meter) meter.StartEncounter(_session);
                     break;
 
                 case GameState.Victory:
                 case GameState.Defeat:
                     _endedAt = Time.time;
-                    FreezeBosses();
                     if (victoryGroup) victoryGroup.SetActive(next == GameState.Victory);
                     if (defeatGroup) defeatGroup.SetActive(next == GameState.Defeat);
                     var stats = BuildStats();
@@ -214,7 +252,7 @@ namespace Game50033
 
         private void HandleBossDefeated(IEncounterBoss _)
         {
-            if (gameManager.State != GameState.Encounter) return;
+            if (_defeatPending || gameManager.State != GameState.Encounter) return;
             foreach (var boss in _bosses)
                 if (!boss.IsDefeated) return;
             gameManager.EndEncounter(victory: true);
@@ -257,8 +295,18 @@ namespace Game50033
             DiscordanceChanged?.Invoke(Discordance);
         }
 
+        internal bool HasDiscordance => UsesLegacyDiscordance || _bossMeters.Count > 0;
+
+        internal void ResetDiscordance()
+        {
+            if (UsesLegacyDiscordance) SetDiscordance(0f);
+            foreach (var meter in _bossMeters)
+                if (meter) meter.ResetMeter();
+        }
+
         private void AddDiscordance(float delta)
         {
+            if (delta > 0f && _session != null && _session.Debug.DisableDiscordanceIncrease) return;
             if (delta != 0f) SetDiscordance(Discordance + delta);
         }
 
@@ -276,13 +324,6 @@ namespace Game50033
             var previous = DiscordanceLevel;
             DiscordanceLevel = level;
             DiscordanceLevelChanged?.Invoke(previous, level);
-        }
-
-        private void FreezeBosses()
-        {
-            // a boss still standing after a defeat stops attacking while the results are up.
-            foreach (var boss in bosses)
-                if (boss != null) boss.enabled = false;
         }
 
         private string BuildStats()
