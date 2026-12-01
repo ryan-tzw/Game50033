@@ -75,6 +75,20 @@ namespace Game50033
 
         internal bool ManagesBoss(IEncounterBoss boss) => gameManager && _bosses.Contains(boss);
 
+        internal BossHealth GetDebugDamageTarget()
+        {
+            if (!isActiveAndEnabled || !gameManager || gameManager.State != GameState.Encounter || _defeatPending)
+                return null;
+
+            foreach (var entry in _bosses)
+            {
+                if (entry is BaseBoss boss && boss && boss.isActiveAndEnabled
+                    && boss.Health && boss.Health.isActiveAndEnabled && !boss.IsDefeated)
+                    return boss.Health;
+            }
+            return null;
+        }
+
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
