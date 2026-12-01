@@ -41,9 +41,9 @@ MonoBehaviour:
     comboCooldown: 0.4
     comboResetDelay: 0.8
     impactFraction: 0.5
-    reach: 1.05
+    reach: 1.575
     innerRadius: 0.12
-    sweetSpotRadius: 0.7
+    sweetSpotRadius: 1.05
     stretchAxis: {x: 0, y: 1}
     depthStretch: 1.5
     hitThickness: 0.08
@@ -294,7 +294,7 @@ MonoBehaviour:
     hitstopDuration: 0.04
     impactFraction: 0.5
     angle: 160
-    reach: 0.9
+    reach: 1.35
     innerRadius: 0.12
     stretchAxis: {x: 0, y: 1}
     depthStretch: 1.5
@@ -415,9 +415,9 @@ MonoBehaviour:
     recovery: 0.45
     cooldown: 12
     impactFraction: 0.8
-    distance: 1
-    radius: 1
-    sweetSpotRadius: 0.35
+    distance: 1.5
+    radius: 1.5
+    sweetSpotRadius: 0.525
     impactHeight: 0.025
     hitHeight: 1
     hitMask:

@@ -14,6 +14,7 @@ namespace Game50033
         private static readonly int GlowColorId = Shader.PropertyToID("_GlowColor");
         private static readonly int FlowSpeedId = Shader.PropertyToID("_FlowSpeed");
         private static readonly int ReleaseId = Shader.PropertyToID("_Release");
+        private const float ScaleInDuration = 0.045f;
 
         [SerializeField] private Material lightningMaterial;
 
@@ -43,8 +44,10 @@ namespace Game50033
         private Stage _stage;
         private Vector3 _origin, _destination, _direction, _previousPosition;
         private Vector3 _releaseOrigin;
+        private Vector3 _restSpriteScale;
         private float _length, _radius, _streakEndedAt, _distanceToAfterimage;
         private float _slashReach, _slashInner, _slashHalfAngle;
+        private float _dashStartedAt, _recoveryDeformation;
         private int _nextAfterimage;
         private int _slashPose = -1;
         private bool _chargingDash;
@@ -94,6 +97,7 @@ namespace Game50033
             _stage = Stage.Warning;
             startTime = Time.time;
             _movement.StopMovement();
+            if (_sprite) _restSpriteScale = _sprite.transform.localScale;
             if (_sprite && Mathf.Abs(_direction.x) > 0.01f) _sprite.flipX = _direction.x < 0f;
 
             _properties = new MaterialPropertyBlock();
@@ -122,6 +126,7 @@ namespace Game50033
                 ClearCharge();
                 _warning.enabled = false;
                 _stage = Stage.Moving;
+                _dashStartedAt = Time.time;
                 SetSlashPose(2);
                 _previousPosition = position;
                 BeginStreaks();
@@ -129,6 +134,9 @@ namespace Game50033
                 AddAfterimage(position);
                 _distanceToAfterimage = _tuning.lightningDashAfterimageSpacing;
             }
+
+            var deformation = Mathf.SmoothStep(0f, 1f, (Time.time - _dashStartedAt) / ScaleInDuration);
+            SetDashDeformation(deformation);
 
             // Resolve the segment actually travelled since the last physics tick.
             var travelled = position - _previousPosition;
@@ -169,6 +177,7 @@ namespace Game50033
                 _movement.StopMovement();
                 _releaseOrigin = position;
                 _streakEndedAt = Time.time;
+                _recoveryDeformation = deformation;
                 SetSlashPose(3);
                 _slash.transform.position = new Vector3(position.x, _slash.transform.position.y, position.z);
                 _stage = Stage.Recovery;
@@ -205,7 +214,10 @@ namespace Game50033
                 _slash.SetPropertyBlock(_properties);
             }
             if (_stage is not (Stage.Moving or Stage.Recovery)) return;
-            if (_stage == Stage.Recovery) UpdateSlash();
+            if (_stage == Stage.Moving)
+                SetDashDeformation(Mathf.SmoothStep(0f, 1f, (Time.time - _dashStartedAt) / ScaleInDuration));
+            else
+                UpdateSlash();
 
             var fade = _stage == Stage.Moving ? 1f
                 : 1f - Mathf.Clamp01((Time.time - _streakEndedAt) / _tuning.lightningDashAfterimageLifetime);
@@ -229,7 +241,8 @@ namespace Game50033
                 var alpha = 1f - Mathf.Clamp01((Time.time - image.StartedAt) / _tuning.lightningDashAfterimageLifetime);
                 image.Sprite.enabled = alpha > 0f;
                 _properties.Clear();
-                _properties.SetColor(SilhouetteColorId, new Color(0.20f, 0.65f, 1f, alpha * alpha * 0.62f));
+                _properties.SetColor(SilhouetteColorId, new Color(0.20f, 0.65f, 1f,
+                    alpha * alpha * _tuning.lightningDashAfterimageOpacity));
                 image.Sprite.SetPropertyBlock(_properties);
             }
         }
@@ -307,6 +320,9 @@ namespace Game50033
         {
             var elapsed = Mathf.Max(0f, Time.time - _streakEndedAt);
             SetSlashPose(Mathf.Min(5, 3 + Mathf.FloorToInt(elapsed * 12f)));
+            var duration = _tuning.lightningDashScaleRecoveryDuration;
+            var recovery = duration > 0f ? Mathf.SmoothStep(0f, 1f, elapsed / duration) : 1f;
+            SetDashDeformation(_recoveryDeformation * (1f - recovery));
             var fade = 1f - Mathf.Clamp01(elapsed / _tuning.lightningDashSlashEffectDuration);
             _slash.enabled = fade > 0f;
             _properties.Clear();
@@ -319,6 +335,16 @@ namespace Game50033
             if (_slashPose == frame) return;
             _slashPose = frame;
             _owner.SetLightningDashSlashPose(frame);
+        }
+
+        private void SetDashDeformation(float amount)
+        {
+            if (!_sprite) return;
+            // The katana frames share an authored pivot at the feet.
+            _sprite.transform.localScale = new Vector3(
+                _restSpriteScale.x * (1f + _tuning.lightningDashStretch * amount),
+                _restSpriteScale.y * (1f - _tuning.lightningDashSquash * amount),
+                _restSpriteScale.z);
         }
 
         private void ClearCharge()
@@ -441,6 +467,7 @@ namespace Game50033
             if (_warning) _warning.enabled = false;
             if (_shroud) _shroud.enabled = false;
             if (_slash) _slash.enabled = false;
+            SetDashDeformation(0f);
             if (_owner && _slashPose >= 0) SetSlashPose(-1);
             foreach (var streak in _streaks)
                 if (streak) streak.enabled = false;

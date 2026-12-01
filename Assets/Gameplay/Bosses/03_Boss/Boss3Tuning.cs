@@ -203,8 +203,16 @@ namespace Game50033
         [Header("Speed Trail")]
         [Min(0.05f)] public float lightningDashAfterimageSpacing = 0.85f;
         [Min(0.01f)] public float lightningDashAfterimageLifetime = 0.20f;
+        [Range(0f, 1f)] public float lightningDashAfterimageOpacity = 0.74f;
         [Min(0.01f)] public float lightningDashStreakLength = 1.7f;
         public Material lightningDashAfterimageMaterial;
+        [Header("Sprite Squash and Stretch")]
+        [Range(0f, 0.5f), Tooltip("Fraction of sprite height removed at full dash speed.")]
+        public float lightningDashSquash = 0.17f;
+        [Range(0f, 0.5f), Tooltip("Fraction of sprite width added at full dash speed.")]
+        public float lightningDashStretch = 0.12f;
+        [Min(0f), Tooltip("Seconds to ease back to the normal silhouette from slash frame 03. The pose resets when attack recovery ends.")]
+        public float lightningDashScaleRecoveryDuration = 0.16f;
         [Header("Electrical Shroud")]
         public Material lightningDashShroudMaterial;
         [Min(0.05f)] public float lightningDashShroudNose = 1.27f;
