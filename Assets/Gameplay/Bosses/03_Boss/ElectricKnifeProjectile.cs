@@ -23,7 +23,6 @@ namespace Game50033
         private float _speed;
         private float _releaseHeight;
         private float _impactRadius;
-        private float _landedAt;
         private bool _embeddedFlipX;
         private bool _embedded;
 
@@ -81,7 +80,6 @@ namespace Game50033
             }
 
             _embedded = true;
-            _landedAt = Time.time;
             ClearLandingMarker();
 
             var targets = _owner.Targets;
@@ -111,18 +109,6 @@ namespace Game50033
 
             _owner.PlayElectricalImpact(_landing, lightningMaterial, tuning.knifeImpact, _impactRadius);
             _owner.KnifeEmbedded();
-        }
-
-        private void Update()
-        {
-            if (!_owner) return;
-            if (!_owner.isActiveAndEnabled || _owner.IsDefeated)
-            {
-                _owner.ReturnKnife(this);
-                return;
-            }
-            if (_embedded && Time.time - _landedAt >= _owner.Tuning.knifeAnchorLifetime)
-                _owner.ReturnKnife(this);
         }
 
         private void ClearLandingMarker()

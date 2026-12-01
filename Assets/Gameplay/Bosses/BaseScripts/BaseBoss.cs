@@ -161,7 +161,7 @@ namespace Game50033
             if (_attackAnimator != null && PlayAttackAnimationOnStart) _attackAnimator.SetTrigger(AttackId);
         }
 
-        private void OnDisable()
+        protected virtual void OnDisable()
         {
             if (_phaseRoutine != null) StopCoroutine(_phaseRoutine);
             _phaseRoutine = null;

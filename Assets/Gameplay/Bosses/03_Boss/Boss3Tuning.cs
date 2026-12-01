@@ -147,8 +147,8 @@ namespace Game50033
         [Min(0.01f)] public float knifeThrowRadius = 4.25f;
         [Tooltip("Total time from release to recovery end, including the post-release hold and drop. Minimum is the sum of those two durations.")]
         [Min(0f)] public float knifeRecoveryDuration = 0.55f;
-        [Min(0.01f)] public float knifeAnchorLifetime = 12f;
-        [Range(ElectricKnivesAttack.KnivesPerCast, 24)] public int knifeMaxActive = 12;
+        [Tooltip("Seconds the batch stays embedded after the last kunai lands.")]
+        [Min(0.01f)] public float knifeAnchorLifetime = 30f;
 
         [Header("Electric Knives Targeting")]
         [Min(0.01f)] public float knifeTargetingDuration = 0.75f;

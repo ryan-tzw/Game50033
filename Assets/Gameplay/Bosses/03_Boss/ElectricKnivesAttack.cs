@@ -63,7 +63,8 @@ namespace Game50033
         private bool _animating;
         private bool _running;
         private bool _released;
-        public override bool CanStart => _canStart;
+        public override bool CanStart => _canStart && _bot && !_bot.HasKnifeBatch;
+        internal override bool CanReserve(BaseBoss owner) => owner is Boss3Controller bot && !bot.HasKnifeBatch;
         public override bool ControlsBoss => true;
         public override float BossControlTimeout => windUpTime + activeTime + 1f;
 
@@ -101,6 +102,7 @@ namespace Game50033
 
         public override void Attack()
         {
+            if (!CanStart) return;
             _running = true;
             _released = false;
             _bot.ActiveElectricKnives = this;

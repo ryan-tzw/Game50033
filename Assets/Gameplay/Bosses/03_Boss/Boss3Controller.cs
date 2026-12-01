@@ -43,6 +43,7 @@ namespace Game50033
         private ObjectPool<SpiralSurgeProjectile> _spiralPool;
         private readonly List<ElectricKnifeProjectile> _activeKnives = new(8);
         private ObjectPool<ElectricKnifeProjectile> _knifePool;
+        private float _knifeBatchExpiresAt = float.PositiveInfinity;
 
         private readonly List<ElectricalImpactVFX> _activeImpacts = new(16);
         private ObjectPool<ElectricalImpactVFX> _impactPool;
@@ -62,6 +63,7 @@ namespace Game50033
         internal HomingSparkAttack ActiveSparkAttack { get; set; }
         internal SpiralSurgeAttack ActiveSpiralSurge { get; set; }
         internal ElectricKnivesAttack ActiveElectricKnives { get; set; }
+        internal bool HasKnifeBatch => ActiveElectricKnives || _activeKnives.Count > 0;
         protected override bool PlayAttackAnimationOnStart => false;
 
         internal Vector3 ClampToArena(Vector3 point, float inset)
@@ -102,6 +104,8 @@ namespace Game50033
 
         protected override void Update()
         {
+            if (Time.time >= _knifeBatchExpiresAt) ClearKnives();
+
             if (Movement is Boss3Movement { IsDashing: true } dash)
             {
                 if (IsPositioningInterrupted) dash.CancelDash();
@@ -424,25 +428,23 @@ namespace Game50033
 
         internal void KnifeEmbedded()
         {
-            var count = 0;
-            for (var i = _activeKnives.Count - 1; i >= 0; i--)
-            {
-                var knife = _activeKnives[i];
-                if (knife.IsEmbedded && ++count > Mathf.Max(ElectricKnivesAttack.KnivesPerCast, tuning.knifeMaxActive))
-                    ReturnKnife(knife);
-            }
-        }
-
-        internal void ReturnKnife(ElectricKnifeProjectile knife)
-        {
-            if (_activeKnives.Remove(knife))
-                _knifePool.Release(knife);
+            foreach (var knife in _activeKnives)
+                if (!knife.IsEmbedded) return;
+            _knifeBatchExpiresAt = Time.time + tuning.knifeAnchorLifetime;
         }
 
         private void ClearKnives()
         {
-            for (var i = _activeKnives.Count - 1; i >= 0; i--)
-                ReturnKnife(_activeKnives[i]);
+            foreach (var knife in _activeKnives)
+                _knifePool.Release(knife);
+            _activeKnives.Clear();
+            _knifeBatchExpiresAt = float.PositiveInfinity;
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            ClearKnives();
         }
 
         internal void PlayElectricalImpact(Vector3 contact, Material material, Boss3Tuning.ElectricalImpact impact,

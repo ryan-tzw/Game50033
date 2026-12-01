@@ -102,8 +102,7 @@ MonoBehaviour:
   knifeSpeed: 14
   knifeThrowRadius: 4.25
   knifeRecoveryDuration: 0.71000004
-  knifeAnchorLifetime: 12
-  knifeMaxActive: 12
+  knifeAnchorLifetime: 30
   knifeTargetingDuration: 1
   knifeLockReactionDuration: 0.1
   knifeTrackingPulseHz: {x: 2, y: 7}

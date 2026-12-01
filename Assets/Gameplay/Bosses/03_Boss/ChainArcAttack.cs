@@ -32,7 +32,7 @@ namespace Game50033
 
         internal override bool CanReserve(BaseBoss owner)
         {
-            if (owner is not Boss3Controller bot) return false;
+            if (owner is not Boss3Controller bot || bot.Attacks.CurrentPhase != 2) return false;
             foreach (var knife in bot.Knives)
             {
                 if (knife && knife.isActiveAndEnabled && knife.IsEmbedded) return true;
@@ -43,7 +43,8 @@ namespace Game50033
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);
-            if (owner is not Boss3Controller bot || !bot.HasArena || !bot.Tuning || !lightningMaterial) return;
+            if (owner is not Boss3Controller bot || bot.Attacks.CurrentPhase != 2
+                || !bot.HasArena || !bot.Tuning || !lightningMaterial) return;
             _owner = bot;
             _tuning = bot.Tuning;
             windUpTime = _tuning.chainTelegraphDuration;
