@@ -1,5 +1,37 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2054514476039651787
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6287127172671598334}
+  m_Layer: 0
+  m_Name: Channel Shake Pivot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6287127172671598334
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2054514476039651787}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8390588147347693246}
+  m_Father: {fileID: 4190430555797214620}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1807673364841238153
 GameObject:
   m_ObjectHideFlags: 0
@@ -30,7 +62,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4672170815092138704}
-  m_Father: {fileID: 4190430555797214620}
+  m_Father: {fileID: 6287127172671598334}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3970704856489560969
 GameObject:
@@ -413,7 +445,7 @@ PrefabInstance:
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: 4579747364318694573, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 8390588147347693246}
+      addedObject: {fileID: 6287127172671598334}
     - targetCorrespondingSourceObject: {fileID: 4579747364318694573, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8710186263018927316}
@@ -468,3 +500,4 @@ MonoBehaviour:
   tuning: {fileID: 11400000, guid: 06443402e7a6f3f3196ab4599a90a1ce, type: 2}
   arenaFloor: {fileID: 0}
   kunaiOverlay: {fileID: 8997194765536595497}
+  channelShakePivot: {fileID: 6287127172671598334}

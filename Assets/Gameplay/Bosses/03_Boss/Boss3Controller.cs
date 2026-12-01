@@ -24,6 +24,10 @@ namespace Game50033
         [SerializeField] private BoxCollider arenaFloor;
         [SerializeField] private Boss3ArenaWallBuilder arenaWalls;
         [SerializeField] private SpriteRenderer kunaiOverlay;
+        [SerializeField] private Transform channelShakePivot;
+
+        internal Transform ChannelShakePivot => channelShakePivot;
+        internal SpriteRenderer ChannelSprite => _sr;
 
         private Animator _batonAnimator;
         private bool _chargingBaton;

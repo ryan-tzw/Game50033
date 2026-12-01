@@ -130,12 +130,24 @@ MonoBehaviour:
   chainRecoveryDuration: 0.45
   chainWidth: 0.36
   chainDamage: 1
-  stormWheelSpokeCount: 4
+  stormWheelSpokeCount: 5
   stormWheelDashStartDistance: 6
   stormWheelSpokeLength: 0
   stormWheelSpokeWidth: 0.5
   stormWheelRotationSpeed: 45
-  stormWheelTelegraphDuration: 1.5
-  stormWheelActiveDuration: 3
+  stormWheelTelegraphDuration: 1
+  stormWheelActiveDuration: 4
   stormWheelRecoveryDuration: 0.4
   stormWheelDamage: 1
+  channelShakeAmplitude: 0.033
+  channelShakeFrequency: 26
+  channelEmissionIntensity: 0.62
+  channelPulseFrequency: 4
+  channelArcDensity: 15
+  channelSparkRate: 60.6
+  channelMoteRate: 19
+  channelGlowIntensity: 0.602
+  channelGlowBottomRadius: 0.44
+  channelGlowTopRadius: 0.92
+  channelGlowHeight: 2.78
+  channelMoteMaterial: {fileID: 2100000, guid: 2705fdc5afc3abb4eab950b8bb786d09, type: 2}

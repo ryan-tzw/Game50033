@@ -199,6 +199,28 @@ namespace Game50033
         [Min(0f)] public float stormWheelRecoveryDuration = 0.4f;
         [Min(1)] public int stormWheelDamage = 1;
 
+        [Header("Electrical Channelling")]
+        [Min(0f), Tooltip("Maximum sustained vibration in world units, before short surges.")]
+        public float channelShakeAmplitude = 0.033f;
+        [Min(0f)] public float channelShakeFrequency = 26f;
+        [Min(0f)] public float channelEmissionIntensity = 0.62f;
+        [Min(0f)] public float channelPulseFrequency = 4f;
+        [Min(0f), Tooltip("Body and ground discharges per second at full charge.")]
+        public float channelArcDensity = 15f;
+        [Min(0f), Tooltip("Rising sparks per second at full charge.")]
+        public float channelSparkRate = 38f;
+        [Min(0f), Tooltip("Floating motes per second at full charge.")]
+        public float channelMoteRate = 19f;
+        [Range(0f, 1f), Tooltip("Intensity of the widening glow above the boss.")]
+        public float channelGlowIntensity = 0.76f;
+        [Min(0f), Tooltip("Glow half-width at the floor, in world units.")]
+        public float channelGlowBottomRadius = 0.48f;
+        [Min(0f), Tooltip("Glow half-width at the top, in world units.")]
+        public float channelGlowTopRadius = 1.4f;
+        [Min(0.01f), Tooltip("Height of the vertical glow, in world units.")]
+        public float channelGlowHeight = 3.08f;
+        public Material channelMoteMaterial;
+
         private void OnValidate()
         {
             phaseTwoHealth = Mathf.Clamp(phaseTwoHealth, 0f, maxHealth);

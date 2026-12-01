@@ -18,6 +18,7 @@ namespace Game50033
         private LineRenderer _directionArc;
         private LineRenderer _arrowhead;
         private MaterialPropertyBlock _properties;
+        private Boss3ChannelVFX _channel;
         private HashSet<Player> _contacts = new(4);
         private HashSet<Player> _previousContacts = new(4);
         private float _spokeSpacing;
@@ -61,6 +62,13 @@ namespace Game50033
             IsChanneling = true;
             startTime = Time.time;
             _properties = new MaterialPropertyBlock();
+            if (_owner.ChannelShakePivot && _owner.ChannelSprite)
+            {
+                _channel = gameObject.AddComponent<Boss3ChannelVFX>();
+                var feet = _owner.Movement.Position;
+                feet.y = _owner.ArenaGroundY;
+                _channel.Begin(_owner.ChannelShakePivot, _owner.ChannelSprite, _origin, feet, lightningMaterial, _tuning);
+            }
             _spokes = new LineRenderer[_tuning.stormWheelSpokeCount];
             for (var i = 0; i < _spokes.Length; i++)
                 _spokes[i] = CreateLine("Storm Wheel Spoke", 2, _tuning.stormWheelSpokeWidth);
@@ -122,10 +130,12 @@ namespace Game50033
                     var progress = Mathf.Clamp01((Time.time - _recoveryAt) / recoveryTime);
                     SetPose(2 + Mathf.Min(3, Mathf.FloorToInt(progress * 4f)));
                 }
+                if (_channel) _channel.Present(elapsed, windUpTime, activeTime, recoveryTime);
                 return;
             }
 
             SetPose(elapsed < 1f / 12f ? 0 : 1);
+            if (_channel) _channel.Present(elapsed, windUpTime, activeTime, recoveryTime);
             var warning = elapsed < windUpTime;
             var angle = warning ? 0f : (elapsed - windUpTime) * _tuning.stormWheelRotationSpeed;
             var halfWidth = _tuning.stormWheelSpokeWidth * 0.5f;
@@ -238,6 +248,7 @@ namespace Game50033
             if (!_running) return;
             _running = false;
             IsChanneling = false;
+            if (_channel) _channel.Clear();
             HideWarningAndSpokes();
             if (_owner) _owner.EndStormWheelPose();
             if (!_recovering) NotifyBossControlReleased();
