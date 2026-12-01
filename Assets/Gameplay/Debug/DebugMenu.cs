@@ -25,6 +25,7 @@ namespace Game50033
         private Button _restartEncounter;
         private Button _returnToLobby;
         private Button _resetDiscordance;
+        private Button _damageBossButton;
 
         private static readonly (string Label, string ScenePath)[] TestEncounters =
         {
@@ -136,6 +137,19 @@ namespace Game50033
             navigation.Add(_restartEncounter);
             navigation.Add(_returnToLobby);
             _encounterControls.Add(navigation);
+
+            _damageBossButton = new Button(() =>
+            {
+                if (_gameManager && _gameManager.CanUseEncounterTesting && _encounter)
+                    _encounter.GetDebugDamageTarget()?.TakeDebugDamage();
+            })
+            {
+                name = "damage-boss",
+                text = "Damage boss (50% max HP)",
+                focusable = false
+            };
+            _damageBossButton.SetEnabled(false);
+            _encounterControls.Add(_damageBossButton);
 
             var discordanceGain = new Toggle("Disable Discordance increase")
                 { name = "disable-discordance-increase", focusable = false };
@@ -405,6 +419,8 @@ namespace Game50033
                     _restartEncounter.SetEnabled(loadBlock == null && _gameManager.IsEncounterScene &&
                         Application.CanStreamedLevelBeLoaded(_bossScene.path));
                     _returnToLobby.SetEnabled(_gameManager.CanUseEncounterTesting && _gameManager.IsEncounterScene);
+                    _damageBossButton.SetEnabled(_gameManager.CanUseEncounterTesting && _encounter
+                        && _encounter.GetDebugDamageTarget() != null);
                     _resetDiscordance.SetEnabled(_encounter && _encounter.HasDiscordance && _gameManager.IsEncounterScene
                         && _gameManager.CanUseEncounterTesting);
                 }

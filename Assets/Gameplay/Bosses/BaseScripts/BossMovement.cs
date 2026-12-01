@@ -15,10 +15,10 @@ namespace Game50033
         internal bool UpdatesFacing { get; set; } = true;
         internal Vector3 Position => _rb.position;
 
-        internal void Initialize()
+        internal void Initialize(SpriteRenderer bossSprite)
         {
             _rb = GetComponent<Rigidbody>();
-            _sr = GetComponentInChildren<SpriteRenderer>();
+            _sr = bossSprite;
         }
 
         protected virtual void FixedUpdate()

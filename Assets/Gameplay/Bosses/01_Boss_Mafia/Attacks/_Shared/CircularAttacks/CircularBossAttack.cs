@@ -38,6 +38,8 @@ namespace Game50033
         internal override float CastDuration => windUpTime + Mathf.Min(activeTime, recoveryTime);
         internal override float MandatoryRecovery => Mathf.Max(0f, recoveryTime - activeTime);
 
+        protected virtual Vector3 CastOrigin => Vector3.zero;
+
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);
@@ -57,6 +59,7 @@ namespace Game50033
 
         protected virtual void Update()
         {
+            boss.GetComponentInChildren<Animator>().SetBool("FinishedAttack", _finishedAttack);
             _elapsed += Time.deltaTime;
             if (_blinking && !_alreadyBlinked)
             {
@@ -88,7 +91,6 @@ namespace Game50033
 
         protected override IEnumerator FireAfterWindUp(Player player)
         {
-            boss.GetComponentInChildren<Animator>().SetBool("FinishedAttack", _finishedAttack);
             if (lingeringEffect && lingeringObject) lingeringLifeTime = lingeringObject.GetComponent<LingeringEffect>().lifetime;
             if (_lingering)
             {
@@ -119,7 +121,8 @@ namespace Game50033
                 AttackTowardPoint(new Vector3(x, boss.transform.position.y, z));
                 if (!rotating) PlayReleaseSound();
             }
-            transform.rotation *= _randomStartRotation;
+            // geometry is baked around zero. move the mesh, colliders and lingering points together.
+            transform.SetPositionAndRotation(CastOrigin, transform.rotation * _randomStartRotation);
 
             if (_matColor != _nullColor)
             {

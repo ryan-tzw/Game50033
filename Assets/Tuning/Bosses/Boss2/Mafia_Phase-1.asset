@@ -15,10 +15,6 @@ MonoBehaviour:
   attacks:
   - attack: {fileID: 6827079397414142632, guid: bf317e2614acf8946a9a2c6de4494fd7, type: 3}
     count: 3
-  - attack: {fileID: 6827079397414142632, guid: 39d765b9c8ebdba409d7925c3b341028, type: 3}
-    count: 3
-  - attack: {fileID: 6827079397414142632, guid: bf317e2614acf8946a9a2c6de4494fd7, type: 3}
-    count: 0
     positioning:
       mode: 1
       preferredDistance: 4
@@ -29,7 +25,7 @@ MonoBehaviour:
       requireArrival: 0
       castBeforeArrival: 0
   - attack: {fileID: 6827079397414142632, guid: 39d765b9c8ebdba409d7925c3b341028, type: 3}
-    count: 0
+    count: 3
     positioning:
       mode: 1
       preferredDistance: 4.5
@@ -51,7 +47,7 @@ MonoBehaviour:
       requireArrival: 0
       castBeforeArrival: 0
   - attack: {fileID: 8657998892964492826, guid: b150b52507c2ffb4d84e660113959a47, type: 3}
-    count: 0
+    count: 1
     positioning:
       mode: 2
       preferredDistance: 0.2
@@ -61,5 +57,3 @@ MonoBehaviour:
       timeout: 4
       requireArrival: 1
       castBeforeArrival: 0
-  - attack: {fileID: 8657998892964492826, guid: b150b52507c2ffb4d84e660113959a47, type: 3}
-    count: 1

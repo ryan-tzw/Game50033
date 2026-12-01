@@ -92,7 +92,12 @@ namespace Game50033
             if (hitShakePivot) hitShakePivot.localPosition = _shakeRestPosition;
         }
 
-        public void TakeHit(in HitInfo hit)
+        public void TakeHit(in HitInfo hit) => ApplyHit(hit, ignoreDiscordanceResistance: false);
+
+        internal void TakeDebugDamage() =>
+            ApplyHit(new HitInfo(null, MaxHealth * 0.5f, Vector3.zero), ignoreDiscordanceResistance: true);
+
+        private void ApplyHit(in HitInfo hit, bool ignoreDiscordanceResistance)
         {
             if (!isActiveAndEnabled || IsDead || hit.Damage <= 0f
                 || float.IsNaN(hit.Damage) || float.IsInfinity(hit.Damage))
@@ -101,7 +106,9 @@ namespace Game50033
             }
 
             var damage = hit.Damage;
-            var conventionalMultiplier = _discordance != null ? _discordance.ConventionalDamageMultiplier : 1f;
+            var conventionalMultiplier = !ignoreDiscordanceResistance && _discordance != null
+                ? _discordance.ConventionalDamageMultiplier
+                : 1f;
             if (conventionalMultiplier != 1f)
             {
                 var resonance = float.IsNaN(hit.ResonanceDamage) ? 0f : Mathf.Clamp(hit.ResonanceDamage, 0f, damage);

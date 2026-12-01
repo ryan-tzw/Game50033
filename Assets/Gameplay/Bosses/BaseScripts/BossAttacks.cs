@@ -159,10 +159,15 @@ namespace Game50033
             _retryAt = 0f;
         }
 
-        internal bool TryCast()
+        internal bool TryCast() => CanCast && TryCast(ReservedAttack, priority: false);
+
+        internal bool TryCastPriority(GameObject prefab) =>
+            isActiveAndEnabled && !_hasActiveAttack && !IsPostAttackIdle && TryCast(FindEntry(prefab), priority: true);
+
+        private bool TryCast(AttackEntry entry, bool priority)
         {
-            var prefab = ReservedAttack.attack;
-            if (!CanCast || !prefab || _boss.Targets.Count == 0) return false;
+            var prefab = entry.attack;
+            if (!prefab || _boss.Targets.Count == 0) return false;
 
             var instance = Instantiate(prefab, _boss.transform.position, Quaternion.identity);
             var attack = instance.GetComponent<BaseBossAttack>();
@@ -170,23 +175,23 @@ namespace Game50033
                 targeted.SetProjectileSpeedMultiplier(_projectileSpeedMultiplier);
             if (attack)
             {
-                attack.PositioningSettings = ReservedAttack.positioning;
+                attack.PositioningSettings = entry.positioning;
                 attack.Setup(_boss);
             }
             if (!attack || !attack.CanStart)
             {
                 Destroy(instance);
-                RejectReservation();
+                if (!priority) RejectReservation();
                 return false;
             }
 
-            ClearReservation();
+            ClearReservation(restoreDeckCard: priority);
             _activeAttack = attack;
             _hasActiveAttack = true;
             _attackEndsAt = Time.time + Mathf.Max(0f, attack.ControlsBoss ? attack.BossControlTimeout : attack.CastDuration);
             _recoveryEndsAt = Mathf.Max(0f, attack.MandatoryRecovery);
             attack.BossControlReleased += BeginRecovery;
-            bossAttackIntervalTimer = BossAttackInterval;
+            if (!priority) bossAttackIntervalTimer = BossAttackInterval;
             StartedAttack?.Invoke();
             attack.Attack();
             return true;

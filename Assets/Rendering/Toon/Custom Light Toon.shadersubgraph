@@ -1041,6 +1041,76 @@
                 },
                 "m_SlotId": 0
             }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "2c693c328c524820a345eea0f0701d0b"
+                },
+                "m_SlotId": 1
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "f5bc412d6e764cfebeef57e067e84763"
+                },
+                "m_SlotId": 6
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "7b7e19c594534a458849928b4dc06aec"
+                },
+                "m_SlotId": 2
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "f5bc412d6e764cfebeef57e067e84763"
+                },
+                "m_SlotId": 7
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "e8e4370679d842c5af73e26387fbe0e8"
+                },
+                "m_SlotId": 2
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "f5bc412d6e764cfebeef57e067e84763"
+                },
+                "m_SlotId": 8
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "f8cda5c84515496fb7563e740ecb82ee"
+                },
+                "m_SlotId": 3
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "f5bc412d6e764cfebeef57e067e84763"
+                },
+                "m_SlotId": 9
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "7a0edc4a8be9421ea8d3ff96cbc83a8e"
+                },
+                "m_SlotId": 2
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "f5bc412d6e764cfebeef57e067e84763"
+                },
+                "m_SlotId": 10
+            }
         }
     ],
     "m_VertexContext": {
@@ -6875,6 +6945,21 @@
             "m_Id": "9b2280a1a6ff48ffb93603131cf32103"
         },
         {
+            "m_Id": "d925ad601c1843919505886518ee24da"
+        },
+        {
+            "m_Id": "a089ec9215854c0fbeb6328deafd009c"
+        },
+        {
+            "m_Id": "94e3415b27d74640be269e6244b50b53"
+        },
+        {
+            "m_Id": "a255fac71fa14fb0bc6d310fa8a83339"
+        },
+        {
+            "m_Id": "8aececa72382489da91d5ab716f31dc5"
+        },
+        {
             "m_Id": "b282ae345a1d42ab9fb91fb4e7f656ad"
         }
     ],
@@ -6893,6 +6978,112 @@
     "m_FunctionName": "BandToonLighting",
     "m_FunctionSource": "",
     "m_FunctionSourceUsePragmas": true,
-    "m_FunctionBody": "float3 diffuseLight = max(Diffuse * LightTint, 0.0);\nfloat3 specularLight = max(Specular * LightTint, 0.0);\nfloat brightness = dot(diffuseLight + specularLight, float3(0.2126, 0.7152, 0.0722));\n// reserve one step for ambient-only lighting and cap the lit bands across the HDR range\nfloat litBands = max(round(Steps) - 1.0, 1.0);\nfloat brightestBand = 3.0;\nfloat bandWidth = brightestBand / litBands;\nfloat bandBrightness = min(round(brightness / bandWidth), litBands) * bandWidth;\nfloat bandScale = bandBrightness / max(brightness, 0.0001);\nDirectLighting = (BaseColor * diffuseLight + specularLight) * bandScale;"
+    "m_FunctionBody": "float litBands = max(round(Steps) - 1.0, 1.0);\nfloat3 luminanceWeights = float3(0.2126729, 0.7151522, 0.0721750);\nfloat3 averageWeights = float3(0.333, 0.333, 0.333);\nfloat3 localTint = LightTint;\nfloat3 sunlight = 0.0;\n\nif (any(UnshadowedMainColor > 0.0))\n{\n    // restore the directional response before HDR banding was applied to the combined lights\n    float3 mainWeightedColor = MainColor * (MainDiffuse + MainSpecular);\n    float3 mainTintColor = mainWeightedColor;\n    float localDiffuse = max(0.0, Diffuse - MainDiffuse);\n    float3 localSpecular = max(0.0, Specular - MainSpecular);\n    #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)\n        float mainTotal = MainDiffuse + dot(MainSpecular, averageWeights);\n        float combinedTotal = Diffuse + dot(Specular, averageWeights);\n        float localTotal = localDiffuse + dot(localSpecular, averageWeights);\n        mainTintColor = mainTotal > 0.0 ? mainWeightedColor / mainTotal : MainColor;\n        float3 localColor = max(0.0, CombinedColor * combinedTotal - mainWeightedColor) / max(localTotal, 0.0001);\n        float3 localGray = dot(localColor, luminanceWeights);\n        localTint = lerp(lerp(localGray, localColor, 1.4) * 0.1, localColor * 2.0,\n            dot(saturate(localColor), averageWeights));\n    #endif\n\n    float3 mainGray = dot(mainTintColor, luminanceWeights);\n    float mainBlend = floor(dot(saturate(mainTintColor), averageWeights) * litBands) / litBands;\n    float3 mainTint = lerp(lerp(mainGray, mainTintColor, 1.4) * 0.1, mainTintColor * 2.0, mainBlend);\n    sunlight = (BaseColor * floor(MainDiffuse * litBands) + floor(MainSpecular * litBands)) * (mainTint / litBands);\n    Diffuse = localDiffuse;\n    Specular = localSpecular;\n}\n\nfloat3 diffuseLight = max(Diffuse * localTint, 0.0);\nfloat3 specularLight = max(Specular * localTint, 0.0);\nfloat brightness = dot(diffuseLight + specularLight, float3(0.2126, 0.7152, 0.0722));\nfloat brightestBand = 3.0;\nfloat bandWidth = brightestBand / litBands;\nfloat bandBrightness = min(round(brightness / bandWidth), litBands) * bandWidth;\nfloat bandScale = bandBrightness / max(brightness, 0.0001);\nDirectLighting = sunlight + (BaseColor * diffuseLight + specularLight) * bandScale;"
 }
 
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "d925ad601c1843919505886518ee24da",
+    "m_Id": 6,
+    "m_DisplayName": "MainDiffuse",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "MainDiffuse",
+    "m_StageCapability": 3,
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "a089ec9215854c0fbeb6328deafd009c",
+    "m_Id": 7,
+    "m_DisplayName": "MainSpecular",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "MainSpecular",
+    "m_StageCapability": 3,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "94e3415b27d74640be269e6244b50b53",
+    "m_Id": 8,
+    "m_DisplayName": "MainColor",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "MainColor",
+    "m_StageCapability": 3,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "a255fac71fa14fb0bc6d310fa8a83339",
+    "m_Id": 9,
+    "m_DisplayName": "CombinedColor",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "CombinedColor",
+    "m_StageCapability": 3,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "8aececa72382489da91d5ab716f31dc5",
+    "m_Id": 10,
+    "m_DisplayName": "UnshadowedMainColor",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "UnshadowedMainColor",
+    "m_StageCapability": 3,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}

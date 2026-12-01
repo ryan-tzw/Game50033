@@ -22,6 +22,8 @@ namespace Game50033
                     nameof(Boss3Tuning.sparkDamage) => "Homing Spark",
                     nameof(Boss3Tuning.spiralCloseRange) => "Spiral Surge",
                     nameof(Boss3Tuning.knifeBlastDamage) => "Electric Knives",
+                    nameof(Boss3Tuning.knifeRecallWarningDuration) => "Recall and Overload",
+                    nameof(Boss3Tuning.knifeTargetingDuration) => "Electric Knives Targeting",
                     nameof(Boss3Tuning.chainLinkCount) => "Kunai Tethers",
                     nameof(Boss3Tuning.lightningDashWarningDuration) => "Lightning Dash",
                     nameof(Boss3Tuning.stormWheelSpokeCount) => "Storm Wheel",
