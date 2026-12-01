@@ -107,6 +107,20 @@ MonoBehaviour:
   knifeRecoveryDuration: 0.71000004
   knifePostAttackIdle: 0.75
   knifeAnchorLifetime: 30
+  knifeRecallWarningDuration: 0.85
+  knifeExpiryWarningDuration: 0.85
+  knifeOverloadRadius: 1.1
+  knifeOverloadDamage: 1
+  knifeRecallRadius: 0.24
+  knifeRecallDamage: 1
+  knifeRecallSpeed: 17
+  knifeRecallPostAttackIdle: 0.75
+  knifeRecallPrefab: {fileID: 4496717959668567020, guid: b3d34326cb5e2bfa99b0a1f217541af8, type: 3}
+  knifeOverloadImpact:
+    radius: 1.1
+    intensity: 1.8
+    duration: 0.36
+    directionVariation: 22
   knifeTargetingDuration: 1
   knifeLockReactionDuration: 0.1
   knifeTrackingPulseHz: {x: 2, y: 7}

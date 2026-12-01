@@ -260,6 +260,12 @@ namespace Game50033
 
             if (Attacks.IsPostAttackIdle) return;
 
+            if (TryCastPriorityAttack())
+            {
+                SetState(BossState.Attacking);
+                return;
+            }
+
             var targets = Targets;
             if (targets.Count == 0)
             {
@@ -351,6 +357,8 @@ namespace Game50033
         protected virtual void FacePositioningTarget(Player player) => Movement.FaceTowards(player.transform.position);
 
         protected virtual bool TryRepositionBeforeCast(BaseBossAttack attack, Player target) => false;
+
+        protected virtual bool TryCastPriorityAttack() => false;
 
         internal virtual float GetPostAttackIdleDuration(BaseBossAttack attack) => 0f;
 

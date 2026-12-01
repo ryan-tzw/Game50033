@@ -16,6 +16,7 @@ namespace Game50033
         private static readonly int StormWheelState = Animator.StringToHash("Base Layer.StormWheelChannel");
         private static readonly int StormWheelPoseSpeed = Animator.StringToHash("StormWheelPoseSpeed");
         private static readonly int LightningDashSlashState = Animator.StringToHash("Base Layer.LightningDashSlash");
+        private static readonly int KnifeRecallState = Animator.StringToHash("Base Layer.KnifeRecall");
         private static readonly int ShootState = Animator.StringToHash("Base Layer.Shoot");
         private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
         private const float BatonWindupClipDuration = 3f / 12f;
@@ -46,6 +47,7 @@ namespace Game50033
         private ObjectPool<ElectricKnifeProjectile> _knifePool;
         private float _knifeBatchExpiresAt = float.PositiveInfinity;
         private Boss3TetherNetwork _knifeTethers;
+        private bool _resolvingKnifeBatch;
 
         private readonly List<ElectricalImpactVFX> _activeImpacts = new(16);
         private ObjectPool<ElectricalImpactVFX> _impactPool;
@@ -64,9 +66,13 @@ namespace Game50033
         internal HomingSparkAttack ActiveSparkAttack { get; set; }
         internal SpiralSurgeAttack ActiveSpiralSurge { get; set; }
         internal ElectricKnivesAttack ActiveElectricKnives { get; set; }
-        internal bool HasKnifeBatch => ActiveElectricKnives || _activeKnives.Count > 0;
+        internal bool HasKnifeBatch => ActiveElectricKnives || _activeKnives.Count > 0 || _resolvingKnifeBatch;
         internal bool HasKnifeTethers => _knifeTethers && _knifeTethers.HasLinks;
         internal bool HasActiveKnifeTethers => _knifeTethers && _knifeTethers.HasActiveLinks;
+        internal IReadOnlyList<ElectricKnifeProjectile> Knives => _activeKnives;
+        internal bool CanResolveKnifeBatch => Phase == 2 && !_resolvingKnifeBatch
+            && !float.IsPositiveInfinity(_knifeBatchExpiresAt) && _activeKnives.Count > 0;
+        internal bool KnifeBatchExpired => Time.time >= _knifeBatchExpiresAt;
         internal bool IsCastInterrupted => IsPositioningInterrupted;
         protected override bool PlayAttackAnimationOnStart => false;
 
@@ -78,6 +84,7 @@ namespace Game50033
             ElectricKnivesAttack => tuning.knifePostAttackIdle,
             StormWheelAttack => tuning.stormWheelPostAttackIdle,
             LightningDashAttack => tuning.lightningDashPostAttackIdle,
+            KunaiRecallAttack recall when !recall.IsExpiry => tuning.knifeRecallPostAttackIdle,
             _ => 0f
         };
 
@@ -119,7 +126,7 @@ namespace Game50033
 
         protected override void Update()
         {
-            if (Time.time >= _knifeBatchExpiresAt) ClearKnives();
+            if (Phase == 1 && KnifeBatchExpired) ClearKnives();
 
             if (Movement is Boss3Movement { IsDashing: true } dash)
             {
@@ -185,7 +192,15 @@ namespace Game50033
             if (!wasIdleAfterAttack && Attacks.IsPostAttackIdle && State == BossState.Waiting
                 && _batonAnimator && _batonAnimator.isActiveAndEnabled)
                 _batonAnimator.Play(IdleState, 0, 0f);
-            if (State == BossState.Inactive && _knifeTethers) ClearKnives();
+            if (State == BossState.Inactive && HasKnifeBatch) ClearKnives();
+        }
+
+        protected override bool TryCastPriorityAttack()
+        {
+            if (!CanResolveKnifeBatch || !KnifeBatchExpired) return false;
+            if (tuning.knifeRecallPrefab && Attacks.TryCastPriority(tuning.knifeRecallPrefab.gameObject)) return true;
+            ClearKnives();
+            return false;
         }
 
         protected override void FacePositioningTarget(Player player)
@@ -298,6 +313,13 @@ namespace Game50033
         {
             if (!_batonAnimator || !_batonAnimator.isActiveAndEnabled) return;
             _batonAnimator.Play(frame < 0 ? IdleState : LightningDashSlashState, 0, frame < 0 ? 0f : (frame + 0.25f) / 7f);
+            _batonAnimator.Update(0f);
+        }
+
+        internal void SetKnifeRecallPose(int frame)
+        {
+            if (!_batonAnimator || !_batonAnimator.isActiveAndEnabled) return;
+            _batonAnimator.Play(frame < 0 ? IdleState : KnifeRecallState, 0, frame < 0 ? 0f : (frame + 0.25f) / 14f);
             _batonAnimator.Update(0f);
         }
 
@@ -465,7 +487,20 @@ namespace Game50033
             }
         }
 
-        private void ClearKnives()
+        internal bool BeginKnifeResolution()
+        {
+            if (!CanResolveKnifeBatch) return false;
+            _resolvingKnifeBatch = true;
+            ClearKnifeTethers();
+            return true;
+        }
+
+        internal void ReturnKnife(ElectricKnifeProjectile knife)
+        {
+            if (_activeKnives.Remove(knife) && knife) _knifePool.Release(knife);
+        }
+
+        private void ClearKnifeTethers()
         {
             if (_knifeTethers)
             {
@@ -473,10 +508,16 @@ namespace Game50033
                 Destroy(_knifeTethers.gameObject);
                 _knifeTethers = null;
             }
+        }
+
+        internal void ClearKnives()
+        {
+            ClearKnifeTethers();
             foreach (var knife in _activeKnives)
                 if (knife) _knifePool.Release(knife);
             _activeKnives.Clear();
             _knifeBatchExpiresAt = float.PositiveInfinity;
+            _resolvingKnifeBatch = false;
         }
 
         protected override void OnDisable()

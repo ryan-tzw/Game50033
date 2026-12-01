@@ -158,6 +158,17 @@ namespace Game50033
         [Tooltip("Seconds the batch stays embedded after the last kunai lands.")]
         [Min(0.01f)] public float knifeAnchorLifetime = 30f;
 
+        [Min(0.05f)] public float knifeRecallWarningDuration = 0.85f;
+        [Min(0.05f)] public float knifeExpiryWarningDuration = 0.85f;
+        [Min(0.05f)] public float knifeOverloadRadius = 1.1f;
+        [Min(1)] public int knifeOverloadDamage = 1;
+        [Min(0.05f)] public float knifeRecallRadius = 0.24f;
+        [Min(1)] public int knifeRecallDamage = 1;
+        [Min(0.1f)] public float knifeRecallSpeed = 17f;
+        [Min(0f)] public float knifeRecallPostAttackIdle = 0.75f;
+        public KunaiRecallAttack knifeRecallPrefab;
+        public ElectricalImpact knifeOverloadImpact = new() { radius = 1.1f, intensity = 1.8f, duration = 0.36f, directionVariation = 22f };
+
         [Header("Electric Knives Targeting")]
         [Min(0.01f)] public float knifeTargetingDuration = 0.75f;
         [Tooltip("Time between the lock-on flash and the throw. Independent of the flash duration.")]

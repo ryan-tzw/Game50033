@@ -25,6 +25,7 @@ namespace Game50033
         private float _impactRadius;
         private bool _embeddedFlipX;
         private bool _embedded;
+        private bool _returning;
 
         internal bool IsEmbedded => _embedded;
 
@@ -42,18 +43,34 @@ namespace Game50033
             _speed = speed;
             _releaseHeight = releaseHeight;
             _embedded = false;
+            _returning = false;
             _impactRadius = impactRadius;
             _landingMarker = marker;
             _landingMarker.transform.SetParent(null, true);
 
-            _properties ??= new MaterialPropertyBlock();
             transform.SetPositionAndRotation(origin, Quaternion.LookRotation(_direction));
-            blade.transform.localPosition = Vector3.up * _releaseHeight;
+            SetFlightPose(offset - Vector3.up * _releaseHeight, _releaseHeight);
+            gameObject.SetActive(true);
+        }
+
+        internal void BeginRecall(Vector3 destination)
+        {
+            _embedded = false;
+            _returning = true;
+            var direction = destination - transform.position;
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.000001f) transform.rotation = Quaternion.LookRotation(direction);
+            SetFlightPose(direction, 0.18f);
+        }
+
+        private void SetFlightPose(Vector3 flight, float height)
+        {
+            _properties ??= new MaterialPropertyBlock();
+            blade.transform.localPosition = Vector3.up * height;
             blade.transform.localRotation = Quaternion.identity;
             blade.flipX = false;
             var camera = Camera.main;
             var view = camera ? camera.transform : null;
-            var flight = offset - Vector3.up * _releaseHeight;
             var screenX = view ? Vector3.Dot(flight, view.right) : flight.x;
             var screenY = view ? Vector3.Dot(flight, view.up) : flight.y;
             var flightAngle = Mathf.Atan2(screenY, screenX) * Mathf.Rad2Deg;
@@ -62,12 +79,11 @@ namespace Game50033
             _properties.SetFloat(SpriteFlatDepthId, 2f);
             _properties.SetFloat(SpriteRotationId, flightAngle - AuthoredBladeAngle);
             blade.SetPropertyBlock(_properties);
-            gameObject.SetActive(true);
         }
 
         private void FixedUpdate()
         {
-            if (!_owner || !_owner.isActiveAndEnabled || _owner.IsDefeated || _embedded) return;
+            if (!_owner || !_owner.isActiveAndEnabled || _owner.IsDefeated || _embedded || _returning) return;
 
             var tuning = _owner.Tuning;
             _distance = Mathf.Min(_length, _distance + _speed * Time.fixedDeltaTime);
@@ -123,6 +139,7 @@ namespace Game50033
         private void OnDisable()
         {
             _embedded = false;
+            _returning = false;
             ClearLandingMarker();
         }
     }
