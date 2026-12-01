@@ -140,7 +140,7 @@ namespace Game50033
 
             var previous = _highlightIndex;
             _highlightIndex = (_highlightIndex + direction + count) % count;
-            if (_highlightIndex != previous) _lobby.GetComponent<LobbyAudio>()?.PlayBrowse();
+            if (_highlightIndex != previous) _lobby.GetComponent<LobbyAudio>()?.PlayBrowse(_lobby.Roster[_highlightIndex]);
         }
 
         internal void PreviewCharacter(int rosterIndex)
@@ -149,7 +149,7 @@ namespace Game50033
                 || rosterIndex < 0 || rosterIndex >= _lobby.Roster.Count) return;
             if (_highlightIndex == rosterIndex) return;
             _highlightIndex = rosterIndex;
-            _lobby.GetComponent<LobbyAudio>()?.PlayBrowse();
+            _lobby.GetComponent<LobbyAudio>()?.PlayBrowse(_lobby.Roster[rosterIndex]);
         }
 
         internal void TryConfirm()

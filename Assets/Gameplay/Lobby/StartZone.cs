@@ -19,6 +19,7 @@ namespace Game50033
         private float _remaining;
         private bool _counting;
         private bool _started;
+        private int _lastTick;
 
         public bool IsCountingDown => _counting;
 
@@ -33,6 +34,7 @@ namespace Game50033
             if (!everyoneReady)
             {
                 _counting = false;
+                _lastTick = 0;
                 SetStatus(inside > 0 ? $"{inside}/{total} players ready" : string.Empty);
                 return;
             }
@@ -44,7 +46,13 @@ namespace Game50033
             }
 
             _remaining -= Time.deltaTime;
-            SetStatus($"Starting in {Mathf.Max(1, Mathf.CeilToInt(_remaining))}");
+            var shownSecond = Mathf.Max(1, Mathf.CeilToInt(_remaining));
+            SetStatus($"Starting in {shownSecond}");
+            if (shownSecond != _lastTick)
+            {
+                _lastTick = shownSecond;
+                lobby.GetComponent<LobbyAudio>()?.PlayCountdownTick();
+            }
 
             if (_remaining > 0f) return;
 
