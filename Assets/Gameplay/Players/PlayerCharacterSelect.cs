@@ -7,7 +7,7 @@ namespace Game50033
     /// Per-player character selection in the lobby. While selecting, the avatar is hidden and
     /// Move left/right browses the roster; Special (E / bottom face button) confirms; Defensive (Q / right face button) backs out
     /// of the lobby. Once confirmed the avatar spawns with the chosen character and can move and attack.
-    /// The lobby's UnreadyZone can send a spawned player back to selecting via <see cref="ReturnToSelection"/>.
+    /// The lobby's character-select area (UnreadyZone) can send a spawned player back to selecting via <see cref="ReturnToSelection"/>.
     ///
     /// Outside the lobby (nobody calls <see cref="BeginSelection"/>) this component does nothing,
     /// so the player prefab still works in test scenes.
@@ -194,8 +194,9 @@ namespace Game50033
         }
 
         /// <summary>
-        /// Unready: release the claimed character, hide the avatar and browse again, starting on the
-        /// character this player had. Only valid for a spawned player in the lobby.
+        /// Back to character select: hide the avatar and browse again, starting on the character this player
+        /// had. The claim is kept until they confirm, so nobody else can take it while they decide and they can
+        /// still keep it, confirming another character releases it. Only valid for a spawned player in the lobby.
         /// </summary>
         internal void ReturnToSelection()
         {
@@ -203,7 +204,6 @@ namespace Game50033
 
             var lobby = _lobby;
             var previous = Character;
-            lobby.Release(this);
             Character = null;
             BeginSelection(lobby, previous);
             lobby.GetComponent<LobbyAudio>()?.PlayBack();

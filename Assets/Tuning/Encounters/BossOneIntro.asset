@@ -19,3 +19,4 @@ MonoBehaviour:
   followSmoothing: 8
   panSmoothing: 2.5
   holdCameraOnEncounter: 1
+  followPlayersBeforeIntro: 1

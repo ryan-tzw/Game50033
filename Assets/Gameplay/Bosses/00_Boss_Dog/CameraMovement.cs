@@ -9,6 +9,8 @@ namespace Game50033
         [SerializeField] private BossIntroTuning tuning;
 
         private Vector3 Offset => tuning != null ? tuning.cameraOffset : offset;
+        // only an encounter with a long approach (Boss One) asks to follow the first player before the intro.
+        private bool FollowBeforeIntro => tuning != null && tuning.followPlayersBeforeIntro;
         private float FollowSmoothing => tuning != null ? tuning.followSmoothing : smoothing;
         private float PanSmoothing => tuning != null ? tuning.panSmoothing : panSmoothing;
 
@@ -31,18 +33,22 @@ namespace Game50033
         private Transform _target;
         private Transform _focusTarget;
         private Vector3 _holdPoint;
+        private Vector3 _restLookAt;
         private bool _holding;
+        private bool _introDone;
         private Coroutine _focusRoutine;
         private GameSession _session;
 
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
+            // the viewpoint authored in the scene is the encounter's fixed camera unless something holds elsewhere.
+            _restLookAt = transform.position - Offset;
         }
 
         private void OnEnable()
         {
-            if (_session == null) return;
+            if (_session == null || !FollowBeforeIntro) return;
             _session.PlayerRegistered += HandlePlayerRegistered;
             _session.PlayerUnregistered += HandlePlayerUnregistered;
 
@@ -51,7 +57,7 @@ namespace Game50033
 
         private void OnDisable()
         {
-            if (_session == null) return;
+            if (_session == null || !FollowBeforeIntro) return;
             _session.PlayerRegistered -= HandlePlayerRegistered;
             _session.PlayerUnregistered -= HandlePlayerUnregistered;
         }
@@ -76,17 +82,19 @@ namespace Game50033
             if (snap && _target != null && !IsFocusing && !_holding) transform.position = _target.position + Offset;
         }
 
-        // stops following players and settles on point once focus ends
+        // settles on point once focus ends and stays there; the camera never follows players afterwards
         public void HoldAt(Vector3 point)
         {
             _holdPoint = point;
             _holding = true;
         }
 
-        // Pans to 'focus', stays on it for 'holdTime' seconds, then pans back to the player.
+        // Pans to 'focus', stays on it for 'holdTime' seconds, then pans back to the fixed viewpoint.
         public void FocusOn(Transform focus, float panTime, float holdTime)
         {
             if (focus == null) return;
+            // an approach that was following a player ends here, so the pan returns to where it left off.
+            if (!_holding && !_introDone) _restLookAt = transform.position - Offset;
             if (_focusRoutine != null) StopCoroutine(_focusRoutine);
             _focusRoutine = StartCoroutine(FocusRoutine(focus, panTime, holdTime));
         }
@@ -97,10 +105,11 @@ namespace Game50033
             _revealAt = Time.time + panTime;
             yield return new WaitForSeconds(panTime + holdTime);
 
-            _focusTarget = null;                                    // pan back to the player
+            _focusTarget = null;                                    // pan back to the fixed viewpoint
             yield return new WaitForSeconds(panTime);
 
             _focusRoutine = null;
+            _introDone = true;
             FocusFinished?.Invoke();
         }
 
@@ -111,14 +120,15 @@ namespace Game50033
                 _revealAt = float.PositiveInfinity;
                 FocusReached?.Invoke();
             }
-            // look at focus target else held point else player
+            // look at focus target else held point; only an approach before the intro follows a player,
+            // otherwise the camera rests on its fixed viewpoint.
             Vector3 lookAt;
             if (_focusTarget != null) lookAt = _focusTarget.position;
             else if (_holding) lookAt = _holdPoint;
-            else if (_target != null) lookAt = _target.position;
-            else return;
+            else if (FollowBeforeIntro && !_introDone && _focusRoutine == null && _target != null) lookAt = _target.position;
+            else lookAt = _restLookAt;
 
-            // pan slowly while focusing or returning from a focus, follow tightly otherwise
+            // pan slowly while focusing or returning from a focus, settle quickly otherwise
             float speed = (_focusTarget != null || _focusRoutine != null) ? PanSmoothing : FollowSmoothing;
 
             Vector3 desired = lookAt + Offset;
