@@ -8,8 +8,10 @@ namespace Game50033
     {
         private static readonly int IdleId = Animator.StringToHash("Base Layer.Idle");
         private static readonly int IsRunningId = Animator.StringToHash("IsRunning");
+        private static readonly int DashGlowId = Shader.PropertyToID("_DashGlow");
 
         private enum MovementMode { Walking, Running }
+        private enum DashPhase { None, Anticipation, Concealment }
 
         private MovementMode _mode;
         private Boss3Tuning _tuning;
@@ -21,10 +23,16 @@ namespace Game50033
         private SpriteRenderer _overlay;
         private bool _spriteWasEnabled;
         private bool _overlayWasEnabled;
+        private DashPhase _dashPhase;
+        private Vector3 _dashDestination;
+        private float _anticipationStartedAt;
+        private float _animatorSpeed;
         private float _dashEndsAt;
+        private MaterialPropertyBlock _dashProperties;
+        private Boss3DashVFX _anticipation;
         private Boss3DashVFX _dust;
 
-        internal bool IsDashing { get; private set; }
+        internal bool IsDashing => _dashPhase != DashPhase.None;
         internal event Action<bool> DashEnded;
 
         internal bool CanDash => isActiveAndEnabled && _boss && _boss.isActiveAndEnabled && _boss.HasArena && _capsule && _sprite
@@ -47,21 +55,63 @@ namespace Game50033
             if (!CanDash || !float.IsFinite(destination.x) || !float.IsFinite(destination.z)) return false;
 
             var start = _body.position;
+            destination.y = start.y;
             var scale = transform.lossyScale;
             var radius = _capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
-            var halfLine = Mathf.Max(0f, _capsule.height * Mathf.Abs(scale.y) * 0.5f - radius);
-            destination.y = start.y;
             destination = _boss.ClampToArena(destination, radius + Physics.defaultContactOffset);
-            if ((destination - start).sqrMagnitude < 0.04f) return false;
+            if (!LandingIsClear(destination)) return false;
 
+            StopMovement();
+            _dashDestination = destination;
+            _dashPhase = DashPhase.Anticipation;
+            _anticipationStartedAt = Time.time;
+            _dashEndsAt = Time.time + _tuning.dashAnticipationDuration;
+            _animatorSpeed = _animator.speed;
+            _animator.speed = 0f;
+
+            if (_tuning.dashAnticipationDuration <= 0f)
+            {
+                Depart();
+                return true;
+            }
+
+            var layer = LayerMask.NameToLayer("PixelWorldVFX");
+            if (_tuning.dashDustMaterial && layer >= 0)
+            {
+                var effect = new GameObject("Boss 3 Dash Anticipation") { layer = layer };
+                SceneManager.MoveGameObjectToScene(effect, gameObject.scene);
+                _anticipation = effect.AddComponent<Boss3DashVFX>();
+                _anticipation.BeginAnticipation(start, _boss.ArenaGroundY + 0.035f, _sprite.bounds.center.y, _tuning);
+            }
+            return true;
+        }
+
+        private bool LandingIsClear(Vector3 destination)
+        {
+            if (!_boss.HasArena || (destination - _body.position).sqrMagnitude < 0.04f) return false;
+
+            var scale = transform.lossyScale;
+            var radius = _capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+            // the second validation can reject a landing, but must keep the committed point.
+            var clamped = _boss.ClampToArena(destination, radius + Physics.defaultContactOffset);
+            if ((destination - clamped).sqrMagnitude > 0.000001f) return false;
+            var halfLine = Mathf.Max(0f, _capsule.height * Mathf.Abs(scale.y) * 0.5f - radius);
             var center = destination + transform.TransformVector(_capsule.center);
             var axis = transform.up * halfLine;
             foreach (var obstacle in Physics.OverlapCapsule(center - axis, center + axis, radius, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (BlocksBody(obstacle)) return false;
             }
+            return true;
+        }
 
+        private void Depart()
+        {
+            var start = _body.position;
+            var destination = _dashDestination;
             StopMovement();
+            _animator.speed = _animatorSpeed;
+            SetDashGlow(0f);
             _spriteWasEnabled = _sprite.enabled;
             _overlayWasEnabled = _overlay && _overlay.enabled;
             _sprite.enabled = false;
@@ -74,19 +124,24 @@ namespace Game50033
             _boss.SetPosition(destination);
             Physics.SyncTransforms();
             var concealment = Mathf.Max(0.01f, _tuning.dashConcealmentDuration);
-            IsDashing = true;
+            _dashPhase = DashPhase.Concealment;
             _dashEndsAt = Time.time + concealment;
 
             if (_dust) Destroy(_dust.gameObject);
+            _dust = _anticipation;
+            _anticipation = null;
             var layer = LayerMask.NameToLayer("PixelWorldVFX");
-            if (_tuning.dashDustMaterial && layer >= 0)
+            if (!_dust && _tuning.dashDustMaterial && layer >= 0)
             {
                 var dust = new GameObject("Boss 3 Dash Dust") { layer = layer };
                 SceneManager.MoveGameObjectToScene(dust, gameObject.scene);
                 _dust = dust.AddComponent<Boss3DashVFX>();
+            }
+            if (_dust)
+            {
+                _dust.gameObject.name = "Boss 3 Dash Dust";
                 _dust.Play(start, destination, _boss.ArenaGroundY + 0.035f, _tuning, concealment);
             }
-            return true;
         }
 
         internal Vector3 GetSpiralLandingPoint(Vector3 target)
@@ -117,7 +172,33 @@ namespace Game50033
 
         internal void TickDash()
         {
-            if (IsDashing && Time.time >= _dashEndsAt) FinishDash(completed: true);
+            if (_dashPhase == DashPhase.Anticipation)
+            {
+                if (Time.time < _dashEndsAt)
+                {
+                    var progress = Mathf.InverseLerp(_anticipationStartedAt, _dashEndsAt, Time.time);
+                    if (_anticipation) _anticipation.UpdateAnticipation(progress);
+                    SetDashGlow(_tuning.dashGlowIntensity * progress * progress);
+                    return;
+                }
+
+                Physics.SyncTransforms();
+                if (LandingIsClear(_dashDestination))
+                    Depart();
+                else
+                    FinishDash(completed: false);
+            }
+            else if (_dashPhase == DashPhase.Concealment && Time.time >= _dashEndsAt)
+                FinishDash(completed: true);
+        }
+
+        private void SetDashGlow(float amount)
+        {
+            if (!_sprite || (_dashProperties == null && amount <= 0f)) return;
+            _dashProperties ??= new MaterialPropertyBlock();
+            _sprite.GetPropertyBlock(_dashProperties);
+            _dashProperties.SetFloat(DashGlowId, amount);
+            _sprite.SetPropertyBlock(_dashProperties);
         }
 
         internal void CancelDash()
@@ -129,9 +210,19 @@ namespace Game50033
 
         private void FinishDash(bool completed)
         {
-            IsDashing = false;
-            if (_sprite) _sprite.enabled = _spriteWasEnabled;
-            if (_overlay) _overlay.enabled = _overlayWasEnabled;
+            if (_dashPhase == DashPhase.Anticipation)
+            {
+                if (_animator) _animator.speed = _animatorSpeed;
+                SetDashGlow(0f);
+                if (_anticipation) Destroy(_anticipation.gameObject);
+                _anticipation = null;
+            }
+            else
+            {
+                if (_sprite) _sprite.enabled = _spriteWasEnabled;
+                if (_overlay) _overlay.enabled = _overlayWasEnabled;
+            }
+            _dashPhase = DashPhase.None;
             DashEnded?.Invoke(completed);
         }
 

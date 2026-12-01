@@ -12,32 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 896a28d7d2d29495082d4cc30595f798, type: 3}
   m_Name: Boss3Tuning
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3Tuning
-  slamImpact:
-    radius: 1.8
-    intensity: 2.3
-    duration: 0.4
-    directionVariation: 20
-  knifeImpact:
-    radius: 0.86
-    intensity: 1.8
-    duration: 0.36
-    directionVariation: 22
-  sparkImpact:
-    radius: 1.05
-    intensity: 1.9
-    duration: 0.36
-    directionVariation: 23
-  spiralBoltImpact:
-    radius: 0.57
-    intensity: 1.35
-    duration: 0.3
-    directionVariation: 25
   maxHealth: 30000
   phaseTwoHealth: 20000
   walkSpeed: 2.2
   runSpeed: 4.4
   runStartDistance: 3
   runStopDistance: 0.2
+  dashAnticipationDuration: 0.4
+  dashStreakCount: 10
+  dashConvergenceRadius: 1.45
+  dashInwardDustIntensity: 0.9
+  dashGlowIntensity: 0.4
   dashConcealmentDuration: 0.08
   dashDustDuration: 1
   dashDustWidth: 0.62
@@ -73,6 +58,11 @@ MonoBehaviour:
   sparkTrailWidth: 0.68
   sparkTrailIntensity: 0.8
   sparkFizzleDuration: 0.28
+  sparkImpact:
+    radius: 1.05
+    intensity: 1.9
+    duration: 0.36
+    directionVariation: 23
   spiralCloseRange: 1.4
   spiralDashStartDistance: 3.5
   spiralApproachGap: 0.7
@@ -97,6 +87,16 @@ MonoBehaviour:
   spiralBoltLength: 0.86
   spiralTrailDuration: 0.25
   spiralTrailWidth: 0.56
+  slamImpact:
+    radius: 1.8
+    intensity: 2.3
+    duration: 0.4
+    directionVariation: 20
+  spiralBoltImpact:
+    radius: 0.57
+    intensity: 1.35
+    duration: 0.3
+    directionVariation: 25
   knifeBlastDamage: 1
   knifeBlastRadius: 0.62
   knifeSpeed: 14
@@ -119,6 +119,11 @@ MonoBehaviour:
   knifeApexDriftFraction: 0.06
   knifePostReleaseHold: 0.36
   knifeDropDuration: 0.35
+  knifeImpact:
+    radius: 0.86
+    intensity: 1.8
+    duration: 0.36
+    directionVariation: 22
   chainLinkCount: 2
   chainTelegraphDuration: 0.8
   chainActiveDuration: 0.65

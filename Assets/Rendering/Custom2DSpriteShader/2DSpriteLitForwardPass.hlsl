@@ -360,6 +360,13 @@ void LitPassFragment(
     
     SurfaceData surfaceData;
     InitializeStandardLitSurfaceData(input.uv, surfaceData);
+    if (_DashGlow > 0.0)
+    {
+        // isolate the bright cyan details from the neutral armour and dark outline.
+        half cyan = min(surfaceData.albedo.g, surfaceData.albedo.b);
+        half mask = smoothstep(0.08, 0.26, cyan - surfaceData.albedo.r) * smoothstep(0.25, 0.60, cyan);
+        surfaceData.emission += half3(0.20, 0.85, 1.0) * (_DashGlow * mask);
+    }
     surfaceData.albedo *= _PlayerTint.rgb;
 
 #ifdef LOD_FADE_CROSSFADE

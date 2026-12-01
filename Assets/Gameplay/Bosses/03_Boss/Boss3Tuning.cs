@@ -34,6 +34,16 @@ namespace Game50033
         [Min(0f)] public float runStopDistance = 1.5f;
 
         [Header("Repositioning Dash")]
+        [Min(0f), Tooltip("Seconds spent gathering energy before departure. Zero dashes immediately.")]
+        public float dashAnticipationDuration = 0.2f;
+        [Min(0), Tooltip("Number of cyan-white streaks converging on the boss during anticipation.")]
+        public int dashStreakCount = 10;
+        [Min(0.1f), Tooltip("Starting radius of the inward effect in world units.")]
+        public float dashConvergenceRadius = 1.15f;
+        [Range(0f, 1f), Tooltip("Opacity of the inward ground dust. Zero hides the dust during anticipation.")]
+        public float dashInwardDustIntensity = 0.65f;
+        [Min(0f), Tooltip("Peak emission added to cyan armour highlights just before departure.")]
+        public float dashGlowIntensity = 0.40f;
         [Min(0.01f)] public float dashConcealmentDuration = 0.067f;
         [Min(0.01f)] public float dashDustDuration = 0.35f;
         [Min(0.01f)] public float dashDustWidth = 0.62f;

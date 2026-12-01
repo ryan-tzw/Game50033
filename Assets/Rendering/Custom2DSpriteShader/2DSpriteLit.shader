@@ -16,6 +16,7 @@ Shader "Experimental/2D Sprite Lit"
         // flash when entity gets hit
         _FlashAmount("Flash Amount", Range(0.0, 1.0)) = 0.0
         [HDR] _FlashColor("Flash Color", Color)       = (1,1,1,1)
+        [HideInInspector] _DashGlow("Dash Armour Glow", Float) = 0.0
         
         // dissolve shader properties
         _DissolveAmount("Dissolve Amount", Range(0.0, 1.0)) = 0.0
@@ -209,6 +210,7 @@ Shader "Experimental/2D Sprite Lit"
             // hlsl variables for flash
             half _FlashAmount;
             half4 _FlashColor;
+            half _DashGlow;
             
             // hlsl variables for dissolve effect
             half _DissolveAmount;

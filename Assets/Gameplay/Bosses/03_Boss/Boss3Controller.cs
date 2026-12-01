@@ -90,6 +90,8 @@ namespace Game50033
             Movement.UpdatesFacing = false;
             _batonAnimator = GetComponentInChildren<Animator>();
             if (_batonAnimator) _spriteRestY = _batonAnimator.transform.localPosition.y;
+            if (Movement is Boss3Movement dash)
+                dash.DashEnded += completed => { if (!completed) ClearPreCastReposition(); };
             Health.Initialize(BossTotalPhases, tuning.maxHealth, tuning.phaseTwoHealth);
             Defeated += HandleDefeat;
         }
@@ -98,7 +100,8 @@ namespace Game50033
         {
             if (Movement is Boss3Movement { IsDashing: true } dash)
             {
-                dash.TickDash();
+                if (IsPositioningInterrupted) dash.CancelDash();
+                else dash.TickDash();
                 if (dash.IsDashing)
                 {
                     // keep the attack clock running while the dash owns positioning.

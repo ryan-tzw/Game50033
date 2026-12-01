@@ -331,6 +331,10 @@ namespace Game50033
 
         protected virtual bool TryRepositionBeforeCast(BaseBossAttack attack, Player target) => false;
 
+        protected bool IsPositioningInterrupted => _cancelRequested || _pendingPhase > Phase;
+
+        protected void ClearPreCastReposition() => _repositionedForCast = false;
+
         private void SetState(BossState state)
         {
             if (State == state) return;
