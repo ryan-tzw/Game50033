@@ -17,6 +17,25 @@ namespace Game50033
             Movement.StopMovement();
         }
 
+        protected override void Die()
+        {
+            foreach (MinionBehaviour minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                minion.gameObject.SetActive(false);
+            var ringOfFire = FindFirstObjectByType<TerrainBossBlockage>();
+            if (ringOfFire != null)
+            {
+                foreach (Transform fireChild in ringOfFire.transform)
+                {
+                    var animator = fireChild.GetComponentInChildren<Animator>();
+                    if (animator != null) animator.Play("Hit");
+                    Destroy(fireChild.gameObject);
+                }
+                Destroy(ringOfFire.gameObject);
+            }
+
+            base.Die();
+        }
+
         protected override void HandlePhaseChange(int phaseNumber)
         {
             foreach (var minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))

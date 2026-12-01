@@ -78,8 +78,8 @@ namespace Game50033
 
         protected void Awake()
         {
-            Initialize();
             _sr = GetComponentInChildren<SpriteRenderer>();
+            Initialize();
             _rb = GetComponent<Rigidbody>();
             _rb.constraints |= RigidbodyConstraints.FreezePositionY;
 
@@ -149,7 +149,7 @@ namespace Game50033
             Movement = GetComponent<BossMovement>();
             Health = GetComponent<BossHealth>();
             Attacks = GetComponent<BossAttacks>();
-            Movement.Initialize();
+            Movement.Initialize(_sr);
             Attacks.Initialize();
             // If no phase count was set, use the phases assigned to BossAttacks.
             if (BossTotalPhases <= 0) BossTotalPhases = Attacks.ConfiguredPhaseCount;
@@ -379,7 +379,7 @@ namespace Game50033
             if (_bossText) { _bossText.text = $"{_bossName}: {currentHealth}/{maxHealth}"; }
         }
 
-        private void Die()
+        protected virtual void Die()
         {
             SetState(BossState.Dead);
             Attacks.EndCast();

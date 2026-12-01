@@ -57,6 +57,7 @@ namespace Game50033
 
         protected virtual void Update()
         {
+            boss.GetComponentInChildren<Animator>().SetBool("FinishedAttack", _finishedAttack);
             _elapsed += Time.deltaTime;
             if (_blinking && !_alreadyBlinked)
             {
@@ -88,7 +89,6 @@ namespace Game50033
 
         protected override IEnumerator FireAfterWindUp(Player player)
         {
-            boss.GetComponentInChildren<Animator>().SetBool("FinishedAttack", _finishedAttack);
             if (lingeringEffect && lingeringObject) lingeringLifeTime = lingeringObject.GetComponent<LingeringEffect>().lifetime;
             if (_lingering)
             {
