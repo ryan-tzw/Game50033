@@ -412,7 +412,10 @@ MonoBehaviour:
   tuning: {fileID: 11400000, guid: a4ecf3fee9186063897b77006eb91110, type: 2}
   smashResonance: {fileID: 6569371629994968258}
   sfxSource: {fileID: 7900000000000000001}
-  audioTuning: {fileID: 11400000, guid: 28428ad543fe4863afcdc2e1e145f552, type: 2}
+  primarySound: {fileID: 0}
+  secondarySound: {fileID: 0}
+  defensiveSound: {fileID: 0}
+  specialSound: {fileID: 0}
 --- !u!114 &2546516862324853289
 MonoBehaviour:
   m_ObjectHideFlags: 0

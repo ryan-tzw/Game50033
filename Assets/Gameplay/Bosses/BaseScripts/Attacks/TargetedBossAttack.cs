@@ -16,7 +16,6 @@ namespace Game50033
 
         [Header("Audio")]
         [SerializeField] private BossAttackAudioTuning audioTuning;
-        protected BossAttackAudioTuning AudioSettings => audioTuning;
         private AudioSource _sfxSource;
         private bool _releaseSoundPlayed;
 
@@ -86,7 +85,7 @@ namespace Game50033
         public override void Setup(BaseBoss owner)
         {
             base.Setup(owner);
-            _sfxSource = owner != null ? owner.GetComponent<AudioSource>() : null;
+            _sfxSource = owner.GetComponent<AudioSource>();
             CalculateTargets();
         }
 
@@ -274,7 +273,11 @@ namespace Game50033
                 Destroy(telegraph.gameObject);
             }
 
-            PlayReleaseSound();
+            if (!_releaseSoundPlayed)
+            {
+                _releaseSoundPlayed = true;
+                if (audioTuning != null) PlaySound(audioTuning.releaseSound);
+            }
             if (bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
             var projectile = Instantiate(_projectile, transform.position, Quaternion.identity);
             if (ControlsBoss)
@@ -283,28 +286,6 @@ namespace Game50033
                 _pendingControlShots--;
             }
             projectile.InitializeProjectile(player, boss, end, this);
-        }
-
-        // custom attacks call this when damage or command goes live
-        // one release per Attack however many targets or frames
-        protected void PlayReleaseSound()
-        {
-            if (audioTuning == null) return;
-            if (audioTuning.repeatReleaseInterval > 0f)
-            {
-                float now = Time.time;
-                if (now >= audioTuning.lastRelease && now - audioTuning.lastRelease < audioTuning.repeatReleaseInterval) return;
-                audioTuning.lastRelease = now;
-            }
-            else if (_releaseSoundPlayed) return;
-            _releaseSoundPlayed = true;
-            if (audioTuning != null) PlaySound(audioTuning.releaseSound);
-        }
-
-        // projectiles call this on a player hit and each hit counts
-        public void PlayImpactSound()
-        {
-            if (audioTuning != null) PlaySound(audioTuning.impactSound);
         }
 
         private void PlaySound(AudioClip clip)

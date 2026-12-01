@@ -31,8 +31,6 @@ namespace Game50033
         private bool _counting;
         private bool _active;
         private bool _done;
-        private int _lastTick;
-        private EncounterAudio _audio;
 
         private void Awake()
         {
@@ -56,7 +54,6 @@ namespace Game50033
         {
             _done = false;
             _counting = false;
-            _lastTick = 0;
             Show(next == GameState.Victory);
         }
 
@@ -78,7 +75,6 @@ namespace Game50033
             if (total == 0 || inside < total)
             {
                 _counting = false;
-                _lastTick = 0;
                 SetRingLit(false);
                 SetLabel($"Stand here to continue  ({inside}/{total})");
                 return;
@@ -93,19 +89,10 @@ namespace Game50033
             _remaining -= Time.deltaTime;
             SetRingLit(true);
             var lobbyNext = gameManager.Flow.IsLobby(gameManager.Flow.NextAfter(gameObject.scene.name));
-            var shownSecond = Mathf.Max(1, Mathf.CeilToInt(_remaining));
-            SetLabel($"{(lobbyNext ? "Back to the lobby" : "Next stage")} in {shownSecond}");
-            if (shownSecond != _lastTick && _remaining > 0f)
-            {
-                _lastTick = shownSecond;
-                if (_audio == null) _audio = FindFirstObjectByType<EncounterAudio>();
-                if (_audio != null) _audio.PlayCountdownTick();
-            }
+            SetLabel($"{(lobbyNext ? "Back to the lobby" : "Next stage")} in {Mathf.Max(1, Mathf.CeilToInt(_remaining))}");
             if (_remaining > 0f) return;
 
             _done = true;
-            if (_audio == null) _audio = FindFirstObjectByType<EncounterAudio>();
-            if (_audio != null) _audio.PlayReadyCircleComplete();
             gameManager.Continue();
         }
 

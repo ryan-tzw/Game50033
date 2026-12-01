@@ -114,8 +114,6 @@ namespace Game50033
         {
             [Tooltip("Optional mixer group for impact sounds.")]
             public AudioMixerGroup output;
-            [Tooltip("Minimum interval between hit sounds to prevent audio spam from repeated hits or overlapping colliders.")]
-            [Min(0f)] public float minInterval = 0.06f;
             public SoundStyle normal = new() { volume = 0.8f, pitch = new Vector2(0.95f, 1.05f) };
             public SoundStyle big = new() { volume = 1f, pitch = new Vector2(0.95f, 1.05f) };
         }
@@ -124,9 +122,8 @@ namespace Game50033
         [NonSerialized] private SpriteStripCache _normalFrames;
         [NonSerialized] private SpriteStripCache _bigFrames;
         [NonSerialized] private SpriteStripCache _glyphs;
-        [NonSerialized] private float _lastSoundAt = float.NegativeInfinity;
 
-        public void Play(in HitEffectRequest hit, bool playSound = true)
+        public void Play(in HitEffectRequest hit)
         {
             var layer = LayerMask.NameToLayer(rendering.layer);
             if (layer < 0) layer = 0;
@@ -154,7 +151,7 @@ namespace Game50033
             }
 
             var sounds = hit.Big && HasClips(sound.big) ? sound.big : sound.normal;
-            if (playSound && HasClips(sounds)) PlaySound(sounds);
+            if (HasClips(sounds)) PlaySound(sounds);
         }
 
         private void PlayImpactSprite(in HitEffectRequest hit, int layer)
@@ -170,12 +167,8 @@ namespace Game50033
 
         private void PlaySound(in SoundStyle style)
         {
-            var now = Time.unscaledTime;
-            if (now < _lastSoundAt) _lastSoundAt = float.NegativeInfinity; // left over from an earlier play session
-            if (now - _lastSoundAt < sound.minInterval) return;
             var clip = style.clips[UnityEngine.Random.Range(0, style.clips.Length)];
             if (clip == null) return;
-            _lastSoundAt = now;
             var go = new GameObject($"{name} sound");
             var source = go.AddComponent<AudioSource>();
             source.clip = clip;

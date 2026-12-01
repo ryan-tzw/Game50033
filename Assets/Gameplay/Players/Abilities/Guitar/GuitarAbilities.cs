@@ -29,13 +29,10 @@ namespace Game50033
 
         [Header("Audio")]
         [SerializeField] private AudioSource sfxSource;
-        [SerializeField] private GuitarAudioTuning audioTuning;
-
-        internal void PlayReplayEcho()
-        {
-            var cue = audioTuning?.smashImpact;
-            cue?.PlayEcho(sfxSource);
-        }
+        [SerializeField] private AudioClip primarySound;
+        [SerializeField] private AudioClip secondarySound;
+        [SerializeField] private AudioClip defensiveSound;
+        [SerializeField] private AudioClip specialSound;
 
         private readonly HashSet<IHittable> _hitThisSwing = new();
         private readonly List<CombatHurtbox> _hurtboxBuffer = new();
@@ -154,13 +151,9 @@ namespace Game50033
             }
         }
 
-        private void Play(SoundCue cue) => cue?.Play(sfxSource);
-
-        // a longer combo reuses the last entry
-        private void PlayComboStrike(int index)
+        private void PlaySound(AudioClip clip)
         {
-            var strikes = audioTuning != null ? audioTuning.comboStrikes : null;
-            if (strikes != null && strikes.Length > 0) Play(strikes[Mathf.Clamp(index, 0, strikes.Length - 1)]);
+            if (sfxSource != null && sfxSource.isActiveAndEnabled && clip != null) sfxSource.PlayOneShot(clip);
         }
 
         public override bool TryUsePrimary()
@@ -285,12 +278,8 @@ namespace Game50033
             if (!_impactResolved && elapsed >= _swing.windup + _swing.active * Mathf.Clamp01(impactFraction))
             {
                 _impactResolved = true;
-                if (IsDefending) Play(audioTuning?.backstepSweep);
-                else
-                {
-                    PlayComboStrike(_nextComboIndex);
-                    if (_damageMultiplier > 1f) Play(audioTuning?.empoweredStrike);
-                }
+                if (IsDefending) PlaySound(defensiveSound);
+                else PlaySound(primarySound);
                 var hitstopDuration = 0f;
                 _impactOrigin = origin;
                 var camera = Camera.main;
@@ -482,7 +471,7 @@ namespace Game50033
                 var position = transform.position + Vector3.up * attack.attackHeight + _direction * secondary.spawnOffset;
                 var wave = Instantiate(secondary.wavePrefab, position, Quaternion.identity);
                 wave.Initialize(Player, _direction, tuning, vfx);
-                Play(audioTuning?.strumTravel);
+                PlaySound(secondarySound);
                 // launching grants one pending boost, regardless of whether the wave hits anything.
                 HasEmpoweredAttack = true;
                 _empowerMultiplier = Mathf.Max(1f, secondary.empowermentMultiplier);
@@ -516,7 +505,7 @@ namespace Game50033
             if (!_impactResolved && elapsed >= _specialWindup + _specialActive * _specialImpactFraction)
             {
                 _impactResolved = true;
-                Play(audioTuning?.smashImpact);
+                PlaySound(specialSound);
                 _impactOrigin = centre;
                 Player.Session?.Debug.RecordAttack(new DebugAttackSnapshot(centre, _direction, 0f, _specialRadius,
                     360f, Vector3.forward, 1f, _specialSweetSpotRadius, sweetSpotInside: true));
@@ -593,7 +582,6 @@ namespace Game50033
             BlocksMovement = false;
             BlocksDodge = true;
             BlocksAbilities = true;
-            Play(audioTuning?.strumCast);
             return true;
         }
         internal override void InterruptAttack()
@@ -686,7 +674,6 @@ namespace Game50033
             BlocksMovement = false;
             BlocksDodge = true;
             BlocksAbilities = true;
-            Play(audioTuning?.smashWindup);
             return true;
         }
 

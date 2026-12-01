@@ -20,34 +20,13 @@ namespace Game50033
 
         [Header("Audio")]
         [SerializeField] private AudioSource sfxSource;
-        [SerializeField] private FluteAudioTuning audioTuning;
-
-        internal void PlayReplayEcho(FluteProjectile.Kind kind)
-        {
-            var cue = kind == FluteProjectile.Kind.Charged ? audioTuning?.chargeRelease : kind == FluteProjectile.Kind.Secondary ? audioTuning?.rapidShot : audioTuning?.homingNote;
-            cue?.PlayEcho(sfxSource);
-        }
-        [Tooltip("Template for the charge sound's voice (mixer group), the charge sound stops when the charge is released or cancelled")]
+        [SerializeField] private AudioClip primarySound;
+        [SerializeField] private AudioClip secondarySound;
+        [SerializeField] private AudioClip defensiveSound;
+        [SerializeField] private AudioClip specialSound;
+        [Tooltip("Plays when charging but stops when the charge is released or cancelled")]
         [SerializeField] private AudioSource chargeSource;
-
-        // the recorded charge tone is a sustained note, so it is faded out when the charge ends 
-        private const float ChargeSoundFadeSeconds = 0.08f;
-
-        // each sound has its own voice per player, softened by the tuning's shaping; a repeat replaces the previous note
-        // on its voice instead of stacking on it. Repeated attacks are rate-limited in sound only.
-        private FluteVoice _primaryVoice;
-        private FluteVoice _secondaryVoice;
-        private FluteVoice _chargeStartVoice;
-        private FluteVoice _chargeReadyVoice;
-        private FluteVoice _chargeReleaseVoice;
-        private FluteVoice _evasiveStepVoice;
-        private FluteVoice _evasionSuccessVoice;
-        private FluteVoice _homingHitVoice;
-        private FluteVoice _rapidHitVoice;
-        private float _homingHitSoundAt = float.NegativeInfinity;
-        private float _rapidHitSoundAt = float.NegativeInfinity;
-        private float _primarySoundAt = float.NegativeInfinity;
-        private float _secondarySoundAt = float.NegativeInfinity;
+        [SerializeField] private AudioClip chargeSound;
 
         private FluteWeaponVisual _visual;
         private float _secondaryReadyAt;
@@ -58,7 +37,6 @@ namespace Game50033
         private float _recoveryDuration;
         private float _chargeElapsed;
         private int _chargeStartedFrame;
-        private bool _chargeReadyPlayed;
         private float _speedRewardUntil;
         private bool _gameplayReady;
         private bool _evasionRewarded;
@@ -179,8 +157,6 @@ namespace Game50033
             }
             SceneManager.activeSceneChanged -= HandleSceneChanged;
             _gameplayReady = false;
-            if (_chargeStartVoice != null) _chargeStartVoice.Stop(0f);
-            if (_primaryVoice != null) _primaryVoice.Stop(0f);
             base.OnDisable();
         }
 
@@ -219,11 +195,6 @@ namespace Game50033
                 {
                     _chargeElapsed = Mathf.Min(tuning.special.chargeDuration,
                         _chargeElapsed + Player.Hitstop.ActionDeltaTime);
-                    if (!_chargeReadyPlayed && _chargeElapsed >= tuning.special.chargeDuration)
-                    {
-                        _chargeReadyPlayed = true;
-                        PlayVoice(ref _chargeReadyVoice, "Flute charge ready voice", audioTuning?.chargeReady, audioTuning?.specialShaping, sfxSource);
-                    }
                 }
             }
             else if (CurrentAction != Action.None && ActionProgress >= 1f)
@@ -232,50 +203,9 @@ namespace Game50033
             }
         }
 
-        private void PlayVoice(ref FluteVoice voice, string voiceName, SoundCue cue, FluteVoiceShaping shaping, AudioSource template)
+        private void PlaySound(AudioClip clip)
         {
-            if (cue == null || cue.IsEmpty) return;
-            if (voice == null) voice = FluteVoice.Create(transform, voiceName, template);
-            voice.Play(cue, shaping, sfxSource != null ? sfxSource.volume : 1f);
-        }
-
-        private static bool SoundIntervalElapsed(ref float lastAt, float minInterval)
-        {
-            var now = Time.unscaledTime;
-            if (now < lastAt) lastAt = float.NegativeInfinity; // left over from an earlier play session
-            if (now - lastAt < minInterval) return false;
-            lastAt = now;
-            return true;
-        }
-
-        // Homing Note plays on one voice owned by this player
-        private void PlayPrimarySound()
-        {
-            if (audioTuning == null || !SoundIntervalElapsed(ref _primarySoundAt, audioTuning.primaryMinInterval)) return;
-            PlayVoice(ref _primaryVoice, "Flute primary voice", audioTuning.homingNote, audioTuning.primaryShaping, sfxSource);
-        }
-
-        // the sound a Homing or Rapid Shot projectile makes where it lands
-        internal void PlayHitSound(FluteProjectile.Kind kind)
-        {
-            if (audioTuning == null) return;
-            if (kind == FluteProjectile.Kind.Primary)
-            {
-                if (SoundIntervalElapsed(ref _homingHitSoundAt, audioTuning.homingHitMinInterval))
-                    PlayVoice(ref _homingHitVoice, "Flute homing hit voice", audioTuning.homingHit, audioTuning.homingHitShaping, sfxSource);
-            }
-            else if (kind == FluteProjectile.Kind.Secondary)
-            {
-                if (SoundIntervalElapsed(ref _rapidHitSoundAt, audioTuning.rapidHitMinInterval))
-                    PlayVoice(ref _rapidHitVoice, "Flute rapid hit voice", audioTuning.rapidHit, audioTuning.rapidHitShaping, sfxSource);
-            }
-        }
-
-        // one Rapid Shot sound per activation
-        private void PlaySecondarySound()
-        {
-            if (audioTuning == null || !SoundIntervalElapsed(ref _secondarySoundAt, audioTuning.secondaryMinInterval)) return;
-            PlayVoice(ref _secondaryVoice, "Flute secondary voice", audioTuning.rapidShot, audioTuning.secondaryShaping, sfxSource);
+            if (sfxSource != null && sfxSource.isActiveAndEnabled && clip != null) sfxSource.PlayOneShot(clip);
         }
 
         public override bool TryUsePrimary()
@@ -294,7 +224,7 @@ namespace Game50033
 
             if (target != null)
             {
-                // Alternate the opening 
+                // Alternate the opening arc
                 var side = _shotIndex++ % 2 == 0 ? 1f : -1f;
                 direction = Quaternion.AngleAxis(tuning.primary.launchAngle * side, Vector3.up) * direction;
             }
@@ -303,7 +233,7 @@ namespace Game50033
             var damage = Mathf.Lerp(tuning.primary.minimumDamage, tuning.primary.maximumDamage, flow.Normalized);
             projectile.InitializePrimary(Player, direction, target, damage);
             BeginAction(Action.Primary, direction, tuning.primary.activeTime, tuning.primary.recovery);
-            PlayPrimarySound();
+            PlaySound(primarySound);
             return true;
         }
 
@@ -335,7 +265,7 @@ namespace Game50033
                 secondaryProjectilePrefab);
             _secondaryReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.secondary.cooldown;
             BeginAction(Action.Secondary, direction, tuning.secondary.activeTime, tuning.secondary.recovery);
-            PlaySecondarySound();
+            PlaySound(secondarySound);
             return true;
         }
 
@@ -351,19 +281,12 @@ namespace Game50033
             _chargeStartedFrame = Time.frameCount;
             _specialRequiresRelease = true;
             BeginAction(Action.Charge, Player.AimDirection, tuning.special.chargeDuration, 0f);
-            _chargeReadyPlayed = false;
-            // the charge source is stopped by release
-            if (audioTuning != null)
+            if (chargeSource != null && chargeSource.isActiveAndEnabled && chargeSound != null)
             {
-                PlayVoice(ref _chargeStartVoice, "Flute charge voice", audioTuning.chargeStart, audioTuning.specialShaping,
-                    chargeSource != null ? chargeSource : sfxSource);
+                chargeSource.clip = chargeSound;
+                chargeSource.Play();
             }
             return true;
-        }
-
-        private void StopChargeSound()
-        {
-            if (_chargeStartVoice != null) _chargeStartVoice.Stop(ChargeSoundFadeSeconds);
         }
 
         internal bool IsSpecialConfigured => chargedProjectilePrefab != null && chargedProjectilePrefab.IsConfigured
@@ -394,8 +317,8 @@ namespace Game50033
             projectile.SetChargePresentation(charge);
             _specialReadyAt = IgnoreCooldowns ? 0f : Time.time + settings.cooldown;
             BeginAction(Action.Release, direction, settings.activeTime, settings.recovery);
-            StopChargeSound();
-            PlayVoice(ref _chargeReleaseVoice, "Flute release voice", audioTuning?.chargeRelease, audioTuning?.specialShaping, sfxSource);
+            if (chargeSource != null) chargeSource.Stop();
+            PlaySound(specialSound);
             if (_visual != null)
             {
                 _visual.PlayRelease(charge, canResonate);
@@ -429,8 +352,8 @@ namespace Game50033
             _evasionRewarded = false;
             _defensiveReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.defensive.cooldown;
             BeginAction(Action.Evasive, direction, tuning.defensive.invulnerabilityDuration, tuning.defensive.recovery);
-            StopChargeSound();
-            PlayVoice(ref _evasiveStepVoice, "Flute evasive step voice", audioTuning?.evasiveStep, audioTuning?.defensiveShaping, sfxSource);
+            if (chargeSource != null) chargeSource.Stop();
+            PlaySound(defensiveSound);
             Player.Health.GrantAbilityInvulnerability(tuning.defensive.invulnerabilityDuration);
             return true;
         }
@@ -444,7 +367,6 @@ namespace Game50033
 
             // Reward a real damage attempt rejected during this Evasive State.
             _evasionRewarded = true;
-            PlayVoice(ref _evasionSuccessVoice, "Flute evasion success voice", audioTuning?.evasionSuccess, audioTuning?.defensiveShaping, sfxSource);
             flow.Gain(tuning.defensive.successFlowGain);
             _speedRewardUntil = Player.Hitstop.ActionTime + tuning.defensive.successSpeedDuration;
             if (_visual != null)
@@ -484,7 +406,7 @@ namespace Game50033
 
         private void EndAction()
         {
-            StopChargeSound();
+            if (chargeSource != null) chargeSource.Stop();
             if (IsEvasive)
             {
                 Player.Health.ClearAbilityInvulnerability();

@@ -17,13 +17,10 @@ namespace Game50033
 
         [Header("Audio")]
         [SerializeField] private AudioSource sfxSource;
-        [SerializeField] private TromboneAudioTuning audioTuning;
-
-        internal void PlayReplayEcho(TromboneProjectile.ProjectileKind kind)
-        {
-            var cue = kind == TromboneProjectile.ProjectileKind.Special ? audioTuning?.blastWindup : audioTuning?.pressureShot;
-            cue?.PlayEcho(sfxSource);
-        }
+        [SerializeField] private AudioClip primarySound;
+        [SerializeField] private AudioClip secondarySound;
+        [SerializeField] private AudioClip defensiveSound;
+        [SerializeField] private AudioClip specialSound;
 
         private TromboneCommandZone _commandZone;
         private TromboneWeaponVisual _weaponVisual;
@@ -169,7 +166,10 @@ namespace Game50033
             _skipMovementSample = true;
         }
 
-        private void Play(SoundCue cue) => cue?.Play(sfxSource);
+        private void PlaySound(AudioClip clip)
+        {
+            if (sfxSource != null && clip != null) sfxSource.PlayOneShot(clip);
+        }
 
         // This gives each accepted shot a fixed power/interval pair even as Pressure changes afterward.
         public override bool TryUsePrimary()
@@ -183,7 +183,7 @@ namespace Game50033
             var damage = Mathf.Lerp(tuning.primary.minimumDamage, tuning.primary.maximumDamage, pressure);
 
             projectile.InitializePrimary(Player, direction, damage, resonates, primaryProjectilePrefab, pressure);
-            Play(audioTuning?.pressureShot);
+            PlaySound(primarySound);
 
             _primaryResonates = false;
             var cooldown = Mathf.Lerp(tuning.primary.cooldown,
@@ -207,8 +207,7 @@ namespace Game50033
             _commandZone = Instantiate(commandZonePrefab, transform.position, Quaternion.identity);
             _commandZone.Ended += HandleCommandZoneEnded;
             _commandZone.Initialize(Player);
-            Play(audioTuning?.zonePlace);
-            if (audioTuning != null) _commandZone.StartHum(audioTuning.zoneHum, sfxSource);
+            PlaySound(secondarySound);
             BeginAction(blockMovement: false);
             if (_weaponVisual != null) _weaponVisual.PlayZone(Player.AimDirection);
 
@@ -220,7 +219,7 @@ namespace Game50033
             if (!Player.CanUseDefensive || !CooldownReady(_defensiveReadyAt)) return false;
 
             _guardUntil = ActionTime + tuning.defensive.guardLifespan;
-            Play(audioTuning?.guardRaise);
+            PlaySound(defensiveSound);
 
             Player.Health.GrantAbilityInvulnerability(tuning.defensive.guardLifespan);
             BeginAction(ref _defensiveReadyAt, tuning.defensive.cooldown, blockMovement: false, blockDodge: true);
@@ -248,7 +247,6 @@ namespace Game50033
 
             BeginAction(ref _specialReadyAt, tuning.special.cooldown, blockMovement: true, blockDodge: true);
             _activeUntil = _specialReleaseAt + _specialRecoveryDuration;
-            Play(audioTuning?.blastWindup);
 
             if (_weaponVisual != null) _weaponVisual.PlaySpecialWindup(_specialDirection);
 
@@ -263,6 +261,7 @@ namespace Game50033
             projectile.InitializeSpecial(Player, _specialDirection, _specialDamage, specialReverberationPrefab,
                 _specialDamage * tuning.specialReverberationStrengthMultiplier, specialProjectilePrefab, _specialPressure);
 
+            PlaySound(specialSound);
 
             var consumedZone = IsInCommandZone;
             if (consumedZone)
@@ -306,7 +305,6 @@ namespace Game50033
         {
             if (!IsGuarding) return;
 
-            Play(audioTuning?.guardSuccess);
             if (IsInCommandZone) _primaryResonates = true;
 
             if (_weaponVisual != null) _weaponVisual.PlayGuardImpact(IsInCommandZone);
@@ -338,8 +336,6 @@ namespace Game50033
         {
             zone.Ended -= HandleCommandZoneEnded;
             _commandZone = null;
-            // ending because the ability itself is being disabled (scene change, removal) stays silent.
-            if (isActiveAndEnabled) Play(audioTuning?.zoneExpire);
             _secondaryReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.commandZone.cooldown;
         }
 

@@ -43,7 +43,6 @@ namespace Game50033
         public void Replay(float damageMultiplier)
         {
             if (_owner == null || _volume == null || !_volume.enabled) return;
-            if (_owner.Abilities is CymbalsAbilities voice) voice.PlayReplayEcho();
             if (_owner.Session?.Debug is { ShowHitboxes: true, ShowReverberationAreas: true } debug)
             {
                 // replay places the existing collider at the stored impact pose.

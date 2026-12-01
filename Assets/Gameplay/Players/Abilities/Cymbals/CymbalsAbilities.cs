@@ -22,13 +22,10 @@ namespace Game50033
 
         [Header("Audio")]
         [SerializeField] private AudioSource sfxSource;
-        [SerializeField] private CymbalsAudioTuning audioTuning;
-
-        internal void PlayReplayEcho()
-        {
-            var cue = audioTuning?.crashImpact;
-            cue?.PlayEcho(sfxSource);
-        }
+        [SerializeField] private AudioClip primarySound;
+        [SerializeField] private AudioClip secondarySound;
+        [SerializeField] private AudioClip defensiveSound;
+        [SerializeField] private AudioClip specialSound;
 
         private readonly HashSet<IHittable> _hitThisStrike = new();
         private Collider[] _hitBuffer = new Collider[32];
@@ -218,13 +215,9 @@ namespace Game50033
             _crashVolumeReady = true;
         }
 
-        private void Play(SoundCue cue) => cue?.Play(sfxSource);
-
-        // the last entry has to be the finishing clash
-        private void PlayComboHit(int index)
+        private void PlaySound(AudioClip clip)
         {
-            var hits = audioTuning != null ? audioTuning.comboHits : null;
-            if (hits != null && hits.Length > 0) Play(hits[Mathf.Clamp(index, 0, hits.Length - 1)]);
+            if (sfxSource != null && sfxSource.isActiveAndEnabled && clip != null) sfxSource.PlayOneShot(clip);
         }
 
         public override bool TryUsePrimary()
@@ -363,7 +356,7 @@ namespace Game50033
 
         private void ResolveImpact()
         {
-            PlayComboHit(ComboStep - 1);
+            PlaySound(primarySound);
             var combo = tuning.combo;
             // the hitting point follows the player through the lunge, so read the position now.
             var point = combo.GetHitPoint(transform.position, _direction);
@@ -506,7 +499,7 @@ namespace Game50033
 
                 // release: the cymbal flies on its own and the player is free again.
                 CurrentThrow = ThrowState.Outbound;
-                Play(audioTuning?.throwOut);
+                PlaySound(secondarySound);
                 _throwPhaseStartedAt = Time.time;
                 _throwOrigin = transform.position;
                 _hitThisPass.Clear();
@@ -541,7 +534,6 @@ namespace Game50033
                 if (!FlightDamage(settings, back.sqrMagnitude > 0.0001f ? back.normalized : -_throwDirection)) return;
                 if (t >= 1f)
                 {
-                    Play(audioTuning?.catchCymbal);
                     EndThrow(startCooldown: true);
                     return;
                 }
@@ -557,7 +549,6 @@ namespace Game50033
                 if (weaponVisual != null) weaponVisual.SetCharge(_dashDirection);
                 if (!Player.Movement.IsDisplacing || elapsed >= _dashDuration + 0.1f)
                 {
-                    Play(audioTuning?.catchCymbal);
                     EndThrow(startCooldown: true);
                     return;
                 }
@@ -584,7 +575,6 @@ namespace Game50033
             var settings = tuning.cymbalThrow;
             var nearApex = InApexWindow;
             _recastUsed = true;
-            Play(audioTuning?.recast);
 
             // every recast leaves a Burst where the cymbal is.
             if (settings.burstReverberation != null)
@@ -601,7 +591,6 @@ namespace Game50033
             var distance = offset.magnitude - settings.catchOffset;
             if (distance <= 0.05f || offset.sqrMagnitude < 0.0001f)
             {
-                Play(audioTuning?.catchCymbal);
                 EndThrow(startCooldown: true);
                 return true;
             }
@@ -646,7 +635,7 @@ namespace Game50033
 
             if (CanInterruptAttack) InterruptAttack();
             IsParrying = true;
-            Play(audioTuning?.parryRaise);
+            PlaySound(defensiveSound);
             _parryStartedAt = Time.time;
             _parryRewarded = false;
             _parryDirection = Player.GetAttackDirection();
@@ -745,7 +734,6 @@ namespace Game50033
             BlocksMovement = true;
             BlocksDodge = false;
             BlocksAbilities = true;
-            Play(audioTuning?.crashWindup);
             return true;
         }
 
@@ -823,7 +811,7 @@ namespace Game50033
 
         private void ResolveCrash()
         {
-            Play(audioTuning?.crashImpact);
+            PlaySound(specialSound);
             var settings = tuning.crash;
             var combo = tuning.combo;
 

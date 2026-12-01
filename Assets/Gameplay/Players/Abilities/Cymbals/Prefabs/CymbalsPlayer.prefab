@@ -669,7 +669,10 @@ MonoBehaviour:
   tuning: {fileID: 11400000, guid: b6b4a8d5283cea14bb0935e7a35cc3e7, type: 2}
   crashVolume: {fileID: 2433517256088606623}
   sfxSource: {fileID: 7900000000000000001}
-  audioTuning: {fileID: 11400000, guid: 6840140cd66b44ae9099554d65e2ce85, type: 2}
+  primarySound: {fileID: 0}
+  secondarySound: {fileID: 0}
+  defensiveSound: {fileID: 0}
+  specialSound: {fileID: 0}
 --- !u!114 &9059299678650517334
 MonoBehaviour:
   m_ObjectHideFlags: 0

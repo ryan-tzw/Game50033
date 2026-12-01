@@ -13,7 +13,6 @@ namespace Game50033
         [SerializeField, Min(0f)] private float crossfadeSeconds = 0.5f;
         private static MusicManager _current;
         private AudioSource _target;
-        private float _targetVolume = 1f;
         private Coroutine _fade;
 
         public static MusicManager Current => _current;
@@ -38,17 +37,11 @@ namespace Game50033
             if (secondSource != null) secondSource.ignoreListenerPause = true;
         }
 
-        /// Crossfades to a clip at volume 0 to 1 with the Music group on top
-        public void PlayMusic(AudioClip clip, float volume = 1f)
+        public void PlayMusic(AudioClip clip)
         {
             if (clip == null) { StopMusic(); return; }
             if (firstSource == null || secondSource == null) return;
-            _targetVolume = Mathf.Clamp01(volume);
-            if (_target != null && _target.clip == clip && _target.isPlaying)
-            {
-                BeginFade();
-                return;
-            }
+            if (_target != null && _target.clip == clip && _target.isPlaying) return;
             var next = firstSource.clip == clip && firstSource.isPlaying ? firstSource
                 : secondSource.clip == clip && secondSource.isPlaying ? secondSource
                 : firstSource.volume <= secondSource.volume ? firstSource : secondSource;
@@ -85,8 +78,8 @@ namespace Game50033
             {
                 elapsed += Time.unscaledDeltaTime;
                 var t = crossfadeSeconds <= 0f ? 1f : Mathf.Clamp01(elapsed / crossfadeSeconds);
-                firstSource.volume = Mathf.Lerp(firstVolume, _target == firstSource ? _targetVolume : 0f, t);
-                secondSource.volume = Mathf.Lerp(secondVolume, _target == secondSource ? _targetVolume : 0f, t);
+                firstSource.volume = Mathf.Lerp(firstVolume, _target == firstSource ? 1f : 0f, t);
+                secondSource.volume = Mathf.Lerp(secondVolume, _target == secondSource ? 1f : 0f, t);
                 if (t >= 1f) break;
                 yield return null;
             } while (true);

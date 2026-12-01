@@ -126,7 +126,6 @@ namespace Game50033
                 bool hit = player.Health.TryTakeDamage(1, incomingFrom);
                 if (!hit) return;
                 Debug.Log("Player damaged");
-                if (_targetedBossAttack != null) _targetedBossAttack.PlayImpactSound();
 
                 if (!_piercing) DestroyProjectile();
                 return;

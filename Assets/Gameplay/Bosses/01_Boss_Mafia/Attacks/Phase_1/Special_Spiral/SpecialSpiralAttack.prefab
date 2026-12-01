@@ -51,7 +51,6 @@ MonoBehaviour:
   _projectile: {fileID: 0}
   _numberOfProjectiles: 1
   _numberOfTargets: 1
-  audioTuning: {fileID: 11400000, guid: c8a7fc4b66ffb40f89fdad56c1909216, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
   lingeringObject: {fileID: 0}

@@ -17,7 +17,6 @@ namespace Game50033
         private Player _owner;
         private Scene _arenaScene;
         private bool _ended;
-        private AudioSource _hum;
 
         internal Player PresentationOwner => _owner;
         internal event Action<TromboneCommandZone> Ended;
@@ -95,20 +94,6 @@ namespace Game50033
             ConsumeZone();
         }
 
-        // the hum belongs to this zone: it starts once when the zone is placed and stops when the zone ends.
-        internal void StartHum(SoundCue cue, AudioSource anchor)
-        {
-            if (cue == null || cue.IsEmpty || anchor == null || !IsActive) return;
-            if (_hum == null) _hum = gameObject.AddComponent<AudioSource>();
-            _hum.outputAudioMixerGroup = anchor.outputAudioMixerGroup;
-            cue.PlayOn(_hum, anchor.volume, loop: true);
-        }
-
-        private void StopHum()
-        {
-            if (_hum != null) _hum.Stop();
-        }
-
         public void ConsumeZone()
         {
             if (!IsActive) return;
@@ -135,7 +120,7 @@ namespace Game50033
 
         private void OnDisable()
         {
-            StopHum();
+            GetComponent<AudioSource>()?.Stop();
             EndZone();
         }
 
@@ -143,7 +128,6 @@ namespace Game50033
         {
             if (_ended || ReferenceEquals(_owner, null)) return;
             _ended = true;
-            StopHum();
             SetVisualActive(false);
             Ended?.Invoke(this);
         }

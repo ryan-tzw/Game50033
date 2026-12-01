@@ -2,18 +2,20 @@ namespace Game50033
 {
     using UnityEngine;
 
-    /// <summary>
-    /// Lobby sounds called from the join browse confirm and ready code
-    /// </summary>
+    // Plays sounds for lobby actions.
     [DisallowMultipleComponent]
     public sealed class LobbyAudio : MonoBehaviour
     {
         [SerializeField] private AudioSource source;
-        [SerializeField] private LobbyAudioTuning tuning;
+        [SerializeField] private AudioClip playerJoined;
+        [SerializeField] private AudioClip playerLeft;
+        [SerializeField] private AudioClip characterChanged;
+        [SerializeField] private AudioClip confirmed;
+        [SerializeField] private AudioClip invalid;
+        [SerializeField] private AudioClip back;
+        [SerializeField] private AudioClip startGame;
 
-        private void Awake() => ResolveSource();
-
-        private bool ResolveSource()
+        private void Awake()
         {
             if (source == null)
             {
@@ -21,46 +23,17 @@ namespace Game50033
                 if (session != null) source = session.GetComponent<AudioSource>();
             }
             if (source != null) source.ignoreListenerPause = true;
-            return source != null;
         }
-
-        public void PlayJoin() => Play(tuning != null ? tuning.playerJoined : null);
-        public void PlayLeave() => Play(tuning != null ? tuning.playerLeft : null);
-
-        /// Highlight moved so pass the new character to layer its class cue
-        public void PlayBrowse(CharacterDefinition highlighted = null)
+        public void PlayJoin() => Play(playerJoined);
+        public void PlayLeave() => Play(playerLeft);
+        public void PlayBrowse() => Play(characterChanged);
+        public void PlayConfirm() => Play(confirmed);
+        public void PlayInvalid() => Play(invalid);
+        public void PlayBack() => Play(back);
+        public void PlayStartGame() => Play(startGame);
+        private void Play(AudioClip clip)
         {
-            if (tuning == null) return;
-            Play(tuning.browse);
-            if (highlighted == null || tuning.classSelect == null) return;
-            foreach (var entry in tuning.classSelect)
-            {
-                if (string.IsNullOrEmpty(entry.nameContains) || entry.cue == null) continue;
-                if (highlighted.DisplayName.IndexOf(entry.nameContains, System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                Play(entry.cue);
-                return;
-            }
-        }
-
-        /// Character picked and the player is ready\
-        public void PlayConfirm()
-        {
-            if (tuning == null) return;
-            Play(tuning.confirm);
-            Play(tuning.ready);
-        }
-
-        public void PlayInvalid() => Play(tuning != null ? tuning.invalid : null);
-
-        /// Player unreadied and back to browsing
-        public void PlayBack() => Play(tuning != null ? tuning.unready : null);
-
-        public void PlayCountdownTick() => Play(tuning != null ? tuning.countdownTick : null);
-        public void PlayStartGame() => Play(tuning != null ? tuning.startGame : null);
-
-        private void Play(SoundCue cue)
-        {
-            if (cue != null && isActiveAndEnabled && ResolveSource()) cue.Play(source);
+            if (isActiveAndEnabled && source != null && source.isActiveAndEnabled && clip != null) source.PlayOneShot(clip);
         }
     }
 }

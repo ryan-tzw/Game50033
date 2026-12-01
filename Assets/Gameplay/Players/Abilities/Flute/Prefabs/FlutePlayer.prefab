@@ -490,8 +490,12 @@ MonoBehaviour:
   chargedProjectilePrefab: {fileID: 368587766763197796, guid: f8e00dba9be0e45aa917b017269ab698, type: 3}
   specialReverberationPrefab: {fileID: 2889904791511872818, guid: 539a1205093641f98ef9cf3d92b0f247, type: 3}
   sfxSource: {fileID: 7900000000000000001}
-  audioTuning: {fileID: 11400000, guid: 1dfa6b643c3d4ac7902a8f222d0084aa, type: 2}
+  primarySound: {fileID: 0}
+  secondarySound: {fileID: 0}
+  defensiveSound: {fileID: 0}
+  specialSound: {fileID: 0}
   chargeSource: {fileID: 7900000000000000002}
+  chargeSound: {fileID: 0}
 --- !u!114 &2142364528269168572
 MonoBehaviour:
   m_ObjectHideFlags: 0

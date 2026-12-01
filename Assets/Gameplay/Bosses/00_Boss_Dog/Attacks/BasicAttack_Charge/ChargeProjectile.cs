@@ -38,19 +38,12 @@ namespace Game50033
             return true;
         }
 
-        private bool _wallImpactPlayed;
-
         public override void OnTriggerEnter(Collider other)
         {
             if (IsWall(other))
             {
                 GetBox(GetComponent<BoxCollider>(), transform.position, out var center, out _);
                 if (!IsMovingIntoWall(other, center, _targetDirection)) return;
-                if (_blockedByObstacles && !_wallImpactPlayed && _targetedBossAttack != null)
-                {
-                    _wallImpactPlayed = true;
-                    _targetedBossAttack.PlayImpactSound();
-                }
             }
             base.OnTriggerEnter(other);
         }

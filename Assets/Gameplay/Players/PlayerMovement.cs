@@ -32,7 +32,6 @@ namespace Game50033
         public float DodgeRechargeTime => Mathf.Max(0.01f, dodgeTuning.rechargeTime);
 
         public event Action<Vector3> DodgeStarted;
-        public event Action<float> GroundDistanceWalked;
         public event Action<bool> DodgeEnded;
 
         public Vector3 MoveDirection { get; private set; }
@@ -169,7 +168,6 @@ namespace Game50033
 
             var displacement = Vector3.zero;
             var dodging = IsDodging;
-            var wasDisplacing = IsDisplacing;
             if (dodging)
             {
                 var previousProgress = Mathf.Clamp01(_dodgeElapsed / dodgeTuning.dodgeDuration);
@@ -208,15 +206,7 @@ namespace Game50033
             // retain grounding while horizontal actions are blocked, including while downed.
             _verticalSpeed = _controller.isGrounded ? -2f : Mathf.Max(-30f, _verticalSpeed + Physics.gravity.y * deltaTime);
             displacement.y = _verticalSpeed * deltaTime;
-            var from = transform.position;
-            bool walking = canMove && !dodging && !wasDisplacing && MoveDirection.sqrMagnitude > 0.001f;
             _controller.Move(displacement);
-            if (walking && _controller.isGrounded)
-            {
-                Vector3 travel = transform.position - from;
-                travel.y = 0f;
-                GroundDistanceWalked?.Invoke(travel.magnitude);
-            }
             if (dodging && !IsDodging) DodgeEnded?.Invoke(true);
         }
     }

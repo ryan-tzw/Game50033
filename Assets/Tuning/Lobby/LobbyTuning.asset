@@ -14,10 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.LobbyTuning
   unready:
     countdownSeconds: 2
-    reselectCooldownSeconds: 2
     labelHeight: 1.1
     labelColor: {r: 0.45, g: 0.9, b: 1, a: 1}
-  houseCutaway:
-    revealRadius: 2.6
-    fadedAlpha: 0.25
-    fadeSeconds: 0.25

@@ -13,7 +13,6 @@ GameObject:
   - component: {fileID: 7157861504769892536}
   - component: {fileID: 7157861504769892537}
   - component: {fileID: 7900000000000000001}
-  - component: {fileID: 7900000000000000010}
   m_Layer: 0
   m_Name: PlayerJoinManager
   m_TagString: Untagged
@@ -334,19 +333,3 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!114 &7900000000000000010
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8108986738537790486}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9619b4c66f30424cb8ef64cefe676656, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game50033.SessionAudio
-  session: {fileID: 7157861504769892537}
-  output: {fileID: -8908325673530910376, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
-  playerAudio: {fileID: 11400000, guid: 6349ff200ce7417b8c7073a09da30b94, type: 2}
-  resonanceAudio: {fileID: 11400000, guid: 587ccb01b8034c5798b5815c9bf98160, type: 2}

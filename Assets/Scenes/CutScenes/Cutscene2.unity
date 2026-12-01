@@ -543,7 +543,6 @@ GameObject:
   m_Component:
   - component: {fileID: 2085395093}
   - component: {fileID: 2085395092}
-  - component: {fileID: 8800000000000000001}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -714,20 +713,3 @@ SceneRoots:
   - {fileID: 1332899630}
   - {fileID: 2085395093}
   - {fileID: 21604122}
---- !u!114 &8800000000000000001
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2085395091}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b1ac0c012c57401695c966c33bb3e3c3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game50033.EncounterAudio
-  gameManager: {fileID: 2085395092}
-  encounter: {fileID: 0}
-  boss: {fileID: 0}
-  flowAudio: {fileID: 11400000, guid: bf8e877681ed4e9aa1e6c22d8743cc69, type: 2}
-  bossAudio: {fileID: 0}
