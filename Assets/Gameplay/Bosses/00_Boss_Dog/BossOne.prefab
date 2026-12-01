@@ -304,6 +304,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       insertIndex: 4
       addedObject: {fileID: 1922734280741582082}
+    - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3966960359173334511}
   m_SourcePrefab: {fileID: 100100000, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
 --- !u!4 &4555894080332871889 stripped
 Transform:
@@ -351,7 +354,7 @@ AudioSource:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9092401712212504617}
+  m_GameObject: {fileID: 5362668812193925287}
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: -8908325673530910376, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
