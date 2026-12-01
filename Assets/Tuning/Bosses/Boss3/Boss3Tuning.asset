@@ -130,13 +130,28 @@ MonoBehaviour:
   chainDamage: 1
   lightningDashWarningDuration: 0.8
   lightningDashSpeed: 22
+  lightningDashMinimumDistance: 3.5
   lightningDashContactRadius: 0.5
   lightningDashDamage: 1
   lightningDashRecoveryDuration: 0.4
+  lightningDashSlashAngle: 120
+  lightningDashSlashReach: 1.85
+  lightningDashSlashInnerFraction: 0.23
+  lightningDashSlashDamage: 1
+  lightningDashSlashEffectDuration: 0.18
   lightningDashAfterimageSpacing: 0.85
   lightningDashAfterimageLifetime: 0.2
   lightningDashStreakLength: 1.7
   lightningDashAfterimageMaterial: {fileID: 2100000, guid: c0a26aceff462b5d1bce50708f87d6e8, type: 2}
+  lightningDashShroudMaterial: {fileID: 2100000, guid: fdea5aaf477709d3cab6c6425de05957, type: 2}
+  lightningDashShroudNose: 1.27
+  lightningDashShroudTail: 2.8
+  lightningDashShroudHalfWidth: 1.18
+  lightningDashShroudHeight: 0.74
+  lightningDashShroudFlowSpeed: 9
+  lightningDashShroudFadeDuration: 0.32
+  lightningDashShroudReleaseDistance: 2.15
+  lightningDashShroudReleaseExpansion: 1.65
   stormWheelSpokeCount: 5
   stormWheelDashStartDistance: 6
   stormWheelSpokeLength: 0

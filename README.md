@@ -72,7 +72,7 @@ The D-pad is not bound to anything yet.
 
 Press **F1** to open or close the mouse-operated debug panel. It is available in all builds. The game continues running; mouse attacks are suppressed only while the pointer is over the panel. Keyboard movement and other controllers remain active.
 
-**Boss attack controls** appears when an active boss is present. Select a current-phase attack and choose **Queue next** for one cast or **Repeat selected** to keep using it. Turn repeat off to resume the regular deck. The controls respect normal targeting, windup, and recovery.
+**Boss attack controls** appears when an active boss is present. Select a current-phase attack and choose **Queue next** for one cast or **Repeat selected** to keep using it. Turn repeat off to resume the regular deck. The controls respect normal targeting, windup, and recovery. **Set HP below Phase 2 threshold** lowers the selected boss’s HP and requests its normal transition. The attack choices refresh when Phase 2 starts. To test Boss 3’s Lightning Dash, queue Electric Knives in Phase 2, wait for the blue tethers, then queue Lightning Dash.
 
 In **F1 → Encounter Testing**, load Boss 1, Boss 2 (Mafia), or Boss 3 directly once every joined player has picked an instrument. You can also restart the current fight or return to the lobby. A restart uses the normal encounter reset. **Disable Discordance increase** blocks gains from time and damage for the session. **Reset Discordance** clears the current meter. Collapse sections to save screen space or scroll to reach more controls.
 

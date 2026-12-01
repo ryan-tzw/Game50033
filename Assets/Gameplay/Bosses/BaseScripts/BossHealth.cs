@@ -118,19 +118,34 @@ namespace Game50033
 
             HealthChanged?.Invoke(CurrentHealth, MaxHealth);
             Damaged?.Invoke(hit, before - _bossCurrentHealth);
-
-            var threshold = _phaseThreshold ?? MaxHealth / _bossTotalPhases * _bossCurrentPhase;
-            if (_bossCurrentHealth <= threshold && _bossNextPhase != _bossCurrentPhase)
-            {
-                ChangePhase?.Invoke(_bossNextPhase);
-            }
-
+            CheckPhaseThreshold();
 
             if (_bossCurrentHealth <= 0f)
             {
                 IsDead = true;
                 Dead?.Invoke();
             }
+        }
+
+        internal void LowerToPhaseTwoForTesting()
+        {
+            if (!isActiveAndEnabled || IsDead || CurrentHealth <= 0f
+                || FirstPhaseBreak is not float threshold || threshold <= 0f) return;
+
+            var target = threshold - Mathf.Min(1f, threshold * 0.5f);
+            if (CurrentHealth > target)
+            {
+                _bossCurrentHealth = target;
+                HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+            }
+            CheckPhaseThreshold();
+        }
+
+        private void CheckPhaseThreshold()
+        {
+            var threshold = _phaseThreshold ?? MaxHealth / _bossTotalPhases * _bossCurrentPhase;
+            if (CurrentHealth <= threshold && _bossNextPhase != _bossCurrentPhase)
+                ChangePhase?.Invoke(_bossNextPhase);
         }
 
         private void SetHitFlash(float amount)

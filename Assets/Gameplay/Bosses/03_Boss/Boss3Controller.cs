@@ -15,6 +15,7 @@ namespace Game50033
         private static readonly int SpiralPoseSpeed = Animator.StringToHash("SpiralPoseSpeed");
         private static readonly int StormWheelState = Animator.StringToHash("Base Layer.StormWheelChannel");
         private static readonly int StormWheelPoseSpeed = Animator.StringToHash("StormWheelPoseSpeed");
+        private static readonly int LightningDashSlashState = Animator.StringToHash("Base Layer.LightningDashSlash");
         private static readonly int ShootState = Animator.StringToHash("Base Layer.Shoot");
         private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
         private const float BatonWindupClipDuration = 3f / 12f;
@@ -276,6 +277,13 @@ namespace Game50033
         {
             if (_batonAnimator && _batonAnimator.isActiveAndEnabled)
                 _batonAnimator.Play(IdleState, 0, 0f);
+        }
+
+        internal void SetLightningDashSlashPose(int frame)
+        {
+            if (!_batonAnimator || !_batonAnimator.isActiveAndEnabled) return;
+            _batonAnimator.Play(frame < 0 ? IdleState : LightningDashSlashState, 0, frame < 0 ? 0f : (frame + 0.25f) / 7f);
+            _batonAnimator.Update(0f);
         }
 
         internal float BeginSpiralCharge()

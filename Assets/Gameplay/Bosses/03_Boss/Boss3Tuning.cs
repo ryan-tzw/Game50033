@@ -187,14 +187,34 @@ namespace Game50033
 
         [Min(0.05f)] public float lightningDashWarningDuration = 0.8f;
         [Min(0.1f)] public float lightningDashSpeed = 22f;
+        [Min(0f), Tooltip("Desired minimum travel in an open lane. Walls and other obstacles may shorten it.")]
+        public float lightningDashMinimumDistance = 3.5f;
         [Min(0.01f), Tooltip("Radius of the contact damage around the moving boss. The warning lane is twice this wide.")]
         public float lightningDashContactRadius = 0.50f;
         [Min(1)] public int lightningDashDamage = 1;
         [Min(0f)] public float lightningDashRecoveryDuration = 0.4f;
+        [Header("Endpoint Slash")]
+        [Range(1f, 180f)] public float lightningDashSlashAngle = 120f;
+        [Min(0.05f)] public float lightningDashSlashReach = 1.85f;
+        [Range(0f, 0.95f), Tooltip("Inner radius as a fraction of the slash reach.")]
+        public float lightningDashSlashInnerFraction = 0.23f;
+        [Min(1)] public int lightningDashSlashDamage = 1;
+        [Min(0.01f)] public float lightningDashSlashEffectDuration = 0.18f;
+        [Header("Speed Trail")]
         [Min(0.05f)] public float lightningDashAfterimageSpacing = 0.85f;
         [Min(0.01f)] public float lightningDashAfterimageLifetime = 0.20f;
         [Min(0.01f)] public float lightningDashStreakLength = 1.7f;
         public Material lightningDashAfterimageMaterial;
+        [Header("Electrical Shroud")]
+        public Material lightningDashShroudMaterial;
+        [Min(0.05f)] public float lightningDashShroudNose = 1.27f;
+        [Min(0.05f)] public float lightningDashShroudTail = 2.8f;
+        [Min(0.05f)] public float lightningDashShroudHalfWidth = 1.18f;
+        [Min(0f)] public float lightningDashShroudHeight = 0.74f;
+        [Min(0f)] public float lightningDashShroudFlowSpeed = 9f;
+        [Min(0f)] public float lightningDashShroudFadeDuration = 0.32f;
+        [Min(0f)] public float lightningDashShroudReleaseDistance = 2.15f;
+        [Min(1f)] public float lightningDashShroudReleaseExpansion = 1.65f;
 
         [Range(2, 8)] public int stormWheelSpokeCount = 4;
         [Tooltip("Horizontal distance to the arena centre at which Storm Wheel starts with a dash. Zero disables it.")]

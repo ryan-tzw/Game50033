@@ -40,6 +40,7 @@ namespace Game50033
         private VisualElement _bossControls;
         private DropdownField _bossChoice;
         private DropdownField _attackChoice;
+        private Button _phaseTwoButton;
         private Button _queueAttack;
         private Toggle _repeatAttack;
         private Label _queuedAttack;
@@ -192,6 +193,12 @@ namespace Game50033
             _bossChoice = new DropdownField("Boss") { name = "debug-boss-choice" };
             _bossChoice.RegisterValueChangedCallback(_ => RefreshAttackPicker());
             _bossControls.Add(_bossChoice);
+            _phaseTwoButton = new Button(() => SelectedBoss?.DebugEnterPhaseTwo())
+            {
+                name = "enter-boss-phase-two", text = "Set HP below Phase 2 threshold", focusable = false,
+                tooltip = "Lower the selected boss's HP and let the normal Phase 2 transition run after its current cast and recovery."
+            };
+            _bossControls.Add(_phaseTwoButton);
             _attackChoice = new DropdownField("Attack") { name = "debug-attack-choice" };
             _attackChoice.RegisterValueChangedCallback(_ =>
             {
@@ -406,9 +413,12 @@ namespace Game50033
                 {
                     if (boss.Attacks.CurrentPhase != _shownAttackPhase) RefreshAttackPicker();
                     var queued = boss.Attacks.DebugQueuedAttack;
-                    var status = queued == null ? string.Empty : $"Queued: {AttackLabel(queued)}";
+                    var phase = $"Phase {boss.Phase}";
+                    var status = queued == null ? phase : $"{phase} · Queued: {AttackLabel(queued)}";
                     if (_queuedAttack.text != status) _queuedAttack.text = status;
                 }
+                _phaseTwoButton.style.display = boss != null && boss.BossTotalPhases > 1 ? DisplayStyle.Flex : DisplayStyle.None;
+                _phaseTwoButton.SetEnabled(boss != null && boss.CanDebugEnterPhaseTwo);
 
                 var dash = (boss as Boss3Controller)?.Movement as Boss3Movement;
                 if (!dash) _dashArmed = false;

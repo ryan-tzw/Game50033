@@ -118,6 +118,15 @@ namespace Game50033
 
         public void RequestEncounterCancellation() => _cancelRequested = true;
 
+        internal bool CanDebugEnterPhaseTwo => isActiveAndEnabled && !IsDefeated && !_cancelRequested
+            && Phase == 1 && BossTotalPhases > 1 && _pendingPhase == 0
+            && State is not (BossState.Inactive or BossState.PhaseTransition) && Health && Health.FirstPhaseBreak is > 0f;
+
+        internal void DebugEnterPhaseTwo()
+        {
+            if (CanDebugEnterPhaseTwo) Health.LowerToPhaseTwoForTesting();
+        }
+
         public void PlayAnimationTrigger(int triggerId)
         {
             if (_attackAnimator != null) _attackAnimator.SetTrigger(triggerId);

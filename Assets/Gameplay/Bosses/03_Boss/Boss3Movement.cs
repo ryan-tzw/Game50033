@@ -75,6 +75,12 @@ namespace Game50033
                 return true;
             }
 
+            BeginDashAnticipation(start);
+            return true;
+        }
+
+        internal void BeginDashAnticipation(Vector3 start)
+        {
             var layer = LayerMask.NameToLayer("PixelWorldVFX");
             if (_tuning.dashDustMaterial && layer >= 0)
             {
@@ -83,7 +89,23 @@ namespace Game50033
                 _anticipation = effect.AddComponent<Boss3DashVFX>();
                 _anticipation.BeginAnticipation(start, _boss.ArenaGroundY + 0.035f, _sprite.bounds.center.y, _tuning);
             }
-            return true;
+        }
+
+        internal void PresentDashAnticipation(float progress)
+        {
+            if (_anticipation) _anticipation.UpdateAnticipation(progress);
+            SetDashGlow(_tuning.dashGlowIntensity * progress * progress);
+        }
+
+        internal void ClearDashAnticipation()
+        {
+            SetDashGlow(0f);
+            if (_anticipation)
+            {
+                _anticipation.gameObject.SetActive(false);
+                Destroy(_anticipation.gameObject);
+            }
+            _anticipation = null;
         }
 
         private bool LandingIsClear(Vector3 destination)
@@ -170,7 +192,6 @@ namespace Game50033
         {
             velocity.y = _body.linearVelocity.y;
             _body.linearVelocity = velocity;
-            if (_animator) _animator.SetBool(IsRunningId, true);
         }
 
         private bool BlocksBody(Collider obstacle) => obstacle && obstacle != _boss.ArenaFloor
@@ -190,8 +211,7 @@ namespace Game50033
                 if (Time.time < _dashEndsAt)
                 {
                     var progress = Mathf.InverseLerp(_anticipationStartedAt, _dashEndsAt, Time.time);
-                    if (_anticipation) _anticipation.UpdateAnticipation(progress);
-                    SetDashGlow(_tuning.dashGlowIntensity * progress * progress);
+                    PresentDashAnticipation(progress);
                     return;
                 }
 
@@ -226,9 +246,7 @@ namespace Game50033
             if (_dashPhase == DashPhase.Anticipation)
             {
                 if (_animator) _animator.speed = _animatorSpeed;
-                SetDashGlow(0f);
-                if (_anticipation) Destroy(_anticipation.gameObject);
-                _anticipation = null;
+                ClearDashAnticipation();
             }
             else
             {
@@ -243,6 +261,7 @@ namespace Game50033
         {
             if (_body) StopMovement();
             CancelDash();
+            if (_anticipation) ClearDashAnticipation();
         }
 
         protected override float GetPositioningSpeed(float distance)
