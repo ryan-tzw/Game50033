@@ -29,13 +29,13 @@ namespace Game50033
         private float _impactStartedAt;
         private uint _visualSeed;
 
-        internal void Launch(Boss3Controller owner, Vector3 center, Vector3 direction, float speed)
+        internal void Launch(Boss3Controller owner, Vector3 center, Vector3 direction, float speed, float widthScale)
         {
             _owner = owner;
             _direction = direction;
             _speed = speed;
             var tuning = owner.Tuning;
-            _radius = tuning.spiralRadius;
+            _radius = tuning.spiralRadius * widthScale;
             _damage = tuning.spiralDamage;
             center = owner.ClampToArena(center, _radius);
             var toWall = owner.DistanceToArenaWall(center, direction, _radius, out _wallInward);
@@ -56,14 +56,15 @@ namespace Game50033
             bolt.positionCount = 2;
             bolt.SetPosition(0, Vector3.back * (tuning.spiralBoltLength * 0.72f));
             bolt.SetPosition(1, Vector3.forward * (tuning.spiralBoltLength * 0.28f));
-            bolt.widthMultiplier = tuning.spiralTrailWidth * 0.72f;
+            var trailWidth = tuning.spiralTrailWidth * widthScale;
+            bolt.widthMultiplier = trailWidth * 0.72f;
             _trailProperties.SetFloat(StrikeHeadId, 1f);
             bolt.SetPropertyBlock(_trailProperties);
             bolt.enabled = true;
             _trailProperties.SetFloat(StrikeHeadId, 0f);
             trail.SetPropertyBlock(_trailProperties);
             trail.time = tuning.spiralTrailDuration;
-            trail.widthMultiplier = tuning.spiralTrailWidth;
+            trail.widthMultiplier = trailWidth;
             gameObject.SetActive(true);
             trail.Clear();
             trail.emitting = true;

@@ -76,6 +76,14 @@ namespace Game50033
         internal bool IsCastInterrupted => IsPositioningInterrupted;
         protected override bool PlayAttackAnimationOnStart => false;
 
+        internal void CopyActiveKnifeAnchorsTo(List<ElectricKnifeProjectile> anchors)
+        {
+            if (_knifeTethers) _knifeTethers.CopyActiveAnchorsTo(anchors);
+        }
+
+        internal bool IsActiveKnifeAnchor(ElectricKnifeProjectile knife) =>
+            _knifeTethers && _knifeTethers.IsActiveAnchor(knife);
+
         internal override float GetPostAttackIdleDuration(BaseBossAttack attack) => attack switch
         {
             BouncingArcAttack => tuning.beamPostAttackIdle,
@@ -415,7 +423,7 @@ namespace Game50033
                 ReturnSpark(_activeSparks[i]);
         }
 
-        internal void LaunchSpiralBolt(SpiralSurgeProjectile prefab, Vector3 center, Vector3 direction, float speed)
+        internal void LaunchSpiralBolt(SpiralSurgeProjectile prefab, Vector3 center, Vector3 direction, float speed, float widthScale)
         {
             _spiralPool ??= new ObjectPool<SpiralSurgeProjectile>(
                 () => Instantiate(prefab, transform),
@@ -431,7 +439,7 @@ namespace Game50033
             var launched = _spiralPool.Get();
             _activeSpiralBolts.Add(launched);
             launched.transform.SetParent(null, true);
-            launched.Launch(this, center, direction, speed);
+            launched.Launch(this, center, direction, speed, widthScale);
         }
 
         internal void ReturnSpiralBolt(SpiralSurgeProjectile bolt)

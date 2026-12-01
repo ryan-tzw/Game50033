@@ -37,6 +37,22 @@ namespace Game50033
         internal bool HasGroundedLinks => _stage == Stage.Grounded && _links.Count > 0;
         internal bool HasActiveLinks => _wasDamaging && HasGroundedLinks;
 
+        internal void CopyActiveAnchorsTo(List<ElectricKnifeProjectile> anchors)
+        {
+            if (!HasActiveLinks) return;
+            foreach (var link in _links)
+                if (link.Knife && link.Knife.isActiveAndEnabled && link.Knife.IsEmbedded)
+                    anchors.Add(link.Knife);
+        }
+
+        internal bool IsActiveAnchor(ElectricKnifeProjectile knife)
+        {
+            if (!HasActiveLinks || !knife || !knife.isActiveAndEnabled || !knife.IsEmbedded) return false;
+            foreach (var link in _links)
+                if (link.Knife == knife) return true;
+            return false;
+        }
+
         internal void Begin(Boss3Controller owner, IReadOnlyList<MeshRenderer> markers, Transform throwVisual)
         {
             _owner = owner;

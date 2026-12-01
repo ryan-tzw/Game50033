@@ -1,5 +1,6 @@
 namespace Game50033
 {
+    using System.Collections.Generic;
     using UnityEngine;
     using UnityEngine.Rendering;
 
@@ -16,11 +17,30 @@ namespace Game50033
             public float FiresAt;
         }
 
+        private sealed class BoltVolley
+        {
+            public ElectricKnifeProjectile Anchor;
+            public Vector3 Origin;
+            public BoltWarning[] Warnings;
+            public float Speed;
+            public float WidthScale;
+            public float ShotInterval;
+            public float WarningLead;
+            public float NextWarningAt;
+            public float NextShotAt;
+            public int ShotsWarned;
+            public int ShotsFired;
+
+            public bool Complete => ShotsFired == Warnings.Length;
+        }
+
         [SerializeField] private SpiralSurgeProjectile projectilePrefab;
         [SerializeField] private Material lightningMaterial;
 
         private Boss3Controller _bot;
-        private BoltWarning[] _boltWarnings;
+        private readonly List<ElectricKnifeProjectile> _anchors = new();
+        private readonly List<BoltVolley> _kunaiVolleys = new();
+        private BoltVolley _bossVolley;
         private MeshRenderer _landingDisc;
         private Mesh _landingMesh;
         private MaterialPropertyBlock _landingProperties;
@@ -28,12 +48,8 @@ namespace Game50033
         private Vector3 _firstDirection;
         private float _speed;
         private int _shotCount;
-        private int _shotsFired;
-        private int _shotsWarned;
-        private float _shotInterval;
-        private float _warningLead;
-        private float _nextWarningAt;
-        private float _nextShotAt;
+        private float _firstBossShotAt = float.PositiveInfinity;
+        private float _kunaiStartDelay;
         private Vector3 _landingCenter;
         private float _landingRadius;
         private float _landsAt;
@@ -41,6 +57,7 @@ namespace Game50033
         private Vector3 _landingPosition;
         private bool _landed;
         private bool _running;
+        private bool _completed;
 
         public override bool CanStart => _shotCount > 0;
         public override bool ControlsBoss => true;
@@ -94,9 +111,16 @@ namespace Game50033
             _shotCount = Mathf.CeilToInt(tuning.spiralShotCount * (meter ? meter.ProjectileCountMultiplier : 1f));
             _speed = tuning.spiralSpeed * (meter ? meter.ProjectileSpeedMultiplier : 1f);
             windUpTime = tuning.spiralTelegraphDuration;
-            _shotInterval = tuning.spiralShotInterval;
-            _warningLead = tuning.spiralBoltWarningLead;
-            activeTime = Mathf.Max(0, _shotCount - 1) * _shotInterval;
+            activeTime = Mathf.Max(0, _shotCount - 1) * tuning.spiralShotInterval;
+            _kunaiStartDelay = tuning.spiralKunaiStartDelay;
+            if (_bot.Phase == 2 && tuning.spiralKunaiShotCount > 0)
+                _bot.CopyActiveKnifeAnchorsTo(_anchors);
+            if (_anchors.Count > 0)
+            {
+                var firstKunaiShot = Mathf.Max(_kunaiStartDelay, tuning.spiralKunaiWarningLead - windUpTime);
+                activeTime = Mathf.Max(activeTime,
+                    firstKunaiShot + (tuning.spiralKunaiShotCount - 1) * tuning.spiralKunaiShotInterval);
+            }
             recoveryTime = tuning.spiralRecoveryDuration;
         }
 
@@ -106,30 +130,67 @@ namespace Game50033
             _bot.ActiveSpiralSurge = this;
             startTime = Time.time;
             _landsAt = startTime + _bot.BeginSpiralCharge();
-            _nextShotAt = startTime + windUpTime;
-            _nextWarningAt = _nextShotAt - _warningLead;
-
             var tuning = _bot.Tuning;
             _landingRadius = tuning.spiralLandingRadius;
             _landingCenter = _landingPosition;
             _landingCenter.y = _bot.ArenaGroundY + 0.025f;
             CreateLandingDisc();
             _landingProperties = new MaterialPropertyBlock();
-            _boltWarnings = new BoltWarning[_shotCount];
-            var warningOrigin = new Vector3(_origin.x, _bot.ArenaGroundY + 0.04f, _origin.z);
-            var lifetimeDistance = _speed * tuning.spiralLifetime;
-            for (var i = 0; i < _boltWarnings.Length; i++)
+            var firstShotAt = startTime + windUpTime;
+            _bossVolley = CreateVolley(_origin, _firstDirection, _shotCount, _speed, tuning.spiralDegreesPerShot,
+                tuning.spiralShotInterval, tuning.spiralBoltWarningLead, firstShotAt, "Spiral Bolt Warning", 1f);
+
+            foreach (var anchor in _anchors)
             {
-                var direction = Quaternion.AngleAxis(i * tuning.spiralDegreesPerShot, Vector3.up) * _firstDirection;
+                if (!_bot.IsActiveKnifeAnchor(anchor)) continue;
+                var origin = anchor.transform.position;
+                origin.y = _origin.y;
+                origin = _bot.ClampToArena(origin, tuning.spiralRadius * tuning.spiralKunaiBoltWidthScale);
+                var outward = origin - _origin;
+                outward.y = 0f;
+                var direction = outward.sqrMagnitude > 0.0001f ? outward.normalized : _firstDirection;
+                direction = Quaternion.AngleAxis(tuning.spiralKunaiInitialAngle, Vector3.up) * direction;
+                var volley = CreateVolley(origin, direction, tuning.spiralKunaiShotCount, tuning.spiralKunaiSpeed,
+                    tuning.spiralKunaiDegreesPerShot, tuning.spiralKunaiShotInterval, tuning.spiralKunaiWarningLead,
+                    firstShotAt + _kunaiStartDelay, "Kunai Spiral Bolt Warning", tuning.spiralKunaiBoltWidthScale);
+                volley.Anchor = anchor;
+                _kunaiVolleys.Add(volley);
+            }
+
+            Update();
+        }
+
+        private BoltVolley CreateVolley(Vector3 origin, Vector3 firstDirection, int count, float speed,
+            float degreesPerShot, float interval, float warningLead, float firstShotAt, string warningName, float widthScale)
+        {
+            var tuning = _bot.Tuning;
+            var radius = tuning.spiralRadius * widthScale;
+            var warnings = new BoltWarning[count];
+            var warningOrigin = new Vector3(origin.x, _bot.ArenaGroundY + 0.04f, origin.z);
+            var lifetimeDistance = speed * tuning.spiralLifetime;
+            for (var i = 0; i < count; i++)
+            {
+                var direction = Quaternion.AngleAxis(i * degreesPerShot, Vector3.up) * firstDirection;
                 var distance = Mathf.Min(lifetimeDistance,
-                    _bot.DistanceToArenaWall(_origin, direction, tuning.spiralRadius, out _));
-                var lane = CreateLightningLine("Spiral Bolt Warning", 2, tuning.spiralRadius * 2f);
+                    _bot.DistanceToArenaWall(origin, direction, radius, out _));
+                var lane = CreateLightningLine(warningName, 2, radius * 2f);
                 lane.SetPosition(0, warningOrigin);
                 lane.SetPosition(1, warningOrigin + direction * distance);
                 lane.enabled = false;
-                _boltWarnings[i] = new BoltWarning { Lane = lane, Direction = direction };
+                warnings[i] = new BoltWarning { Lane = lane, Direction = direction };
             }
-            Update();
+
+            return new BoltVolley
+            {
+                Origin = origin,
+                Warnings = warnings,
+                Speed = speed,
+                WidthScale = widthScale,
+                ShotInterval = interval,
+                WarningLead = warningLead,
+                NextWarningAt = firstShotAt - warningLead,
+                NextShotAt = firstShotAt
+            };
         }
 
         private void Update()
@@ -169,35 +230,62 @@ namespace Game50033
                 _bot.PlayElectricalImpact(_landingCenter, lightningMaterial, tuning.slamImpact, _landingRadius);
             }
 
-            if (_shotsWarned < _shotCount && now >= _nextWarningAt)
+            _landingProperties.Clear();
+            _landingProperties.SetFloat(TelegraphId, 1f);
+            _landingProperties.SetVector(TelegraphColorId, tuning.GetWarningPulseColor(now - startTime));
+            if (!_landed) _landingDisc.SetPropertyBlock(_landingProperties);
+
+            var firstBossShot = _bossVolley.ShotsFired == 0;
+            UpdateVolley(_bossVolley, now);
+            if (firstBossShot && _bossVolley.ShotsFired > 0)
+                _firstBossShotAt = now;
+
+            var allComplete = _bossVolley.Complete;
+            for (var i = _kunaiVolleys.Count - 1; i >= 0; i--)
+            {
+                var volley = _kunaiVolleys[i];
+                if (volley.Complete) continue;
+                if (!_bot.IsActiveKnifeAnchor(volley.Anchor))
+                {
+                    foreach (var warning in volley.Warnings) warning.Lane.enabled = false;
+                    _kunaiVolleys.RemoveAt(i);
+                    continue;
+                }
+
+                // warnings can start early, but the delay is measured from the actual boss launch.
+                var earliestShotAt = volley.ShotsFired == 0 ? _firstBossShotAt + _kunaiStartDelay : 0f;
+                UpdateVolley(volley, now, earliestShotAt);
+                allComplete &= volley.Complete;
+            }
+
+            if (allComplete)
+            {
+                _completed = true;
+                Cancel();
+            }
+        }
+
+        private void UpdateVolley(BoltVolley volley, float now, float earliestShotAt = 0f)
+        {
+            if (volley.ShotsWarned < volley.Warnings.Length && now >= volley.NextWarningAt)
             {
                 // a delayed frame can extend a warning, but a bolt still gets its full lead time.
-                ref var warning = ref _boltWarnings[_shotsWarned++];
+                ref var warning = ref volley.Warnings[volley.ShotsWarned++];
                 warning.Lane.enabled = true;
-                warning.FiresAt = now + _warningLead;
-                _nextWarningAt = now + _shotInterval;
+                warning.FiresAt = now + volley.WarningLead;
+                volley.NextWarningAt = now + volley.ShotInterval;
             }
 
-            if (!_landed || _shotsWarned > _shotsFired)
-            {
-                _landingProperties.Clear();
-                _landingProperties.SetFloat(TelegraphId, 1f);
-                _landingProperties.SetVector(TelegraphColorId, tuning.GetWarningPulseColor(now - startTime));
-                if (!_landed) _landingDisc.SetPropertyBlock(_landingProperties);
-                for (var i = _shotsFired; i < _shotsWarned; i++)
-                    _boltWarnings[i].Lane.SetPropertyBlock(_landingProperties);
-            }
+            for (var i = volley.ShotsFired; i < volley.ShotsWarned; i++)
+                volley.Warnings[i].Lane.SetPropertyBlock(_landingProperties);
 
-            if (_shotsFired >= _shotsWarned || now < _nextShotAt || now < _boltWarnings[_shotsFired].FiresAt) return;
+            if (volley.ShotsFired >= volley.ShotsWarned || now < volley.NextShotAt || now < earliestShotAt
+                || now < volley.Warnings[volley.ShotsFired].FiresAt) return;
 
-            var shot = _boltWarnings[_shotsFired];
+            var shot = volley.Warnings[volley.ShotsFired++];
             shot.Lane.enabled = false;
-            _bot.LaunchSpiralBolt(projectilePrefab, _origin, shot.Direction, _speed);
-            _shotsFired++;
-            if (_shotsFired >= _shotCount)
-                Cancel();
-            else
-                _nextShotAt = now + _shotInterval;
+            _bot.LaunchSpiralBolt(projectilePrefab, volley.Origin, shot.Direction, volley.Speed, volley.WidthScale);
+            volley.NextShotAt = now + volley.ShotInterval;
         }
 
         private void CreateLandingDisc()
@@ -263,11 +351,13 @@ namespace Game50033
         {
             if (!_running) return;
             _running = false;
-            foreach (var warning in _boltWarnings) warning.Lane.enabled = false;
+            foreach (var warning in _bossVolley.Warnings) warning.Lane.enabled = false;
+            foreach (var volley in _kunaiVolleys)
+                foreach (var warning in volley.Warnings) warning.Lane.enabled = false;
             _landingDisc.enabled = false;
             if (_bot && _bot.ActiveSpiralSurge == this)
             {
-                _bot.FinishSpiralCharge(_shotsFired >= _shotCount ? recoveryTime : 0f);
+                _bot.FinishSpiralCharge(_completed ? recoveryTime : 0f);
                 _bot.ActiveSpiralSurge = null;
             }
             NotifyBossControlReleased();

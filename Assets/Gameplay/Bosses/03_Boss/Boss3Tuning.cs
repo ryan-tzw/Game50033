@@ -155,6 +155,21 @@ namespace Game50033
         public ElectricalImpact slamImpact = new() { radius = 1.8f, intensity = 2.3f, duration = 0.40f, directionVariation = 20f };
         public ElectricalImpact spiralBoltImpact = new() { radius = 0.57f, intensity = 1.35f, duration = 0.30f, directionVariation = 25f };
 
+        [Tooltip("Bolts per active Phase 2 tether. Zero disables kunai volleys. Discordance does not change this count.")]
+        [Min(0)] public int spiralKunaiShotCount = 3;
+        [Tooltip("Seconds after the boss fires its first bolt before a kunai can fire.")]
+        [Min(0f)] public float spiralKunaiStartDelay = 0.35f;
+        [Min(0.05f)] public float spiralKunaiShotInterval = 0.36f;
+        [Min(0.01f)] public float spiralKunaiSpeed = 6f;
+        [Tooltip("Kunai bolt visuals, hitbox and warning width relative to the boss’s bolts.")]
+        [Range(0.1f, 1f)] public float spiralKunaiBoltWidthScale = 0.8f;
+        [Tooltip("Degrees to rotate between successive bolts from the same kunai.")]
+        [Range(-180f, 180f)] public float spiralKunaiDegreesPerShot = 65f;
+        [Tooltip("First bolt's yaw offset in degrees. Zero points away from the boss's locked landing point.")]
+        [Range(-180f, 180f)] public float spiralKunaiInitialAngle;
+        [Tooltip("Minimum seconds each kunai bolt's warning is visible before the bolt fires.")]
+        [Min(0.05f)] public float spiralKunaiWarningLead = 0.6f;
+
         [Min(1)] public int knifeBlastDamage = 1;
         [Min(0.01f)] public float knifeBlastRadius = 0.62f;
         [Min(0.01f)] public float knifeSpeed = 14f;
