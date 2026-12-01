@@ -7,14 +7,18 @@ namespace Game50033
     {
         [SerializeField] private MinionBehaviour[] minions;
 
-        void Start()
-        {
-            minions = FindObjectsByType<MinionBehaviour>(FindObjectsSortMode.None);
-        }
-
         protected override void FireAttack(Player player)
         {
-            foreach (MinionBehaviour minion in minions) minion.TriggerAttack = true;
+            // BossAttacks calls Attack right after spawning this and before Start fills the minion references
+            if (minions == null || minions.Length == 0)
+                minions = FindObjectsByType<MinionBehaviour>(FindObjectsSortMode.None);
+
+            foreach (MinionBehaviour minion in minions)
+            {
+                if (minion == null || !minion.isActiveAndEnabled) continue;
+                minion.TriggerAttack = true;
+                PlayReleaseSound();
+            }
         }
     }
 }
