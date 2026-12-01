@@ -60,7 +60,11 @@ namespace Game50033
 
         public override Vector3 GetPositioningDestination(BaseBoss owner, BossAttackPositioning settings)
         {
-            if (settings.mode != BossPositioningMode.ArenaPerimeter || owner is not Boss3Controller bot || !bot.HasArena)
+            if (owner is not Boss3Controller bot || !bot.HasArena)
+                return base.GetPositioningDestination(owner, settings);
+            if (settings.mode == BossPositioningMode.ArenaCenter)
+                return bot.ArenaCenter;
+            if (settings.mode != BossPositioningMode.ArenaPerimeter)
                 return base.GetPositioningDestination(owner, settings);
 
             var origin = owner.transform.position;
