@@ -5879,13 +5879,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.LobbyAudio
   source: {fileID: 0}
-  playerJoined: {fileID: 0}
-  playerLeft: {fileID: 0}
-  characterChanged: {fileID: 0}
-  confirmed: {fileID: 0}
-  invalid: {fileID: 0}
-  back: {fileID: 0}
-  startGame: {fileID: 0}
+  tuning: {fileID: 11400000, guid: 3253a554377543bbba685dbade90b6af, type: 2}
 --- !u!1001 &903778977
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11957,7 +11951,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.SceneMusic
   managerPrefab: {fileID: 8043525856093902856, guid: d9d28f44c8c38486bb968d4aa66b3136, type: 3}
   mode: 1
-  music: {fileID: 0}
+  music: {fileID: 8300000, guid: aea6288e3561449fbc2f24ad4d53ebb5, type: 3}
+  volume: 0.28
 --- !u!4 &1814278727
 Transform:
   m_ObjectHideFlags: 0

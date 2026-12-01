@@ -6,6 +6,12 @@ namespace Game50033
 {
     public class CameraMovement : MonoBehaviour
     {
+        [SerializeField] private BossIntroTuning tuning;
+
+        private Vector3 Offset => tuning != null ? tuning.cameraOffset : offset;
+        private float FollowSmoothing => tuning != null ? tuning.followSmoothing : smoothing;
+        private float PanSmoothing => tuning != null ? tuning.panSmoothing : panSmoothing;
+
         [Tooltip("Camera position relative to what it's looking at. Matches a camera at (0, 10, -10) looking at (0, 0, 0).")]
         [SerializeField] private Vector3 offset = new Vector3(0f, 10f, -10f);
 
@@ -17,11 +23,15 @@ namespace Game50033
         [SerializeField, Min(0.1f)] private float panSmoothing = 2.5f;
         [Tooltip("Roughly how long the pan takes before the hold time starts.")]
 
+        public event Action FocusReached;
         public event Action FocusFinished;   // e.g. to start the boss fight when the intro ends
         public bool IsFocusing => _focusTarget != null;
 
+        private float _revealAt = float.PositiveInfinity;
         private Transform _target;
         private Transform _focusTarget;
+        private Vector3 _holdPoint;
+        private bool _holding;
         private Coroutine _focusRoutine;
         private GameSession _session;
 
@@ -63,7 +73,14 @@ namespace Game50033
         public void SetTarget(Transform newTarget, bool snap = false)
         {
             _target = newTarget;
-            if (snap && _target != null && !IsFocusing) transform.position = _target.position + offset;
+            if (snap && _target != null && !IsFocusing && !_holding) transform.position = _target.position + Offset;
+        }
+
+        // stops following players and settles on point once focus ends
+        public void HoldAt(Vector3 point)
+        {
+            _holdPoint = point;
+            _holding = true;
         }
 
         // Pans to 'focus', stays on it for 'holdTime' seconds, then pans back to the player.
@@ -77,7 +94,8 @@ namespace Game50033
         private IEnumerator FocusRoutine(Transform focus, float panTime, float holdTime)
         {
             _focusTarget = focus;
-            yield return new WaitForSeconds(panTime + holdTime);   // pan there, then hold
+            _revealAt = Time.time + panTime;
+            yield return new WaitForSeconds(panTime + holdTime);
 
             _focusTarget = null;                                    // pan back to the player
             yield return new WaitForSeconds(panTime);
@@ -88,14 +106,22 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            // look at the focus target if there is one, otherwise the player
-            Transform follow = _focusTarget != null ? _focusTarget : _target;
-            if (follow == null) return;
+            if (_focusRoutine != null && Time.time >= _revealAt)
+            {
+                _revealAt = float.PositiveInfinity;
+                FocusReached?.Invoke();
+            }
+            // look at focus target else held point else player
+            Vector3 lookAt;
+            if (_focusTarget != null) lookAt = _focusTarget.position;
+            else if (_holding) lookAt = _holdPoint;
+            else if (_target != null) lookAt = _target.position;
+            else return;
 
             // pan slowly while focusing or returning from a focus, follow tightly otherwise
-            float speed = (_focusTarget != null || _focusRoutine != null) ? panSmoothing : smoothing;
+            float speed = (_focusTarget != null || _focusRoutine != null) ? PanSmoothing : FollowSmoothing;
 
-            Vector3 desired = follow.position + offset;
+            Vector3 desired = lookAt + Offset;
             if (speed <= 0f)
                 transform.position = desired;
             else

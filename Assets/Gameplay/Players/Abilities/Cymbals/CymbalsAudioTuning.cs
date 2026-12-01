@@ -3,8 +3,7 @@ namespace Game50033
     using UnityEngine;
 
     /// <summary>
-    /// Cymbals sound effects (<c>Assets/Tuning/Instruments/Cymbals/CymbalsAudio.asset</c>). An empty cue is silent.
-    /// Combo hit sounds and the successful-parry sound belong to <c>CymbalsHitEffect</c> and <c>CymbalsParryEffect</c>.
+    /// Cymbal sounds
     /// </summary>
     [CreateAssetMenu(menuName = "Game50033/Tuning/Cymbals Audio", fileName = "CymbalsAudio")]
     public sealed class CymbalsAudioTuning : ScriptableObject
