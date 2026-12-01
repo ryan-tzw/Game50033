@@ -26,10 +26,15 @@ namespace Game50033
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
+            // only the boss paired with this camera intro waits for its cue.
+            bossPrefab.DeferEncounterStart();
         }
 
         private void OnTriggerEnter(Collider other)
         {
+            // Projectiles can cross this trigger before their owner reaches the arena, so return null such that projectile cannot trigger boss.
+            if (other.GetComponentInParent<Player>() == null) return;
+
             if (!isTriggered)
             {
                 isTriggered = true;
@@ -59,8 +64,7 @@ namespace Game50033
             gameObject.SetActive(false);
             TeleportAllPlayers();
             arenaCollider.gameObject.SetActive(true);
-            bossPrefab.fightStarted = true;
-            bossPrefab.DisplayBossUI(true);
+            bossPrefab.ReleaseEncounterStart();
         }
 
         private void TeleportAllPlayers()
@@ -70,7 +74,11 @@ namespace Game50033
                 Player _player = Players[i];
                 float sideOffset = (i - (Players.Count - 1) / 2f) * Spacing;
                 Vector3 position = arenaSpawnPosition.position + arenaSpawnPosition.right * sideOffset;
+                var controller = _player.GetComponent<CharacterController>();
+                var controllerWasEnabled = controller != null && controller.enabled;
+                if (controllerWasEnabled) controller.enabled = false;
                 _player.transform.position = position;
+                if (controllerWasEnabled) controller.enabled = true;
             }
         }
     }

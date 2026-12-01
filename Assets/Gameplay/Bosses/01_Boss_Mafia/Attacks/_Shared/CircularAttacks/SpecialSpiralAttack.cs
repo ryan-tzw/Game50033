@@ -15,6 +15,8 @@ namespace Game50033
 
         private LineRenderer _lr;
 
+        protected override Vector3 CastOrigin => boss.transform.position;
+
         protected override void AttackTowardPoint(Vector3 pointOnCircumference)
         {
             GameObject lineRendererObject = new GameObject("Line Attack");

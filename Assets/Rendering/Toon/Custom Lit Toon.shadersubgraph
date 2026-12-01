@@ -1037,7 +1037,7 @@
     "m_Hidden": false,
     "m_ShaderOutputName": "_Steps",
     "m_StageCapability": 3,
-    "m_Value": 4.0,
+    "m_Value": 5.0,
     "m_DefaultValue": 0.0,
     "m_Labels": [],
     "m_LiteralMode": false

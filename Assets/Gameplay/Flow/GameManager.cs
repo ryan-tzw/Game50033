@@ -110,7 +110,7 @@ namespace Game50033
             {
                 TogglePauseMenu();
             }
-            if (State != GameState.Defeat || _loading || Time.time < _readyOpensAt) return;
+            if (IsGamePaused || State != GameState.Defeat || _loading || Time.time < _readyOpensAt) return;
 
             var players = Players;
             for (var i = 0; i < players.Count; i++)
@@ -174,21 +174,49 @@ namespace Game50033
             if (State == GameState.Victory) LoadNext();
             else if (State == GameState.Defeat) ReturnToLobby();
         }
+
+        internal bool CanUseEncounterTesting => !_loading && (State == GameState.Lobby || IsEncounterScene);
+        internal bool IsEncounterScene => State is GameState.Encounter or GameState.Victory or GameState.Defeat;
+
+        internal string DebugEncounterLoadBlock
+        {
+            get
+            {
+                if (!CanUseEncounterTesting) return "Encounter testing is available in the lobby or an encounter.";
+                if (Players.Count == 0) return "Join a player to load an encounter.";
+                foreach (var player in Players)
+                    if (player != null && player.Character == null)
+                        return "Select an instrument for every joined player.";
+                return null;
+            }
+        }
+
+        internal void LoadDebugEncounter(string scenePath)
+        {
+            if (DebugEncounterLoadBlock == null && Application.CanStreamedLevelBeLoaded(scenePath))
+                LoadScene(scenePath);
+        }
+
+        internal void RestartDebugEncounter()
+        {
+            if (IsEncounterScene) LoadDebugEncounter(SceneManager.GetActiveScene().path);
+        }
+
         public void TogglePauseMenu()
         {
+            if (!pauseMenu || _loading) return;
             IsGamePaused = !IsGamePaused;
             pauseMenu.SetActive(IsGamePaused);
             Time.timeScale = IsGamePaused ? 0.0f : 1.0f;
             var inputType = IsGamePaused ? "UI" : "Player";
             foreach (var player in PlayerInput.all)
-            {
                 player.SwitchCurrentActionMap(inputType);
-                Debug.Log(inputType);
-            }
         }
+
         private void LoadScene(string sceneName)
         {
             if (_loading || string.IsNullOrEmpty(sceneName)) return;
+            if (IsGamePaused) TogglePauseMenu();
             _loading = true;
 
             if (PlayerInputManager.instance != null) PlayerInputManager.instance.DisableJoining();

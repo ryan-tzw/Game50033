@@ -8,6 +8,30 @@ namespace Game50033
 
         public override bool CanStart => tuning != null && base.CanStart;
 
+        public override BossPositioning EvaluatePositioning(BaseBoss owner, Player target,
+            BossAttackPositioning settings, Vector3 destination, bool holding)
+        {
+            var position = base.EvaluatePositioning(owner, target, settings, destination, holding);
+            if (!position.CanCast || !owner.Attacks.CanCast) return position;
+            if (!tuning || !_projectile) return new BossPositioning(position.Destination, false, false);
+
+            var origin = owner.Movement.Position;
+            foreach (var candidate in owner.Targets)
+            {
+                if (!candidate || !settings.AllowsTarget(origin, candidate.transform.position)) continue;
+                var direction = candidate.transform.position - origin;
+                direction.y = 0f;
+                if (direction.sqrMagnitude < 0.0001f)
+                    direction = owner.Movement.FlipX ? Vector3.right : Vector3.left;
+                if (_projectile.CanLaunch(origin, direction.normalized)) return position;
+            }
+
+            // step back from obstructions and retry without replacing the reserved charge.
+            var away = origin - target.transform.position;
+            away.y = 0f;
+            return new BossPositioning(origin + away.normalized * 1.5f, false, false);
+        }
+
         protected override void Awake()
         {
             base.Awake();

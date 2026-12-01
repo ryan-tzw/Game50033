@@ -15,35 +15,46 @@ namespace Game50033
         public float MaxHealth => _bossHealthPoints;
         public float CurrentHealth => _bossCurrentHealth;
         public bool IsDead { get; private set; }
+        public float? FirstPhaseBreak => _phaseThreshold
+            ?? (_bossTotalPhases > 1 ? (float?)(MaxHealth / _bossTotalPhases * _bossCurrentPhase) : null);
 
         // IHittable
         private MaterialPropertyBlock _hitProperties;
         private float _lastHitTime = float.NegativeInfinity;
         [SerializeField, Min(0.01f)] private float hitFlashDuration = 0.15f;
         private static readonly int FlashAmountId = Shader.PropertyToID("_FlashAmount");
+        [SerializeField] private EnemyHitFeedbackTuning hitFeedback;
+        [SerializeField] private Transform hitShakePivot;
         private SpriteRenderer _sr;
+        private Vector3 _shakeRestPosition;
+        private Vector3 _shakeDirection;
 
         public event Action<float, float> HealthChanged;
         public event Action Dead;
         public event Action<int> ChangePhase;
-        /// <summary>Every accepted hit, with the health it actually took (less than hit.Damage on the killing blow).</summary>
+        /// <summary>Every accepted hit, with HP lost after damage modifiers and the remaining HP cap.</summary>
         public event Action<HitInfo, float> Damaged;
 
         private int _bossNextPhase;
         private int _bossTotalPhases;
         private int _bossCurrentPhase;
+        private float? _phaseThreshold;
+        private BossDiscordance _discordance;
 
-        internal void Initialize(int BossTotalPhases)
+        internal void Initialize(int BossTotalPhases, float? maximumHealth = null, float? phaseThreshold = null)
         {
             if (_initialized) return;
 
-            _bossHealthPoints = Mathf.Max(0.01f, _bossHealthPoints);
+            _bossHealthPoints = Mathf.Max(0.01f, maximumHealth ?? _bossHealthPoints);
+            _phaseThreshold = phaseThreshold;
+            _discordance = GetComponent<BossDiscordance>();
             _bossCurrentHealth = _bossCurrentHealth < 0f
                 ? _bossHealthPoints
                 : Mathf.Clamp(_bossCurrentHealth, 0f, _bossHealthPoints);
 
             _hitProperties = new MaterialPropertyBlock();
             _sr = GetComponentInChildren<SpriteRenderer>();
+            if (hitShakePivot) _shakeRestPosition = hitShakePivot.localPosition;
 
             _bossTotalPhases = BossTotalPhases;
             _bossNextPhase = GetComponent<BaseBoss>().BossNextPhase;
@@ -51,13 +62,42 @@ namespace Game50033
             _initialized = true;
         }
 
-        void Update()
+        private void LateUpdate()
         {
+            if (float.IsNegativeInfinity(_lastHitTime)) return;
+
             var elapsed = Time.time - _lastHitTime;
-            SetHitFlash(Mathf.Clamp01(1f - elapsed / Mathf.Max(0.01f, hitFlashDuration)));
+            var flashDuration = Mathf.Max(0.01f, hitFeedback ? hitFeedback.flashDuration : hitFlashDuration);
+            SetHitFlash(Mathf.Clamp01(1f - elapsed / flashDuration));
+
+            var shakeDuration = hitFeedback && hitShakePivot ? hitFeedback.shakeDuration : 0f;
+            if (hitShakePivot && hitFeedback)
+            {
+                // the pivot moves the whole visual without overwriting the animator's jump height.
+                var decay = shakeDuration > 0f ? Mathf.Clamp01(1f - elapsed / shakeDuration) : 0f;
+                var wobble = Mathf.Sin(elapsed * 60f) * decay * hitFeedback.shakeDistance;
+                hitShakePivot.localPosition = _shakeRestPosition + _shakeDirection * wobble;
+            }
+
+            if (elapsed >= Mathf.Max(flashDuration, shakeDuration))
+                _lastHitTime = float.NegativeInfinity;
         }
 
-        public void TakeHit(in HitInfo hit)
+        private void OnDisable()
+        {
+            if (float.IsNegativeInfinity(_lastHitTime)) return;
+
+            _lastHitTime = float.NegativeInfinity;
+            SetHitFlash(0f);
+            if (hitShakePivot) hitShakePivot.localPosition = _shakeRestPosition;
+        }
+
+        public void TakeHit(in HitInfo hit) => ApplyHit(hit, ignoreDiscordanceResistance: false);
+
+        internal void TakeDebugDamage() =>
+            ApplyHit(new HitInfo(null, MaxHealth * 0.5f, Vector3.zero), ignoreDiscordanceResistance: true);
+
+        private void ApplyHit(in HitInfo hit, bool ignoreDiscordanceResistance)
         {
             if (!isActiveAndEnabled || IsDead || hit.Damage <= 0f
                 || float.IsNaN(hit.Damage) || float.IsInfinity(hit.Damage))
@@ -65,25 +105,54 @@ namespace Game50033
                 return;
             }
 
+            var damage = hit.Damage;
+            var conventionalMultiplier = !ignoreDiscordanceResistance && _discordance != null
+                ? _discordance.ConventionalDamageMultiplier
+                : 1f;
+            if (conventionalMultiplier != 1f)
+            {
+                var resonance = float.IsNaN(hit.ResonanceDamage) ? 0f : Mathf.Clamp(hit.ResonanceDamage, 0f, damage);
+                damage = (damage - resonance) * conventionalMultiplier + resonance;
+            }
+            if (damage <= 0f) return;
+
             var before = _bossCurrentHealth;
-            _bossCurrentHealth = Mathf.Max(0f, _bossCurrentHealth - hit.Damage);
+            _bossCurrentHealth = Mathf.Max(0f, _bossCurrentHealth - damage);
             _lastHitTime = Time.time;
+            if (hitShakePivot && hitShakePivot.parent)
+                _shakeDirection = hitShakePivot.parent.InverseTransformDirection(hit.Direction);
             SetHitFlash(1f);
 
             HealthChanged?.Invoke(CurrentHealth, MaxHealth);
             Damaged?.Invoke(hit, before - _bossCurrentHealth);
-
-            if (_bossCurrentHealth <= (MaxHealth / _bossTotalPhases * _bossCurrentPhase) && _bossNextPhase != _bossCurrentPhase)
-            {
-                ChangePhase?.Invoke(_bossNextPhase);
-            }
-
+            CheckPhaseThreshold();
 
             if (_bossCurrentHealth <= 0f)
             {
                 IsDead = true;
                 Dead?.Invoke();
             }
+        }
+
+        internal void LowerToPhaseTwoForTesting()
+        {
+            if (!isActiveAndEnabled || IsDead || CurrentHealth <= 0f
+                || FirstPhaseBreak is not float threshold || threshold <= 0f) return;
+
+            var target = threshold - Mathf.Min(1f, threshold * 0.5f);
+            if (CurrentHealth > target)
+            {
+                _bossCurrentHealth = target;
+                HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+            }
+            CheckPhaseThreshold();
+        }
+
+        private void CheckPhaseThreshold()
+        {
+            var threshold = _phaseThreshold ?? MaxHealth / _bossTotalPhases * _bossCurrentPhase;
+            if (CurrentHealth <= threshold && _bossNextPhase != _bossCurrentPhase)
+                ChangePhase?.Invoke(_bossNextPhase);
         }
 
         private void SetHitFlash(float amount)

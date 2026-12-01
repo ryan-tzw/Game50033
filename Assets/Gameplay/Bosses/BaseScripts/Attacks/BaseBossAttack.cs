@@ -13,8 +13,20 @@ namespace Game50033
 
         public bool IsChanneling { get; protected set; }
         public virtual bool CanStart => true;
+        internal virtual bool CanReserve(BaseBoss owner) => true;
+        internal BossAttackPositioning PositioningSettings { get; set; }
 
-        // Prevent boss from starting another attack while Charge is still moving it (for Tutorial boss)
+        // ordinary projectile casts finish their windup before the boss starts recovery.
+        internal virtual float CastDuration => windUpTime;
+        internal virtual float MandatoryRecovery => recoveryTime;
+
+        public virtual BossPositioning EvaluatePositioning(BaseBoss owner, Player target,
+            BossAttackPositioning settings, Vector3 destination, bool holding) =>
+            settings.Evaluate(owner.Movement.Position, target, destination, holding);
+
+        public virtual Vector3 GetPositioningDestination(BaseBoss owner, BossAttackPositioning settings) => Vector3.zero;
+
+        // an attack can retain control until it signals that the boss is free.
 
         public virtual bool ControlsBoss => false;
         public virtual float BossControlTimeout => 0f;

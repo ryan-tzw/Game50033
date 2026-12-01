@@ -8,7 +8,7 @@ namespace Game50033
 {
     public class BossAttackStack : MonoBehaviour
     {
-        Stack<GameObject> bossAttackStack = new Stack<GameObject>();
+        Stack<AttackEntry> bossAttackStack = new Stack<AttackEntry>();
         List<AttackEntry> bossAttackList = new List<AttackEntry>();
 
         // Enough attempts to finish the current stack and check one fresh shuffle.
@@ -36,14 +36,14 @@ namespace Game50033
 
         private void ShuffleStack()
         {
-            var sequence = new List<GameObject>();
+            var sequence = new List<AttackEntry>();
 
             foreach(AttackEntry entry in bossAttackList)
             {
                 if (entry.attack == null) continue;
                 for (int c = 0; c < entry.count; c++)
                 {
-                    sequence.Add(entry.attack);
+                    sequence.Add(entry);
                 }
             }
 
@@ -54,16 +54,18 @@ namespace Game50033
             }
 
             bossAttackStack.Clear();
-            foreach(GameObject attack in sequence)
+            foreach (var attack in sequence)
             {
                 bossAttackStack.Push(attack);
             }
         }
 
-        public GameObject GetNext()
+        internal void ReturnCard(AttackEntry entry) => bossAttackStack.Push(entry);
+
+        public AttackEntry GetNext()
         {
             if (bossAttackStack.Count == 0) ShuffleStack();
-            if (bossAttackStack.Count == 0) return null;
+            if (bossAttackStack.Count == 0) return default;
             return bossAttackStack.Pop();
             
         }

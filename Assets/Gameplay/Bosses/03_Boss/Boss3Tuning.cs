@@ -1,0 +1,310 @@
+namespace Game50033
+{
+    using UnityEngine;
+
+    [CreateAssetMenu(menuName = "Game50033/Tuning/Boss 3", fileName = "Boss3Tuning")]
+    public sealed class Boss3Tuning : ScriptableObject
+    {
+        internal const float SpiralLandingPoseDuration = 0.15f;
+
+        [System.Serializable]
+        public struct ElectricalImpact
+        {
+            [Tooltip("Visual radius in world units. The slam and kunai shockwaves use their damage radius instead.")]
+            [Min(0.01f)] public float radius;
+            [Tooltip("HDR brightness multiplier for the flash, arcs and shockwave.")]
+            [Min(0f)] public float intensity;
+            [Tooltip("Total impact lifetime. The initial flash lasts one quarter of this, up to 0.085 seconds.")]
+            [Min(0.01f)] public float duration;
+            [Tooltip("Maximum random angular offset of each spark from its radial direction.")]
+            [Range(0f, 45f)] public float directionVariation;
+        }
+
+        [Header("Encounter")]
+        [Min(1f)] public float maxHealth = 30000f;
+        [Tooltip("Health at the phase-two transition, between zero and Max Health.")]
+        [Min(0f)] public float phaseTwoHealth = 20000f;
+
+        [Header("Positioning Movement")]
+        [Min(0.01f)] public float walkSpeed = 3.1f;
+        [Min(0.01f)] public float runSpeed = 5.2f;
+        [Tooltip("Start running beyond this distance to the current positioning destination.")]
+        [Min(0.01f)] public float runStartDistance = 3.5f;
+        [Tooltip("Return to walking at this distance. Maximum is Run Start Distance minus 0.01.")]
+        [Min(0f)] public float runStopDistance = 1.5f;
+
+        [Header("Repositioning Dash")]
+        [Min(0f), Tooltip("Seconds spent gathering energy before departure. Zero dashes immediately.")]
+        public float dashAnticipationDuration = 0.2f;
+        [Min(0), Tooltip("Number of cyan-white streaks converging on the boss during anticipation.")]
+        public int dashStreakCount = 10;
+        [Min(0.1f), Tooltip("Starting radius of the inward effect in world units.")]
+        public float dashConvergenceRadius = 1.15f;
+        [Range(0f, 1f), Tooltip("Opacity of the inward ground dust. Zero hides the dust during anticipation.")]
+        public float dashInwardDustIntensity = 0.65f;
+        [Min(0f), Tooltip("Peak emission added to cyan armour highlights just before departure.")]
+        public float dashGlowIntensity = 0.40f;
+        [Min(0.01f)] public float dashConcealmentDuration = 0.067f;
+        [Min(0.01f)] public float dashDustDuration = 0.35f;
+        [Min(0.01f)] public float dashDustWidth = 0.62f;
+        public Color dashDustColor = new(0.77f, 0.69f, 0.59f, 0.92f);
+        public Material dashDustMaterial;
+
+        [Header("Warning Pulse")]
+        [Tooltip("Minimum and peak red brightness for beam, orb and spiral warnings. Peak must be at least the minimum.")]
+        [UnityEngine.Serialization.FormerlySerializedAs("spiralWarningGlow")]
+        public Vector2 warningGlow = new(1.7f, 3.4f);
+        [UnityEngine.Serialization.FormerlySerializedAs("spiralWarningPulseHz")]
+        [Min(0f)] public float warningPulseHz = 3.6f;
+
+        [Min(1)] public int beamDamage = 1;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float beamPostAttackIdle = 0.75f;
+        [Tooltip("Horizontal distance to the perimeter cast point at which Bouncing Arc starts with a dash. Zero disables it.")]
+        [Min(0f)] public float beamDashStartDistance = 4f;
+        [Min(0.01f)] public float beamWidth = 0.36f;
+        [Min(1f)] public float beamSpeed = 200f;
+        [Range(0, 12)] public int maxRicochets = 3;
+        [Min(0.01f)] public float beamLifetime = 0.33f;
+        [Min(0.01f)] public float telegraphDuration = 0.8f;
+        [Min(0f)] public float dissipationDuration = 0.16f;
+        [Min(0f)] public float recoveryDuration = 0.5f;
+
+        [Header("Lightning Flashes")]
+        [Tooltip("Minimum and maximum side-flash duration. Both are nonnegative and limited by Lightning Flash Interval.")]
+        public Vector2 lightningFlashDuration = new(0.025f, 0.055f);
+        [Min(0.05f)] public float lightningFlashInterval = 0.095f;
+        [Min(0f)] public float beamSideFlashReach = 0.75f;
+
+        [Min(1)] public int sparkDamage = 1;
+        [Min(0.01f)] public float sparkRadius = 0.2f;
+        [Min(0.01f)] public float sparkSpeed = 5f;
+        [Min(0f)] public float sparkTurnRate = 105f;
+        [Min(0.01f)] public float sparkLifetime = 3f;
+        [Min(0.01f)] public float sparkTelegraphDuration = 0.6f;
+        [Min(0f)] public float sparkRecoveryDuration = 0.55f;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float sparkPostAttackIdle = 0.75f;
+
+        [Header("Homing Spark Warning")]
+        [Min(0.01f)] public float sparkWarningRadius = 0.55f;
+        [Tooltip("Starting radius of the outer ring, relative to the inner ring.")]
+        [Min(1f)] public float sparkWarningOutlineStartScale = 1.6f;
+        [Tooltip("Flash starts on the launch frame and lasts this many seconds. Zero skips the flash.")]
+        [Min(0f)] public float sparkWarningFlashDuration = BossWarningRing.DefaultDuration;
+        [Tooltip("Peak red brightness of the flash. Set above the warning pulse peak for a stronger flash.")]
+        [Min(0f)] public float sparkWarningFlashIntensity = 5.5f;
+        [Tooltip("Time for the warning rings to fade starting at launch. The fade and flash run together.")]
+        [Min(0f)] public float sparkWarningFadeDuration = BossWarningRing.DefaultDuration;
+
+        [Header("Homing Spark Trail")]
+        [Min(0.01f)] public float sparkTrailDuration = 0.30f;
+        [Min(0.01f)] public float sparkTrailWidth = 0.68f;
+        [Range(0f, 1f)] public float sparkTrailIntensity = 0.8f;
+
+        [Header("Homing Spark End Effects")]
+        [Min(0.01f)] public float sparkFizzleDuration = 0.28f;
+        public ElectricalImpact sparkImpact = new() { radius = 1.05f, intensity = 1.9f, duration = 0.36f, directionVariation = 23f };
+
+        [Tooltip("At this distance or closer, skip the ground approach and start the jump.")]
+        [Min(0f)] public float spiralCloseRange = 1.4f;
+        [Tooltip("At this distance or farther, attempt a dash before the jump. Minimum is Spiral Close Range.")]
+        [Min(0f)] public float spiralDashStartDistance = 2.5f;
+        [Tooltip("Horizontal gap to leave after running or dashing. Maximum is Spiral Close Range.")]
+        [UnityEngine.Serialization.FormerlySerializedAs("spiralDashStopDistance")]
+        [Min(0f)] public float spiralApproachGap = 0.7f;
+        [Range(1, 48)] public int spiralShotCount = 14;
+        [Min(1)] public int spiralDamage = 1;
+        [Min(0.01f)] public float spiralRadius = 0.16f;
+        [Min(0.01f)] public float spiralSpeed = 5.75f;
+        [Min(0.05f)] public float spiralLifetime = 3f;
+        [Min(0.05f)] public float spiralShotInterval = 0.14f;
+        [Range(1f, 180f)] public float spiralDegreesPerShot = 32f;
+        [Tooltip("Time from jump start to first bolt. Minimum is rise plus apex hold plus drop plus the 0.15-second landing pose.")]
+        [Min(0.05f)] public float spiralTelegraphDuration = 1.35f;
+        [Tooltip("Time each bolt's warning stays visible before it fires. Maximum is Spiral Telegraph Duration.")]
+        [Min(0.05f)] public float spiralBoltWarningLead = 0.4f;
+        [Min(0f)] public float spiralRecoveryDuration = 0.65f;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float spiralPostAttackIdle = 0.75f;
+        [Min(1)] public int spiralLandingDamage = 1;
+        [Min(0.1f)] public float spiralLandingRadius = 1.4f;
+
+        [Header("Spiral Surge Jump")]
+        [Min(0f)] public float spiralJumpHeight = 0.82f;
+        [Min(0.01f)] public float spiralRiseDuration = 0.05f;
+        [Min(0f)] public float spiralApexHoldDuration = 0.8f;
+        [Tooltip("Extra visual height reached during the apex hold, in world units. Set to zero for a flat hold.")]
+        [Min(0f)] public float spiralApexDriftHeight = 0.12f;
+        [Tooltip("Fraction of the apex hold spent rising. The rest is spent falling back to the slam height.")]
+        [Range(0.05f, 0.95f)] public float spiralApexPeakFraction = 0.5f;
+        [Min(0.01f)] public float spiralDropDuration = 0.05f;
+
+        [Header("Spiral Surge VFX")]
+        [Min(0.01f)] public float spiralBoltLength = 0.74f;
+        [Min(0.01f)] public float spiralTrailDuration = 0.25f;
+        [Min(0.01f)] public float spiralTrailWidth = 0.56f;
+        public ElectricalImpact slamImpact = new() { radius = 1.8f, intensity = 2.3f, duration = 0.40f, directionVariation = 20f };
+        public ElectricalImpact spiralBoltImpact = new() { radius = 0.57f, intensity = 1.35f, duration = 0.30f, directionVariation = 25f };
+
+        [Min(1)] public int knifeBlastDamage = 1;
+        [Min(0.01f)] public float knifeBlastRadius = 0.62f;
+        [Min(0.01f)] public float knifeSpeed = 14f;
+        [Min(0.01f)] public float knifeThrowRadius = 4.25f;
+        [Tooltip("Total time from release to recovery end, including the post-release hold and drop. Minimum is the sum of those two durations.")]
+        [Min(0f)] public float knifeRecoveryDuration = 0.55f;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float knifePostAttackIdle = 0.75f;
+        [Tooltip("Seconds the batch stays embedded after the last kunai lands.")]
+        [Min(0.01f)] public float knifeAnchorLifetime = 30f;
+
+        [Min(0.05f)] public float knifeRecallWarningDuration = 0.85f;
+        [Min(0.05f)] public float knifeExpiryWarningDuration = 0.85f;
+        [Min(0.05f)] public float knifeOverloadRadius = 1.1f;
+        [Min(1)] public int knifeOverloadDamage = 1;
+        [Min(0.05f)] public float knifeRecallRadius = 0.24f;
+        [Min(1)] public int knifeRecallDamage = 1;
+        [Min(0.1f)] public float knifeRecallSpeed = 17f;
+        [Min(0f)] public float knifeRecallPostAttackIdle = 0.75f;
+        public KunaiRecallAttack knifeRecallPrefab;
+        public ElectricalImpact knifeOverloadImpact = new() { radius = 1.1f, intensity = 1.8f, duration = 0.36f, directionVariation = 22f };
+
+        [Header("Electric Knives Targeting")]
+        [Min(0.01f)] public float knifeTargetingDuration = 0.75f;
+        [Tooltip("Time between the lock-on flash and the throw. Independent of the flash duration.")]
+        [Min(0.01f)] public float knifeLockReactionDuration = 0.30f;
+        [Tooltip("Pulse frequency at the start and end of tracking, in Hz. End must be at least the start.")]
+        public Vector2 knifeTrackingPulseHz = new(2f, 7f);
+        [Tooltip("Starting radius of the closing ring relative to the damage circle. The ring closes onto the damage radius at lock-on.")]
+        [Min(1f)] public float knifeLockOutlineStartScale = 1.6f;
+        [Min(3.9f)] public float knifeLockFlashIntensity = 5.5f;
+        [Tooltip("Time for the outline to return from white to red, starting at lock-on. Zero skips the flash.")]
+        [Min(0f)] public float knifeLockFlashDuration = BossWarningRing.DefaultDuration;
+        [Tooltip("Time for the outline to fade, starting at lock-on. The filled circle stays visible until impact.")]
+        [Min(0f)] public float knifeLockFadeDuration = BossWarningRing.DefaultDuration;
+        [Range(0f, 45f)] public float knifeAngularVariation = 15f;
+        [Range(0f, 1f)] public float knifeRadiusVariation = 0.20f;
+
+        [Header("Electric Knives Jump")]
+        [Min(0f)] public float knifeJumpHeight = 0.82f;
+        [Min(0.01f)] public float knifeRiseDuration = 0.10f;
+        [Tooltip("Fraction of the pre-release apex spent on frame 02.")]
+        [Range(0f, 1f)] public float knifeFrame02HoldFraction = 2f / 3f;
+        [Range(0f, 1f)] public float knifeApexDriftFraction = 0.08f;
+        [Min(0.01f)] public float knifePostReleaseHold = 0.36f;
+        [Min(0.01f)] public float knifeDropDuration = 0.18f;
+
+        [Header("Electric Knives Impact")]
+        public ElectricalImpact knifeImpact = new() { radius = 0.86f, intensity = 1.8f, duration = 0.36f, directionVariation = 22f };
+
+        [Range(1, 4)] public int chainLinkCount = 2;
+        public Boss3TetherNetwork tetherNetworkPrefab;
+        [Min(0.01f)] public float chainTelegraphDuration = 0.8f;
+        [Tooltip("Full width of the warning and damage lane, in world units.")]
+        [Min(0.01f)] public float chainWidth = 0.36f;
+        [Min(1)] public int chainDamage = 1;
+
+        [Min(0.05f)] public float lightningDashWarningDuration = 0.8f;
+        [Min(0.1f)] public float lightningDashSpeed = 22f;
+        [Min(0f), Tooltip("Desired minimum travel in an open lane. Walls and other obstacles may shorten it.")]
+        public float lightningDashMinimumDistance = 3.5f;
+        [Min(0.01f), Tooltip("Radius of the contact damage around the moving boss. The warning lane is twice this wide.")]
+        public float lightningDashContactRadius = 0.50f;
+        [Min(1)] public int lightningDashDamage = 1;
+        [Min(0f)] public float lightningDashRecoveryDuration = 0.4f;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float lightningDashPostAttackIdle = 0.75f;
+        [Header("Endpoint Slash")]
+        [Range(1f, 180f)] public float lightningDashSlashAngle = 120f;
+        [Min(0.05f)] public float lightningDashSlashReach = 1.85f;
+        [Range(0f, 0.95f), Tooltip("Inner radius as a fraction of the slash reach.")]
+        public float lightningDashSlashInnerFraction = 0.23f;
+        [Min(1)] public int lightningDashSlashDamage = 1;
+        [Min(0.01f)] public float lightningDashSlashEffectDuration = 0.18f;
+        [Header("Speed Trail")]
+        [Min(0.05f)] public float lightningDashAfterimageSpacing = 0.85f;
+        [Min(0.01f)] public float lightningDashAfterimageLifetime = 0.20f;
+        [Range(0f, 1f)] public float lightningDashAfterimageOpacity = 0.74f;
+        [Min(0.01f)] public float lightningDashStreakLength = 1.7f;
+        public Material lightningDashAfterimageMaterial;
+        [Header("Sprite Squash and Stretch")]
+        [Range(0f, 0.5f), Tooltip("Fraction of sprite height removed at full dash speed.")]
+        public float lightningDashSquash = 0.17f;
+        [Range(0f, 0.5f), Tooltip("Fraction of sprite width added at full dash speed.")]
+        public float lightningDashStretch = 0.12f;
+        [Min(0f), Tooltip("Seconds to ease back to the normal silhouette from slash frame 03. The pose resets when attack recovery ends.")]
+        public float lightningDashScaleRecoveryDuration = 0.16f;
+        [Header("Electrical Shroud")]
+        public Material lightningDashShroudMaterial;
+        [Min(0.05f)] public float lightningDashShroudNose = 1.27f;
+        [Min(0.05f)] public float lightningDashShroudTail = 2.8f;
+        [Min(0.05f)] public float lightningDashShroudHalfWidth = 1.18f;
+        [Min(0f)] public float lightningDashShroudHeight = 0.74f;
+        [Min(0f)] public float lightningDashShroudFlowSpeed = 9f;
+        [Min(0f)] public float lightningDashShroudFadeDuration = 0.32f;
+        [Min(0f)] public float lightningDashShroudReleaseDistance = 2.15f;
+        [Min(1f)] public float lightningDashShroudReleaseExpansion = 1.65f;
+
+        [Range(2, 8)] public int stormWheelSpokeCount = 4;
+        [Tooltip("Horizontal distance to the arena centre at which Storm Wheel starts with a dash. Zero disables it.")]
+        [Min(0f)] public float stormWheelDashStartDistance = 6f;
+        [Min(0f), Tooltip("Maximum spoke reach in world units. Zero lets each spoke reach the arena wall.")]
+        public float stormWheelSpokeLength;
+        [Min(0.01f)] public float stormWheelSpokeWidth = 0.5f;
+        [Tooltip("Degrees per second. Positive turns clockwise when viewed from above.")]
+        [Range(-360f, 360f)] public float stormWheelRotationSpeed = 45f;
+        [Min(0.09f)] public float stormWheelTelegraphDuration = 1.5f;
+        [Min(0.01f)] public float stormWheelActiveDuration = 3f;
+        [Min(0f)] public float stormWheelRecoveryDuration = 0.4f;
+        [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
+        public float stormWheelPostAttackIdle = 0.75f;
+        [Min(1)] public int stormWheelDamage = 1;
+
+        [Header("Electrical Channelling")]
+        [Min(0f), Tooltip("Maximum sustained vibration in world units, before short surges.")]
+        public float channelShakeAmplitude = 0.033f;
+        [Min(0f)] public float channelShakeFrequency = 26f;
+        [Min(0f)] public float channelEmissionIntensity = 0.62f;
+        [Min(0f)] public float channelPulseFrequency = 4f;
+        [Min(0f), Tooltip("Body and ground discharges per second at full charge.")]
+        public float channelArcDensity = 15f;
+        [Min(0f), Tooltip("Rising sparks per second at full charge.")]
+        public float channelSparkRate = 38f;
+        [Min(0f), Tooltip("Floating motes per second at full charge.")]
+        public float channelMoteRate = 19f;
+        [Range(0f, 1f), Tooltip("Intensity of the widening glow above the boss.")]
+        public float channelGlowIntensity = 0.76f;
+        [Min(0f), Tooltip("Glow half-width at the floor, in world units.")]
+        public float channelGlowBottomRadius = 0.48f;
+        [Min(0f), Tooltip("Glow half-width at the top, in world units.")]
+        public float channelGlowTopRadius = 1.4f;
+        [Min(0.01f), Tooltip("Height of the vertical glow, in world units.")]
+        public float channelGlowHeight = 3.08f;
+        public Material channelMoteMaterial;
+
+        private void OnValidate()
+        {
+            phaseTwoHealth = Mathf.Clamp(phaseTwoHealth, 0f, maxHealth);
+            runStopDistance = Mathf.Clamp(runStopDistance, 0f, Mathf.Max(0f, runStartDistance - 0.01f));
+            warningGlow.x = Mathf.Max(0f, warningGlow.x);
+            warningGlow.y = Mathf.Max(warningGlow.x, warningGlow.y);
+            lightningFlashDuration.x = Mathf.Clamp(lightningFlashDuration.x, 0f, lightningFlashInterval);
+            lightningFlashDuration.y = Mathf.Clamp(lightningFlashDuration.y, lightningFlashDuration.x, lightningFlashInterval);
+            spiralDashStartDistance = Mathf.Max(spiralCloseRange, spiralDashStartDistance);
+            spiralApproachGap = Mathf.Clamp(spiralApproachGap, 0f, spiralCloseRange);
+            spiralTelegraphDuration = Mathf.Max(spiralTelegraphDuration,
+                spiralRiseDuration + spiralApexHoldDuration + spiralDropDuration + SpiralLandingPoseDuration);
+            spiralBoltWarningLead = Mathf.Clamp(spiralBoltWarningLead, 0.05f, spiralTelegraphDuration);
+            knifeRecoveryDuration = Mathf.Max(knifeRecoveryDuration, knifePostReleaseHold + knifeDropDuration);
+            knifeTrackingPulseHz.x = Mathf.Max(0f, knifeTrackingPulseHz.x);
+            knifeTrackingPulseHz.y = Mathf.Max(knifeTrackingPulseHz.x, knifeTrackingPulseHz.y);
+        }
+
+        internal Vector4 GetWarningPulseColor(float elapsed)
+        {
+            var pulse = 0.5f - 0.5f * Mathf.Cos(elapsed * warningPulseHz * 2f * Mathf.PI);
+            var red = Mathf.Lerp(warningGlow.x, warningGlow.y, pulse);
+            return new Vector4(red, red * 0.035f, red * 0.055f, 0.90f);
+        }
+    }
+}
