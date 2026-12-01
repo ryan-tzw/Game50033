@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41a7559764f2c4bb69fb6575f0a2230e, type: 3}
+  m_Name: MafiaMinionShotAudio
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossAttackAudioTuning
+  windUpSound: {fileID: 0}
+  releaseSound: {fileID: 8300000, guid: c3fbdc9541f041f2bb4d177f452268df, type: 3}
+  impactSound: {fileID: 0}
+  volume: 0.4
+  repeatReleaseInterval: 0.085
+  output: {fileID: -8908325673530910376, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
+  minionStep:
+    clips:
+    - {fileID: 8300000, guid: 16b8f0f0e22e9457e9d3d34c386254d9, type: 3}
+    - {fileID: 8300000, guid: aa1753f37b1334925b847522f66347c8, type: 3}
+    volume: 0.11
+    pitchVariation: 0.02
+    minInterval: 0.14
+    important: 0
+  reload:
+    clips:
+    - {fileID: 8300000, guid: a44f8c0a9268437eb2cb05b3e86bf59b, type: 3}
+    volume: 0.32
+    pitchVariation: 0.02
+    minInterval: 0.18
+    important: 0
+  stepDistance: 1.35

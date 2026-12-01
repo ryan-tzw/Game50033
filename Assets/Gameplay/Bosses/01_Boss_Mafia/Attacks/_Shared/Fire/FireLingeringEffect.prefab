@@ -5074,3 +5074,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.LingeringEffect
   lifetime: 3
+  hazardAudio: {fileID: 11400000, guid: 9026a6b3648f34673a7a7375df8a8fe7, type: 2}

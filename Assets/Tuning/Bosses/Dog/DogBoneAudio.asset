@@ -13,5 +13,6 @@ MonoBehaviour:
   m_Name: DogBoneAudio
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossAttackAudioTuning
   windUpSound: {fileID: 0}
-  releaseSound: {fileID: 0}
-  volume: 1
+  releaseSound: {fileID: 8300000, guid: f76d387b96294349870cb54dc89603e6, type: 3}
+  impactSound: {fileID: 0}
+  volume: 0.56

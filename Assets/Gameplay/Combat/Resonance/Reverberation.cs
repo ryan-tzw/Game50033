@@ -15,6 +15,12 @@ namespace Game50033
         private static readonly List<Reverberation> _active = new();
         internal static IReadOnlyList<Reverberation> Active => _active;
 
+        /// Raised once when a field is placed
+        public static event Action<Reverberation> Created;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetEvents() => Created = null;
+
         private SphereCollider _volume;
         private ReverberationEnergyField _energyField;
         private ReverberationFieldSpawn _spawn;
@@ -85,7 +91,7 @@ namespace Game50033
             Initialize(creator, strength, null);
         }
 
-        /// <summary>Supplies a footprint in world-aligned XZ units relative to the grounded spawn centre.</summary>
+        /// Footprint in world XZ units from the spawn centre
         public void Initialize(Player creator, float strength, ReverberationFieldShape? footprint)
         {
             Initialize(creator, strength, footprint, null);
@@ -153,6 +159,7 @@ namespace Game50033
             Strength = strength;
             if (IsAvailable) _active.Add(this);
             SetVisualActive(IsAvailable);
+            Created?.Invoke(this);
         }
 
         private void ConfigurePhysics()
