@@ -293,7 +293,7 @@ namespace Game50033
         {
             if (_defeatPending || gameManager.State != GameState.Encounter) return;
             foreach (var boss in _bosses)
-                if (!boss.IsDefeated) return;
+                if (!boss.DeathPresentationComplete) return;
             gameManager.EndEncounter(victory: true);
         }
 

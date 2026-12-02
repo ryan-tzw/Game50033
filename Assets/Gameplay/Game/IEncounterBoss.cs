@@ -20,12 +20,14 @@ namespace Game50033
         void StartEncounter();
         void RequestEncounterCancellation();
 
+        /// <summary>True as soon as lethal damage ends combat for this boss.</summary>
         bool IsDefeated { get; }
+        bool DeathPresentationComplete { get; }
 
         /// <summary>Current phase, starting at 1.</summary>
         int Phase { get; }
 
-        /// <summary>Raised once, when the boss is beaten (before it hides or plays a death).</summary>
+        /// <summary>Raised once, after any death presentation and just before the boss hides.</summary>
         event Action<IEncounterBoss> Defeated;
 
         /// <summary>Raised for every accepted hit with the damage the boss actually lost.</summary>

@@ -105,6 +105,7 @@ namespace Game50033
                 return;
             }
 
+            var multiplier = hit.DebugDamageMultiplier;
             var damage = hit.Damage;
             var conventionalMultiplier = !ignoreDiscordanceResistance && _discordance != null
                 ? _discordance.ConventionalDamageMultiplier
@@ -117,7 +118,7 @@ namespace Game50033
             if (damage <= 0f) return;
 
             var before = _bossCurrentHealth;
-            _bossCurrentHealth = Mathf.Max(0f, _bossCurrentHealth - damage);
+            _bossCurrentHealth = Mathf.Max(0f, _bossCurrentHealth - damage * multiplier);
             _lastHitTime = Time.time;
             if (hitShakePivot && hitShakePivot.parent)
                 _shakeDirection = hitShakePivot.parent.InverseTransformDirection(hit.Direction);

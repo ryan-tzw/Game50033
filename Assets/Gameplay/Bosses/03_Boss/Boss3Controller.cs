@@ -20,6 +20,7 @@ namespace Game50033
         private static readonly int KnifeRecallState = Animator.StringToHash("Base Layer.KnifeRecall");
         private static readonly int ShootState = Animator.StringToHash("Base Layer.Shoot");
         private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
+        private static readonly string[] DeathStages = { "KnockdownAscending", "KnockdownDescending", "KnockdownBounce", "Death" };
         private const float BatonWindupClipDuration = 3f / 12f;
         private const int SpiralWindupFrameCount = 5;
         private const int PhasePoundContactFrame = 6;
@@ -43,6 +44,15 @@ namespace Game50033
         private Transform _phaseCamera;
         private Vector3 _phaseCameraOffset;
         private bool _presentingPhaseChange;
+        private HitInfo _killingHit;
+        private bool _presentingDeath;
+        private GameManager _deathGame;
+        private Camera _deathCamera;
+        private Vector3 _deathCameraPosition;
+        private float _deathCameraSize;
+        private float _deathOriginalScale;
+        private float _deathAnimatorSpeed;
+        private AnimatorUpdateMode _deathAnimatorUpdateMode;
         private bool _chargingBaton;
         private float _spriteRestY;
         private float _spiralRiseAt, _spiralApexAt, _spiralDropAt, _spiralLandAt, _spiralChargeAt;
@@ -146,11 +156,12 @@ namespace Game50033
             if (Movement is Boss3Movement dash)
                 dash.DashEnded += completed => { if (!completed) ClearPreCastReposition(); };
             Health.Initialize(BossTotalPhases, tuning.maxHealth, tuning.phaseTwoHealth);
-            Defeated += HandleDefeat;
+            Health.Damaged += RememberKillingHit;
         }
 
         protected override void Update()
         {
+            if (State is BossState.Dying or BossState.Dead) return;
             if (Phase == 1 && KnifeBatchExpired) ClearKnives();
 
             if (Movement is Boss3Movement { IsDashing: true } dash)
@@ -307,6 +318,7 @@ namespace Game50033
 
         private void LateUpdate()
         {
+            if (State is BossState.Dying or BossState.Dead) return;
             if (kunaiOverlay && kunaiOverlay.sprite) kunaiOverlay.flipX = _sr.flipX;
             if (_spiralWindupActive)
             {
@@ -677,13 +689,195 @@ namespace Game50033
                 ReturnSpiralBolt(_activeSpiralBolts[i]);
         }
 
-        private void HandleDefeat(IEncounterBoss boss)
+        private void RememberKillingHit(HitInfo hit, float _)
+        {
+            if (Health.CurrentHealth <= 0f) _killingHit = hit;
+        }
+
+        protected override IEnumerator CreateDeathPresentation()
+        {
+            if (!tuning.playDeathCinematic || !_batonAnimator || !_batonAnimator.isActiveAndEnabled
+                || !_batonAnimator.runtimeAnimatorController) return null;
+
+            var durations = new float[DeathStages.Length];
+            var states = new int[DeathStages.Length];
+            var clips = _batonAnimator.runtimeAnimatorController.animationClips;
+            for (var i = 0; i < DeathStages.Length; i++)
+            {
+                states[i] = Animator.StringToHash("Base Layer." + DeathStages[i]);
+                foreach (var clip in clips)
+                    if (clip.name == DeathStages[i]) durations[i] = clip.length / Mathf.Max(0.1f, tuning.deathAnimationSpeed);
+                if (durations[i] > 0f && _batonAnimator.HasState(0, states[i])) continue;
+                Debug.LogWarning($"Boss 3 death sequence is missing {DeathStages[i]}.", this);
+                return null;
+            }
+            return PresentDeath(states, durations);
+        }
+
+        protected override void OnDeathStarted()
         {
             if (Movement is Boss3Movement movement) movement.CancelDash();
+            if (_presentingPhaseChange) ClearPhasePresentation();
+            ResetSpiralHop();
+            _phaseOverloadReleased = false;
             ClearSparks();
             ClearSpiralBolts();
             ClearKnives();
             ClearElectricalImpacts();
+
+            if (State != BossState.Dying) return;
+
+            if (kunaiOverlay) kunaiOverlay.sprite = null;
+            _deathGame = FindFirstObjectByType<GameManager>();
+            _deathCamera = Camera.main;
+            if (_deathCamera)
+            {
+                _deathCameraPosition = _deathCamera.transform.position;
+                _deathCameraSize = _deathCamera.orthographicSize;
+            }
+            _deathOriginalScale = _deathGame ? _deathGame.CinematicTimeScale : Time.timeScale;
+            _deathAnimatorSpeed = _batonAnimator.speed;
+            _deathAnimatorUpdateMode = _batonAnimator.updateMode;
+            _batonAnimator.updateMode = AnimatorUpdateMode.Normal;
+            // sample the sprite and move the boss from one clock so the contact frame lands with the knockback.
+            _batonAnimator.speed = 0f;
+            _batonAnimator.ResetTrigger("Attack");
+            _presentingDeath = true;
+            if (tuning.deathSlowHoldDuration > 0f || tuning.deathSlowRecoveryDuration > 0f)
+                ApplyDeathTimeScale(_deathOriginalScale * tuning.deathSlowTimeScale);
+
+            if (tuning.deathSparkIntensity > 0f && _sr && tuning.phaseLightningMaterial)
+            {
+                if (!_overcharge)
+                {
+                    var effect = new GameObject("Boss Shutdown Sparks");
+                    effect.transform.SetParent(transform, false);
+                    _overcharge = effect.AddComponent<Boss3OverchargeVFX>();
+                    _overcharge.Begin(_sr, tuning);
+                }
+                _overcharge.BeginShutdown();
+            }
+            else ClearOvercharge();
+        }
+
+        private IEnumerator PresentDeath(int[] states, float[] durations)
+        {
+            var start = Movement.Position;
+            var attacker = _killingHit.Attacker ? _killingHit.Attacker.GetComponentInParent<Player>() : null;
+            var away = attacker ? start - attacker.transform.position : _killingHit.Direction;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.0001f)
+                away = _sr && _sr.flipX ? Vector3.right : Vector3.left;
+            away.Normalize();
+            if (_sr && Mathf.Abs(away.x) > 0.01f) _sr.flipX = away.x > 0f;
+
+            var push = tuning.deathKnockbackDistance;
+            if (HasArena && TryGetComponent<CapsuleCollider>(out var body))
+            {
+                var scale = transform.lossyScale;
+                var inset = body.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)) + Physics.defaultContactOffset;
+                push = Mathf.Min(push, DistanceToArenaWall(start, away, inset, out _));
+            }
+            var requested = start + away * push;
+            var destination = HasArena && Movement is Boss3Movement movement ? movement.GetReachableGroundPoint(requested) : requested;
+            var landingTime = durations[0] + durations[1];
+            var deathPoseTime = landingTime + durations[2];
+            var animationTime = deathPoseTime + durations[3];
+            var zoomIn = tuning.deathCameraPanDuration;
+            var zoomOut = tuning.deathCameraReturnDuration;
+            var slowHold = tuning.deathSlowHoldDuration;
+            var slowRecovery = tuning.deathSlowRecoveryDuration;
+            var slowDuration = slowHold + slowRecovery;
+            var cameraForward = _deathCamera ? _deathCamera.transform.forward : Vector3.forward;
+            var cameraDepth = Vector3.Dot(_deathCameraPosition - start, cameraForward);
+            var gameplayAge = 0f;
+            var realAge = 0f;
+            var landedAt = float.PositiveInfinity;
+            var cameraReturnAt = float.PositiveInfinity;
+
+            while (true)
+            {
+                var animationFinished = gameplayAge >= animationTime;
+                var stage = gameplayAge < durations[0] ? 0 : gameplayAge < landingTime ? 1 : gameplayAge < deathPoseTime ? 2 : 3;
+                var stageStart = stage switch { 0 => 0f, 1 => durations[0], 2 => landingTime, _ => deathPoseTime };
+                var progress = Mathf.Clamp01((gameplayAge - stageStart) / durations[stage]);
+                _batonAnimator.Play(states[stage], 0, progress);
+                _batonAnimator.Update(0f);
+
+                var flight = Mathf.Clamp01(gameplayAge / landingTime);
+                var travel = flight * (2f - flight);
+                SetPosition(Vector3.Lerp(start, destination, travel));
+                var lift = gameplayAge < landingTime ? Mathf.Sin(flight * Mathf.PI) * tuning.deathHopHeight
+                    : stage == 2 ? Mathf.Sin(progress * Mathf.PI) * tuning.deathHopHeight * 0.18f : 0f;
+                SetSpriteLift(lift);
+
+                var cameraFinished = true;
+                if (_deathCamera)
+                {
+                    if (gameplayAge >= landingTime && float.IsPositiveInfinity(landedAt)) landedAt = realAge;
+                    if (animationFinished && float.IsPositiveInfinity(cameraReturnAt)) cameraReturnAt = Mathf.Max(realAge, zoomIn);
+                    var intoShot = zoomIn > 0f ? Mathf.SmoothStep(0f, 1f, realAge / zoomIn) : 1f;
+                    var returningFor = realAge - cameraReturnAt;
+                    var outOfShot = zoomOut > 0f ? Mathf.SmoothStep(0f, 1f, returningFor / zoomOut) : returningFor >= 0f ? 1f : 0f;
+                    var blend = intoShot * (1f - outOfShot);
+                    var focus = Movement.Position + Vector3.up * (0.65f + lift * 0.5f);
+                    var cameraPosition = Vector3.Lerp(_deathCameraPosition, focus + cameraForward * cameraDepth, blend);
+                    var shakeAge = realAge - landedAt;
+                    if (shakeAge >= 0f && shakeAge < tuning.deathLandingShakeDuration)
+                    {
+                        var amplitude = tuning.deathLandingShakeAmplitude * (1f - shakeAge / tuning.deathLandingShakeDuration);
+                        cameraPosition += _deathCamera.transform.right * (Mathf.Cos(shakeAge * 120f) * amplitude);
+                        cameraPosition += _deathCamera.transform.up * (Mathf.Cos(shakeAge * 87f) * amplitude * 0.65f);
+                    }
+                    _deathCamera.transform.position = cameraPosition;
+                    _deathCamera.orthographicSize = _deathCameraSize * Mathf.Lerp(1f, tuning.deathCameraSizeScale, blend);
+                    cameraFinished = returningFor >= zoomOut;
+                }
+
+                if (slowDuration > 0f)
+                {
+                    var recovery = slowRecovery > 0f ? Mathf.InverseLerp(slowHold, slowDuration, realAge)
+                        : realAge < slowHold ? 0f : 1f;
+                    ApplyDeathTimeScale(_deathOriginalScale * Mathf.Lerp(tuning.deathSlowTimeScale, 1f, recovery));
+                }
+                if (_overcharge)
+                {
+                    var sparkStrength = 1f - Mathf.InverseLerp(landingTime, animationTime, gameplayAge);
+                    _overcharge.PresentShutdown(gameplayAge, tuning.deathSparkIntensity * sparkStrength * sparkStrength);
+                }
+                if (animationFinished && cameraFinished && realAge >= slowDuration) break;
+
+                do { yield return null; }
+                while (_deathGame && _deathGame.IsGamePaused);
+                gameplayAge = Mathf.Min(animationTime, gameplayAge + Time.deltaTime);
+                realAge += Time.unscaledDeltaTime;
+            }
+
+            RestoreDeathPresentation();
+        }
+
+        private void ApplyDeathTimeScale(float scale)
+        {
+            if (_deathGame) _deathGame.SetCinematicTimeScale(scale);
+            else Time.timeScale = scale;
+        }
+
+        private void RestoreDeathPresentation()
+        {
+            if (!_presentingDeath) return;
+            _presentingDeath = false;
+            if (_deathCamera)
+            {
+                _deathCamera.transform.position = _deathCameraPosition;
+                _deathCamera.orthographicSize = _deathCameraSize;
+            }
+            ApplyDeathTimeScale(_deathOriginalScale);
+            if (_batonAnimator)
+            {
+                _batonAnimator.speed = _deathAnimatorSpeed;
+                _batonAnimator.updateMode = _deathAnimatorUpdateMode;
+            }
+            ClearOvercharge();
         }
 
         internal void BeginKnifeTetherWarning(IReadOnlyList<MeshRenderer> markers, Transform throwVisual)
@@ -757,6 +951,7 @@ namespace Game50033
 
         protected override void OnDisable()
         {
+            RestoreDeathPresentation();
             _phaseOverloadReleased = false;
             ClearOvercharge();
             if (_presentingPhaseChange) ClearPhasePresentation();

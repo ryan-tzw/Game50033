@@ -87,8 +87,8 @@ namespace Game50033
             _panel.RegisterCallback<AttachToPanelEvent>(evt =>
             {
                 var panelRoot = evt.destinationPanel.visualTree;
-                panelRoot.RegisterCallback<KeyDownEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
-                panelRoot.RegisterCallback<KeyUpEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+                panelRoot.RegisterCallback<KeyDownEvent>(BlockMenuKeyboardInput, TrickleDown.TrickleDown);
+                panelRoot.RegisterCallback<KeyUpEvent>(BlockMenuKeyboardInput, TrickleDown.TrickleDown);
                 panelRoot.RegisterCallback<NavigationMoveEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
                 panelRoot.RegisterCallback<NavigationSubmitEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
                 panelRoot.RegisterCallback<NavigationCancelEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
@@ -96,8 +96,8 @@ namespace Game50033
             _panel.RegisterCallback<DetachFromPanelEvent>(evt =>
             {
                 var panelRoot = evt.originPanel.visualTree;
-                panelRoot.UnregisterCallback<KeyDownEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
-                panelRoot.UnregisterCallback<KeyUpEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
+                panelRoot.UnregisterCallback<KeyDownEvent>(BlockMenuKeyboardInput, TrickleDown.TrickleDown);
+                panelRoot.UnregisterCallback<KeyUpEvent>(BlockMenuKeyboardInput, TrickleDown.TrickleDown);
                 panelRoot.UnregisterCallback<NavigationMoveEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
                 panelRoot.UnregisterCallback<NavigationSubmitEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
                 panelRoot.UnregisterCallback<NavigationCancelEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
@@ -177,6 +177,16 @@ namespace Game50033
             dodge.SetValueWithoutNotify(_session.Debug.InfiniteDodge);
             dodge.RegisterValueChangedCallback(evt => _session.Debug.InfiniteDodge = evt.newValue);
             playerControls.Add(dodge);
+            var damageMultiplier = new SliderInt("Player damage (×)", 1, DebugState.MaxPlayerDamageMultiplier)
+            {
+                name = "player-damage-multiplier",
+                focusable = false,
+                showInputField = true,
+                tooltip = "Multiplies damage dealt by all players to bosses and damage-tracking dummies."
+            };
+            damageMultiplier.SetValueWithoutNotify(_session.Debug.PlayerDamageMultiplier);
+            damageMultiplier.RegisterValueChangedCallback(evt => _session.Debug.PlayerDamageMultiplier = evt.newValue);
+            playerControls.Add(damageMultiplier);
             playerControls.Add(new Button(() => _session.Debug.HealToFull())
             {
                 name = "heal-to-full", text = "Heal living players to full", focusable = false
@@ -301,6 +311,13 @@ namespace Game50033
         }
 
         private static void BlockMenuNavigation(EventBase evt) => evt.StopImmediatePropagation();
+
+        private static void BlockMenuKeyboardInput(EventBase evt)
+        {
+            if (evt.target is VisualElement target &&
+                target.GetFirstAncestorOfType<SliderInt>()?.name == "player-damage-multiplier") return;
+            evt.StopImmediatePropagation();
+        }
 
         private void RefreshBossPicker()
         {

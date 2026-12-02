@@ -36,6 +36,7 @@ namespace Game50033
         private readonly HashSet<Player> _ready = new();
         private float _readyOpensAt;
         private bool _loading;
+        private float _cinematicTimeScale = 1f;
 
         public GameState State { get; private set; }
         public GameFlow Flow => flow;
@@ -54,6 +55,7 @@ namespace Game50033
         public int PlayerCount => Players.Count;
         public bool IsReady(Player player) => _ready.Contains(player);
         public bool IsGamePaused { get; private set; }
+        internal float CinematicTimeScale => _cinematicTimeScale;
         [SerializeField] private GameObject pauseMenu;
 
         private void Awake()
@@ -79,6 +81,11 @@ namespace Game50033
 
         private void OnDisable()
         {
+            if (_cinematicTimeScale != 1f || IsGamePaused)
+            {
+                _cinematicTimeScale = 1f;
+                Time.timeScale = 1f;
+            }
             if (_session == null) return;
             _session.PlayerRegistered -= HandlePlayerRegistered;
             _session.PlayerUnregistered -= HandlePlayerUnregistered;
@@ -207,16 +214,24 @@ namespace Game50033
             if (!pauseMenu || _loading) return;
             IsGamePaused = !IsGamePaused;
             pauseMenu.SetActive(IsGamePaused);
-            Time.timeScale = IsGamePaused ? 0.0f : 1.0f;
+            Time.timeScale = IsGamePaused ? 0f : _cinematicTimeScale;
             var inputType = IsGamePaused ? "UI" : "Player";
             foreach (var player in PlayerInput.all)
                 player.SwitchCurrentActionMap(inputType);
+        }
+
+        internal void SetCinematicTimeScale(float scale)
+        {
+            if (_loading) return;
+            _cinematicTimeScale = scale;
+            if (!IsGamePaused) Time.timeScale = scale;
         }
 
         private void LoadScene(string sceneName)
         {
             if (_loading || string.IsNullOrEmpty(sceneName)) return;
             if (IsGamePaused) TogglePauseMenu();
+            if (_cinematicTimeScale != 1f) SetCinematicTimeScale(1f);
             _loading = true;
 
             if (PlayerInputManager.instance != null) PlayerInputManager.instance.DisableJoining();

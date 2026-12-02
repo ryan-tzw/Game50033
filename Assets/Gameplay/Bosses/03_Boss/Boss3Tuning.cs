@@ -84,6 +84,27 @@ namespace Game50033
         [Range(0f, 1f), Tooltip("Fraction of the persistent effect retained under active channel glow.")]
         public float phaseOverchargeDuringChannel = 0.22f;
 
+        [Header("Death Cinematic")]
+        public bool playDeathCinematic;
+        [Min(0f), Tooltip("Ground displacement away from the attacker before wall clearance is applied.")]
+        public float deathKnockbackDistance = 2.6f;
+        [Min(0f), Tooltip("Extra visual height at the apex of the knockdown.")]
+        public float deathHopHeight = 0.65f;
+        [Min(0.1f), Tooltip("Playback rate of the knockdown and death clips before global slow motion is applied.")]
+        public float deathAnimationSpeed = 1f;
+        [Range(0.05f, 1f)] public float deathSlowTimeScale = 0.35f;
+        [Min(0f), Tooltip("Real-time seconds to hold the killing blow at the slow-motion scale.")]
+        public float deathSlowHoldDuration = 1f;
+        [Min(0f), Tooltip("Real-time seconds to return to full speed after the hold. Zero restores full speed immediately after the hold.")]
+        public float deathSlowRecoveryDuration = 1f;
+        [Range(0.1f, 1f), Tooltip("Fraction of the gameplay camera's orthographic size during the close-up.")]
+        public float deathCameraSizeScale = 0.65f;
+        [Min(0f)] public float deathCameraPanDuration = 0.26f;
+        [Min(0f)] public float deathCameraReturnDuration = 0.35f;
+        [Min(0f)] public float deathLandingShakeAmplitude = 0.12f;
+        [Min(0f)] public float deathLandingShakeDuration = 0.18f;
+        [Min(0f)] public float deathSparkIntensity = 0.55f;
+
         [Header("Arena Entrance")]
         [Min(0.1f)] public float introWalkSpeed = 1.8f;
         [Min(0.4f)] public float introPlayerSpacing = 0.72f;

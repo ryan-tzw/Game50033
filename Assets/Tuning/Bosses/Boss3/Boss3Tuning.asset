@@ -40,6 +40,19 @@ MonoBehaviour:
   phaseOverchargeArcRate: 6
   phaseOverchargeSparkRate: 8
   phaseOverchargeDuringChannel: 0.22
+  playDeathCinematic: 1
+  deathKnockbackDistance: 2.6
+  deathHopHeight: 0.65
+  deathAnimationSpeed: 1
+  deathSlowTimeScale: 0.35
+  deathSlowHoldDuration: 1
+  deathSlowRecoveryDuration: 1
+  deathCameraSizeScale: 0.65
+  deathCameraPanDuration: 0.26
+  deathCameraReturnDuration: 0.35
+  deathLandingShakeAmplitude: 0.12
+  deathLandingShakeDuration: 0.18
+  deathSparkIntensity: 0.55
   introWalkSpeed: 1.8
   introPlayerSpacing: 0.72
   introCameraSize: 2.65

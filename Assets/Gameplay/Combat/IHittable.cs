@@ -9,6 +9,9 @@ namespace Game50033
         public readonly Vector3 Direction;
         public readonly float ResonanceDamage;
 
+        internal int DebugDamageMultiplier =>
+            (Attacker ? Attacker.GetComponentInParent<Player>()?.Session?.Debug.PlayerDamageMultiplier : null) ?? 1;
+
         public HitInfo(GameObject attacker, float damage, Vector3 direction, float resonanceDamage = 0f)
         {
             Attacker = attacker;

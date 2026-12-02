@@ -24,8 +24,8 @@ namespace Game50033
         public void TakeHit(in HitInfo hit)
         {
             HitCount++;
-            LastDamage = hit.Damage;
-            TotalDamage += hit.Damage;
+            LastDamage = hit.Damage * hit.DebugDamageMultiplier;
+            TotalDamage += LastDamage;
             _lastHitAt = Time.time;
             if (damageLabel != null) damageLabel.text = $"{LastDamage:0.#}\ntotal {TotalDamage:0.#}";
         }

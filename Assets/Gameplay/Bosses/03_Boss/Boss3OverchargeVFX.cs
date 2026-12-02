@@ -115,7 +115,18 @@ namespace Game50033
             }
         }
 
-        internal void Present()
+        internal void BeginShutdown()
+        {
+            HideDischarges();
+            _releasedAt = float.NegativeInfinity;
+            _nextSpark = 0f;
+        }
+
+        internal void Present() => Present(Time.time, null);
+
+        internal void PresentShutdown(float age, float strength) => Present(age, strength);
+
+        private void Present(float now, float? shutdownStrength)
         {
             if (!_sprite || !_sprite.enabled || !_sprite.gameObject.activeInHierarchy || !_sprite.sprite)
             {
@@ -129,16 +140,17 @@ namespace Game50033
                 return;
             }
 
-            var now = Time.time;
             _sprite.GetPropertyBlock(_spriteProperties);
             var channel = Mathf.Clamp01(_spriteProperties.GetFloat(ChannelGlowId) * 2f);
             var sinceRelease = now - _releasedAt;
             var balance = sinceRelease < _burstDuration ? 1f : Mathf.Lerp(1f, _tuning.phaseOverchargeDuringChannel, channel);
             var flicker = Mathf.PerlinNoise(_noiseSeed, now * 2.8f);
-            var intensity = _tuning.phaseOverchargeIntensity * balance * Mathf.Lerp(0.76f, 1.12f, flicker);
+            var intensity = shutdownStrength
+                ?? _tuning.phaseOverchargeIntensity * balance * Mathf.Lerp(0.76f, 1.12f, flicker);
+            var rim = shutdownStrength.HasValue ? 0f : intensity;
             var texture = _sprite.sprite.texture;
             _spriteProperties.SetVector(OverchargeId, new Vector4(1f / texture.width, 1f / texture.height,
-                intensity, intensity * 0.32f));
+                rim, rim * 0.32f));
             SetReleaseFlash(sinceRelease);
             _sprite.SetPropertyBlock(_spriteProperties);
 
@@ -153,8 +165,8 @@ namespace Game50033
             var horizontal = (right * spriteRight.magnitude + forward * Vector3.Dot(spriteRight, forward))
                 * (_sprite.flipX ? -1f : 1f);
             var vertical = up * spriteUp.magnitude + forward * Vector3.Dot(spriteUp, forward);
-            var activity = balance * Mathf.Lerp(0.7f, 1.3f, flicker);
-            if (intensity > 0f && _tuning.phaseOverchargeArcRate > 0f && now >= _nextArc)
+            var activity = (shutdownStrength ?? balance) * Mathf.Lerp(0.7f, 1.3f, flicker);
+            if (!shutdownStrength.HasValue && intensity > 0f && _tuning.phaseOverchargeArcRate > 0f && now >= _nextArc)
             {
                 Emit(now, right, up, spark: false);
                 _nextArc = now + Range(0.53f, 1.55f) / (_tuning.phaseOverchargeArcRate * Mathf.Max(0.01f, activity));

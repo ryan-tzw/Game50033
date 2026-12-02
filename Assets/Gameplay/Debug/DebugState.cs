@@ -35,6 +35,13 @@ namespace Game50033
         public bool NoCooldowns { get; private set; }
         public bool Invincibility { get; set; }
         public bool InfiniteDodge { get; set; }
+        internal const int MaxPlayerDamageMultiplier = 1000;
+        private int _playerDamageMultiplier = 1;
+        internal int PlayerDamageMultiplier
+        {
+            get => _playerDamageMultiplier;
+            set => _playerDamageMultiplier = Mathf.Clamp(value, 1, MaxPlayerDamageMultiplier);
+        }
         public bool DisableDiscordanceIncrease { get; set; }
         public bool ShowHitboxes { get; set; }
         public bool ShowInvisibleWalls { get; set; }
