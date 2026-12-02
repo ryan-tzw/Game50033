@@ -227,12 +227,20 @@ namespace Game50033
             if (hits != null && hits.Length > 0) Play(hits[Mathf.Clamp(index, 0, hits.Length - 1)]);
         }
 
+        public override void ClearCooldowns()
+        {
+            _readyAt = 0f;
+            _throwReadyAt = 0f;
+            _parryReadyAt = 0f;
+            _nextCrashChargeAt = Time.time;
+        }
+
         public override bool TryUsePrimary()
         {
             if (!isActiveAndEnabled) return false;
             var hits = tuning.combo.hits;
             // the combo needs both cymbals, so it waits for a thrown cymbal to come back.
-            if (!Player.CanUseAbilities || IsAttacking || IsThrowing || IsCrashing || Time.time < _readyAt
+            if (!Player.CanUseAbilities || IsAttacking || IsThrowing || IsCrashing || (!IgnoreCooldowns && Time.time < _readyAt)
                 || hits == null || hits.Length == 0) return false;
 
             if (Time.time > _comboExpiresAt) _nextHitIndex = 0;
@@ -427,7 +435,7 @@ namespace Game50033
             if (_nextHitIndex >= combo.hits.Length)
             {
                 _nextHitIndex = 0;
-                _readyAt += combo.comboCooldown;
+                if (!IgnoreCooldowns) _readyAt += combo.comboCooldown;
             }
             if (weaponVisual != null) weaponVisual.Cancel();
         }
@@ -466,7 +474,7 @@ namespace Game50033
             if (CurrentThrow == ThrowState.Outbound || CurrentThrow == ThrowState.Returning)
                 return freshPress && TryRecast();
             if (IsThrowing) return false;
-            if (!Player.CanUseAbilities || IsAttacking || IsCrashing || Time.time < _throwReadyAt) return false;
+            if (!Player.CanUseAbilities || IsAttacking || IsCrashing || (!IgnoreCooldowns && Time.time < _throwReadyAt)) return false;
 
             _throwDirection = Player.GetAttackDirection();
             _throwDirection.y = 0f;
@@ -625,7 +633,7 @@ namespace Game50033
             CurrentThrow = ThrowState.None;
             _hitThisPass.Clear();
             _flightSpeed = 0f;
-            if (startCooldown) _throwReadyAt = Time.time + tuning.cymbalThrow.cooldown;
+            if (startCooldown) _throwReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.cymbalThrow.cooldown;
             BlocksMovement = false;
             BlocksDodge = false;
             BlocksAbilities = false;
@@ -642,7 +650,7 @@ namespace Game50033
             var fresh = Time.frameCount - _lastDefensiveFrame > 1;
             _lastDefensiveFrame = Time.frameCount;
             if (!isActiveAndEnabled || !fresh) return false;
-            if (!Player.CanUseDefensive || Time.time < _parryReadyAt) return false;
+            if (!Player.CanUseDefensive || (!IgnoreCooldowns && Time.time < _parryReadyAt)) return false;
 
             if (CanInterruptAttack) InterruptAttack();
             IsParrying = true;
@@ -721,7 +729,7 @@ namespace Game50033
         private void EndParry()
         {
             IsParrying = false;
-            _parryReadyAt = Time.time + tuning.parry.cooldown;
+            _parryReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.parry.cooldown;
             BlocksMovement = false;
             BlocksDodge = false;
             BlocksAbilities = false;
@@ -763,7 +771,7 @@ namespace Game50033
             var settings = tuning.crash;
             if (_crashCharges < 0) _crashCharges = settings.maxCharges;
             // one at a time: spending more does not restart the charge already refilling.
-            while (_crashCharges < settings.maxCharges && Time.time >= _nextCrashChargeAt)
+            while (_crashCharges < settings.maxCharges && (IgnoreCooldowns || Time.time >= _nextCrashChargeAt))
             {
                 _crashCharges++;
                 _nextCrashChargeAt += settings.rechargeTime;

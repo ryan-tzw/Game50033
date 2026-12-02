@@ -80,6 +80,13 @@ namespace Game50033
             EndCast();
         }
 
+        internal void ClearDebugOverrides()
+        {
+            DebugQueuedAttack = null;
+            DebugRepeatedAttack = null;
+            ClearReservation(restoreDeckCard: true);
+        }
+
         internal void QueueDebugAttack(GameObject prefab)
         {
             if (!FindEntry(prefab).attack) return;

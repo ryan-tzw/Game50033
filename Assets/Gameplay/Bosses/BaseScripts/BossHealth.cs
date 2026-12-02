@@ -100,8 +100,22 @@ namespace Game50033
 
         public float TakeHit(in HitInfo hit) => AcceptsHits ? ApplyHit(hit, ignoreDiscordanceResistance: false) : 0f;
 
-        internal void TakeDebugDamage() =>
-            ApplyHit(new HitInfo(null, MaxHealth * 0.5f, Vector3.zero), ignoreDiscordanceResistance: true);
+        internal void TakeDebugDamage()
+        {
+            var target = Mathf.Max(Mathf.Min(1f, MaxHealth), CurrentHealth * 0.5f);
+            if (CurrentHealth > target)
+                ApplyHit(new HitInfo(null, CurrentHealth - target, Vector3.zero), ignoreDiscordanceResistance: true);
+        }
+
+        internal void DebugKill() =>
+            ApplyHit(new HitInfo(null, CurrentHealth, Vector3.zero), ignoreDiscordanceResistance: true);
+
+        internal void DebugRestoreHealth()
+        {
+            if (!isActiveAndEnabled || IsDead) return;
+            _bossCurrentHealth = MaxHealth;
+            HealthChanged?.Invoke(CurrentHealth, MaxHealth);
+        }
 
         /// <summary>Returns the damage after resistance (what the hit dealt, not capped by the health left); 0 if ignored.</summary>
         private float ApplyHit(in HitInfo hit, bool ignoreDiscordanceResistance)

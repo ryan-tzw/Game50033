@@ -122,6 +122,7 @@ namespace Game50033
             if (State != GameState.Lobby) return;
 
             // back in the lobby: everyone stands up fresh and new players may join again.
+            _session?.Debug.ResetModifiers();
             ResetPlayers();
             if (PlayerInputManager.instance != null) PlayerInputManager.instance.EnableJoining();
         }
@@ -149,6 +150,8 @@ namespace Game50033
         public void StartRun()
         {
             if (State != GameState.Lobby) return;
+            if (_loading || IsSceneLoading) return;
+            _session?.Debug.ResetModifiers();
             LoadScene(flow.FirstRunScene);
         }
 

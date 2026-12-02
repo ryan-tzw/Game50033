@@ -12,9 +12,14 @@ namespace Game50033
         public HitInfo(GameObject attacker, float damage, Vector3 direction, float resonanceDamage = 0f)
         {
             Attacker = attacker;
-            Damage = damage;
+            var player = attacker != null ? attacker.GetComponentInParent<Player>() : null;
+            var multiplier = player != null && player.Session != null
+                ? player.Session.Debug.ForPlayer(player).DamageMultiplier : 1f;
+            if (float.IsNaN(multiplier) || float.IsInfinity(multiplier)) multiplier = 1f;
+            multiplier = Mathf.Clamp(multiplier, 1f, 100f);
+            Damage = damage * multiplier;
             Direction = direction;
-            ResonanceDamage = resonanceDamage;
+            ResonanceDamage = resonanceDamage * multiplier;
         }
 
         internal static HitInfo FromResonatingAttack(GameObject attacker, float damage, Vector3 direction,

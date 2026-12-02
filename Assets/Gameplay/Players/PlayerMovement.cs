@@ -28,7 +28,7 @@ namespace Game50033
         private float _curveStart;
         private float _curveSpan;
 
-        private bool InfiniteDodge => _player != null && _player.Session != null && _player.Session.Debug.InfiniteDodge;
+        private bool InfiniteDodge => _player != null && _player.Session != null && _player.Session.Debug.ForPlayer(_player).InfiniteDodge;
         public float DodgeRechargeTime => Mathf.Max(0.01f, dodgeTuning.rechargeTime);
 
         public event Action<Vector3> DodgeStarted;

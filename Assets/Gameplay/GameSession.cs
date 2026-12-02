@@ -49,7 +49,6 @@ namespace Game50033
             if (player.Session != null) player.Session.UnregisterPlayer(player);
             _players.Add(player);
             player.Session = this;
-            if (Debug.NoCooldowns && player.Abilities != null) player.Abilities.ClearCooldowns();
             PlayerRegistered?.Invoke(player);
         }
 
@@ -58,6 +57,7 @@ namespace Game50033
             if (!_players.Remove(player)) return;
 
             if (player != null && player.Session == this) player.Session = null;
+            _debug?.ForgetPlayer(player);
             PlayerUnregistered?.Invoke(player);
         }
 
