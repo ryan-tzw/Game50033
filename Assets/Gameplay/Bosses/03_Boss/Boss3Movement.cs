@@ -266,6 +266,15 @@ namespace Game50033
             if (_anticipation) ClearDashAnticipation();
         }
 
+        protected override void FixedUpdate()
+        {
+            base.FixedUpdate();
+            if (_boss.State != BossState.Positioning || IsDashing || !_sprite) return;
+
+            var horizontalSpeed = _body.linearVelocity.x;
+            if (Mathf.Abs(horizontalSpeed) > 0.01f) _sprite.flipX = horizontalSpeed < 0f;
+        }
+
         protected override float GetPositioningSpeed(float distance)
         {
             var nextMode = _boss.IsPositioningForSpiral ? MovementMode.Running : _mode switch

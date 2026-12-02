@@ -219,6 +219,7 @@ namespace Game50033
 
         protected override void FacePositioningTarget(Player player)
         {
+            if (State == BossState.Positioning) return;
             var x = player.transform.position.x - transform.position.x;
             if (Mathf.Abs(x) > 0.01f) _sr.flipX = x < 0f;
         }
