@@ -22,4 +22,5 @@ MonoBehaviour:
   playerSpacing: 1.5
   walkSpeed: 2
   entranceWalkDuration: 1.25
+  entranceArrivalDistance: 0.05
   entranceEaseFraction: 0.25

@@ -11,6 +11,9 @@ namespace Game50033
         [SerializeField] private CameraMovement _camera;
         [SerializeField] private BoxCollider arenaCollider;
         [SerializeField] private Transform arenaSpawnPosition;
+        [Tooltip("Points just outside and inside the gap")]
+        [SerializeField] private Transform entranceApproach;
+        [SerializeField] private Transform entranceExit;
 
         private GameSession _session;
         private IReadOnlyList<Player> _suppliedPlayers;
@@ -69,11 +72,30 @@ namespace Game50033
         {
             var arrived = 0;
             var count = _lockedPlayers.Count;
-            for (var i = 0; i < count; i++)
+            var entryOrder = new List<Player>(_lockedPlayers);
+            var useGap = entranceApproach != null && entranceExit != null;
+            if (useGap)
             {
+                // let the players nearest the gap go first so nobody blocks it
+                var crossing = entranceExit.position - entranceApproach.position;
+                crossing.y = 0f;
+                entryOrder.Sort((a, b) =>
+                {
+                    var frontFirst = Vector3.Dot(b.transform.position, crossing)
+                        .CompareTo(Vector3.Dot(a.transform.position, crossing));
+                    if (frontFirst != 0) return frontFirst;
+                    return (a.transform.position - entranceApproach.position).sqrMagnitude
+                        .CompareTo((b.transform.position - entranceApproach.position).sqrMagnitude);
+                });
+            }
+            foreach (var player in entryOrder)
+            {
+                var i = _lockedPlayers.IndexOf(player);
                 var sideOffset = (i - (count - 1) / 2f) * tuning.playerSpacing;
                 var spot = arenaSpawnPosition.position + arenaSpawnPosition.forward * sideOffset;
-                StartCoroutine(WalkPlayer(_lockedPlayers[i], spot, () => arrived++));
+                var walk = WalkPlayerIntoArena(player, spot, () => arrived++);
+                if (useGap) yield return walk;
+                else StartCoroutine(walk);
             }
             yield return new WaitUntil(() => arrived >= count);
 
@@ -83,17 +105,62 @@ namespace Game50033
             gameObject.SetActive(false);
         }
 
-        private IEnumerator WalkPlayer(Player player, Vector3 location, System.Action onArrived)
+        private IEnumerator WalkPlayerIntoArena(Player player, Vector3 spot, System.Action onArrived)
         {
-            if (player == null) { onArrived(); yield break; }
+            if (player != null && entranceApproach != null && entranceExit != null)
+            {
+                var crossing = entranceExit.position - entranceApproach.position;
+                crossing.y = 0f;
+                if (crossing.sqrMagnitude > 0.0001f)
+                {
+                    var direction = crossing.normalized;
+                    var fromApproach = player.transform.position - entranceApproach.position;
+                    fromApproach.y = 0f;
+                    var along = Vector3.Dot(fromApproach, direction);
+                    var fenceEnd = crossing.magnitude;
+                    if (arenaCollider != null)
+                    {
+                        // check the inside edge of the fence even when the collider is off
+                        var fenceTransform = arenaCollider.transform;
+                        var halfSize = arenaCollider.size * 0.5f;
+                        var extent = Mathf.Abs(Vector3.Dot(fenceTransform.TransformVector(Vector3.right * halfSize.x), direction))
+                            + Mathf.Abs(Vector3.Dot(fenceTransform.TransformVector(Vector3.up * halfSize.y), direction))
+                            + Mathf.Abs(Vector3.Dot(fenceTransform.TransformVector(Vector3.forward * halfSize.z), direction));
+                        fenceEnd = Vector3.Dot(fenceTransform.TransformPoint(arenaCollider.center)
+                            - entranceApproach.position, direction) + extent;
+                    }
+                    if (along < fenceEnd)
+                    {
+                        // line up with the gap first so the outer players dont hit the fence
+                        var aligned = entranceApproach.position + direction * along;
+                        yield return WalkPlayer(player, aligned);
+                        // catch up outside then slow down for the gap
+                        if (along < 0f) yield return WalkPlayer(player, entranceApproach.position);
+                        yield return WalkPlayer(player, entranceExit.position, useWalkSpeed: true);
+                        // spread out before stepping into place so nobody walks into a teammate
+                        var besideSlot = spot - direction * Vector3.Dot(spot - entranceExit.position, direction);
+                        yield return WalkPlayer(player, besideSlot, useWalkSpeed: true);
+                    }
+                }
+            }
+
+            yield return WalkPlayer(player, spot,
+                useWalkSpeed: entranceApproach != null && entranceExit != null);
+            onArrived();
+        }
+
+        private IEnumerator WalkPlayer(Player player, Vector3 location, bool useWalkSpeed = false)
+        {
+            if (player == null) yield break;
             var remaining = location - player.transform.position;
             remaining.y = 0f;
             var walkSpeed = Mathf.Max(0.1f, tuning.walkSpeed);
             var distance = remaining.magnitude;
             var ease = Mathf.Clamp(tuning.entranceEaseFraction, 0.05f, 0.45f);
-            // Keep short approaches at walking speed
-            var duration = Mathf.Min(Mathf.Max(0.1f, tuning.entranceWalkDuration),
-                distance / (walkSpeed * (1f - ease)));
+            var walkingDuration = distance / (walkSpeed * (1f - ease));
+            // keep the time cap for catching up but walk the last bit at the same speed
+            var duration = useWalkSpeed ? walkingDuration
+                : Mathf.Min(Mathf.Max(0.1f, tuning.entranceWalkDuration), walkingDuration);
             var peakSpeed = duration > 0f ? distance / (duration * (1f - ease)) : 0f;
             var elapsed = 0f;
 
@@ -101,7 +168,7 @@ namespace Game50033
             {
                 remaining = location - player.transform.position;
                 remaining.y = 0f;
-                if (remaining.magnitude < 0.001f) break;
+                if (remaining.magnitude <= tuning.entranceArrivalDistance) break;
 
                 elapsed += Time.deltaTime;
                 var progress = duration > 0f ? Mathf.Clamp01(elapsed / duration) : 1f;
@@ -113,7 +180,6 @@ namespace Game50033
                 yield return null;
             }
             if (player != null) player.Movement.StopEntrance();
-            onArrived();
         }
 
         private static float EntranceProgress(float progress, float ease)
@@ -128,7 +194,11 @@ namespace Game50033
         public void ReleasePlayers()
         {
             foreach (var player in _lockedPlayers)
-                if (player != null) player.SetControlsLocked(false);
+                if (player != null)
+                {
+                    player.Movement.StopEntrance();
+                    player.SetControlsLocked(false);
+                }
             _lockedPlayers.Clear();
         }
     }
