@@ -12,6 +12,25 @@ namespace Game50033
         private Matrix4x4 _wallMatrix;
         private Vector3[] _wallCorners;
 
+        public Boss3ArenaDoorway EntranceDoor => FindDoor("Entrance Door");
+        public Boss3ArenaDoorway ExitDoor => FindDoor("Exit Door");
+
+        private Boss3ArenaDoorway FindDoor(string name)
+        {
+            var child = generatedRoot ? generatedRoot.transform.Find(name) : null;
+            return child ? child.GetComponent<Boss3ArenaDoorway>() : null;
+        }
+
+        public void SetEntrancePassable(bool passable)
+        {
+            if (!generatedRoot) return;
+            var entranceRing = generatedRoot.transform.Find("Wall Collision With Entrance");
+            var closedRing = generatedRoot.transform.Find("Wall Collision");
+            if (!entranceRing || !closedRing) return;
+            entranceRing.gameObject.SetActive(passable);
+            closedRing.gameObject.SetActive(!passable);
+        }
+
         internal MeshCollider WallCollider
         {
             get
@@ -139,6 +158,14 @@ namespace Game50033
         private Material foregroundFadeMaterial;
         [SerializeField] private Camera foregroundCamera;
         [SerializeField, Min(0.01f)] private float colliderHeight = 3f;
+
+        [SerializeField] private Boss3ArenaDoorway doorwayPrefab;
+        [SerializeField, Tooltip("Zero-based wall segment. Use -1 to omit the entrance.")]
+        private int entranceSegment = 6;
+        [SerializeField, Tooltip("Zero-based wall segment. Use -1 to omit the exit.")]
+        private int exitSegment = 1;
+        [SerializeField, Min(0f), Tooltip("Clear width between the jambs in world units. Zero fits the model's original proportions to the wall segment.")]
+        private float doorwayWidth;
 
         [SerializeField, HideInInspector] private Mesh[] generatedMeshes;
 #endif
