@@ -195,7 +195,8 @@ namespace Game50033
         {
             if (leftCymbal == null || rightCymbal == null) return;
 
-            var visible = _player.isActiveAndEnabled && _player.HasActiveInput;
+            // var visible = _player.isActiveAndEnabled && _player.HasActiveInput;
+            var visible = CanShowCarriedWeapon(_player);
             leftCymbal.enabled = visible;
             rightCymbal.enabled = visible;
             if (!visible)

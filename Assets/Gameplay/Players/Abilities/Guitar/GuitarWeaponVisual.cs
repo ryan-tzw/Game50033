@@ -115,7 +115,8 @@ namespace Game50033
             var weapon = tuning.weapon;
             if (_camera == null) _camera = Camera.main;
 
-            var visible = _player.isActiveAndEnabled && _player.HasActiveInput;
+            // var visible = _player.isActiveAndEnabled && _player.HasActiveInput;
+            var visible = CanShowCarriedWeapon(_player);
             weaponSprite.enabled = visible;
             if (!visible)
             {

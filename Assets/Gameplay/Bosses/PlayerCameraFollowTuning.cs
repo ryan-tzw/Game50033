@@ -11,7 +11,7 @@ namespace Game50033
         [Min(0.1f)] public float panSmoothing = 2.5f;
         [Tooltip("After the intro the camera stays still. On: it settles halfway between player spawn and boss. Off: it settles on the viewpoint the camera has in the scene")]
         public bool holdCameraOnEncounter;
-        [Tooltip("Before the intro, follow the first player along a long approach. Off keeps the camera on its scene viewpoint the whole time")]
+        [Tooltip("Follow the player group before the intro")]
         public bool followPlayersBeforeIntro;
     }
 

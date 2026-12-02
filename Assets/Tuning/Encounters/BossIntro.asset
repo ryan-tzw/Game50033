@@ -19,3 +19,7 @@ MonoBehaviour:
   - name: Boss
     panTime: 1.2
     focusTime: 3
+  playerSpacing: 1.5
+  walkSpeed: 2
+  entranceWalkDuration: 1.25
+  entranceEaseFraction: 0.25

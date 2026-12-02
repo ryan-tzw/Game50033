@@ -1,3 +1,141 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Game50033
+{
+    public class EntryPoint : MonoBehaviour
+    {
+        [SerializeField] private BaseBoss bossPrefab;
+        [SerializeField] private BossIntroTuning tuning;
+        [SerializeField] private CameraMovement _camera;
+        [SerializeField] private BoxCollider arenaCollider;
+        [SerializeField] private Transform arenaSpawnPosition;
+
+        private GameSession _session;
+        private IReadOnlyList<Player> _suppliedPlayers;
+        public IReadOnlyList<Player> Players => _suppliedPlayers
+            ?? (_session != null ? _session.LivingPlayers : System.Array.Empty<Player>());
+
+        private readonly List<Player> _lockedPlayers = new();
+        private bool _triggered;
+        private bool _waitingForArenaView;
+
+        private void Awake()
+        {
+            _session = FindFirstObjectByType<GameSession>();
+            // Hold boss attacks until players reach their slots
+            bossPrefab.DeferEncounterStart();
+        }
+
+        private void OnEnable() => _camera.FocusFinished += HandleArenaViewReady;
+
+        private void OnDisable()
+        {
+            _camera.FocusFinished -= HandleArenaViewReady;
+            StopAllCoroutines();
+            ReleasePlayers();
+        }
+
+        private void OnTriggerEnter(Collider other)
+        {
+            // Only player colliders can start the entrance
+            if (_triggered || other.GetComponentInParent<Player>() == null || _session == null) return;
+            _triggered = true;
+
+            foreach (var player in _session.Players)
+            {
+                if (player == null || !player.gameObject.activeInHierarchy) continue;
+                player.SetControlsLocked(true);
+                _lockedPlayers.Add(player);
+            }
+            _lockedPlayers.Sort((a, b) => a.PlayerIndex.CompareTo(b.PlayerIndex));
+
+            // Keep the combat view fixed after the reveal
+            _camera.HoldAt((bossPrefab.transform.position + arenaSpawnPosition.position) * 0.5f);
+            _waitingForArenaView = true;
+            var reveal = tuning.intros[1];
+            _camera.FocusOn(bossPrefab.transform, reveal.panTime, reveal.focusTime);
+        }
+
+        private void HandleArenaViewReady()
+        {
+            if (!_waitingForArenaView) return;
+            _waitingForArenaView = false;
+            StartCoroutine(WalkAllPlayers());
+        }
+
+        private IEnumerator WalkAllPlayers()
+        {
+            var arrived = 0;
+            var count = _lockedPlayers.Count;
+            for (var i = 0; i < count; i++)
+            {
+                var sideOffset = (i - (count - 1) / 2f) * tuning.playerSpacing;
+                var spot = arenaSpawnPosition.position + arenaSpawnPosition.forward * sideOffset;
+                StartCoroutine(WalkPlayer(_lockedPlayers[i], spot, () => arrived++));
+            }
+            yield return new WaitUntil(() => arrived >= count);
+
+            ReleasePlayers();
+            arenaCollider.gameObject.SetActive(true);
+            bossPrefab.ReleaseEncounterStart();
+            gameObject.SetActive(false);
+        }
+
+        private IEnumerator WalkPlayer(Player player, Vector3 location, System.Action onArrived)
+        {
+            if (player == null) { onArrived(); yield break; }
+            var remaining = location - player.transform.position;
+            remaining.y = 0f;
+            var walkSpeed = Mathf.Max(0.1f, tuning.walkSpeed);
+            var distance = remaining.magnitude;
+            var ease = Mathf.Clamp(tuning.entranceEaseFraction, 0.05f, 0.45f);
+            // Keep short approaches at walking speed
+            var duration = Mathf.Min(Mathf.Max(0.1f, tuning.entranceWalkDuration),
+                distance / (walkSpeed * (1f - ease)));
+            var peakSpeed = duration > 0f ? distance / (duration * (1f - ease)) : 0f;
+            var elapsed = 0f;
+
+            while (player != null && player.gameObject.activeInHierarchy)
+            {
+                remaining = location - player.transform.position;
+                remaining.y = 0f;
+                if (remaining.magnitude < 0.001f) break;
+
+                elapsed += Time.deltaTime;
+                var progress = duration > 0f ? Mathf.Clamp01(elapsed / duration) : 1f;
+                var desiredDistance = distance * EntranceProgress(progress, ease);
+                var travelled = Mathf.Max(0f, distance - remaining.magnitude);
+                // Limit catch up after blocked movement to one step
+                var travel = Mathf.Min(Mathf.Max(0f, desiredDistance - travelled), peakSpeed * Time.deltaTime);
+                player.Movement.MoveForEntrance(Vector3.ClampMagnitude(remaining, travel));
+                yield return null;
+            }
+            if (player != null) player.Movement.StopEntrance();
+            onArrived();
+        }
+
+        private static float EntranceProgress(float progress, float ease)
+        {
+            // Use cosine ramps for a smooth start and stop (else it'll look hella rigid and unnatural)
+            if (progress > 1f - ease) return 1f - EntranceProgress(1f - progress, ease);
+            if (progress < ease)
+                return 0.5f * (progress - ease / Mathf.PI * Mathf.Sin(Mathf.PI * progress / ease)) / (1f - ease);
+            return (progress - ease * 0.5f) / (1f - ease);
+        }
+
+        public void ReleasePlayers()
+        {
+            foreach (var player in _lockedPlayers)
+                if (player != null) player.SetControlsLocked(false);
+            _lockedPlayers.Clear();
+        }
+    }
+}
+
+// Previous entrance implementation
+/*
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -215,3 +353,4 @@ namespace Game50033
         }
     }
 }
+*/
