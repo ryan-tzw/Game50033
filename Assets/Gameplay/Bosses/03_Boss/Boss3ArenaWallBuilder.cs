@@ -14,6 +14,26 @@ namespace Game50033
 
         public Boss3ArenaDoorway EntranceDoor => FindDoor("Entrance Door");
         public Boss3ArenaDoorway ExitDoor => FindDoor("Exit Door");
+        internal bool TryGetGameplayEntrance(out Vector3 threshold, out Vector3 inward)
+        {
+            threshold = default;
+            inward = default;
+            var closed = WallCollider;
+            var open = generatedRoot ? generatedRoot.transform.Find("Wall Collision With Entrance") : null;
+            var opening = open ? open.GetComponent<MeshCollider>() : null;
+            if (!closed || !closed.sharedMesh || !opening || !opening.sharedMesh) return false;
+
+            var corners = opening.sharedMesh.vertices;
+            // the two jambs are appended after the full ring, with four vertices per jamb.
+            var firstJamb = closed.sharedMesh.vertexCount;
+            if (corners.Length != firstJamb + 8) return false;
+            var start = open.TransformPoint(corners[firstJamb]);
+            var end = open.TransformPoint(corners[firstJamb + 4]);
+            threshold = (start + end) * 0.5f;
+            threshold.y = generatedRoot.transform.position.y;
+            inward = Vector3.Cross(end - start, Vector3.up).normalized;
+            return inward.sqrMagnitude > 0f;
+        }
 
         private Boss3ArenaDoorway FindDoor(string name)
         {
@@ -144,6 +164,10 @@ namespace Game50033
         [SerializeField, Range(3, 128)] private int segmentCount = 16;
         [SerializeField, Tooltip("Angle of the first vertex around the ellipse, in degrees.")]
         private float rotationOffset;
+        [SerializeField, Min(0f), Tooltip("Perpendicular distance in world units from the gameplay ring to the inside face of the visual walls.")]
+        private float exteriorWallOffset;
+        [SerializeField, Tooltip("Material for the floor under the space added outside the playable ring.")]
+        private Material exteriorFloorMaterial;
         [SerializeField, Min(1f), Tooltip("Total depth multiplier. Adds width in the middle while keeping the inner and outer profiles intact.")]
         private float wallDepthScale = 1f;
         [SerializeField, Tooltip("Fits visual wall ends to their adjacent edges. Turn off to use Wall Overlap.")]

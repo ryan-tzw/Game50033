@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -111,6 +112,13 @@ namespace Game50033
             var radiusZ = Mathf.Max(0.1f, serializedObject.FindProperty("radiusZ").floatValue);
             var count = Mathf.Clamp(serializedObject.FindProperty("segmentCount").intValue, 3, 128);
             var offset = serializedObject.FindProperty("rotationOffset").floatValue * Mathf.Deg2Rad;
+            var exteriorOffset = Mathf.Max(0f, serializedObject.FindProperty("exteriorWallOffset").floatValue);
+            var exteriorFloor = (Material)serializedObject.FindProperty("exteriorFloorMaterial").objectReferenceValue;
+            if (exteriorOffset > 0f && !exteriorFloor)
+            {
+                _error = "Assign an Exterior Floor Material before moving the visual walls outward.";
+                return;
+            }
             var depthScale = Mathf.Max(1f, serializedObject.FindProperty("wallDepthScale").floatValue);
             var extraDepth = bounds.size.z * (depthScale - 1f);
             var mitreCorners = serializedObject.FindProperty("mitreCorners").boolValue;
@@ -122,6 +130,7 @@ namespace Game50033
             var ring = new Vector3[count];
             var outward = new Vector3[count];
             var cornerOffsets = new Vector3[count];
+            var visualRing = new Vector3[count];
             for (var i = 0; i < count; i++)
             {
                 var angle = offset + i * (2f * Mathf.PI / count);
@@ -133,6 +142,7 @@ namespace Game50033
             {
                 var bisector = outward[(i + count - 1) % count] + outward[i];
                 cornerOffsets[i] = bisector / Vector3.Dot(bisector, outward[i]);
+                visualRing[i] = ring[i] + cornerOffsets[i] * exteriorOffset;
             }
 
             var root = new GameObject("Generated Arena Walls");
@@ -160,11 +170,12 @@ namespace Game50033
                 for (var i = 0; i < count; i++)
                 {
                     var next = (i + 1) % count;
-                    var start = ring[i];
-                    var end = ring[next];
+                    var start = visualRing[i];
+                    var end = visualRing[next];
                     var edge = end - start;
                     var mid = (start + end) * 0.5f;
-                    var angleFromCentre = new Vector3(mid.x / radiusX, 0f, mid.z / radiusZ).normalized;
+                    var gameplayMid = (ring[i] + ring[next]) * 0.5f;
+                    var angleFromCentre = new Vector3(gameplayMid.x / radiusX, 0f, gameplayMid.z / radiusZ).normalized;
                     var foreground = Mathf.Max(0f, Vector3.Dot(angleFromCentre, towardCamera));
                     var transparent = fade && foreground > Epsilon;
                     var cutHeight = fade ? height : Mathf.SmoothStep(height, minHeight, foreground);
@@ -178,8 +189,9 @@ namespace Game50033
 
                     var direction = edge.normalized;
                     var span = edge.magnitude + 2f * overlap;
-                    var opening = openingOverride > 0f ? openingOverride : span * 0.6f;
-                    if (opening >= edge.magnitude - Epsilon)
+                    var gameplayLength = Vector3.Distance(ring[i], ring[next]);
+                    var opening = openingOverride > 0f ? openingOverride : (gameplayLength + 2f * overlap) * 0.6f;
+                    if (opening >= gameplayLength - Epsilon)
                         throw new InvalidOperationException($"{wallName} needs room for both doorway jambs.");
                     var startMitre = mitreCorners ? Vector3.Dot(cornerOffsets[i], direction) : 0f;
                     var endMitre = mitreCorners ? Vector3.Dot(cornerOffsets[next], direction) : 0f;
@@ -187,6 +199,9 @@ namespace Game50033
                         bounds.size.z, extraDepth, opening, startMitre, endMitre, i == entrance));
                     if (i == entrance) entranceOpening = opening;
                 }
+
+                if (exteriorOffset > 0f)
+                    meshes.Add(BuildExteriorFloor(root.transform, ring, visualRing, cornerOffsets, exteriorFloor));
 
                 void BuildSpan(string name, Vector3 start, Vector3 end, int startCorner, int endCorner,
                     Quaternion rotation, bool transparent, float cutHeight)
@@ -346,6 +361,47 @@ namespace Game50033
             }
 
             ReplaceGenerated(root, meshes.ToArray());
+        }
+
+        private static Mesh BuildExteriorFloor(Transform root, Vector3[] inner, Vector3[] outer, Vector3[] mitres, Material material)
+        {
+            var count = inner.Length;
+            var vertices = new Vector3[count * 2];
+            var uv = new Vector2[vertices.Length];
+            var triangles = new int[count * 6];
+            for (var i = 0; i < count; i++)
+            {
+                // tuck the strip just below the interior floor and a little under both seams.
+                var height = Vector3.down * 0.015f;
+                vertices[i * 2] = inner[i] - mitres[i] * 0.03f + height;
+                vertices[i * 2 + 1] = outer[i] + mitres[i] * 0.03f + height;
+                for (var side = 0; side < 2; side++)
+                {
+                    var point = vertices[i * 2 + side];
+                    uv[i * 2 + side] = new Vector2(point.x, point.z);
+                }
+
+                var next = (i + 1) % count * 2;
+                var index = i * 6;
+                triangles[index] = i * 2;
+                triangles[index + 1] = next;
+                triangles[index + 2] = next + 1;
+                triangles[index + 3] = i * 2;
+                triangles[index + 4] = next + 1;
+                triangles[index + 5] = i * 2 + 1;
+            }
+
+            var mesh = new Mesh { name = "Exterior Arena Floor", vertices = vertices, uv = uv, triangles = triangles };
+            mesh.RecalculateNormals();
+            var floor = new GameObject(mesh.name);
+            var floorLayer = LayerMask.NameToLayer("Floor");
+            if (floorLayer >= 0) floor.layer = floorLayer;
+            floor.transform.SetParent(root, false);
+            floor.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = floor.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return mesh;
         }
 
         private static void AddCollisionSpan(List<int> triangles, int index, int next) =>
@@ -693,7 +749,10 @@ namespace Game50033
             var meshesProperty = serializedObject.FindProperty("generatedMeshes");
             var oldRoot = (GameObject)rootProperty.objectReferenceValue;
             var oldMeshes = new List<Mesh>();
-            if (oldRoot && oldRoot.transform.parent == owner.transform)
+            var ownsOldRoot = oldRoot && oldRoot.transform.parent == owner.transform;
+            var retainedColliders = new List<Transform>(2);
+            var retainedMeshes = new HashSet<Mesh>();
+            if (ownsOldRoot)
             {
                 for (var i = 0; i < meshesProperty.arraySize; i++)
                 {
@@ -701,13 +760,40 @@ namespace Game50033
                     if (mesh && !EditorUtility.IsPersistent(mesh)) oldMeshes.Add(mesh);
                 }
 
-                Undo.DestroyObjectImmediate(oldRoot);
-                foreach (var mesh in oldMeshes) Undo.DestroyObjectImmediate(mesh);
+                if (root && oldRoot.transform.localToWorldMatrix.Equals(root.transform.localToWorldMatrix))
+                {
+                    foreach (var name in new[] { "Wall Collision", "Wall Collision With Entrance" })
+                    {
+                        var existing = oldRoot.transform.Find(name)?.GetComponent<MeshCollider>();
+                        var replacement = root.transform.Find(name)?.GetComponent<MeshCollider>();
+                        if (!existing || !replacement || !existing.sharedMesh || !replacement.sharedMesh) continue;
+                        var existingMesh = existing.sharedMesh;
+                        var replacementMesh = replacement.sharedMesh;
+                        if (!existing.transform.localToWorldMatrix.Equals(replacement.transform.localToWorldMatrix)
+                            || !existingMesh.vertices.SequenceEqual(replacementMesh.vertices)
+                            || !existingMesh.triangles.SequenceEqual(replacementMesh.triangles)) continue;
+
+                        // keep the original collider and mesh references when only the exterior changed.
+                        retainedColliders.Add(existing.transform);
+                        retainedMeshes.Add(existingMesh);
+                        meshes[Array.IndexOf(meshes, replacementMesh)] = existingMesh;
+                        DestroyImmediate(replacement.gameObject);
+                        DestroyImmediate(replacementMesh);
+                    }
+                }
             }
 
             Undo.SetCurrentGroupName(UndoName);
-            foreach (var mesh in meshes) Undo.RegisterCreatedObjectUndo(mesh, UndoName);
+            foreach (var mesh in meshes)
+                if (!retainedMeshes.Contains(mesh)) Undo.RegisterCreatedObjectUndo(mesh, UndoName);
             if (root) Undo.RegisterCreatedObjectUndo(root, UndoName);
+            foreach (var collider in retainedColliders) Undo.SetTransformParent(collider, root.transform, UndoName);
+            if (ownsOldRoot)
+            {
+                Undo.DestroyObjectImmediate(oldRoot);
+                foreach (var mesh in oldMeshes)
+                    if (!retainedMeshes.Contains(mesh)) Undo.DestroyObjectImmediate(mesh);
+            }
             serializedObject.Update();
             rootProperty.objectReferenceValue = root;
             meshesProperty.arraySize = meshes.Length;

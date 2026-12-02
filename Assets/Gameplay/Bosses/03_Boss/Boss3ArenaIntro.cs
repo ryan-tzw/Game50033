@@ -21,48 +21,107 @@ namespace Game50033
 
         private IEnumerator CreateSequence(IReadOnlyList<Player> players)
         {
-            if (!isActiveAndEnabled || !arena || !arena.EntranceDoor || !gameplayCamera || !tuning) return null;
+            if (!isActiveAndEnabled || !arena || !arena.EntranceDoor || !gameplayCamera || !tuning
+                || !arena.TryGetGameplayEntrance(out var gameplayThreshold, out var gameplayInward)) return null;
 
             var party = players.Where(player => player && player.gameObject.activeInHierarchy)
                 .OrderBy(player => player.PlayerIndex).ToArray();
-            return party.Length == 0 ? null : WalkIn(party);
+            return party.Length == 0 ? null : WalkIn(party, gameplayThreshold, gameplayInward);
         }
 
-        private IEnumerator WalkIn(Player[] party)
+        private IEnumerator WalkIn(Player[] party, Vector3 gameplayThreshold, Vector3 gameplayInward)
         {
             var door = arena.EntranceDoor;
             var threshold = door.transform.position;
             var inward = door.transform.forward;
-            var alongWall = door.transform.right;
+            var alongWall = Vector3.Cross(Vector3.up, gameplayInward);
             var controllers = new CharacterController[party.Length];
             var lineup = new Vector3[party.Length];
-            var throughDoor = new bool[party.Length];
+            var nextWaypoint = new int[party.Length];
+            var waypoints = new[]
+            {
+                threshold + inward * 0.45f,
+                gameplayThreshold + gameplayInward * 0.45f
+            };
+            if (Vector3.Dot(waypoints[0] - gameplayThreshold, gameplayInward) < -0.45f)
+            {
+                waypoints = new[]
+                {
+                    waypoints[0],
+                    gameplayThreshold - gameplayInward * 0.45f,
+                    waypoints[1]
+                };
+            }
 
             _running = true;
             _gameplayPosition = gameplayCamera.transform.position;
             _gameplaySize = gameplayCamera.orthographicSize;
-            var focus = threshold + Vector3.up * 0.55f + inward * 0.35f;
-            var depth = Vector3.Dot(_gameplayPosition - focus, gameplayCamera.transform.forward);
-            gameplayCamera.transform.position = focus + gameplayCamera.transform.forward * depth;
-            gameplayCamera.orthographicSize = tuning.introCameraSize;
-            door.Open();
-            arena.SetEntrancePassable(true);
+            var viewRight = gameplayCamera.transform.right;
+            var viewUp = gameplayCamera.transform.up;
+            var doorway = new Bounds(Project(threshold), Vector3.zero);
+            var frame = door.transform.Find("Frame");
+            if (frame && frame.TryGetComponent<MeshFilter>(out var doorMesh) && doorMesh.sharedMesh)
+                foreach (var vertex in doorMesh.sharedMesh.vertices)
+                    doorway.Encapsulate(Project(frame.TransformPoint(vertex)));
 
+            Vector3 Project(Vector3 point)
+            {
+                var relative = point - _gameplayPosition;
+                return new Vector3(Vector3.Dot(relative, viewRight), Vector3.Dot(relative, viewUp), 0f);
+            }
+
+            void FrameParty()
+            {
+                var bounds = new Bounds();
+                var hasPlayer = false;
+                foreach (var controller in controllers)
+                {
+                    if (!controller) continue;
+                    var feet = Project(controller.transform.position);
+                    var head = feet + Vector3.up * controller.height * Mathf.Abs(controller.transform.lossyScale.y);
+                    if (!hasPlayer) bounds = new Bounds(feet, Vector3.zero);
+                    bounds.Encapsulate(feet);
+                    bounds.Encapsulate(head);
+                    hasPlayer = true;
+                }
+                if (!hasPlayer) return;
+
+                var centre = bounds.center;
+                bounds.Encapsulate(doorway);
+                var halfWidth = Mathf.Max(centre.x - bounds.min.x, bounds.max.x - centre.x);
+                var halfHeight = Mathf.Max(centre.y - bounds.min.y, bounds.max.y - centre.y);
+                const float margin = 0.35f;
+                gameplayCamera.transform.position = _gameplayPosition + viewRight * centre.x + viewUp * centre.y;
+                gameplayCamera.orthographicSize = Mathf.Max(tuning.introCameraSize,
+                    Mathf.Max(halfHeight + margin, (halfWidth + margin) / gameplayCamera.aspect));
+            }
+
+            door.Open();
+            var walkDistance = 0f;
             for (var i = 0; i < party.Length; i++)
             {
                 var player = party[i];
                 player.GetComponent<PlayerInput>().DeactivateInput();
                 player.enabled = false;
                 var controller = controllers[i] = player.GetComponent<CharacterController>();
-                lineup[i] = threshold + inward * 1.45f
+                var target = gameplayThreshold + gameplayInward * 1.45f
                     + alongWall * ((i - (party.Length - 1) * 0.5f) * tuning.introPlayerSpacing);
-                Place(controller, threshold - inward * (0.65f + i * tuning.introPlayerSpacing));
+                var scale = controller.transform.lossyScale;
+                var clearance = (controller.radius + controller.skinWidth) * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+                lineup[i] = arena.ConstrainToWallRing(target, clearance + 0.1f);
+                var spawn = threshold - inward * (0.65f + i * tuning.introPlayerSpacing);
+                Place(controller, spawn);
                 player.FaceForScriptedMove(inward);
+                var distance = Vector3.Distance(spawn, waypoints[0]) + Vector3.Distance(waypoints[^1], lineup[i]);
+                for (var j = 1; j < waypoints.Length; j++)
+                    distance += Vector3.Distance(waypoints[j - 1], waypoints[j]);
+                walkDistance = Mathf.Max(walkDistance, distance);
             }
+            arena.SetEntrancePassable(true);
             Physics.SyncTransforms();
+            FrameParty();
 
-            var crossing = threshold + inward * 0.45f;
-            var walkLimit = (3f + party.Length * tuning.introPlayerSpacing) / tuning.introWalkSpeed + 1f;
+            var walkLimit = walkDistance / tuning.introWalkSpeed + 2f;
             var elapsed = 0f;
             while (_running && elapsed < walkLimit)
             {
@@ -72,9 +131,15 @@ namespace Game50033
                     var controller = controllers[i];
                     if (!controller || !controller.enabled) continue;
                     var position = controller.transform.position;
-                    throughDoor[i] |= Vector3.Dot(position - crossing, inward) >= -0.02f;
-                    var offset = (throughDoor[i] ? lineup[i] : crossing) - position;
+                    var waypoint = nextWaypoint[i];
+                    var offset = (waypoint < waypoints.Length ? waypoints[waypoint] : lineup[i]) - position;
                     offset.y = 0f;
+                    if (offset.sqrMagnitude <= 0.0004f && waypoint < waypoints.Length)
+                    {
+                        nextWaypoint[i]++;
+                        done = false;
+                        continue;
+                    }
                     if (offset.sqrMagnitude <= 0.0001f)
                     {
                         controller.Move(Vector3.zero);
@@ -85,6 +150,7 @@ namespace Game50033
                     controller.Move(Vector3.ClampMagnitude(offset, tuning.introWalkSpeed * Time.deltaTime));
                     done = false;
                 }
+                FrameParty();
                 if (done) break;
                 yield return null;
                 elapsed += Time.deltaTime;
@@ -99,8 +165,9 @@ namespace Game50033
                 if ((controller.transform.position - lineup[i]).sqrMagnitude > 0.0004f)
                     Place(controller, lineup[i]);
                 controller.Move(Vector3.zero);
-                party[i].FaceForScriptedMove(inward);
+                party[i].FaceForScriptedMove(gameplayInward);
             }
+            FrameParty();
             arena.SetEntrancePassable(false);
             door.Close();
             while (_running && door && door.IsMoving) yield return null;
