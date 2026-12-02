@@ -46,6 +46,27 @@ namespace Game50033
 
         public static Vector3 GetAimPoint(Behaviour target, Vector3 origin)
         {
+            // Sprite bounds can miss the physical hitbox
+            Collider nearestCollider = null;
+            var nearestDistance = float.PositiveInfinity;
+            foreach (var candidate in target.GetComponentsInChildren<Collider>())
+            {
+                if (!candidate.enabled || !candidate.gameObject.activeInHierarchy || candidate.isTrigger
+                    || !ReferenceEquals(candidate.GetComponentInParent<IHittable>(), target)) continue;
+                var distance = (candidate.ClosestPoint(origin) - origin).sqrMagnitude;
+                if (distance >= nearestDistance) continue;
+                nearestCollider = candidate;
+                nearestDistance = distance;
+            }
+            if (nearestCollider != null)
+            {
+                var centre = nearestCollider.bounds.center;
+                var colliderInset = Mathf.Min(0.05f, nearestCollider.bounds.extents.y * 0.5f);
+                centre.y = Mathf.Clamp(origin.y, nearestCollider.bounds.min.y + colliderInset,
+                    nearestCollider.bounds.max.y - colliderInset);
+                return nearestCollider.ClosestPoint(centre);
+            }
+
             var visual = target.GetComponentInChildren<Renderer>();
             var collider = target.GetComponentInChildren<Collider>();
             if (visual == null && collider == null) return target.transform.position;
