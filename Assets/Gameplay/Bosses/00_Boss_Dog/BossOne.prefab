@@ -285,6 +285,10 @@ PrefabInstance:
       value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 8235234005221514610, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
+      propertyPath: m_Material
+      value:
+      objectReference: {fileID: 13400000, guid: 3e4baca6614fc458d9037041d1231423, type: 2}
+    - target: {fileID: 8235234005221514610, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       propertyPath: m_Direction
       value: 0
       objectReference: {fileID: 0}

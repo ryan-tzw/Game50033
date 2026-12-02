@@ -146,7 +146,12 @@ namespace Game50033
             StopAllCoroutines();
             _pendingControlShots = 0;
             foreach (var telegraph in _activeTelegraphs)
-                if (telegraph != null) Destroy(telegraph.gameObject);
+                // if (telegraph != null) Destroy(telegraph.gameObject);
+                if (telegraph != null)
+                {
+                    telegraph.gameObject.SetActive(false);
+                    Destroy(telegraph.gameObject);
+                }
             _activeTelegraphs.Clear();
             if (!ControlsBoss) return;
 
@@ -400,6 +405,7 @@ namespace Game50033
             if (telegraphPrefab != null & windUpTime > 0)
             {
                 telegraph = Instantiate(telegraphPrefab);
+                _activeTelegraphs.Add(telegraph);
                 telegraph.Begin(bossPosition, end, windUpTime);
             }
 
@@ -416,7 +422,13 @@ namespace Game50033
                 yield return null;
             }
 
-            if (telegraph != null) Destroy(telegraph.gameObject);
+            // if (telegraph != null) Destroy(telegraph.gameObject);
+            if (telegraph != null)
+            {
+                _activeTelegraphs.Remove(telegraph);
+                telegraph.gameObject.SetActive(false);
+                Destroy(telegraph.gameObject);
+            }
             PlayReleaseSound();
             if (isFirstShot && bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
 

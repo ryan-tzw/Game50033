@@ -262,6 +262,9 @@ namespace Game50033
                 case GameState.Defeat:
                     _endedAt = Time.time;
                     FreezeBosses();
+                    ClearEnemyObjects<BaseBossAttack>();
+                    ClearEnemyObjects<BaseBossProjectile>();
+                    ClearEnemyObjects<BaseTelegraph>();
                     BattleOutcome = (next == GameState.Victory) ? "VICTORY" : "DEFEAT";
                     SetPlayerAchievements();
                     if (resultMenu) resultMenu.SetActive(true);
@@ -352,6 +355,19 @@ namespace Game50033
             // a boss still standing after a defeat stops attacking while the results are up.
             foreach (var boss in bosses)
                 if (boss != null) boss.enabled = false;
+        }
+
+        private void ClearEnemyObjects<T>() where T : MonoBehaviour
+        {
+            // Hide attacks now because Destroy waits until the end of the frame
+            foreach (var instance in FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (instance == null || instance.gameObject.scene != gameObject.scene) continue;
+                instance.CancelInvoke();
+                instance.StopAllCoroutines();
+                instance.gameObject.SetActive(false);
+                Destroy(instance.gameObject);
+            }
         }
 
         /* For Result Menu:

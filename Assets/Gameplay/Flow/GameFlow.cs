@@ -20,7 +20,8 @@ namespace Game50033
         public string introScene = SceneNames.Intro;
 
         [Tooltip("Scenes played in order after the lobby. After the last one the game returns to the lobby.")]
-        public string[] runScenes = { SceneNames.Cutscene1, SceneNames.Game };
+        // public string[] runScenes = { SceneNames.Cutscene1, SceneNames.Game };
+        public string[] runScenes = { "BossOneScene", "MafiaTest", "Boss3" };
 
         public ResultSettings results = new();
 

@@ -119,6 +119,7 @@ namespace Game50033
 
         public virtual void OnTriggerEnter(Collider other)
         {
+            if (!isActiveAndEnabled || _destroying) return;
             if (other.TryGetComponent(out Player player))
             {
                 var incomingFrom = -_targetDirection;

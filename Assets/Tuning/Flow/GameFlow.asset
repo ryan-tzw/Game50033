@@ -15,7 +15,6 @@ MonoBehaviour:
   lobbyScene: Lobby
   homeScene: MainMenu
   runScenes:
-  - Cutscene1
   - BossOneScene
   - MafiaTest
   - Boss3
