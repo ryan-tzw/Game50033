@@ -12,6 +12,7 @@ namespace Game50033
         protected override IEnumerator PreparePhaseTransition()
         {
             var deadline = Time.time + 4f;
+            Movement.FaceTowards(Vector3.zero);
             Movement.MoveTowards(Vector3.zero);
             while (Time.time < deadline && new Vector2(transform.position.x, transform.position.z).sqrMagnitude > 0.04f)
                 yield return null;
@@ -66,7 +67,7 @@ namespace Game50033
         IEnumerator PauseBeforeAttacking()
         {
             Attacks.enabled = false;
-            yield return new WaitForSeconds(3.0f);
+            yield return new WaitForSeconds(5.0f);
             Attacks.enabled = true;
         }
     }

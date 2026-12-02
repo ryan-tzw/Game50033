@@ -59,6 +59,7 @@ namespace Game50033
             _camera.HoldAt((bossPrefab.transform.position + arenaSpawnPosition.position) * 0.5f);
             _waitingForArenaView = true;
             var reveal = tuning.intros[1];
+            bossPrefab.PlayIntro();
             _camera.FocusOn(bossPrefab.transform, reveal.panTime, reveal.focusTime);
         }
 
@@ -251,7 +252,7 @@ namespace Game50033
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
-            if(tuning.intros.Count != 0)
+            if (tuning.intros.Count != 0)
             {
                 playerEntry = tuning.intros[0];
                 bossEntry = tuning.intros[1];
@@ -331,7 +332,7 @@ namespace Game50033
 
         private IEnumerator WalkPlayer(Player player, Vector3 location, Action onArrived)
         {
-            player.SetControlsLocked(true); 
+            player.SetControlsLocked(true);
             _lockedPlayers.Add(player);
             //var input = player.GetComponent<PlayerInput>();
             //if (input != null)
@@ -414,6 +415,7 @@ namespace Game50033
         private IEnumerator WaitForBossIntro()
         {
             FocusCamera(bossPrefab.transform, bossEntry.panTime, bossEntry.focusTime);
+            bossPrefab.PlayIntro();
             yield return new WaitForSeconds(bossEntry.panTime + bossEntry.focusTime);
         }
 

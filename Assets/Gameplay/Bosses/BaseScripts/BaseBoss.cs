@@ -53,6 +53,7 @@ namespace Game50033
 
         private static readonly int AttackId = Animator.StringToHash("Attack");
         private static readonly int IsWalkingId = Animator.StringToHash("IsWalking");
+        private readonly int IntroId = Animator.StringToHash("Encounter");
         protected static readonly int PhaseChangeId = Animator.StringToHash("ChangingPhase");
 
         protected Animator _attackAnimator;
@@ -368,6 +369,13 @@ namespace Game50033
         protected bool IsPositioningInterrupted => _cancelRequested || _pendingPhase > Phase;
 
         protected void ClearPreCastReposition() => _repositionedForCast = false;
+
+        public void PlayIntro()
+        {
+            if (_attackAnimator && System.Array.Exists(_attackAnimator.parameters,
+                parameter => parameter.nameHash == IntroId && parameter.type == AnimatorControllerParameterType.Trigger))
+                _attackAnimator.SetTrigger(IntroId);
+        }
 
         private void SetState(BossState state)
         {
