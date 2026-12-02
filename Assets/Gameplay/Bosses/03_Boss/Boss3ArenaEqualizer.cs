@@ -110,10 +110,10 @@ namespace Game50033
         {
             _footprint.Clear();
             arena.CopyWallFootprintTo(_footprint);
-            var layer = LayerMask.NameToLayer("PixelWorldVFX");
-            if (_footprint.Count < 3 || layer < 0) return false;
+            if (_footprint.Count < 3) return false;
 
-            _generated = new GameObject("Equalizer Geometry") { layer = layer };
+            // Default-layer transparencies blend after SpriteVisual and test against its depth.
+            _generated = new GameObject("Equalizer Geometry");
             _generated.transform.SetParent(transform, false);
             var count = _footprint.Count;
             var corners = new Vector3[count];
@@ -154,7 +154,7 @@ namespace Game50033
             }
             _baseMesh = new Mesh { name = "Equalizer Base Strip", vertices = strip, triangles = stripTriangles };
             _baseMesh.RecalculateNormals();
-            _baseRenderer = CreateRenderer(_baseMesh.name, layer, _baseMesh);
+            _baseRenderer = CreateRenderer(_baseMesh);
 
             var palette = tuning.barColors;
             _groups = new BarGroup[Mathf.Max(1, palette?.Length ?? 0)];
@@ -208,14 +208,14 @@ namespace Game50033
                 group.Mesh.SetVertices(group.Points);
                 group.Mesh.SetTriangles(triangles, 0);
                 group.Mesh.RecalculateNormals();
-                group.Renderer = CreateRenderer(group.Mesh.name, layer, group.Mesh);
+                group.Renderer = CreateRenderer(group.Mesh);
             }
             return true;
         }
 
-        private MeshRenderer CreateRenderer(string rendererName, int layer, Mesh mesh)
+        private MeshRenderer CreateRenderer(Mesh mesh)
         {
-            var child = new GameObject(rendererName) { layer = layer };
+            var child = new GameObject(mesh.name);
             child.transform.SetParent(_generated.transform, false);
             child.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = child.AddComponent<MeshRenderer>();
