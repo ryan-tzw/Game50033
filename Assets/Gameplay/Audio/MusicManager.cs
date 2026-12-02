@@ -42,6 +42,7 @@ namespace Game50033
         /// Crossfades to a clip at volume 0 to 1 with the Music group on top
         public void PlayMusic(AudioClip clip, float volume = 1f)
         {
+            if (SoundCue.IsChangingScene) return;
             if (clip == null) { StopMusic(); return; }
             if (firstSource == null || secondSource == null) return;
             CancelPreparation();

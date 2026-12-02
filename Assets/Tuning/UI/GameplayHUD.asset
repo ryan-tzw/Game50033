@@ -112,6 +112,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  downedAbilityOpacity: 0.3
   font: {fileID: 12800000, guid: 25cc98fe52380b1c2af64cc8de941ce7, type: 3}
   headingFont: {fileID: 12800000, guid: 8595d790f2174ddecb28951ed3e33103, type: 3}
   promptFontSize: 16

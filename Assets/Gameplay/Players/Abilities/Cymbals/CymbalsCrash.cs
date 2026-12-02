@@ -104,14 +104,14 @@ namespace Game50033
                 if (!overlaps) continue;
 
                 hitTargets.Add(target);
-                target.TakeHit(HitInfo.FromResonatingAttack(_owner.gameObject, damage, _direction, _damage,
+                var landed = target.TakeHit(HitInfo.FromResonatingAttack(_owner.gameObject, damage, _direction, _damage,
                     isReplay: !liveImpact));
                 if (_owner == null || liveImpact && (live == null || !live.isActiveAndEnabled || _owner.Health.IsDowned)) return;
-                if (_hitEffect != null)
+                if (_hitEffect != null && landed > 0f)
                 {
                     var point = _tip + _direction * (_length * 0.4f);
                     var contact = nonConvex ? candidate.bounds.ClosestPoint(point) : candidate.ClosestPoint(point);
-                    _hitEffect.Play(new HitEffectRequest(contact, _direction, damage, true));
+                    _hitEffect.Play(new HitEffectRequest(contact, _direction, landed, true));
                 }
             }
         }

@@ -33,7 +33,7 @@ namespace Game50033
             }
         }
 
-        protected bool IgnoreCooldowns => Player.Session != null && Player.Session.Debug.NoCooldowns;
+        protected bool IgnoreCooldowns => Player.Session != null && Player.Session.Debug.ForPlayer(Player).NoCooldowns;
 
         // reset deadlines only; active actions, resources and combo progression keep their normal owners.
         public virtual void ClearCooldowns() { }

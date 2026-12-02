@@ -16,4 +16,4 @@ MonoBehaviour:
   postHitInvulnerabilityDuration: 2
   downedDuration: 15
   reviveHealth: 1
-  revivalImmunityDuration: 1
+  revivalImmunityDuration: 2

@@ -35,9 +35,12 @@ namespace Game50033
         [Tooltip("Where players start the fight, in player index order.")]
         [SerializeField] private Transform[] spawnPoints = System.Array.Empty<Transform>();
 
+        [Tooltip("Start the fight as soon as the encounter begins. Leave off when an intro (e.g. EntryPoint) calls StartFight() when it ends.")]
+        [SerializeField] private bool startFightOnLoad;
+
         [Header("Results")]
         [SerializeField] private GameObject resultMenu;
-        [Tooltip("Filled with the ready-up prompt and count on defeat.")]
+        [Tooltip("Filled with how to move on: the ready-up prompt and count on defeat, the victory circle on a win.")]
         [SerializeField] private Text[] readyLabels = System.Array.Empty<Text>();
 
         private readonly List<IEncounterBoss> _bosses = new();
@@ -50,7 +53,7 @@ namespace Game50033
         [Tooltip("Most DMG, HP left, Knockdowns, Res-Rev activated.")]
         private readonly Dictionary<int, Player> _achievements = new();
         public string BattleOutcome { get; private set; }
-        private float _startedAt;
+        private float _startedAt = -1f;
         private float _endedAt = -1f;
         private int _bossPhase = 1;
         private int _startingPlayers = 1;
@@ -61,7 +64,17 @@ namespace Game50033
         public IReadOnlyList<Player> LivingPlayers => _session != null ? _session.LivingPlayers : Array.Empty<Player>();
         private IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
 
-        public float FightTime =>_endedAt >= 0f ? _endedAt - _startedAt : Time.time - _startedAt;
+        /// <summary>Seconds since the fight started (0 before it starts), frozen when the encounter ends.</summary>
+        public float FightTime => _startedAt < 0f ? 0f : (_endedAt >= 0f ? _endedAt - _startedAt : Time.time - _startedAt);
+
+        /// <summary>True once the fight has started: bosses act and can be hit, Discordance and the fight timer run.</summary>
+        public bool IsFightStarted { get; private set; }
+
+        /// <summary>
+        /// Raised once per encounter when the fight starts. Before it, players can walk in and watch an intro
+        /// while bosses stay dormant (no attacks, no damage, not targetable) and Discordance stays at 0.
+        /// </summary>
+        public event Action FightStarted;
         public DiscordanceTuning DiscordanceSettings => discordance;
         public float Discordance { get; private set; }
         public float DiscordanceMax => discordance != null ? discordance.max : 100f;
@@ -123,6 +136,14 @@ namespace Game50033
             gameManager.StateChanged += HandleStateChanged;
             gameManager.ReadyChanged += RefreshReadyLabels;
             if (UsesLegacyDiscordance) ResonanceResolver.Activated += HandleResonance;
+            // boss-owned meters: pass their value and level on through this encounter's events, so listeners
+            // (the Discordance rise/drop sounds) work the same for every boss.
+            foreach (var meter in _bossMeters)
+            {
+                if (!meter) continue;
+                meter.ValueChanged += RelayBossMeterValue;
+                meter.LevelChanged += RelayBossMeterLevel;
+            }
             foreach (var boss in _bosses)
             {
                 boss.Defeated += HandleBossDefeated;
@@ -138,7 +159,12 @@ namespace Game50033
             gameManager.ReadyChanged -= RefreshReadyLabels;
             ResonanceResolver.Activated -= HandleResonance;
             foreach (var meter in _bossMeters)
-                if (meter) meter.StopEncounter();
+            {
+                if (!meter) continue;
+                meter.ValueChanged -= RelayBossMeterValue;
+                meter.LevelChanged -= RelayBossMeterLevel;
+                meter.StopEncounter();
+            }
             foreach (var boss in _bosses)
             {
                 boss.Defeated -= HandleBossDefeated;
@@ -190,7 +216,7 @@ namespace Game50033
                 _lastHealth[player] = health;
             }
 
-            if (UsesLegacyDiscordance)
+            if (UsesLegacyDiscordance && IsFightStarted)
                 AddDiscordance(discordance.RateForPhase(_bossPhase) * Time.deltaTime + heartsLost * discordance.gainPerHit);
 
             if (!_defeatPending && players > 0 && downed == players)
@@ -244,30 +270,45 @@ namespace Game50033
             switch (next)
             {
                 case GameState.Encounter:
+                    // the encounter has begun, but the fight waits for StartFight (an intro, or start on load).
                     _defeatPending = false;
-                    foreach (var boss in _bosses)
-                    {
-                        boss.SetTargets(LivingPlayers);
-                        boss.StartEncounter();
-                    }
+                    IsFightStarted = false;
+                    foreach (var boss in _bosses) boss.SetTargets(LivingPlayers);
                     ResetDictionary();
-                    _startedAt = Time.time;
+                    _startedAt = -1f;
                     _endedAt = -1f;
-                    if (UsesLegacyDiscordance) StartDiscordance();
-                    foreach (var meter in _bossMeters)
-                        if (meter) meter.StartEncounter(_session);
+                    if (startFightOnLoad) StartFight();
                     break;
 
                 case GameState.Victory:
                 case GameState.Defeat:
                     _endedAt = Time.time;
                     FreezeBosses();
+                    ClearEnemyObjects<BaseBossAttack>();
+                    ClearEnemyObjects<BaseBossProjectile>();
+                    ClearEnemyObjects<BaseTelegraphEffect>();
                     BattleOutcome = (next == GameState.Victory) ? "VICTORY" : "DEFEAT";
                     SetPlayerAchievements();
                     if (resultMenu) resultMenu.SetActive(true);
                     RefreshReadyLabels();
                     break;
             }
+        }
+
+        /// <summary>
+        /// Starts the fight: bosses wake up, Discordance and the fight timer start, and <see cref="FightStarted"/>
+        /// is raised. Called by an intro when it ends, or on load when Start Fight On Load is set. Once per encounter.
+        /// </summary>
+        public void StartFight()
+        {
+            if (IsFightStarted || gameManager == null || gameManager.State != GameState.Encounter) return;
+            IsFightStarted = true;
+            _startedAt = Time.time;
+            foreach (var boss in _bosses) boss.StartEncounter();
+            if (UsesLegacyDiscordance) StartDiscordance();
+            foreach (var meter in _bossMeters)
+                if (meter) meter.StartEncounter(_session);
+            FightStarted?.Invoke();
         }
 
         private void HandleBossDefeated(IEncounterBoss _)
@@ -325,6 +366,18 @@ namespace Game50033
                 if (meter) meter.ResetMeter();
         }
 
+        private void RelayBossMeterValue(float value)
+        {
+            Discordance = value;
+            DiscordanceChanged?.Invoke(value);
+        }
+
+        private void RelayBossMeterLevel(int previous, int level)
+        {
+            DiscordanceLevel = level;
+            DiscordanceLevelChanged?.Invoke(previous, level);
+        }
+
         private void AddDiscordance(float delta)
         {
             if (delta > 0f && _session != null && _session.Debug.DisableDiscordanceIncrease) return;
@@ -352,6 +405,19 @@ namespace Game50033
             // a boss still standing after a defeat stops attacking while the results are up.
             foreach (var boss in bosses)
                 if (boss != null) boss.enabled = false;
+        }
+
+        private void ClearEnemyObjects<T>() where T : MonoBehaviour
+        {
+            // Hide attacks now because Destroy waits until the end of the frame
+            foreach (var instance in FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (instance == null || instance.gameObject.scene != gameObject.scene) continue;
+                instance.CancelInvoke();
+                instance.StopAllCoroutines();
+                instance.gameObject.SetActive(false);
+                Destroy(instance.gameObject);
+            }
         }
 
         /* For Result Menu:
@@ -456,10 +522,15 @@ namespace Game50033
             return "C";
         }
 
+        // the results screen's line says how to move on: ready presses after a defeat, the circle after a win.
         private void RefreshReadyLabels()
         {
-            if (gameManager.State != GameState.Defeat) return;
-            var text = $"Press A / E to return to the lobby  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
+            string text;
+            if (gameManager.State == GameState.Defeat)
+                text = $"Press A / E to return to the lobby  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
+            else if (gameManager.State == GameState.Victory)
+                text = "Everyone stand in the glowing circle to continue";
+            else return;
             foreach (var label in readyLabels) if (label) label.text = text;
         }
     }

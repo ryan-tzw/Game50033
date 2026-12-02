@@ -136,6 +136,7 @@ GameObject:
   - component: {fileID: 6512731523353069809}
   - component: {fileID: 4604652734385103609}
   - component: {fileID: 6686744381718891129}
+  - component: {fileID: 8974550189978776009}
   m_Layer: 12
   m_Name: Player
   m_TagString: Untagged
@@ -372,3 +373,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.PlayerFacingIndicator
   tuning: {fileID: 11400000, guid: fde4eafc4187f8ef582763a71028e2bd, type: 2}
   material: {fileID: 2100000, guid: cefa194dd3809d1ae974f91ca5fba9fb, type: 2}
+--- !u!114 &8974550189978776009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3885672621503035260}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 511e7ebe692de4b6583532373855ac25, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.PlayerRevivalVFX
+  downedPrefab: {fileID: 5239038102475906352, guid: 73e613ead94bf44828a3bb74240de439, type: 3}
+  revivalPrefab: {fileID: 2112698215750022522, guid: ce119136777f742caa1ffe085c1af800, type: 3}
+  beamLeadSeconds: 2
+  pillarWidth: 1.63125
+  pillarHeight: 1.8

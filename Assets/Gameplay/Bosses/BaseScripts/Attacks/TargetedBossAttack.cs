@@ -146,7 +146,12 @@ namespace Game50033
             StopAllCoroutines();
             _pendingControlShots = 0;
             foreach (var telegraph in _activeTelegraphs)
-                if (telegraph != null) Destroy(telegraph.gameObject);
+                // if (telegraph != null) Destroy(telegraph.gameObject);
+                if (telegraph != null)
+                {
+                    telegraph.gameObject.SetActive(false);
+                    Destroy(telegraph.gameObject);
+                }
             _activeTelegraphs.Clear();
             if (!ControlsBoss) return;
 
@@ -410,35 +415,43 @@ namespace Game50033
                 if (!wholeWave || isFirstShot)
                 {
                     telegraph = Instantiate(telegraphPrefab);
+                    _activeTelegraphs.Add(telegraph);
                     var info = new TelegraphInfo(bossPosition, wholeWave ? aimPoint : end, windUpTime);
                     if (wholeWave)
                     {
-                        info.Angle = Mathf.Abs(angle) * 2f;   // first shot is the outer one, so this is the whole spread
+                        info.Angle = Mathf.Abs(angle) * 2f;
                         info.Radius = maxDistance;
                     }
                     telegraph.Begin(info);
                 }
-            }
 
-            float waited = 0f;
-            while (waited < windUpTime)
-            {
-                waited += Time.deltaTime;
-
-                if  (homing && player != null)
+                float waited = 0f;
+                while (waited < windUpTime)
                 {
-                    end = RetrievePlayerPosition(player);
-                    if (telegraph != null) telegraph.SetTarget(bossPosition, end);
-                }
-                yield return null;
-            }
+                    waited += Time.deltaTime;
 
-            if (telegraph != null) Destroy(telegraph.gameObject);
+                    if (homing && player != null)
+                    {
+                        end = RetrievePlayerPosition(player);
+                        if (telegraph != null) telegraph.SetTarget(bossPosition, end);
+                    }
+                    yield return null;
+                }
+
+                // if (telegraph != null) Destroy(telegraph.gameObject);
+                if (telegraph != null)
+                {
+                    _activeTelegraphs.Remove(telegraph);
+                    telegraph.gameObject.SetActive(false);
+                    Destroy(telegraph.gameObject);
+                }
+            }
             PlayReleaseSound();
             if (isFirstShot && bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
 
             var projectile = Instantiate(_projectile, transform.position, Quaternion.identity);
             projectile.InitializeProjectile(player, boss, end, this);
+            
         }
 
         protected float GetShotAngle(int shot, int projCount)

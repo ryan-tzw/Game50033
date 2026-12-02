@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 637eb050bf40d044cad267ac7569e3ab, type: 3}
+  m_Name: CutsceneTuning
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.CutsceneTuning
+  dialogue:
+    charactersPerSecond: 45
+    speakerBounceHeight: 0.18
+    speakerBounceSeconds: 0.25
+  skip:
+    holdSeconds: 1
+  fades:
+    fadeInSeconds: 3
+    fadeOutSeconds: 1.5
+  actors:
+    runSpeed: 5
+    idleSpeed: 0.1
+    jamBobHeight: 0.03
+    jamBobRate: 1.6
+    jamTilt: 5
+    noteInterval: 0.55
+    noteRise: 0.9
+    noteLifetime: 1.2
+    noteScale: 0.25
+  speakers:
+  - speaker: 0
+    character: {fileID: 11400000, guid: c1d7c1e61b2c01c438853918aaa81090, type: 2}
+    displayName: 
+    color: {r: 1, g: 1, b: 1, a: 1}
+    voice: {fileID: 8300000, guid: 6cd8ceadc13ecb34ebe429194720f441, type: 3}
+    voicePitch: {x: 0.95, y: 1.12}
+    charactersPerBlip: 2
+    voiceVolume: 0.8
+  - speaker: 1
+    character: {fileID: 11400000, guid: ed507502720badc408c2778e96a21eff, type: 2}
+    displayName: 
+    color: {r: 1, g: 1, b: 1, a: 1}
+    voice: {fileID: 8300000, guid: 0603b6a7cfa759e499e27ca2a0e8e634, type: 3}
+    voicePitch: {x: 0.8, y: 1.25}
+    charactersPerBlip: 2
+    voiceVolume: 0.8
+  - speaker: 2
+    character: {fileID: 11400000, guid: 346657bc033a74547942b95fbeed4b3c, type: 2}
+    displayName: 
+    color: {r: 1, g: 1, b: 1, a: 1}
+    voice: {fileID: 8300000, guid: e69da48fc669fab419cf0cdaf2b2b5dc, type: 3}
+    voicePitch: {x: 0.95, y: 1.15}
+    charactersPerBlip: 2
+    voiceVolume: 0.7
+  - speaker: 3
+    character: {fileID: 11400000, guid: 73ce2e2aaa16b8946b909e21ea4830ed, type: 2}
+    displayName: 
+    color: {r: 1, g: 1, b: 1, a: 1}
+    voice: {fileID: 8300000, guid: ecd0986f96c9feb4fa1669d6f09df0cf, type: 3}
+    voicePitch: {x: 0.85, y: 1.05}
+    charactersPerBlip: 2
+    voiceVolume: 0.8
+  - speaker: 4
+    character: {fileID: 0}
+    displayName: Mom
+    color: {r: 0.96, g: 0.62, b: 0.72, a: 1}
+    voice: {fileID: 8300000, guid: 4e3208d83fa9d024a82edd12c1a4489d, type: 3}
+    voicePitch: {x: 1, y: 1.15}
+    charactersPerBlip: 2
+    voiceVolume: 0.75
+  - speaker: 5
+    character: {fileID: 0}
+    displayName: Dad
+    color: {r: 0.72, g: 0.64, b: 0.55, a: 1}
+    voice: {fileID: 8300000, guid: 00042970bf9f52d45afef3585aba4f68, type: 3}
+    voicePitch: {x: 0.85, y: 1}
+    charactersPerBlip: 3
+    voiceVolume: 0.85

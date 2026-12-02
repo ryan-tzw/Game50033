@@ -12,9 +12,15 @@ namespace Game50033
         public HitInfo(GameObject attacker, float damage, Vector3 direction, float resonanceDamage = 0f)
         {
             Attacker = attacker;
-            Damage = damage;
+            var player = attacker != null ? attacker.GetComponentInParent<Player>() : null;
+            var multiplier = player != null && player.Session != null
+                ? player.Session.Debug.ForPlayer(player).DamageMultiplier : 1f;
+
+            if (float.IsNaN(multiplier) || float.IsInfinity(multiplier)) multiplier = 1f;
+            multiplier = Mathf.Clamp(multiplier, 1f, 100f);
+            Damage = damage * multiplier;
             Direction = direction;
-            ResonanceDamage = resonanceDamage;
+            ResonanceDamage = resonanceDamage * multiplier;
         }
 
         internal static HitInfo FromResonatingAttack(GameObject attacker, float damage, Vector3 direction,
@@ -27,6 +33,11 @@ namespace Game50033
     /// </summary>
     public interface IHittable
     {
-        void TakeHit(in HitInfo hit);
+        /// <summary>
+        /// Applies a hit and returns the damage it actually dealt after this target's own modifiers (e.g. a boss's
+        /// Discordance resistance), not capped by the health left; 0 when the hit was ignored. Use the result for
+        /// damage numbers so they show what landed.
+        /// </summary>
+        float TakeHit(in HitInfo hit);
     }
 }

@@ -244,6 +244,11 @@ namespace Game50033
                 ? lobby.Roster[Mathf.Clamp(_selector.HighlightIndex, 0, lobby.Roster.Count - 1)] : chosen;
             var accent = previewed != null ? previewed.Tint : _player.PlayerColor;
             _hearts.Refresh(_player.Health, accent);
+
+            var downed = mode == PanelMode.Gameplay && _player.Health.IsDowned;
+            this.Q("abilities").style.opacity = downed ? _tuning.downedAbilityOpacity : 1f;
+            _portrait.style.opacity = downed ? _tuning.downedAbilityOpacity : 1f;
+
             if (_scheme != scheme || _accent != accent || mode != PanelMode.Selecting
                 && (_shownCharacter != chosen || chosen != null && _shownPreviewRevision != chosen.PreviewRevision))
             {

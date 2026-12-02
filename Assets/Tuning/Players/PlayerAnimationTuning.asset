@@ -14,3 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.PlayerAnimationTuning
   idleSpeed: 0.05
   runSpeed: 1.5
+  cinematicWalkReferenceSpeed: 1
+  cinematicRunReferenceSpeed: 3
+  cinematicMinimumPlaybackSpeed: 0.5
+  cinematicMaximumPlaybackSpeed: 1.5

@@ -31,13 +31,14 @@ namespace Game50033
             if (visual) _visualRestPosition = visual.transform.localPosition;
         }
 
-        public void TakeHit(in HitInfo hit)
+        public float TakeHit(in HitInfo hit)
         {
             HitCount++;
             _hitTime = Time.time;
             _shakeDirection = transform.InverseTransformDirection(hit.Direction);
             if (hitAnimator) hitAnimator.Play(HitState, 0, 0f);
             onHit.Invoke(HitCount);
+            return hit.Damage;
         }
 
         private void Update()

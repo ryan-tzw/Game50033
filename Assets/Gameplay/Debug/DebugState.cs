@@ -3,7 +3,6 @@ namespace Game50033
     using System.Collections.Generic;
     using UnityEngine;
 
-    // runtime data belongs to one session, not a shared tuning asset or the menu's visibility.
     public sealed class DebugState
     {
         private readonly IReadOnlyList<Player> _players;
@@ -32,9 +31,37 @@ namespace Game50033
         public IReadOnlyList<DebugProjectileTrace> ProjectileTraces => _projectileTracesView ??= _projectileTraces.AsReadOnly();
         internal IReadOnlyList<BossCollider> BossColliders => _bossColliders;
 
-        public bool NoCooldowns { get; private set; }
-        public bool Invincibility { get; set; }
-        public bool InfiniteDodge { get; set; }
+        private readonly Dictionary<Player, PlayerModifiers> _modifiers = new();
+
+        public sealed class PlayerModifiers
+        {
+            public bool NoCooldowns { get; private set; }
+            public bool Invincibility { get; set; }
+            public bool InfiniteDodge { get; set; }
+            public float DamageMultiplier { get; set; } = 1f;
+
+            public void SetNoCooldowns(Player player, bool enabled)
+            {
+                NoCooldowns = enabled;
+                if (enabled && player != null) player.Abilities?.ClearCooldowns();
+            }
+        }
+
+        public PlayerModifiers ForPlayer(Player player)
+        {
+            if (!_modifiers.TryGetValue(player, out var modifiers))
+                _modifiers.Add(player, modifiers = new PlayerModifiers());
+            return modifiers;
+        }
+
+        internal void ForgetPlayer(Player player) => _modifiers.Remove(player);
+
+        public void ResetModifiers()
+        {
+            _modifiers.Clear();
+            DisableDiscordanceIncrease = false;
+        }
+
         public bool DisableDiscordanceIncrease { get; set; }
         public bool ShowHitboxes { get; set; }
         public bool ShowInvisibleWalls { get; set; }
@@ -111,13 +138,10 @@ namespace Game50033
             RecordProjectileTrace(trace);
         }
 
-        public void SetNoCooldowns(bool enabled)
+        public void ReviveAll()
         {
-            NoCooldowns = enabled;
-            if (!enabled) return;
-
             foreach (var player in _players)
-                if (player != null && player.Abilities != null) player.Abilities.ClearCooldowns();
+                if (player != null && player.Health != null) player.Health.DebugRevive();
         }
 
         public void HealToFull()

@@ -71,5 +71,5 @@ MonoBehaviour:
   telegraphPrefab: {fileID: 7991610287742383724, guid: 334045252ca2a73489ba5dcf2a658bc4, type: 3}
   extendToWall: 0
   maxDistance: 30
-  bossWindUpAnimationName: Jump
+  bossWindUpAnimationName: 
   bossAttackAnimationName: Shoot

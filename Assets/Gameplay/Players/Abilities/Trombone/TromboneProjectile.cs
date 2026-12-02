@@ -204,12 +204,12 @@ namespace Game50033
             if (target != null)
             {
                 var damage = _damage * _resonatingAttack.DamageMultiplier;
-                target.TakeHit(HitInfo.FromResonatingAttack(_sourcePlayer.gameObject, damage, _flightDirection,
+                var landed = target.TakeHit(HitInfo.FromResonatingAttack(_sourcePlayer.gameObject, damage, _flightDirection,
                     _damage, _isReplay));
 
-                if (tuning.hitEffect != null)
+                if (tuning.hitEffect != null && landed > 0f)
                     tuning.hitEffect.Play(new HitEffectRequest(other.ClosestPoint(transform.position), _flightDirection,
-                        damage, kind == ProjectileKind.Special));
+                        landed, kind == ProjectileKind.Special));
             }
 
             Finish(createReverberation: true);

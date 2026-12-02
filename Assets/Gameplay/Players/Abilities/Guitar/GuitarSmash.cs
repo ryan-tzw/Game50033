@@ -109,9 +109,9 @@ namespace Game50033
                 var sweetMultiplier = sweet ? _sweetSpotMultiplier : 1f;
                 var dealt = _damage * damageMultiplier * sweetMultiplier;
                 hitTargets.Add(target);
-                target.TakeHit(HitInfo.FromResonatingAttack(_owner.gameObject, dealt, direction,
+                var landed = target.TakeHit(HitInfo.FromResonatingAttack(_owner.gameObject, dealt, direction,
                     _damage * sweetMultiplier, isReplay: !liveImpact));
-                if (_hitEffect != null) _hitEffect.Play(new HitEffectRequest(contact, direction, dealt, true));
+                if (_hitEffect != null && landed > 0f) _hitEffect.Play(new HitEffectRequest(contact, direction, landed, true));
                 if (liveImpact && (live == null || !live.IsResolvingSmash)) return false;
 
                 if (liveImpact) hitstop = Mathf.Max(hitstop, sweet ? _sweetSpotHitstopDuration : _hitstopDuration);

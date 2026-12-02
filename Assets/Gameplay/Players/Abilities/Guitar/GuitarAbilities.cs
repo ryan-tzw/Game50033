@@ -348,8 +348,8 @@ namespace Game50033
                     hitDirection = hitDirection.sqrMagnitude > 0.0001f ? hitDirection.normalized : _direction;
                     _hitThisSwing.Add(target);
                     var dealt = damage * _damageMultiplier * (normalHit ? 1f : sweetMultiplier);
-                    target.TakeHit(new HitInfo(gameObject, dealt, hitDirection));
-                    PlayHitSplat(contact, hitDirection, dealt, !normalHit);
+                    var landed = target.TakeHit(new HitInfo(gameObject, dealt, hitDirection));
+                    PlayHitSplat(contact, hitDirection, landed, !normalHit);
                     if (!IsAttacking || !isActiveAndEnabled) return;
                     hitstopDuration = Mathf.Max(hitstopDuration, normalHit ? _swing.hitstopDuration : _swing.sweetSpotHitstopDuration);
                     if (vfx != null) vfx.PlayImpact(contact, !normalHit);
@@ -400,8 +400,8 @@ namespace Game50033
                         var sweetSpot = !IsDefending && distance >= _swingSweetSpotRadius;
                         _hitThisSwing.Add(target);
                         var dealt = damage * _damageMultiplier * (sweetSpot ? sweetMultiplier : 1f);
-                        target.TakeHit(new HitInfo(gameObject, dealt, radial.normalized));
-                        PlayHitSplat(contact, radial.normalized, dealt, sweetSpot);
+                        var landed = target.TakeHit(new HitInfo(gameObject, dealt, radial.normalized));
+                        PlayHitSplat(contact, radial.normalized, landed, sweetSpot);
 
                         // a hit callback may down or disable the attacker; stop resolving immediately.
                         if (!IsAttacking || !isActiveAndEnabled) return;
@@ -693,8 +693,9 @@ namespace Game50033
         // presentation only: the hit splat (sprite, damage number, sound) shared with the Strum wave.
         private void PlayHitSplat(Vector3 point, Vector3 direction, float damage, bool big)
         {
+            // damage is what the hit landed for (TakeHit's result); a hit the target ignored shows nothing.
             var effect = tuning != null ? tuning.vfx.hitEffect : null;
-            if (effect != null) effect.Play(new HitEffectRequest(point, direction, damage, big));
+            if (effect != null && damage > 0f) effect.Play(new HitEffectRequest(point, direction, damage, big));
         }
 
         public override void Cancel()

@@ -188,7 +188,9 @@ namespace Game50033
                 return;
             }
 
-            var visible = _player.isActiveAndEnabled && _player.HasActiveInput
+            // var visible = _player.isActiveAndEnabled && _player.HasActiveInput
+            // && !_player.Health.IsDowned && _abilities.isActiveAndEnabled && _flow.isActiveAndEnabled;
+            var visible = CanShowCarriedWeapon(_player)
                 && !_player.Health.IsDowned && _abilities.isActiveAndEnabled && _flow.isActiveAndEnabled;
             _root.gameObject.SetActive(visible);
 

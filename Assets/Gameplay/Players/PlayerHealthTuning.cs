@@ -12,6 +12,7 @@ namespace Game50033
         [Min(0f)] public float downedDuration = 15f;
         [Min(1)] public int reviveHealth = 1;
         [Tooltip("Seconds of invulnerability after revival.")]
-        [Min(0f)] public float revivalImmunityDuration = 1f;
+        // [Min(0f)] public float revivalImmunityDuration = 1f;
+        [Min(0f)] public float revivalImmunityDuration = 2f;
     }
 }

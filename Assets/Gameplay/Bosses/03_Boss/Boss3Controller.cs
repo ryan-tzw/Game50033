@@ -523,7 +523,10 @@ namespace Game50033
         protected override void OnDisable()
         {
             base.OnDisable();
+            ClearSparks();
+            ClearSpiralBolts();
             ClearKnives();
+            ClearElectricalImpacts();
         }
 
         internal void PlayElectricalImpact(Vector3 contact, Material material, Boss3Tuning.ElectricalImpact impact,
