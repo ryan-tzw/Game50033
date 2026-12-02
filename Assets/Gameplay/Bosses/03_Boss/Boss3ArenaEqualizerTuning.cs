@@ -24,6 +24,8 @@ namespace Game50033
         [Min(0.1f)] public float decaySpeed = 7f;
 
         [Header("Neon Palette")]
+        [Min(0f), Tooltip("Seconds for the base strip and bars to fade in when combat begins. Zero shows them immediately.")]
+        public float fadeInDuration = 0.5f;
         public Color baseStripColor = new(0.35f, 0.045f, 0.98f);
         [Range(0f, 1f)] public float baseStripOpacity = 0.62f;
         [Min(0f)] public float baseStripEmission = 1.65f;

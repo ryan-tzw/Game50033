@@ -12,6 +12,7 @@ namespace Game50033
         [SerializeField] private Boss3ArenaWallBuilder arena;
         [SerializeField] private Camera gameplayCamera;
         [SerializeField] private Boss3Tuning tuning;
+        [SerializeField] private SceneMusic revealMusic;
 
         private Vector3 _gameplayPosition;
         private float _gameplaySize;
@@ -21,12 +22,17 @@ namespace Game50033
 
         private IEnumerator CreateSequence(IReadOnlyList<Player> players)
         {
-            if (!isActiveAndEnabled || !arena || !arena.EntranceDoor || !gameplayCamera || !tuning
-                || !arena.TryGetGameplayEntrance(out var gameplayThreshold, out var gameplayInward)) return null;
+            if (isActiveAndEnabled && arena && arena.EntranceDoor && gameplayCamera && tuning
+                && arena.TryGetGameplayEntrance(out var gameplayThreshold, out var gameplayInward))
+            {
+                var party = players.Where(player => player && player.gameObject.activeInHierarchy)
+                    .OrderBy(player => player.PlayerIndex).ToArray();
+                if (party.Length > 0) return WalkIn(party, gameplayThreshold, gameplayInward);
+            }
 
-            var party = players.Where(player => player && player.gameObject.activeInHierarchy)
-                .OrderBy(player => player.PlayerIndex).ToArray();
-            return party.Length == 0 ? null : WalkIn(party, gameplayThreshold, gameplayInward);
+            // direct scene testing can start the fight without an entrance shot.
+            if (revealMusic) revealMusic.Apply();
+            return null;
         }
 
         private IEnumerator WalkIn(Player[] party, Vector3 gameplayThreshold, Vector3 gameplayInward)
@@ -174,12 +180,14 @@ namespace Game50033
             if (!_running) yield break;
 
             var closePosition = gameplayCamera.transform.position;
+            var closeSize = gameplayCamera.orthographicSize;
+            if (revealMusic) revealMusic.Apply();
             elapsed = 0f;
             while (_running && elapsed < tuning.introRevealDuration)
             {
                 var blend = Mathf.SmoothStep(0f, 1f, elapsed / tuning.introRevealDuration);
                 gameplayCamera.transform.position = Vector3.Lerp(closePosition, _gameplayPosition, blend);
-                gameplayCamera.orthographicSize = Mathf.Lerp(tuning.introCameraSize, _gameplaySize, blend);
+                gameplayCamera.orthographicSize = Mathf.Lerp(closeSize, _gameplaySize, blend);
                 yield return null;
                 elapsed += Time.deltaTime;
             }

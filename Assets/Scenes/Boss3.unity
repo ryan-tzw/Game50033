@@ -16298,6 +16298,7 @@ MonoBehaviour:
   arena: {fileID: 1878780117}
   gameplayCamera: {fileID: 958298939}
   tuning: {fileID: 11400000, guid: 06443402e7a6f3f3196ab4599a90a1ce, type: 2}
+  revealMusic: {fileID: 1718629069}
 --- !u!1 &1776834200
 GameObject:
   m_ObjectHideFlags: 0
@@ -21097,7 +21098,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.SceneMusic
   managerPrefab: {fileID: 8043525856093902856, guid: d9d28f44c8c38486bb968d4aa66b3136, type: 3}
-  mode: 1
+  mode: 3
   music: {fileID: 8300000, guid: 8ae87fbc8b8021ab5abed35f1e898dea, type: 3}
   volume: 0.2
 --- !u!4 &1718629070

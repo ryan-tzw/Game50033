@@ -25,6 +25,7 @@ MonoBehaviour:
   amplitudeExponent: 1
   riseSpeed: 26
   decaySpeed: 26
+  fadeInDuration: 0.5
   baseStripColor: {r: 0.35, g: 0.045, b: 0.98, a: 1}
   baseStripOpacity: 0.62
   baseStripEmission: 1.65

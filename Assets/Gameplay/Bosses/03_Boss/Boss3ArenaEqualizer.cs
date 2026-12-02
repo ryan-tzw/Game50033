@@ -51,6 +51,7 @@ namespace Game50033
         private BarGroup[] _groups;
         private (float spacing, float width, float depth, float stripWidth, int bands, int repetitions, int colors) _layout;
         private float _raised;
+        private float _visibility;
 
         private void Awake()
         {
@@ -72,7 +73,12 @@ namespace Game50033
             if (!_generated && (!active || !Build())) return;
             _layout = layout;
             _raised = Mathf.MoveTowards(_raised, active ? 1f : 0f, delta * 5f);
-            Paint(_baseRenderer, tuning.baseStripColor, tuning.baseStripOpacity, tuning.baseStripEmission);
+            if (active)
+                _visibility = tuning.fadeInDuration > 0f
+                    ? Mathf.MoveTowards(_visibility, 1f, delta / tuning.fadeInDuration)
+                    : 1f;
+            Paint(_baseRenderer, tuning.baseStripColor,
+                Mathf.Lerp(0f, tuning.baseStripOpacity, _visibility), tuning.baseStripEmission);
 
             var levels = _spectrum.Levels;
             for (var groupIndex = 0; groupIndex < _groups.Length; groupIndex++)
@@ -82,7 +88,7 @@ namespace Game50033
                 group.Renderer.enabled = _raised > 0f;
                 if (_raised <= 0f) continue;
                 var color = palette != null && groupIndex < palette.Length ? palette[groupIndex] : tuning.baseStripColor;
-                Paint(group.Renderer, color, tuning.barOpacity, tuning.barEmission);
+                Paint(group.Renderer, color, Mathf.Lerp(0f, tuning.barOpacity, _visibility), tuning.barEmission);
                 for (var i = 0; i < group.Bars.Count; i++)
                 {
                     var bar = group.Bars[i];
@@ -231,6 +237,7 @@ namespace Game50033
         {
             ClearGeometry();
             _raised = 0f;
+            _visibility = 0f;
         }
 
         private void ClearGeometry()
