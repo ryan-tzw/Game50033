@@ -72,8 +72,8 @@ namespace Game50033
         private float _nextSpark;
         private float _nextMote;
         private bool _surged;
+        private bool _chargeReleased;
         private float _lastSurge = float.NegativeInfinity;
-        private float _surgeStrength = 1f;
 
         internal void Begin(Transform pivot, SpriteRenderer sprite, Vector3 origin, Vector3 feet, Material material,
             Boss3Tuning tuning, bool phaseTransition = false)
@@ -206,12 +206,14 @@ namespace Game50033
             var charge = recovering
                 ? 1f - Mathf.Clamp01((sinceActivation - active) / Mathf.Max(0.001f, recovery))
                 : Mathf.SmoothStep(0f, 1f, elapsed / Mathf.Max(0.001f, windup));
+            var releaseFade = _chargeReleased ? 1f - Mathf.Clamp01(sinceActivation / 0.12f) : 1f;
+            charge *= releaseFade;
             if (sinceActivation >= 0f && !recovering && !_surged)
             {
                 _surged = true;
                 if (float.IsNegativeInfinity(_lastSurge)) Surge(elapsed);
             }
-            var surge = _surgeStrength * (1f - Mathf.Clamp01((elapsed - _lastSurge) / 0.16f));
+            var surge = 1f - Mathf.Clamp01((elapsed - _lastSurge) / 0.16f);
             var fluctuation = Mathf.PerlinNoise(_seed, elapsed * 4.7f);
             var pulse = 0.70f + 0.18f * Mathf.Sin(elapsed * _tuning.channelPulseFrequency * (2f * Mathf.PI))
                 + 0.16f * fluctuation + 0.34f * Mathf.SmoothStep(0.7f, 1f, fluctuation);
@@ -235,7 +237,7 @@ namespace Game50033
                 _column.enabled = glow > 0f;
             }
 
-            var activity = charge * (0.7f + fluctuation * 0.55f);
+            var activity = _chargeReleased ? 0f : charge * (0.7f + fluctuation * 0.55f);
             if (activity > 0.05f && _tuning.channelArcDensity > 0f && elapsed >= _nextArc)
             {
                 Emit(Range(0f, 1f) < 0.24f ? Discharge.Ground : Discharge.Body, elapsed);
@@ -269,7 +271,7 @@ namespace Game50033
                 particle.Line.SetPosition(1, start + span * 0.32f + bend);
                 particle.Line.SetPosition(2, start + span * 0.65f - bend * 0.73f);
                 particle.Line.SetPosition(3, start + span);
-                _lineProperties.SetFloat(FadeId, fade * (particle.Kind == Discharge.Ground ? 0.45f : 1f));
+                _lineProperties.SetFloat(FadeId, fade * releaseFade * (particle.Kind == Discharge.Ground ? 0.45f : 1f));
                 _lineProperties.SetFloat(GlowIntensityId, 0.62f);
                 _lineProperties.SetFloat(JaggednessId, spark ? 0.02f : 0.07f);
                 _lineProperties.SetFloat(DistortionId, 0.035f);
@@ -301,7 +303,7 @@ namespace Game50033
                 var progress = live ? age / mote.Lifetime : 1f;
                 var centre = live ? mote.Origin + Vector3.up * (age * mote.RiseSpeed) : Vector3.zero;
                 var radius = live ? mote.Radius * Mathf.Lerp(0.8f, 1.14f, progress) : 0f;
-                var opacity = Mathf.SmoothStep(0f, 1f, progress * 6f) * (1f - progress) * 0.76f;
+                var opacity = Mathf.SmoothStep(0f, 1f, progress * 6f) * (1f - progress) * 0.76f * releaseFade;
                 var start = i * MoteVertexCount;
                 var color = new Color(0.67f, 0.91f, 1f, opacity);
                 var elongation = Vector3.zero;
@@ -382,17 +384,18 @@ namespace Game50033
             }
         }
 
-        internal void Surge(float elapsed, bool overload = false)
+        internal void ReleaseCharge() => _chargeReleased = true;
+
+        internal void Surge(float elapsed)
         {
-            _surgeStrength = overload ? 2.6f : 1f;
             _lastSurge = elapsed;
             if (_tuning.channelArcDensity > 0f)
-                for (var i = 0; i < (overload ? 7 : 3); i++) Emit(Discharge.Body, elapsed, true);
+                for (var i = 0; i < 3; i++) Emit(Discharge.Body, elapsed, true);
             if (_tuning.channelSparkRate > 0f)
-                for (var i = 0; i < (overload ? 17 : 6); i++) Emit(Discharge.Spark, elapsed, true, overload);
+                for (var i = 0; i < 6; i++) Emit(Discharge.Spark, elapsed, true);
         }
 
-        private void Emit(Discharge kind, float elapsed, bool surge = false, bool outwardBurst = false)
+        private void Emit(Discharge kind, float elapsed, bool surge = false)
         {
             for (var i = 0; i < _particles.Length; i++)
             {
@@ -407,12 +410,11 @@ namespace Game50033
                 particle.Duration = spark ? Range(0.15f, 0.36f) : Range(0.044f, 0.13f);
                 particle.Origin = _origin + outward * Range(0.18f, ground ? 0.82f : 0.64f)
                     + Vector3.up * (ground ? -0.045f : Range(0.12f, 1.23f));
-                var direction = outwardBurst ? outward * 1.35f + Vector3.up * Range(0.05f, 0.9f)
-                    : ground ? outward : spark
+                var direction = ground ? outward : spark
                     ? outward * Range(0.15f, 0.58f) + Vector3.up * Range(0.65f, 1f)
                     : outward + Vector3.up * Range(-0.48f, 0.78f);
                 particle.Direction = direction.normalized * (spark ? Range(0.28f, 0.50f) : Range(0.15f, 0.62f))
-                    * (outwardBurst ? 2f : surge ? 1.18f : 1f);
+                    * (surge ? 1.18f : 1f);
                 particle.Bend = Vector3.Cross(direction, Vector3.up) * Range(-0.12f, 0.12f) * (spark ? 0.22f : 1f);
                 particle.Width = spark ? Range(0.105f, 0.16f) : Range(0.07f, 0.13f);
                 return;

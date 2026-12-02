@@ -66,6 +66,24 @@ namespace Game50033
         [Min(0f)] public float phaseShakeDuration = 0.24f;
         public Material phaseLightningMaterial;
 
+        [Header("Phase 2 Overcharge")]
+        [Min(0.1f), Tooltip("How far the one-shot overload arcs extend from the torso in world units.")]
+        public float phaseOverloadBurstReach = 2.5f;
+        [Min(0f), Tooltip("Brightness of the one-shot overload discharge. Zero disables the burst and sprite flash.")]
+        public float phaseOverloadBurstBrightness = 2.2f;
+        [Min(0.01f), Tooltip("Maximum lifetime in seconds of the main overload arcs and sparks. The sprite flash and residual sparks use separate timings.")]
+        public float phaseOverloadBurstDuration = 0.30f;
+        [Min(0f), Tooltip("Maximum time the last sparks linger after their initial flight. Zero removes the residual tail.")]
+        public float phaseOverloadResidualDuration = 0.4f;
+        [Min(0f), Tooltip("Brightness of the persistent blue silhouette and cyan armour accents.")]
+        public float phaseOverchargeIntensity = 0.7f;
+        [Min(0f), Tooltip("Average body arcs per second while fully overcharged.")]
+        public float phaseOverchargeArcRate = 3f;
+        [Min(0f), Tooltip("Average outward sparks per second while fully overcharged.")]
+        public float phaseOverchargeSparkRate = 4f;
+        [Range(0f, 1f), Tooltip("Fraction of the persistent effect retained under active channel glow.")]
+        public float phaseOverchargeDuringChannel = 0.22f;
+
         [Header("Arena Entrance")]
         [Min(0.1f)] public float introWalkSpeed = 1.8f;
         [Min(0.4f)] public float introPlayerSpacing = 0.72f;

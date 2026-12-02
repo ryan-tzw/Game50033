@@ -360,12 +360,26 @@ void LitPassFragment(
     
     SurfaceData surfaceData;
     InitializeStandardLitSurfaceData(input.uv, surfaceData);
-    if (_DashGlow > 0.0)
+    if (_DashGlow > 0.0 || _BossOvercharge.z > 0.0)
     {
         // isolate the bright cyan details from the neutral armour and dark outline.
         half cyan = min(surfaceData.albedo.g, surfaceData.albedo.b);
         half mask = smoothstep(0.08, 0.26, cyan - surfaceData.albedo.r) * smoothstep(0.25, 0.60, cyan);
-        surfaceData.emission += half3(0.20, 0.85, 1.0) * (_DashGlow * mask);
+        surfaceData.emission += half3(0.20, 0.85, 1.0) * ((_DashGlow + _BossOvercharge.w) * mask);
+    }
+    UNITY_BRANCH
+    if (_BossOvercharge.z > 0.0)
+    {
+        // sample inside the sprite's silhouette, so the glow keeps the original coverage and depth.
+        float2 stepX = float2(_BossOvercharge.x, 0);
+        float2 stepY = float2(0, _BossOvercharge.y);
+        half edgeAlpha = min(
+            min(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv + stepX).a,
+                SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv - stepX).a),
+            min(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv + stepY).a,
+                SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv - stepY).a));
+        half rim = 1.0 - smoothstep(0.15, 0.75, edgeAlpha);
+        surfaceData.emission += half3(0.06, 0.43, 1.0) * (_BossOvercharge.z * rim);
     }
     surfaceData.albedo *= _PlayerTint.rgb;
 

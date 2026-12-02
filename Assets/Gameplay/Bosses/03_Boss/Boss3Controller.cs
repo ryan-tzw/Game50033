@@ -38,6 +38,8 @@ namespace Game50033
 
         private Animator _batonAnimator;
         private Boss3ChannelVFX _phaseChannel;
+        private Boss3OverchargeVFX _overcharge;
+        private bool _phaseOverloadReleased;
         private Transform _phaseCamera;
         private Vector3 _phaseCameraOffset;
         private bool _presentingPhaseChange;
@@ -306,12 +308,31 @@ namespace Game50033
         private void LateUpdate()
         {
             if (kunaiOverlay && kunaiOverlay.sprite) kunaiOverlay.flipX = _sr.flipX;
-            if (!_spiralWindupActive) return;
-            // apply the lift after the Animator writes its pose. the boss root and collider stay on the ground.
-            var sprite = _batonAnimator.transform;
-            var position = sprite.localPosition;
-            position.y = _spriteRestY + _spiralSpriteHeight;
-            sprite.localPosition = position;
+            if (_spiralWindupActive)
+            {
+                // apply the lift after the Animator writes its pose. the boss root and collider stay on the ground.
+                SetSpriteLift(_spiralSpriteHeight);
+            }
+
+            if ((Phase == 2 || (_phaseOverloadReleased && State == BossState.PhaseTransition))
+                && State is not (BossState.Inactive or BossState.Dead) && _sr)
+            {
+                if (!_overcharge)
+                {
+                    var effect = new GameObject("Phase 2 Overcharge");
+                    effect.transform.SetParent(transform, false);
+                    _overcharge = effect.AddComponent<Boss3OverchargeVFX>();
+                    _overcharge.Begin(_sr, tuning);
+                    if (_phaseOverloadReleased && State == BossState.PhaseTransition)
+                        _overcharge.Release();
+                }
+                _overcharge.Present();
+            }
+            else
+            {
+                _phaseOverloadReleased = false;
+                ClearOvercharge();
+            }
         }
 
         internal void BeginBatonWindup(float duration)
@@ -510,7 +531,8 @@ namespace Game50033
                 yield return null;
             }
 
-            if (_phaseChannel) _phaseChannel.Surge(tuning.phaseChargeDuration, overload: true);
+            _phaseOverloadReleased = true;
+            if (_phaseChannel) _phaseChannel.ReleaseCharge();
             started = Time.time;
             frame = PhasePoundContactFrame;
             for (var elapsed = 0f; elapsed < tuning.phasePoundRecovery; elapsed = Time.time - started)
@@ -518,10 +540,10 @@ namespace Game50033
                 var pose = PhasePoundContactFrame + 1
                     + Mathf.Min(PhasePoundFinishFrames - 2,
                         Mathf.FloorToInt(elapsed / tuning.phasePoundRecovery * (PhasePoundFinishFrames - 1)));
-                if (pose != frame) SetKnifeRecallPose(frame = pose);
+                if (elapsed > 0f && pose != frame) SetKnifeRecallPose(frame = pose);
                 if (_phaseChannel)
                     _phaseChannel.Present(tuning.phaseChargeDuration + elapsed, tuning.phaseChargeDuration, 0f, tuning.phasePoundRecovery);
-                ShakePhaseCamera(elapsed, tuning.phaseSurgeShake);
+                ShakePhaseCamera(elapsed, tuning.phaseSurgeShake, startAtPeak: true);
                 yield return null;
             }
             ClearPhasePresentation();
@@ -556,11 +578,11 @@ namespace Game50033
             }
         }
 
-        private void ShakePhaseCamera(float elapsed, float amplitude)
+        private void ShakePhaseCamera(float elapsed, float amplitude, bool startAtPeak = false)
         {
             if (!_phaseCamera || tuning.phaseShakeDuration <= 0f) return;
             var strength = amplitude * (1f - Mathf.Clamp01(elapsed / tuning.phaseShakeDuration));
-            var angle = elapsed * 128f;
+            var angle = elapsed * 128f + (startAtPeak ? Mathf.PI * 0.5f : 0f);
             var offset = (_phaseCamera.right * Mathf.Sin(angle)
                 + _phaseCamera.up * (0.65f * Mathf.Sin(angle * 0.73f))) * strength;
             _phaseCamera.position += offset - _phaseCameraOffset;
@@ -735,9 +757,19 @@ namespace Game50033
 
         protected override void OnDisable()
         {
+            _phaseOverloadReleased = false;
+            ClearOvercharge();
             if (_presentingPhaseChange) ClearPhasePresentation();
             base.OnDisable();
             ClearKnives();
+        }
+
+        private void ClearOvercharge()
+        {
+            if (!_overcharge) return;
+            _overcharge.gameObject.SetActive(false);
+            Destroy(_overcharge.gameObject);
+            _overcharge = null;
         }
 
         internal void PlayElectricalImpact(Vector3 contact, Material material, Boss3Tuning.ElectricalImpact impact,
