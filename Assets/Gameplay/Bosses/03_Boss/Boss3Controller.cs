@@ -84,6 +84,11 @@ namespace Game50033
         internal bool IsActiveKnifeAnchor(ElectricKnifeProjectile knife) =>
             _knifeTethers && _knifeTethers.IsActiveAnchor(knife);
 
+        internal void SurgeKnifeAnchor(ElectricKnifeProjectile knife)
+        {
+            if (_knifeTethers) _knifeTethers.SurgeAnchor(knife);
+        }
+
         internal override float GetPostAttackIdleDuration(BaseBossAttack attack) => attack switch
         {
             BouncingArcAttack => tuning.beamPostAttackIdle,

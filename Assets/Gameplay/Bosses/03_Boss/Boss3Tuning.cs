@@ -236,6 +236,30 @@ namespace Game50033
         [Min(0.01f)] public float chainWidth = 0.36f;
         [Min(1)] public int chainDamage = 1;
 
+        [Header("Embedded Kunai VFX")]
+        [Min(0.1f), Tooltip("Typical maximum reach for outward sparks and ground arcs, in world units.")]
+        public float kunaiDischargeReach = 0.78f;
+        [Min(0.01f), Tooltip("Length of the soft glow around the embedded blade tip, in world units.")]
+        public float kunaiGroundGlowReach = 0.45f;
+        [Range(0f, 1f), Tooltip("Ground glow and discharge brightness without a live tether.")]
+        public float kunaiUntetheredBrightness = 0.40f;
+        [Range(0f, 1f), Tooltip("Discharge rate without a live tether, relative to the active rate.")]
+        public float kunaiUntetheredRate = 0.30f;
+        [Range(0f, 1f), Tooltip("Peak opacity of the localized glow around the blade tip before a surge.")]
+        public float kunaiGroundGlowOpacity = 0.60f;
+        [ColorUsage(false, true), Tooltip("HDR tint for the localized ground glow.")]
+        public Color kunaiGroundGlowTint = new(0.13f, 0.83f, 2.15f);
+        [Min(0f), Tooltip("Average sparks per second per conducting kunai. Zero disables sparks.")]
+        public float kunaiSparkRate = 8f;
+        [Min(0f), Tooltip("Average ground arcs per second per conducting kunai. Zero disables arcs.")]
+        public float kunaiArcRate = 4f;
+        [Min(0f), Tooltip("Average blade arcs per second per conducting kunai. Zero disables blade arcs.")]
+        public float kunaiBladeArcRate = 5f;
+        [Min(0f), Tooltip("Seconds for the visual surge to decay after a conductive attack uses the anchor.")]
+        public float kunaiSurgeDuration = 0.24f;
+        [Min(0f), Tooltip("Extra ground glow opacity and discharge rate at the start of a surge. One doubles the usual intensity.")]
+        public float kunaiSurgeStrength = 1f;
+
         [Min(0.05f)] public float lightningDashWarningDuration = 0.8f;
         [Min(0.1f)] public float lightningDashSpeed = 22f;
         [Min(0f), Tooltip("Desired minimum travel in an open lane. Walls and other obstacles may shorten it.")]

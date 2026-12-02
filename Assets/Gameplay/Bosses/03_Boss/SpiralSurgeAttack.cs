@@ -285,6 +285,7 @@ namespace Game50033
             var shot = volley.Warnings[volley.ShotsFired++];
             shot.Lane.enabled = false;
             _bot.LaunchSpiralBolt(projectilePrefab, volley.Origin, shot.Direction, volley.Speed, volley.WidthScale);
+            if (volley.Anchor) _bot.SurgeKnifeAnchor(volley.Anchor);
             volley.NextShotAt = now + volley.ShotInterval;
         }
 

@@ -53,6 +53,11 @@ namespace Game50033
             return false;
         }
 
+        internal void SurgeAnchor(ElectricKnifeProjectile knife)
+        {
+            if (IsActiveAnchor(knife)) knife.SurgeField();
+        }
+
         internal void Begin(Boss3Controller owner, IReadOnlyList<MeshRenderer> markers, Transform throwVisual)
         {
             _owner = owner;
@@ -148,6 +153,7 @@ namespace Game50033
                 {
                     link.Line.gameObject.SetActive(false);
                     link.Marker.SetVisible(false);
+                    if (link.Knife) link.Knife.SetConducting(false);
                     _links.RemoveAt(i);
                     continue;
                 }
@@ -168,6 +174,7 @@ namespace Game50033
                     link.Marker.transform.position = endpoint + Vector3.up * 0.015f;
                     link.Marker.SetColor(pulse);
                 }
+                if (link.Knife) link.Knife.SetConducting(_stage == Stage.Grounded && !groundWarning);
             }
 
             var damaging = HasGroundedLinks && !groundWarning;
@@ -209,6 +216,13 @@ namespace Game50033
 
             _previousOrigin = origin;
             _wasDamaging = damaging;
+        }
+
+        private void OnDisable()
+        {
+            _wasDamaging = false;
+            foreach (var link in _links)
+                if (link.Knife) link.Knife.SetConducting(false);
         }
 
         private Vector3 GroundOrigin()

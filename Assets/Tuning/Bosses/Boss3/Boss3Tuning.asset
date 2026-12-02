@@ -160,6 +160,17 @@ MonoBehaviour:
   chainTelegraphDuration: 0.8
   chainWidth: 0.36
   chainDamage: 1
+  kunaiDischargeReach: 0.78
+  kunaiGroundGlowReach: 0.45
+  kunaiUntetheredBrightness: 0.4
+  kunaiUntetheredRate: 0.3
+  kunaiGroundGlowOpacity: 0.6
+  kunaiGroundGlowTint: {r: 0.13, g: 0.83, b: 2.15, a: 1}
+  kunaiSparkRate: 8
+  kunaiArcRate: 4
+  kunaiBladeArcRate: 5
+  kunaiSurgeDuration: 0.24
+  kunaiSurgeStrength: 1
   lightningDashWarningDuration: 0.8
   lightningDashSpeed: 33
   lightningDashMinimumDistance: 3.5

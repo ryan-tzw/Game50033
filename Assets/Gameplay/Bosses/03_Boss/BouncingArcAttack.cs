@@ -11,6 +11,9 @@ namespace Game50033
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
         private const float EdgeInset = 0.001f;
 
+        private readonly List<(ElectricKnifeProjectile Knife, float Distance)> _conductiveContacts = new(8);
+        private int _nextConductiveContact;
+
         private sealed class BeamPath
         {
             public readonly List<Vector3> Points = new(14);
@@ -130,10 +133,11 @@ namespace Game50033
             windUpTime = _tuning.telegraphDuration;
             recoveryTime = _tuning.recoveryDuration;
             _main.Add(point, 0f);
-            if (refracts && _bot.Phase >= 2 && TryChooseKnife(point, walls, bounds, out var split, out _))
+            if (refracts && _bot.Phase >= 2 && TryChooseKnife(point, walls, bounds, out var split, out var splitKnife))
             {
                 var incoming = split - point;
                 _main.Add(split, incoming.magnitude);
+                _conductiveContacts.Add((splitKnife, _main.Length));
                 _branches = new BeamPath[2];
                 var longestBranch = 0f;
                 for (var i = 0; i < _branches.Length; i++)
@@ -161,20 +165,21 @@ namespace Game50033
         {
             var limit = Mathf.Clamp(_tuning.ricochetNetworkAnchorCount, 2, 8);
             var visited = new HashSet<ElectricKnifeProjectile>(limit);
-            var route = new List<Vector3>(limit);
+            var route = new List<(Vector3 Point, ElectricKnifeProjectile Knife)>(limit);
             while (route.Count < limit && TryChooseKnife(origin, walls, bounds, out var point, out var knife, visited))
             {
                 visited.Add(knife);
-                route.Add(point);
+                route.Add((point, knife));
                 origin = point;
             }
 
             if (route.Count < 2) return false;
             origin = _main.Points[0];
-            foreach (var point in route)
+            foreach (var waypoint in route)
             {
-                _main.Add(point, Vector3.Distance(origin, point));
-                origin = point;
+                _main.Add(waypoint.Point, Vector3.Distance(origin, waypoint.Point));
+                _conductiveContacts.Add((waypoint.Knife, _main.Length));
+                origin = waypoint.Point;
             }
             return true;
         }
@@ -308,6 +313,9 @@ namespace Game50033
             var head = elapsed * _tuning.beamSpeed;
             var primaryHead = Mathf.Min(head, _main.Length);
             AdvanceDamage(_main, primaryHead);
+            while (_nextConductiveContact < _conductiveContacts.Count
+                && primaryHead >= _conductiveContacts[_nextConductiveContact].Distance)
+                _bot.SurgeKnifeAnchor(_conductiveContacts[_nextConductiveContact++].Knife);
             var branchDistance = Mathf.Max(0f, head - _main.Length);
             if (_branches != null)
                 foreach (var branch in _branches)
