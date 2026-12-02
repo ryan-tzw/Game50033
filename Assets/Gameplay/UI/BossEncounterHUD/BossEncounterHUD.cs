@@ -20,6 +20,8 @@ namespace Game50033
         private VisualElement[] _markers;
         private IVisualElementScheduledItem[] _markerPulses;
         private bool _started;
+        private GameState _gameState = GameState.Encounter;
+        private bool? _shown;
 
         private void Start()
         {
@@ -156,7 +158,23 @@ namespace Game50033
             }
         }
 
-        private void UpdateVisibility(GameState previous, GameState next) =>
-            _panel.style.display = next == GameState.Encounter ? DisplayStyle.Flex : DisplayStyle.None;
+        private void UpdateVisibility(GameState previous, GameState next)
+        {
+            _gameState = next;
+            RefreshVisibility();
+        }
+
+        private void Update() => RefreshVisibility();
+
+        // shown during the encounter once the boss has started; a boss that waits for an intro (Boss One's
+        // camera reveal) stays Inactive until then, so the HUD appears with the fight.
+        private void RefreshVisibility()
+        {
+            if (_panel == null || boss == null) return;
+            var show = (gameManager == null || _gameState == GameState.Encounter) && boss.State != BossState.Inactive;
+            if (_shown == show) return;
+            _shown = show;
+            _panel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+        }
     }
 }

@@ -171,8 +171,10 @@ namespace Game50033
 
             var instance = Instantiate(prefab, _boss.transform.position, Quaternion.identity);
             var attack = instance.GetComponent<BaseBossAttack>();
+            // Discordance level 3 speeds projectiles up on top of the boss's own (phase) multiplier.
             if (attack is TargetedBossAttack targeted)
-                targeted.SetProjectileSpeedMultiplier(_projectileSpeedMultiplier);
+                targeted.SetProjectileSpeedMultiplier(_projectileSpeedMultiplier
+                    * (_discordance ? _discordance.ProjectileSpeedMultiplier : 1f));
             if (attack)
             {
                 attack.PositioningSettings = entry.positioning;

@@ -123,6 +123,14 @@ namespace Game50033
             gameManager.StateChanged += HandleStateChanged;
             gameManager.ReadyChanged += RefreshReadyLabels;
             if (UsesLegacyDiscordance) ResonanceResolver.Activated += HandleResonance;
+            // boss-owned meters: pass their value and level on through this encounter's events, so listeners
+            // (the Discordance rise/drop sounds) work the same for every boss.
+            foreach (var meter in _bossMeters)
+            {
+                if (!meter) continue;
+                meter.ValueChanged += RelayBossMeterValue;
+                meter.LevelChanged += RelayBossMeterLevel;
+            }
             foreach (var boss in _bosses)
             {
                 boss.Defeated += HandleBossDefeated;
@@ -138,7 +146,12 @@ namespace Game50033
             gameManager.ReadyChanged -= RefreshReadyLabels;
             ResonanceResolver.Activated -= HandleResonance;
             foreach (var meter in _bossMeters)
-                if (meter) meter.StopEncounter();
+            {
+                if (!meter) continue;
+                meter.ValueChanged -= RelayBossMeterValue;
+                meter.LevelChanged -= RelayBossMeterLevel;
+                meter.StopEncounter();
+            }
             foreach (var boss in _bosses)
             {
                 boss.Defeated -= HandleBossDefeated;
@@ -326,6 +339,18 @@ namespace Game50033
             if (UsesLegacyDiscordance) SetDiscordance(0f);
             foreach (var meter in _bossMeters)
                 if (meter) meter.ResetMeter();
+        }
+
+        private void RelayBossMeterValue(float value)
+        {
+            Discordance = value;
+            DiscordanceChanged?.Invoke(value);
+        }
+
+        private void RelayBossMeterLevel(int previous, int level)
+        {
+            DiscordanceLevel = level;
+            DiscordanceLevelChanged?.Invoke(previous, level);
         }
 
         private void AddDiscordance(float delta)

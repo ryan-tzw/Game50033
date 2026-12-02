@@ -266,7 +266,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       propertyPath: m_Name
-      value: BossOneVariant
+      value: BossOne
       objectReference: {fileID: 0}
     - target: {fileID: 8235234005221514610, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       propertyPath: m_Height
@@ -286,7 +286,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8235234005221514610, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 13400000, guid: 3e4baca6614fc458d9037041d1231423, type: 2}
     - target: {fileID: 8235234005221514610, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       propertyPath: m_Direction
@@ -311,6 +311,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3966960359173334511}
+    - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8271780333541160317}
   m_SourcePrefab: {fileID: 100100000, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
 --- !u!4 &4555894080332871889 stripped
 Transform:
@@ -449,3 +452,16 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &8271780333541160317
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5362668812193925287}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 566ce6e17c8a24bb2b9c274c193d6df2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossDiscordance
+  tuning: {fileID: 11400000, guid: b3a6765d1f1dea940982a413745a72f4, type: 2}
