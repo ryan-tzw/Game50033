@@ -46,6 +46,8 @@ namespace Game50033
         [Min(0f)] public float healthShakeAmplitude = 3f;
         [Min(0f)] public float healthShakeFrequency = 24f;
         public AnimationCurve healthShakeDecay = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+        [Header("Downed status")]
+        [Range(0, 1)] public float downedAbilityOpacity = 0.3f;
         [Header("Typography")]
         public Font font;
         public Font headingFont;

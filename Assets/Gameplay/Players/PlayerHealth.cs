@@ -29,6 +29,7 @@ namespace Game50033
         public int MaxHealth => tuning.maxHealth;
         public PlayerLifeState LifeState { get; private set; }
         public bool IsDowned => LifeState != PlayerLifeState.Alive;
+        public bool RevivalPrevented => _revivalPrevented;
         public float RevivalRemaining => IsDowned && !_revivalPrevented ? Mathf.Max(0f, _reviveAt - Time.time) : 0f;
         public float PostHitInvulnerabilityRemaining => Mathf.Max(0f, _postHitImmuneUntil - Time.time);
         public float RevivalImmunityRemaining => Mathf.Max(0f, _immuneUntil - Time.time);
