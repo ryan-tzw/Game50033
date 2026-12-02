@@ -15,6 +15,7 @@ namespace Game50033
         private AudioSource _target;
         private float _targetVolume = 1f;
         private Coroutine _fade;
+        private Coroutine _prepare;
 
         public static MusicManager Current => _current;
 
@@ -34,8 +35,8 @@ namespace Game50033
             var session = FindFirstObjectByType<GameSession>();
             if (session != null) transform.SetParent(session.transform, false);
             else { transform.SetParent(null); DontDestroyOnLoad(gameObject); }
-            if (firstSource != null) firstSource.ignoreListenerPause = true;
-            if (secondSource != null) secondSource.ignoreListenerPause = true;
+            if (firstSource != null) firstSource.ignoreListenerPause = false;
+            if (secondSource != null) secondSource.ignoreListenerPause = false;
         }
 
         /// Crossfades to a clip at volume 0 to 1 with the Music group on top
@@ -43,8 +44,14 @@ namespace Game50033
         {
             if (clip == null) { StopMusic(); return; }
             if (firstSource == null || secondSource == null) return;
+            CancelPreparation();
+            if (clip.loadState != AudioDataLoadState.Loaded)
+            {
+                _prepare = StartCoroutine(PrepareMusic(clip, volume));
+                return;
+            }
             _targetVolume = Mathf.Clamp01(volume);
-            if (_target != null && _target.clip == clip && _target.isPlaying)
+            if (_target != null && _target.clip == clip && (_target.isPlaying || AudioListener.pause))
             {
                 BeginFade();
                 return;
@@ -65,9 +72,40 @@ namespace Game50033
 
         public void StopMusic()
         {
+            CancelPreparation();
             if (_target == null) return;
             _target = null;
             BeginFade();
+        }
+
+        internal void StopImmediately()
+        {
+            CancelPreparation();
+            if (_fade != null) StopCoroutine(_fade);
+            _fade = null;
+            _target = null;
+            if (firstSource != null) { firstSource.Stop(); firstSource.clip = null; firstSource.volume = 0f; }
+            if (secondSource != null) { secondSource.Stop(); secondSource.clip = null; secondSource.volume = 0f; }
+        }
+
+        private IEnumerator PrepareMusic(AudioClip clip, float volume)
+        {
+            if (clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
+            while (clip.loadState == AudioDataLoadState.Loading) yield return null;
+            _prepare = null;
+            if (clip.loadState != AudioDataLoadState.Loaded)
+            {
+                Debug.LogWarning($"Could not load music '{clip.name}'.", this);
+                yield break;
+            }
+            PlayMusic(clip, volume);
+        }
+
+        private void CancelPreparation()
+        {
+            if (_prepare == null) return;
+            StopCoroutine(_prepare);
+            _prepare = null;
         }
 
         private void BeginFade()
@@ -81,6 +119,7 @@ namespace Game50033
             var firstVolume = firstSource.volume;
             var secondVolume = secondSource.volume;
             var elapsed = 0f;
+            yield return null;
             do
             {
                 elapsed += Time.unscaledDeltaTime;

@@ -150,10 +150,9 @@ namespace Game50033
         private void StartGame()
         {
             if (_loading) return;
-            _loading = true;
             if (_audio != null) _audio.PlayConfirm();
-            _start.SetEnabled(false);
-            SceneManager.LoadScene(flow != null ? flow.lobbyScene : SceneNames.Lobby);
+            _loading = GameManager.LoadSceneAsync(flow != null ? flow.lobbyScene : SceneNames.Lobby);
+            _start.SetEnabled(!_loading);
         }
 
         private void Quit()
