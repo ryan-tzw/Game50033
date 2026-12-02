@@ -52,6 +52,12 @@ namespace Game50033
         public Color PlayerColor { get; private set; } = Color.white;
         public CharacterDefinition Character { get; private set; }
         public Vector3 AimDirection { get; private set; } = Vector3.forward;
+
+        internal void FaceForScriptedMove(Vector3 direction)
+        {
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.0001f) AimDirection = direction.normalized;
+        }
         public bool IsManualAiming { get; private set; }
         public Behaviour AutoTarget { get; private set; }
         public event Action<Player, Behaviour> AutoTargetChanged;

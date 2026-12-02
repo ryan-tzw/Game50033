@@ -15565,6 +15565,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1776302814}
   - component: {fileID: 1776302813}
+  - component: {fileID: 1776302815}
   m_Layer: 0
   m_Name: EncounterManager
   m_TagString: Untagged
@@ -15597,6 +15598,21 @@ MonoBehaviour:
   defeatGroup: {fileID: 1265944466}
   statsLabels: []
   readyLabels: []
+--- !u!114 &1776302815
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1776302812}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9392edf3c9bd5765867f1dc2096909b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3ArenaIntro
+  arena: {fileID: 1878780117}
+  gameplayCamera: {fileID: 958298939}
+  tuning: {fileID: 11400000, guid: 06443402e7a6f3f3196ab4599a90a1ce, type: 2}
 --- !u!4 &1776302814
 Transform:
   m_ObjectHideFlags: 0

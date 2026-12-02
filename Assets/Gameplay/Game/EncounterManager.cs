@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System;
+    using System.Collections;
     using System.Collections.Generic;
     using System.Linq;
     using System.Text;
@@ -52,6 +53,7 @@ namespace Game50033
         private int _bossPhase = 1;
         private int _startingPlayers = 1;
         private bool _defeatPending;
+        private Func<IReadOnlyList<Player>, IEnumerator> _intro;
         private bool UsesLegacyDiscordance => discordance != null && _bossMeters.Count == 0;
 
         public IReadOnlyList<Player> LivingPlayers => _session != null ? _session.LivingPlayers : Array.Empty<Player>();
@@ -74,6 +76,8 @@ namespace Game50033
         public event Action<int, int> DiscordanceLevelChanged;
 
         internal bool ManagesBoss(IEncounterBoss boss) => gameManager && _bosses.Contains(boss);
+
+        internal void SetIntro(Func<IReadOnlyList<Player>, IEnumerator> intro) => _intro = intro;
 
         internal BossHealth GetDebugDamageTarget()
         {
@@ -148,13 +152,34 @@ namespace Game50033
 
         private void Start()
         {
-            PlacePlayers();
             if (gameManager == null)
             {
+                PlacePlayers();
                 enabled = false;
                 return;
             }
 
+            var intro = _intro?.Invoke(Players);
+            if (intro != null)
+            {
+                StartCoroutine(BeginAfterIntro(intro));
+                return;
+            }
+
+            PlacePlayers();
+            BeginFight();
+        }
+
+        private IEnumerator BeginAfterIntro(IEnumerator intro)
+        {
+            yield return intro;
+            if (!isActiveAndEnabled) yield break;
+            PlacePlayers(useSpawnPoints: false);
+            BeginFight();
+        }
+
+        private void BeginFight()
+        {
             foreach (var boss in _bosses) boss.SetTargets(LivingPlayers);
             gameManager.BeginEncounter();
         }
@@ -203,7 +228,7 @@ namespace Game50033
                 gameManager.EndEncounter(victory: false);
         }
 
-        private void PlacePlayers()
+        private void PlacePlayers(bool useSpawnPoints = true)
         {
             if (Players.Count == 0)
             {
@@ -214,7 +239,7 @@ namespace Game50033
             var spawnIndex = 0;
             foreach (var player in Players.Where(player => player != null).OrderBy(player => player.PlayerIndex))
             {
-                if (spawnPoints.Length > 0)
+                if (useSpawnPoints && spawnPoints.Length > 0)
                 {
                     var spawn = spawnPoints[spawnIndex % spawnPoints.Length];
                     var characterController = player.GetComponent<CharacterController>();

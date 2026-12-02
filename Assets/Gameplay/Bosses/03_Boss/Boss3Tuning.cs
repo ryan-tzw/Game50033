@@ -20,10 +20,43 @@ namespace Game50033
             [Range(0f, 45f)] public float directionVariation;
         }
 
+        [System.Serializable]
+        public struct DoorDustBurst
+        {
+            [Min(0), Tooltip("Particles emitted on each side of the doorway.")]
+            public int countPerSide;
+            [Min(0f), Tooltip("Multiplier on the randomized puff size.")]
+            public float sizeMultiplier;
+            [Min(0f), Tooltip("Speed away from the doorway, in world units per second.")]
+            public float outwardSpeed;
+            [Min(0f), Tooltip("Speed along the wall toward the ends of the doorway.")]
+            public float sidewaysSpeed;
+            [Tooltip("Vertical speed in world units per second. Positive rises, negative falls.")]
+            public float verticalSpeed;
+        }
+
         [Header("Encounter")]
         [Min(1f)] public float maxHealth = 30000f;
         [Tooltip("Health at the phase-two transition, between zero and Max Health.")]
         [Min(0f)] public float phaseTwoHealth = 20000f;
+
+        [Header("Arena Entrance")]
+        [Min(0.1f)] public float introWalkSpeed = 1.8f;
+        [Min(0.4f)] public float introPlayerSpacing = 0.72f;
+        [Min(0.1f)] public float introCameraSize = 2.65f;
+        [Min(0f)] public float introRevealDuration = 1.1f;
+        [Min(0f), Tooltip("Total time for the door's closing anticipation and slam.")]
+        public float doorCloseDuration = 1.05f;
+        [Tooltip("Door travel over normalized close time. The first lift overshoots and settles at 20% before the final slam.")]
+        public AnimationCurve doorCloseCurve = new(
+            new Keyframe(0f, 0f), new Keyframe(0.17f, 0.27f), new Keyframe(0.66f, 0.20f),
+            new Keyframe(0.84f, 0.20f), new Keyframe(1f, 1f, 5f, 0f));
+        public DoorDustBurst doorFloorDust = new()
+            { countPerSide = 6, sizeMultiplier = 0.7f, outwardSpeed = 0.9f, sidewaysSpeed = 0.6f, verticalSpeed = 1f };
+        public DoorDustBurst doorSeamDust = new()
+            { countPerSide = 18, sizeMultiplier = 1f, outwardSpeed = 1.4f, sidewaysSpeed = 0.9f, verticalSpeed = -1f };
+        [Min(0.01f)] public float doorDustLifetime = 0.43f;
+        public Color doorDustColor = new(0.70f, 0.65f, 0.57f, 0.75f);
 
         [Header("Positioning Movement")]
         [Min(0.01f)] public float walkSpeed = 3.1f;
