@@ -39,6 +39,7 @@ namespace Game50033
         private float _spiralApexDriftHeight, _spiralApexPeakFraction;
         private int _spiralWindupFrame = -1;
         private bool _spiralWindupActive;
+        private Vector3 _sparkDashDestination;
         private readonly List<HomingSparkProjectile> _activeSparks = new(8);
         private ObjectPool<HomingSparkProjectile> _sparkPool;
         private readonly List<SpiralSurgeProjectile> _activeSpiralBolts = new(24);
@@ -234,6 +235,16 @@ namespace Game50033
             return new BossPositioning(destination, canCast: waitingForCast, arrived: waitingForCast);
         }
 
+        internal BossPositioning EvaluateSparkPositioning(Vector3 destination, bool arrived)
+        {
+            if (arrived || State != BossState.Waiting || !ShouldDashTo(destination, tuning.runStartDistance))
+                return new BossPositioning(destination, canCast: true, arrived: arrived);
+
+            _sparkDashDestination = destination;
+            var waitingForCast = !Attacks.CanCast;
+            return new BossPositioning(destination, canCast: waitingForCast, arrived: waitingForCast);
+        }
+
         private bool ShouldDashTo(Vector3 destination, float dashStartDistance)
         {
             var offset = destination - Movement.Position;
@@ -244,6 +255,7 @@ namespace Game50033
         protected override bool TryRepositionBeforeCast(BaseBossAttack attack, Player target)
         {
             if (HasKnifeTethers || Movement is not Boss3Movement dash) return false;
+            if (attack is HomingSparkAttack) return dash.TryDash(_sparkDashDestination);
 
             var settings = Attacks.ReservedAttack.positioning;
             var dashStartDistance = attack switch
@@ -399,7 +411,7 @@ namespace Game50033
             Attacks.SetPhase(phaseNumber);
         }
 
-        internal void LaunchSpark(HomingSparkProjectile prefab, Player target, Vector3 position, float speed)
+        internal void LaunchSpark(HomingSparkProjectile prefab, Player target, Vector3 position, float speed, float launchYaw)
         {
             _sparkPool ??= new ObjectPool<HomingSparkProjectile>(
                 () => Instantiate(prefab, transform),
@@ -415,7 +427,7 @@ namespace Game50033
             var projectile = _sparkPool.Get();
             _activeSparks.Add(projectile);
             projectile.transform.SetParent(null, true);
-            projectile.Launch(this, target, position, speed);
+            projectile.Launch(this, target, position, speed, launchYaw);
         }
 
         internal void ReturnSpark(HomingSparkProjectile projectile)

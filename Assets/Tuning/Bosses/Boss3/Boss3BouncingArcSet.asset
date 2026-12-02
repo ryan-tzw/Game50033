@@ -49,11 +49,11 @@ MonoBehaviour:
   - attack: {fileID: 7747605692474205602, guid: 87f531f5afb37917585a7e2c48a088b5, type: 3}
     count: 1
     positioning:
-      mode: 1
-      preferredDistance: 4
+      mode: 0
+      preferredDistance: 0
       minimumCastDistance: 0
       maximumCastDistance: 0
-      resumeBuffer: 0.35
+      resumeBuffer: 0
       timeout: 4
       requireArrival: 0
       castBeforeArrival: 0

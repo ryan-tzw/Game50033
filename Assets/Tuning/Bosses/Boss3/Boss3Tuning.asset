@@ -46,10 +46,11 @@ MonoBehaviour:
   refractionBranchRicochets: 2
   ricochetNetworkAnchorCount: 4
   sparkDamage: 1
-  sparkRadius: 0.2
-  sparkSpeed: 5
-  sparkTurnRate: 105
-  sparkLifetime: 3
+  sparkRadius: 0.28
+  sparkSpeed: 3
+  sparkTurnRate: 66.6
+  sparkPhaseTwoSpreadAngle: 58
+  sparkLifetime: 6
   sparkTelegraphDuration: 1
   sparkRecoveryDuration: 0.55
   sparkPostAttackIdle: 0.75
@@ -67,6 +68,12 @@ MonoBehaviour:
     intensity: 1.9
     duration: 0.36
     directionVariation: 23
+  sparkMinimumCastDistance: 7
+  sparkCandidateSpacing: 2
+  sparkRepositionTimeBudget: 1
+  sparkWallInset: 1
+  sparkUntetheredRangeMultiplier: 2
+  sparkMinimumPositionImprovement: 1
   spiralCloseRange: 1.4
   spiralDashStartDistance: 3.5
   spiralApproachGap: 0.7

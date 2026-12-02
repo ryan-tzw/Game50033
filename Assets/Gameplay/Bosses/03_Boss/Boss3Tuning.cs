@@ -88,6 +88,8 @@ namespace Game50033
         [Min(0.01f)] public float sparkRadius = 0.2f;
         [Min(0.01f)] public float sparkSpeed = 5f;
         [Min(0f)] public float sparkTurnRate = 105f;
+        [Range(0f, 90f), Tooltip("Phase 2 launch offset on each side of the direct orb, in degrees.")]
+        public float sparkPhaseTwoSpreadAngle = 30f;
         [Min(0.01f)] public float sparkLifetime = 3f;
         [Min(0.01f)] public float sparkTelegraphDuration = 0.6f;
         [Min(0f)] public float sparkRecoveryDuration = 0.55f;
@@ -113,6 +115,20 @@ namespace Game50033
         [Header("Homing Spark End Effects")]
         [Min(0.01f)] public float sparkFizzleDuration = 0.28f;
         public ElectricalImpact sparkImpact = new() { radius = 1.05f, intensity = 1.9f, duration = 0.36f, directionVariation = 23f };
+
+        [Header("Homing Spark Positioning")]
+        [Min(0f), Tooltip("Preferred minimum ground distance to every living player.")]
+        public float sparkMinimumCastDistance = 7f;
+        [Min(0.25f), Tooltip("World-space spacing between candidate positions sampled across the arena.")]
+        public float sparkCandidateSpacing = 2f;
+        [Min(0f), Tooltip("Estimated seconds of ground movement allowed while tethered. Also sets the base search radius for untethered movement. Zero casts in place.")]
+        public float sparkRepositionTimeBudget = 2f;
+        [Min(0f), Tooltip("Minimum ground distance from the boss's destination to the arena wall.")]
+        public float sparkWallInset = 1f;
+        [Min(0f), Tooltip("Multiplies the tethered search radius for untethered casts.")]
+        public float sparkUntetheredRangeMultiplier = 2f;
+        [Min(0f), Tooltip("Required gain in ground distance to the nearest living player before repositioning.")]
+        public float sparkMinimumPositionImprovement = 1f;
 
         [Tooltip("At this distance or closer, skip the ground approach and start the jump.")]
         [Min(0f)] public float spiralCloseRange = 1.4f;
