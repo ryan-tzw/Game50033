@@ -13,11 +13,13 @@ MonoBehaviour:
   m_Name: GameFlow
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.GameFlow
   lobbyScene: Lobby
+  homeScene: MainMenu
   runScenes:
   - Cutscene1
   - BossOneScene
   - Cutscene2
   - MafiaTest
+  - Boss3
   results:
     defeatReadyDelay: 0.5
     victoryCountdownSeconds: 3

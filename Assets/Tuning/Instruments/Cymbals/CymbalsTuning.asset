@@ -181,7 +181,7 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    cooldown: 7
+    cooldown: 5
     damage: 80
     hitRadius: 0.3
     apexWindow: 0.3
