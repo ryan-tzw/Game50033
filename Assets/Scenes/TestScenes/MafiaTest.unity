@@ -7183,7 +7183,7 @@ Transform:
   m_GameObject: {fileID: 413656339}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 1.5, y: 0, z: 0}
+  m_LocalPosition: {x: 5.67, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -8016,13 +8016,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.EntryPoint
   bossPrefab: {fileID: 1916801098}
-  tuning: {fileID: 11400000, guid: 130a2506d163c470c8a75321b059c0e8, type: 2}
+  tuning: {fileID: 11400000, guid: 0523c64a10ebe436aa44dd16231849f1, type: 2}
   _camera: {fileID: 2133379789}
   panTime: 1.2
   focusTime: 1.5
   arenaCollider: {fileID: 807367206}
   arenaSpawnPosition: {fileID: 413656340}
   spacing: 1.5
+  walkSpeed: 2
+  maxWalkTime: 5
 --- !u!65 &452904655
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -8053,7 +8055,7 @@ Transform:
   m_GameObject: {fileID: 452904653}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -8.65, y: 0.5, z: 0}
+  m_LocalPosition: {x: -7.48, y: 0.5, z: 0}
   m_LocalScale: {x: 0.5, y: 1, z: 12}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -32467,7 +32469,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 6.153086e-39}
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
@@ -35416,7 +35418,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 507136dba51d75841900bbb36674235a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.CameraMovement
-  tuning: {fileID: 11400000, guid: 130a2506d163c470c8a75321b059c0e8, type: 2}
+  tuning: {fileID: 11400000, guid: 847490d19f35eec408296ac011955308, type: 2}
   offset: {x: 0, y: 10, z: -10}
   smoothing: 8
   panSmoothing: 2.5

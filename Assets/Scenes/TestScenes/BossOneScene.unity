@@ -1881,6 +1881,8 @@ MonoBehaviour:
   arenaCollider: {fileID: 937668485}
   arenaSpawnPosition: {fileID: 514015389}
   spacing: 1.5
+  walkSpeed: 2
+  maxWalkTime: 5
 --- !u!4 &168146779 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5ecb4f92af7797a41ba86888b3ac969a, type: 3}
@@ -5723,7 +5725,7 @@ GameObject:
   m_Component:
   - component: {fileID: 514015389}
   m_Layer: 0
-  m_Name: ArenaSpawner
+  m_Name: PlayerArenaPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -8890,6 +8892,7 @@ MonoBehaviour:
   resultMenu: {fileID: 1269074066}
   readyLabels:
   - {fileID: 1745450950}
+  TargetFightTime: 120
 --- !u!4 &836305863
 Transform:
   m_ObjectHideFlags: 0
@@ -11685,7 +11688,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 6.57e-43, y: -8.373552e-30, z: 6.56e-43, w: 6.353698e-38}
+  m_BoundingSphereOverride: {x: 7.713521e+31, y: 2.6643663e+32, z: 4.5156726e+27, w: 7.276045e-12}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
@@ -12672,7 +12675,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 507136dba51d75841900bbb36674235a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.CameraMovement
-  tuning: {fileID: 11400000, guid: 0523c64a10ebe436aa44dd16231849f1, type: 2}
+  tuning: {fileID: 11400000, guid: 847490d19f35eec408296ac011955308, type: 2}
   offset: {x: 0, y: 10, z: -10}
   smoothing: 8
   panSmoothing: 2.5
@@ -21350,6 +21353,26 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 446137714782187125, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
+      propertyPath: _bossText
+      value: 
+      objectReference: {fileID: 1094969287}
+    - target: {fileID: 446137714782187125, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
+      propertyPath: _healthBar
+      value: 
+      objectReference: {fileID: 1747262806}
+    - target: {fileID: 635125367887742166, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1922734280741582082, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2351790224374361765, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
+      propertyPath: m_Layer
+      value: 11
+      objectReference: {fileID: 0}
     - target: {fileID: 4555894080332871889, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
       propertyPath: m_LocalPosition.x
       value: 22.23
@@ -21390,26 +21413,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2351790224374361765, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
-      propertyPath: m_Layer
-      value: 11
-      objectReference: {fileID: 0}
-    - target: {fileID: 635125367887742166, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
-      propertyPath: m_Enabled
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1922734280741582082, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
-      propertyPath: m_Enabled
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 446137714782187125, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
-      propertyPath: _bossText
-      value: 
-      objectReference: {fileID: 1094969287}
-    - target: {fileID: 446137714782187125, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
-      propertyPath: _healthBar
-      value: 
-      objectReference: {fileID: 1747262806}
     - target: {fileID: 5362668812193925287, guid: 2b07bb035229bc8458a3e1c4c751733d, type: 3}
       propertyPath: m_Name
       value: BossOne

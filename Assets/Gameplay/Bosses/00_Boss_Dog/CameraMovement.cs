@@ -6,8 +6,7 @@ namespace Game50033
 {
     public class CameraMovement : MonoBehaviour
     {
-        [SerializeField] private BossIntroTuning tuning;
-
+        [SerializeField] private PlayerCameraFollowTuning tuning;
         private Vector3 Offset => tuning != null ? tuning.cameraOffset : offset;
         // only an encounter with a long approach (Boss One) asks to follow the first player before the intro.
         private bool FollowBeforeIntro => tuning != null && tuning.followPlayersBeforeIntro;
@@ -42,7 +41,7 @@ namespace Game50033
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
-            // the viewpoint authored in the scene is the encounter's fixed camera unless something holds elsewhere.
+            // the viewpoint authored in the scene is the encounter's fixed camera unless something holds elsewhere.  
             _restLookAt = transform.position - Offset;
         }
 

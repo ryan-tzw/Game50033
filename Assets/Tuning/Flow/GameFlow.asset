@@ -17,7 +17,6 @@ MonoBehaviour:
   runScenes:
   - Cutscene1
   - BossOneScene
-  - Cutscene2
   - MafiaTest
   - Boss3
   results:
