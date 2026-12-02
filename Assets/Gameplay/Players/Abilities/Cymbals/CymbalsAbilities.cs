@@ -703,12 +703,14 @@ namespace Game50033
             for (var i = 0; i < settings.crashChargeReward; i++) AddCrashCharge();
             if (settings.ampReverberation != null)
             {
+                // a big arc of REV: from the parry curve outwards by ampDepth, at the cone's angle.
                 var field = Instantiate(settings.ampReverberation, transform.position, Quaternion.identity);
                 field.Initialize(Player, 1f, new ReverberationFieldShape
                 {
                     kind = ReverberationFieldShapeKind.AnnularSector,
                     direction = new Vector2(_parryDirection.x, _parryDirection.z),
-                    outerRadius = settings.range,
+                    innerRadius = settings.range,
+                    outerRadius = settings.range + settings.ampDepth,
                     sweepAngle = settings.coneAngle,
                     stretchFactor = 1f
                 });
