@@ -40,6 +40,32 @@ namespace Game50033
         [Tooltip("Health at the phase-two transition, between zero and Max Health.")]
         [Min(0f)] public float phaseTwoHealth = 20000f;
 
+        [Header("Phase 2 Transition")]
+        [Min(0f), Tooltip("At this distance or farther, dash to the centre. Zero always uses ground movement.")]
+        public float phaseDashDistance = 6f;
+        [Min(0.1f), Tooltip("Failsafe for a blocked centre approach, in seconds.")]
+        public float phaseApproachTimeout = 4f;
+        [Min(0.01f)] public float phasePoundRiseDuration = 0.1f;
+        [Min(0f)] public float phasePoundApexDuration = 0.6f;
+        [Min(0f), Tooltip("Extra height reached halfway through the apex hang, in world units.")]
+        public float phasePoundApexDriftHeight = 0.12f;
+        [Min(0.01f)] public float phasePoundDropDuration = 0.1f;
+        [Min(0f)] public float phasePoundHopHeight = 0.65f;
+        [Min(0.01f)] public float phaseChargeDuration = 1.35f;
+        [Min(0.01f)] public float phasePoundRecovery = 0.5f;
+        [Min(0f), Tooltip("Seconds spent idle after the transition recovery, before Phase 2 movement and attacks.")]
+        public float phasePostTransitionIdle = 1.5f;
+        [Min(0f)] public float phasePoundPushRadius = 5f;
+        [Min(0.01f)] public float phasePoundPushDuration = 0.24f;
+        [Min(0.1f), Tooltip("Outward speed of the cosmetic dust front in world units per second.")]
+        public float phasePoundDustExpansionSpeed = 17f;
+        [Min(0f), Tooltip("Opacity and puff size of the ground-pound dust. Zero disables the dust.")]
+        public float phasePoundDustIntensity = 1.3f;
+        [Min(0f)] public float phasePoundShake = 0.085f;
+        [Min(0f)] public float phaseSurgeShake = 0.14f;
+        [Min(0f)] public float phaseShakeDuration = 0.24f;
+        public Material phaseLightningMaterial;
+
         [Header("Arena Entrance")]
         [Min(0.1f)] public float introWalkSpeed = 1.8f;
         [Min(0.4f)] public float introPlayerSpacing = 0.72f;

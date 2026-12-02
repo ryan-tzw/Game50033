@@ -135,14 +135,7 @@ namespace Game50033
                 new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.62f, 0.33f), new GradientAlphaKey(0f, 1f) });
             fade.color = gradient;
 
-            // a small irregular silhouette keeps the puffs readable through the pixel-world pass.
-            _puffMesh = new Mesh { name = "Door Dust Puff" };
-            _puffMesh.vertices = new[]
-            {
-                Vector3.zero, new Vector3(-0.5f, -0.12f), new Vector3(-0.28f, 0.31f), new Vector3(0.12f, 0.45f),
-                new Vector3(0.47f, 0.16f), new Vector3(0.42f, -0.29f), new Vector3(-0.17f, -0.41f)
-            };
-            _puffMesh.triangles = new[] { 0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 1 };
+            _puffMesh = Boss3DustPuff.CreateMesh();
             var renderer = _dust.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Mesh;
             renderer.mesh = _puffMesh;

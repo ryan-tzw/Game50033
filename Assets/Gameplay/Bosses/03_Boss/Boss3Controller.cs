@@ -1,5 +1,6 @@
 namespace Game50033
 {
+    using System.Collections;
     using System.Collections.Generic;
     using UnityEngine;
     using UnityEngine.Pool;
@@ -21,6 +22,10 @@ namespace Game50033
         private static readonly int IdleState = Animator.StringToHash("Base Layer.Idle");
         private const float BatonWindupClipDuration = 3f / 12f;
         private const int SpiralWindupFrameCount = 5;
+        private const int PhasePoundContactFrame = 6;
+        private const int PhasePoundFinishFrames = 7;
+        private static readonly AnimationCurve PhasePoundPushEase = new(
+            new Keyframe(0f, 0f, 2f, 2f), new Keyframe(1f, 1f, 0f, 0f));
 
         [SerializeField] private Boss3Tuning tuning;
         [SerializeField] private BoxCollider arenaFloor;
@@ -32,6 +37,10 @@ namespace Game50033
         internal SpriteRenderer ChannelSprite => _sr;
 
         private Animator _batonAnimator;
+        private Boss3ChannelVFX _phaseChannel;
+        private Transform _phaseCamera;
+        private Vector3 _phaseCameraOffset;
+        private bool _presentingPhaseChange;
         private bool _chargingBaton;
         private float _spriteRestY;
         private float _spiralRiseAt, _spiralApexAt, _spiralDropAt, _spiralLandAt, _spiralChargeAt;
@@ -144,6 +153,18 @@ namespace Game50033
 
             if (Movement is Boss3Movement { IsDashing: true } dash)
             {
+                if (State == BossState.PhaseTransition)
+                {
+                    base.Update();
+                    if (State == BossState.PhaseTransition) dash.TickDash();
+                    else
+                    {
+                        dash.CancelDash();
+                        ClearPhasePresentation();
+                    }
+                    return;
+                }
+
                 if (IsPositioningInterrupted) dash.CancelDash();
                 else dash.TickDash();
                 if (dash.IsDashing)
@@ -203,6 +224,7 @@ namespace Game50033
 
             var wasIdleAfterAttack = Attacks.IsPostAttackIdle;
             base.Update();
+            if (_presentingPhaseChange && State != BossState.PhaseTransition) ClearPhasePresentation();
             if (!wasIdleAfterAttack && Attacks.IsPostAttackIdle && State == BossState.Waiting
                 && _batonAnimator && _batonAnimator.isActiveAndEnabled)
                 _batonAnimator.Play(IdleState, 0, 0f);
@@ -396,11 +418,169 @@ namespace Game50033
         {
             if (!_spiralWindupActive) return;
             _spiralWindupActive = false;
+            SetSpriteLift(0f);
+        }
+
+        private void SetSpriteLift(float lift)
+        {
             if (!_batonAnimator) return;
             var sprite = _batonAnimator.transform;
             var position = sprite.localPosition;
-            position.y = _spriteRestY;
+            position.y = _spriteRestY + lift;
             sprite.localPosition = position;
+        }
+
+        protected override IEnumerator PreparePhaseTransition()
+        {
+            if (!HasArena || Movement is not Boss3Movement movement) yield break;
+
+            _presentingPhaseChange = true;
+            var destination = movement.GetReachableGroundPoint(ArenaCenter);
+            var distance = Vector3.Distance(Movement.Position, destination);
+            if (tuning.phaseDashDistance > 0f && distance >= tuning.phaseDashDistance && movement.TryPhaseDash(destination))
+                while (movement.IsDashing) yield return null;
+
+            var approachDeadline = Time.time + tuning.phaseApproachTimeout;
+            while (Time.time < approachDeadline)
+            {
+                var offset = destination - Movement.Position;
+                offset.y = 0f;
+                if (offset.sqrMagnitude <= 0.12f * 0.12f) break;
+                Movement.MoveTowards(destination);
+                yield return null;
+            }
+            Movement.StopMovement();
+
+            var started = Time.time;
+            var frame = -1;
+            var riseDuration = tuning.phasePoundRiseDuration;
+            var apexDuration = tuning.phasePoundApexDuration;
+            var dropDuration = tuning.phasePoundDropDuration;
+            var dropStartsAt = riseDuration + apexDuration;
+            var airTime = dropStartsAt + dropDuration;
+            var hopHeight = tuning.phasePoundHopHeight;
+            for (var elapsed = 0f; elapsed < airTime; elapsed = Time.time - started)
+            {
+                int pose;
+                float lift;
+                if (elapsed < riseDuration)
+                {
+                    var progress = elapsed / riseDuration;
+                    pose = progress < 0.5f ? 0 : 1;
+                    lift = hopHeight * progress * (2f - progress);
+                }
+                else if (elapsed < dropStartsAt)
+                {
+                    var progress = (elapsed - riseDuration) / apexDuration;
+                    pose = progress < 0.5f ? 2 : 3;
+                    lift = hopHeight + tuning.phasePoundApexDriftHeight * (4f * progress * (1f - progress));
+                }
+                else
+                {
+                    var progress = (elapsed - dropStartsAt) / dropDuration;
+                    pose = progress < 0.5f ? 4 : 5;
+                    lift = hopHeight * (1f - progress * progress);
+                }
+                if (pose != frame) SetKnifeRecallPose(frame = pose);
+                SetSpriteLift(lift);
+                yield return null;
+            }
+            SetSpriteLift(0f);
+            SetKnifeRecallPose(PhasePoundContactFrame);
+
+            var feet = Movement.Position;
+            feet.y = ArenaGroundY;
+            if (channelShakePivot && _sr && tuning.phaseLightningMaterial)
+            {
+                var effect = new GameObject("Phase Transition Effects");
+                effect.transform.SetParent(transform, false);
+                _phaseChannel = effect.AddComponent<Boss3ChannelVFX>();
+                _phaseChannel.Begin(channelShakePivot, _sr, feet, feet, tuning.phaseLightningMaterial, tuning, phaseTransition: true);
+                _phaseChannel.LandingDust(tuning.phasePoundPushRadius,
+                    direction => DistanceToArenaWall(feet, direction, 0.04f, out _));
+            }
+            PushPlayersFromPound(feet);
+            _phaseCamera = Camera.main ? Camera.main.transform : null;
+            started = Time.time;
+            for (var elapsed = 0f; elapsed < tuning.phaseChargeDuration; elapsed = Time.time - started)
+            {
+                if (_phaseChannel)
+                    _phaseChannel.Present(elapsed, tuning.phaseChargeDuration, 0f, tuning.phasePoundRecovery);
+                ShakePhaseCamera(elapsed, tuning.phasePoundShake);
+                yield return null;
+            }
+
+            if (_phaseChannel) _phaseChannel.Surge(tuning.phaseChargeDuration, overload: true);
+            started = Time.time;
+            frame = PhasePoundContactFrame;
+            for (var elapsed = 0f; elapsed < tuning.phasePoundRecovery; elapsed = Time.time - started)
+            {
+                var pose = PhasePoundContactFrame + 1
+                    + Mathf.Min(PhasePoundFinishFrames - 2,
+                        Mathf.FloorToInt(elapsed / tuning.phasePoundRecovery * (PhasePoundFinishFrames - 1)));
+                if (pose != frame) SetKnifeRecallPose(frame = pose);
+                if (_phaseChannel)
+                    _phaseChannel.Present(tuning.phaseChargeDuration + elapsed, tuning.phaseChargeDuration, 0f, tuning.phasePoundRecovery);
+                ShakePhaseCamera(elapsed, tuning.phaseSurgeShake);
+                yield return null;
+            }
+            ClearPhasePresentation();
+        }
+
+        private void PushPlayersFromPound(Vector3 origin)
+        {
+            var radius = tuning.phasePoundPushRadius;
+            if (radius <= 0f) return;
+
+            foreach (var player in Targets)
+            {
+                if (!player || !player.isActiveAndEnabled || player.Health.IsDowned) continue;
+                var offset = player.transform.position - origin;
+                offset.y = 0f;
+                if (offset.sqrMagnitude > radius * radius) continue;
+                if (!player.TryGetComponent<CharacterController>(out var controller) || !controller.enabled) continue;
+
+                var distanceFromPound = offset.magnitude;
+                var direction = distanceFromPound > 0.001f ? offset / distanceFromPound : Vector3.forward;
+                var scale = controller.transform.lossyScale;
+                var clearance = controller.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)) + 0.02f;
+                var colliderCentre = controller.transform.TransformPoint(controller.center);
+                var wallDistance = DistanceToArenaWall(colliderCentre, direction, clearance, out _);
+                var distance = Mathf.Min(radius + 0.18f - distanceFromPound, wallDistance);
+                if (distance <= 0.001f) continue;
+
+                player.Movement.CancelDodge();
+                player.Movement.CancelDisplacement();
+                player.Hitstop.Clear();
+                player.Movement.TryStartDisplacement(direction, distance, tuning.phasePoundPushDuration, PhasePoundPushEase);
+            }
+        }
+
+        private void ShakePhaseCamera(float elapsed, float amplitude)
+        {
+            if (!_phaseCamera || tuning.phaseShakeDuration <= 0f) return;
+            var strength = amplitude * (1f - Mathf.Clamp01(elapsed / tuning.phaseShakeDuration));
+            var angle = elapsed * 128f;
+            var offset = (_phaseCamera.right * Mathf.Sin(angle)
+                + _phaseCamera.up * (0.65f * Mathf.Sin(angle * 0.73f))) * strength;
+            _phaseCamera.position += offset - _phaseCameraOffset;
+            _phaseCameraOffset = offset;
+        }
+
+        private void ClearPhasePresentation()
+        {
+            _presentingPhaseChange = false;
+            if (_phaseCamera) _phaseCamera.position -= _phaseCameraOffset;
+            _phaseCamera = null;
+            _phaseCameraOffset = Vector3.zero;
+            if (_phaseChannel)
+            {
+                _phaseChannel.gameObject.SetActive(false);
+                Destroy(_phaseChannel.gameObject);
+                _phaseChannel = null;
+            }
+            SetSpriteLift(0f);
+            SetKnifeRecallPose(-1);
         }
 
         protected override void HandlePhaseChange(int phaseNumber)
@@ -410,6 +590,7 @@ namespace Game50033
             ClearKnives();
             ClearElectricalImpacts();
             Attacks.SetPhase(phaseNumber);
+            if (phaseNumber == 2) Attacks.StartPostAttackIdle(tuning.phasePostTransitionIdle);
         }
 
         internal void LaunchSpark(HomingSparkProjectile prefab, Player target, Vector3 position, float speed, float launchYaw)
@@ -554,6 +735,7 @@ namespace Game50033
 
         protected override void OnDisable()
         {
+            if (_presentingPhaseChange) ClearPhasePresentation();
             base.OnDisable();
             ClearKnives();
         }

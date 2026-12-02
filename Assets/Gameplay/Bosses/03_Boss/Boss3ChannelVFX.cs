@@ -27,6 +27,8 @@ namespace Game50033
         }
 
         private const int MoteCount = 24;
+        private const int DustFrontCount = 48;
+        private const int DustTrailCount = 28;
         private const int MoteSides = 8;
         private const int MoteVertexCount = MoteSides + 1;
 
@@ -37,13 +39,19 @@ namespace Game50033
             public float Lifetime;
             public float Radius;
             public float RiseSpeed;
+            public Vector3 Drift;
+            public bool Dust;
+            public float DustReach;
+            public float DustStretch;
+            public float DustSpeed;
+            public float DustRotation;
         }
 
         private readonly Particle[] _particles = new Particle[36];
-        private readonly Mote[] _motes = new Mote[MoteCount];
+        private Mote[] _motes;
         private readonly Vector3[] _moteOutline = new Vector3[MoteSides];
-        private readonly Vector3[] _moteVertices = new Vector3[MoteCount * MoteVertexCount];
-        private readonly Color32[] _moteColors = new Color32[MoteCount * MoteVertexCount];
+        private Vector3[] _moteVertices;
+        private Color32[] _moteColors;
         private Mesh _moteMesh;
         private MeshRenderer _moteRenderer;
         private MaterialPropertyBlock _spriteProperties;
@@ -65,8 +73,10 @@ namespace Game50033
         private float _nextMote;
         private bool _surged;
         private float _lastSurge = float.NegativeInfinity;
+        private float _surgeStrength = 1f;
 
-        internal void Begin(Transform pivot, SpriteRenderer sprite, Vector3 origin, Vector3 feet, Material material, Boss3Tuning tuning)
+        internal void Begin(Transform pivot, SpriteRenderer sprite, Vector3 origin, Vector3 feet, Material material,
+            Boss3Tuning tuning, bool phaseTransition = false)
         {
             _spriteProperties = new MaterialPropertyBlock();
             _lineProperties = new MaterialPropertyBlock();
@@ -101,6 +111,10 @@ namespace Game50033
             }
 
             if (!tuning.channelMoteMaterial) return;
+            var moteCount = phaseTransition ? MoteCount + DustFrontCount + DustTrailCount : MoteCount;
+            _motes = new Mote[moteCount];
+            _moteVertices = new Vector3[moteCount * MoteVertexCount];
+            _moteColors = new Color32[moteCount * MoteVertexCount];
             // a flat colour with vertex alpha gives the column its own falloff.
             var column = new GameObject("Channel Glow") { layer = layer };
             column.transform.SetPositionAndRotation(feet + Vector3.up * 0.02f, Quaternion.identity);
@@ -165,16 +179,17 @@ namespace Game50033
                 var angle = (2f * Mathf.PI / MoteSides) * side;
                 _moteOutline[side] = _viewRight * Mathf.Cos(angle) + _viewUp * Mathf.Sin(angle);
             }
-            var triangles = new int[MoteCount * MoteSides * 3];
+            var triangles = new int[(MoteCount * MoteSides + (moteCount - MoteCount) * Boss3DustPuff.CornerCount) * 3];
             var index = 0;
-            for (var mote = 0; mote < MoteCount; mote++)
+            for (var mote = 0; mote < moteCount; mote++)
             {
                 var centre = mote * MoteVertexCount;
-                for (var side = 0; side < MoteSides; side++)
+                var sides = mote < MoteCount ? MoteSides : Boss3DustPuff.CornerCount;
+                for (var side = 0; side < sides; side++)
                 {
                     triangles[index++] = centre;
                     triangles[index++] = centre + 1 + side;
-                    triangles[index++] = centre + 1 + (side + 1) % MoteSides;
+                    triangles[index++] = centre + 1 + (side + 1) % sides;
                 }
             }
             _moteMesh.vertices = _moteVertices;
@@ -196,7 +211,7 @@ namespace Game50033
                 _surged = true;
                 if (float.IsNegativeInfinity(_lastSurge)) Surge(elapsed);
             }
-            var surge = 1f - Mathf.Clamp01((elapsed - _lastSurge) / 0.16f);
+            var surge = _surgeStrength * (1f - Mathf.Clamp01((elapsed - _lastSurge) / 0.16f));
             var fluctuation = Mathf.PerlinNoise(_seed, elapsed * 4.7f);
             var pulse = 0.70f + 0.18f * Mathf.Sin(elapsed * _tuning.channelPulseFrequency * (2f * Mathf.PI))
                 + 0.16f * fluctuation + 0.34f * Mathf.SmoothStep(0.7f, 1f, fluctuation);
@@ -269,7 +284,7 @@ namespace Game50033
             {
                 ref var mote = ref _motes[i];
                 var age = elapsed - mote.StartedAt;
-                if (emitMote && age >= mote.Lifetime)
+                if (i < MoteCount && emitMote && age >= mote.Lifetime)
                 {
                     mote.Origin = new Vector3(Range(-0.84f, 0.84f), Range(0.13f, 1.2f), Range(-0.54f, 0.54f));
                     mote.StartedAt = elapsed;
@@ -288,10 +303,44 @@ namespace Game50033
                 var radius = live ? mote.Radius * Mathf.Lerp(0.8f, 1.14f, progress) : 0f;
                 var opacity = Mathf.SmoothStep(0f, 1f, progress * 6f) * (1f - progress) * 0.76f;
                 var start = i * MoteVertexCount;
+                var color = new Color(0.67f, 0.91f, 1f, opacity);
+                var elongation = Vector3.zero;
+                if (mote.Dust && live)
+                {
+                    var travelTime = mote.DustReach / mote.DustSpeed;
+                    var movement = Mathf.Clamp01(age / Mathf.Max(0.0001f, travelTime));
+                    const float brakeStart = 0.72f;
+                    var brake = Mathf.InverseLerp(brakeStart, 1f, movement);
+                    var travel = (movement + (1f - brakeStart) * brake * brake * (1f - brake)) * mote.DustReach;
+                    var dispersal = Mathf.InverseLerp(travelTime, mote.Lifetime, age);
+                    centre = mote.Origin + mote.Drift * travel
+                        + Vector3.up * (age * mote.RiseSpeed * (1f - progress * 0.75f));
+                    radius = mote.Radius * Mathf.Lerp(1f, 0.65f, dispersal);
+                    color = _tuning.dashDustColor;
+                    color.a *= Mathf.Clamp01(_tuning.phasePoundDustIntensity * (1f - dispersal) * (1f - dispersal));
+                    elongation = (_viewRight * Vector3.Dot(_viewRight, mote.Drift)
+                        + _viewUp * Vector3.Dot(_viewUp, mote.Drift)).normalized * mote.DustStretch;
+                }
                 _moteVertices[start] = centre;
-                _moteColors[start] = new Color(0.67f, 0.91f, 1f, opacity);
-                for (var side = 0; side < MoteSides; side++)
-                    _moteVertices[start + side + 1] = centre + _moteOutline[side] * radius;
+                _moteColors[start] = color;
+                if (mote.Dust)
+                {
+                    var angle = mote.DustRotation + progress * 0.65f;
+                    var cosine = Mathf.Cos(angle);
+                    var sine = Mathf.Sin(angle);
+                    for (var side = 0; side < Boss3DustPuff.CornerCount; side++)
+                    {
+                        var corner = Boss3DustPuff.GetCorner(Boss3DustPuff.CornerCount - 1 - side);
+                        var outline = _viewRight * (corner.x * cosine - corner.y * sine)
+                            + _viewUp * (corner.x * sine + corner.y * cosine);
+                        _moteVertices[start + side + 1] = centre + radius * (outline
+                            + elongation * Vector3.Dot(outline, elongation));
+                        _moteColors[start + side + 1] = color;
+                    }
+                }
+                else
+                    for (var side = 0; side < MoteSides; side++)
+                        _moteVertices[start + side + 1] = centre + _moteOutline[side] * radius;
             }
             _moteRenderer.enabled = visible;
             if (visible)
@@ -303,16 +352,47 @@ namespace Game50033
 
         }
 
-        internal void Surge(float elapsed)
+        internal void LandingDust(float radius, System.Func<Vector3, float> wallDistance)
         {
-            _lastSurge = elapsed;
-            if (_tuning.channelArcDensity > 0f)
-                for (var i = 0; i < 3; i++) Emit(Discharge.Body, elapsed, true);
-            if (_tuning.channelSparkRate > 0f)
-                for (var i = 0; i < 6; i++) Emit(Discharge.Spark, elapsed, true);
+            var intensity = _tuning.phasePoundDustIntensity;
+            if (_motes == null || radius <= 0f || intensity <= 0f) return;
+
+            for (var i = MoteCount; i < _motes.Length; i++)
+            {
+                var index = i - MoteCount;
+                var front = index < DustFrontCount;
+                var bearing = front ? (index + Range(-0.42f, 0.42f)) * (2f * Mathf.PI / DustFrontCount)
+                    : Range(0f, 2f * Mathf.PI);
+                var outward = new Vector3(Mathf.Cos(bearing), 0f, Mathf.Sin(bearing));
+                var reach = Mathf.Min(wallDistance(outward), radius * (front ? Range(0.88f, 1f) : Range(0.36f, 0.82f)));
+                var speed = _tuning.phasePoundDustExpansionSpeed * (front ? Range(0.88f, 1.08f) : Range(0.48f, 0.83f));
+                _motes[i] = new Mote
+                {
+                    Origin = Vector3.up * Range(0.07f, 0.14f),
+                    Drift = outward,
+                    RiseSpeed = front ? Range(0.44f, 1.55f) : Range(0.2f, 0.65f),
+                    Lifetime = reach / speed + (front ? Range(0.13f, 0.21f) : Range(0.09f, 0.17f)),
+                    Radius = Mathf.Sqrt(intensity) * (front ? Range(0.3f, 0.54f) : Range(0.10f, 0.18f)),
+                    DustReach = reach,
+                    DustSpeed = speed,
+                    DustStretch = front ? Range(0.1f, 0.45f) : Range(0.85f, 1.55f),
+                    DustRotation = Range(0f, 2f * Mathf.PI),
+                    Dust = true
+                };
+            }
         }
 
-        private void Emit(Discharge kind, float elapsed, bool surge = false)
+        internal void Surge(float elapsed, bool overload = false)
+        {
+            _surgeStrength = overload ? 2.6f : 1f;
+            _lastSurge = elapsed;
+            if (_tuning.channelArcDensity > 0f)
+                for (var i = 0; i < (overload ? 7 : 3); i++) Emit(Discharge.Body, elapsed, true);
+            if (_tuning.channelSparkRate > 0f)
+                for (var i = 0; i < (overload ? 17 : 6); i++) Emit(Discharge.Spark, elapsed, true, overload);
+        }
+
+        private void Emit(Discharge kind, float elapsed, bool surge = false, bool outwardBurst = false)
         {
             for (var i = 0; i < _particles.Length; i++)
             {
@@ -327,10 +407,12 @@ namespace Game50033
                 particle.Duration = spark ? Range(0.15f, 0.36f) : Range(0.044f, 0.13f);
                 particle.Origin = _origin + outward * Range(0.18f, ground ? 0.82f : 0.64f)
                     + Vector3.up * (ground ? -0.045f : Range(0.12f, 1.23f));
-                var direction = ground ? outward : spark
+                var direction = outwardBurst ? outward * 1.35f + Vector3.up * Range(0.05f, 0.9f)
+                    : ground ? outward : spark
                     ? outward * Range(0.15f, 0.58f) + Vector3.up * Range(0.65f, 1f)
                     : outward + Vector3.up * Range(-0.48f, 0.78f);
-                particle.Direction = direction.normalized * (spark ? Range(0.28f, 0.50f) : Range(0.15f, 0.62f)) * (surge ? 1.18f : 1f);
+                particle.Direction = direction.normalized * (spark ? Range(0.28f, 0.50f) : Range(0.15f, 0.62f))
+                    * (outwardBurst ? 2f : surge ? 1.18f : 1f);
                 particle.Bend = Vector3.Cross(direction, Vector3.up) * Range(-0.12f, 0.12f) * (spark ? 0.22f : 1f);
                 particle.Width = spark ? Range(0.105f, 0.16f) : Range(0.07f, 0.13f);
                 return;
