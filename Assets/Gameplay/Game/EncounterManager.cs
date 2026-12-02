@@ -40,7 +40,7 @@ namespace Game50033
 
         [Header("Results")]
         [SerializeField] private GameObject resultMenu;
-        [Tooltip("Filled with the ready-up prompt and count on defeat.")]
+        [Tooltip("Filled with how to move on: the ready-up prompt and count on defeat, the victory circle on a win.")]
         [SerializeField] private Text[] readyLabels = System.Array.Empty<Text>();
 
         private readonly List<IEncounterBoss> _bosses = new();
@@ -522,10 +522,15 @@ namespace Game50033
             return "C";
         }
 
+        // the results screen's line says how to move on: ready presses after a defeat, the circle after a win.
         private void RefreshReadyLabels()
         {
-            if (gameManager.State != GameState.Defeat) return;
-            var text = $"Press A / E to return to the lobby  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
+            string text;
+            if (gameManager.State == GameState.Defeat)
+                text = $"Press A / E to return to the lobby  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
+            else if (gameManager.State == GameState.Victory)
+                text = "Everyone stand in the glowing circle to continue";
+            else return;
             foreach (var label in readyLabels) if (label) label.text = text;
         }
     }
