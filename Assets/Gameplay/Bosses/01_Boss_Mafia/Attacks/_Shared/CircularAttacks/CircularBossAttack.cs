@@ -142,11 +142,12 @@ namespace Game50033
             StartCoroutine(FireShot(player, 0f, true));
         }
 
-        public override void Attack()
-        {
-            base.Attack();
-            FireAttack(null);
-        }
+        // Commented out due to redundancy (spawns double)
+        // public override void Attack()
+        // {
+        //     base.Attack();
+        //     FireAttack(null);
+        // }
 
         IEnumerator BlinkWarning(MeshRenderer child)
         {
