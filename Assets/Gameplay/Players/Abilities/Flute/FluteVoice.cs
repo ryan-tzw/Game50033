@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System;
+    using System.Threading;
     using UnityEngine;
 
     /// <summary>
@@ -57,6 +58,8 @@ namespace Game50033
             var go = new GameObject(voiceName);
             go.transform.SetParent(parent, false);
             var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = false;
             if (template != null)
             {
                 source.outputAudioMixerGroup = template.outputAudioMixerGroup;
@@ -77,7 +80,7 @@ namespace Game50033
 
         public bool Play(SoundCue cue, FluteVoiceShaping shaping, float level)
         {
-            if (cue == null || cue.IsEmpty || _source == null) return false;
+            if (cue == null || cue.IsEmpty || _source == null || SoundCue.IsChangingScene) return false;
             shaping ??= new FluteVoiceShaping();
 
             var current = _latest != null ? _latest : this;
@@ -97,6 +100,8 @@ namespace Game50033
         {
             var rate = AudioSettings.outputSampleRate;
             var fadeOutFrames = Mathf.RoundToInt(shaping.fadeOutMs * 0.001f * rate);
+            // Stop the old clip before starting the next note
+            _source.Stop();
             lock (_gate)
             {
                 _armed = true;
@@ -114,8 +119,7 @@ namespace Game50033
             _filter.lowpassResonanceQ = 1f;
             _filter.enabled = shaping.lowPassHz > 0f;
 
-            // this source is idle or its fade-out has finished
-            _source.Stop();
+            gameObject.SetActive(true);
             if (!cue.PlayOn(_source, level)) return false;
             _source.pitch = shaping.Pitch;
             return true;
@@ -127,24 +131,49 @@ namespace Game50033
             if (_partner != null) _partner.StopNote(fadeSeconds);
         }
 
+        internal void Suspend()
+        {
+            SuspendNote();
+            if (_partner != null) _partner.SuspendNote();
+            _latest = null;
+        }
+
+        private void SuspendNote()
+        {
+            if (!gameObject.activeSelf) return;
+            lock (_gate)
+            {
+                _armed = false;
+                _started = false;
+                _finished = false;
+            }
+            _source.Stop();
+            _source.clip = null;
+            // Suspend the voice and filter during scene changes
+            gameObject.SetActive(false);
+        }
+
         private void StopNote(float fadeSeconds)
         {
             if (_source == null || !_source.isPlaying) return;
+            var stopImmediately = false;
+            var frames = Mathf.Max(1, Mathf.RoundToInt(fadeSeconds * AudioSettings.outputSampleRate));
             lock (_gate)
             {
                 if (!_armed || !_started || fadeSeconds <= 0f)
                 {
                     _armed = false;
-                    _source.Stop();
-                    return;
+                    stopImmediately = true;
                 }
-                var frames = Mathf.Max(1, Mathf.RoundToInt(fadeSeconds * AudioSettings.outputSampleRate));
-                if (_position + frames < _fadeOutStart + _fadeOutFrames)
+                // Unlimited notes need an explicit fade end
+                else if (_fadeOutStart == long.MaxValue || _position + frames < _fadeOutStart + _fadeOutFrames)
                 {
                     _fadeOutStart = _position;
                     _fadeOutFrames = frames;
                 }
             }
+            // Release the lock before stopping the source
+            if (stopImmediately) _source.Stop();
         }
 
         private void Update()
@@ -161,14 +190,19 @@ namespace Game50033
         // this section is to ensure that the note's first audible sample appears first before fade is applied.
         private void OnAudioFilterRead(float[] data, int channels)
         {
-            lock (_gate)
+            // Skip busy buffers on the audio thread
+            if (!Monitor.TryEnter(_gate))
             {
-                if (_finished)
+                Array.Clear(data, 0, data.Length);
+                return;
+            }
+            try
+            {
+                if (_finished || !_armed)
                 {
                     Array.Clear(data, 0, data.Length);
                     return;
                 }
-                if (!_armed) return;
 
                 var frames = data.Length / channels;
                 for (var frame = 0; frame < frames; frame++)
@@ -197,6 +231,10 @@ namespace Game50033
                     for (var channel = 0; channel < channels; channel++) data[index + channel] *= gain;
                     _position++;
                 }
+            }
+            finally
+            {
+                Monitor.Exit(_gate);
             }
         }
 

@@ -1,5 +1,9 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using static UnityEditor.Experimental.GraphView.GraphView;
 
 namespace Game50033
 {
@@ -11,23 +15,42 @@ namespace Game50033
         [SerializeField] private float panTime;
         [SerializeField] private float focusTime;
         [SerializeField] private BoxCollider arenaCollider;
+        private IntroEntry playerEntry;
+        private IntroEntry bossEntry;
+        //private BossIntroEntry
         private GameSession _session;
         private IReadOnlyList<Player> _suppliedPlayers;
         public IReadOnlyList<Player> Players => _suppliedPlayers
       ?? (_session != null ? _session.LivingPlayers : System.Array.Empty<Player>());
         [SerializeField] private Transform arenaSpawnPosition;
         [SerializeField] private float spacing = 1.5f;
+        [SerializeField] private float walkSpeed = 2f;
+        [SerializeField] private float maxWalkTime = 5f;
+        private string walkingParameter = "Moving";
+        private readonly List<Player> _lockedPlayers = new();
+        private float cutSceneTime = 10f;
+        //[SerializeField] private bool releaseControls = true;
 
-        private float PanTime => tuning != null ? tuning.panTime : panTime;
-        private float FocusTime => tuning != null ? tuning.focusTime : focusTime;
-        private float Spacing => tuning != null ? tuning.playerSpacing : spacing;
+        //private List<BossIntroTuning> bossIntroTunings;
+        //private float PanTime;
+        //private float FocusTime => tuning != null ? tuning.focusTime : focusTime;
+        //private float Spacing => tuning != null ? tuning.playerSpacing : spacing;
 
         private bool isTriggered = false;
+
+        private readonly List<PlayerInput> _lockedInputs = new();
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
+            if(tuning.intros.Count != 0)
+            {
+                playerEntry = tuning.intros[0];
+                bossEntry = tuning.intros[1];
+                cutSceneTime = playerEntry.panTime + playerEntry.focusTime + bossEntry.panTime + bossEntry.focusTime;
+            }
             // only the boss paired with this camera intro waits for its cue.
             bossPrefab.DeferEncounterStart();
+
         }
 
         private void OnTriggerEnter(Collider other)
@@ -38,15 +61,30 @@ namespace Game50033
             if (!isTriggered)
             {
                 isTriggered = true;
+                HoldCamera((bossPrefab.transform.position + arenaSpawnPosition.position) * 0.5f);
+
+                //Intro player entering arena first
+                FocusCamera(arenaSpawnPosition, playerEntry.panTime, playerEntry.focusTime);
+                StartCoroutine(WalkAllPlayers());
                 // frame the arena between player start and boss then stop following
-                if (tuning != null && tuning.holdCameraOnEncounter)
-                    _camera.HoldAt((bossPrefab.transform.position + arenaSpawnPosition.position) * 0.5f);
-                _camera.FocusOn(bossPrefab.transform, PanTime, FocusTime);
-                foreach (var _player in Players)
-                {
-                    _player.Hitstop.Request(PanTime + FocusTime + 1);
-                }
+                //if (tuning != null && tuning.holdCameraOnEncounter)
+                //_camera.HoldAt((bossPrefab.transform.position + arenaSpawnPosition.position) * 0.5f);
+                //_camera.FocusOn(bossPrefab.transform, PanTime, FocusTime);
+                //foreach (var _player in Players)
+                //{
+                //    _player.Hitstop.Request(PanTime + FocusTime + 1);
+                //}
             }
+        }
+
+        private void HoldCamera(Vector3 position)
+        {
+            _camera.HoldAt(position);
+        }
+
+        private void FocusCamera(Transform location, float panTime, float focusTime)
+        {
+            _camera.FocusOn(location.transform, panTime, focusTime);
         }
 
         private void OnEnable()
@@ -62,24 +100,119 @@ namespace Game50033
         private void HandleStartOfFight()
         {
             gameObject.SetActive(false);
-            TeleportAllPlayers();
+            //TeleportAllPlayers();
             arenaCollider.gameObject.SetActive(true);
             bossPrefab.ReleaseEncounterStart();
         }
 
-        private void TeleportAllPlayers()
+        //private void TeleportAllPlayers()
+        //{
+        //    for (int i = 0; i < Players.Count; i++)
+        //    {
+        //        Player _player = Players[i];
+        //        float sideOffset = (i - (Players.Count - 1) / 2f) * spacing;
+        //        Vector3 position = arenaSpawnPosition.position + arenaSpawnPosition.right * sideOffset;
+        //        var controller = _player.GetComponent<CharacterController>();
+        //        var controllerWasEnabled = controller != null && controller.enabled;
+        //        if (controllerWasEnabled) controller.enabled = false;
+        //        _player.transform.position = position;
+        //        if (controllerWasEnabled) controller.enabled = true;
+        //    }
+        //}
+
+        private IEnumerator WalkPlayer(Player player, Vector3 location, Action onArrived)
         {
-            for (int i = 0; i < Players.Count; i++)
+            player.SetControlsLocked(true); 
+            _lockedPlayers.Add(player);
+            //var input = player.GetComponent<PlayerInput>();
+            //if (input != null)
+            //{
+            //    input.DeactivateInput();
+            //    _lockedInputs.Add(input); ;
+            //}
+            //player.Hitstop.Request(cutSceneTime);
+            //var movement = player.GetComponentInChildren<PlayerMovement>();
+            //if (movement != null)
+            //{
+            //    movement.enabled = false;
+            //    _lockedMovement.Add(movement);
+            //}
+
+
+            var controls = player.GetComponent<CharacterController>();
+            var animator = player.GetComponentInChildren<Animator>();
+            var sprite = player.GetComponentInChildren<SpriteRenderer>();
+            int walkingId = Animator.StringToHash(walkingParameter);
+            float timer = 0f;
+
+            while (timer < maxWalkTime)
             {
-                Player _player = Players[i];
-                float sideOffset = (i - (Players.Count - 1) / 2f) * Spacing;
-                Vector3 position = arenaSpawnPosition.position + arenaSpawnPosition.right * sideOffset;
-                var controller = _player.GetComponent<CharacterController>();
-                var controllerWasEnabled = controller != null && controller.enabled;
-                if (controllerWasEnabled) controller.enabled = false;
-                _player.transform.position = position;
-                if (controllerWasEnabled) controller.enabled = true;
+                Vector3 toSpot = location - player.transform.position;
+                toSpot.y = 0f;
+                if (toSpot.magnitude < 0.05f) break;
+
+                Vector3 step = Vector3.ClampMagnitude(toSpot, walkSpeed * Time.deltaTime);
+                if (controls != null)
+                {
+                    controls.Move(step);
+                }
+                else
+                {
+                    player.transform.position += step;
+                }
+                //animator.Play("Moving");
+                if (animator != null) animator.SetBool(walkingId, true);
+                if (sprite != null && Mathf.Abs(step.x) > 0.001f) sprite.flipX = step.x < 0f;
+
+                timer += Time.deltaTime;
+                yield return null;
             }
+
+            if (timer >= maxWalkTime)
+            {
+                if (controls != null) controls.enabled = false;
+                player.transform.position = new Vector3(location.x, player.transform.position.y, location.z);
+                if (controls != null) controls.enabled = true;
+            }
+
+            //animator.Play("Idle");
+            if (animator != null) animator.SetBool(walkingId, false);
+            onArrived?.Invoke();
+        }
+
+        private IEnumerator WalkAllPlayers()
+        {
+            if (_session == null || arenaSpawnPosition == null) yield break;
+
+            var players = new List<Player>(_session.Players);
+            int arrived = 0;
+
+            for (int i = 0; i < players.Count; i++)
+            {
+                float sideOffset = (i - (players.Count - 1) / 2f) * spacing;
+                Vector3 spot = arenaSpawnPosition.position + arenaSpawnPosition.forward * sideOffset;
+
+                StartCoroutine(WalkPlayer(players[i], spot, () => arrived++));
+            }
+
+            yield return new WaitUntil(() => arrived >= players.Count);
+
+            yield return WaitForBossIntro();
+
+            ReleasePlayers();
+        }
+
+        private IEnumerator WaitForBossIntro()
+        {
+            FocusCamera(bossPrefab.transform, bossEntry.panTime, bossEntry.focusTime);
+            yield return new WaitForSeconds(bossEntry.panTime + bossEntry.focusTime);
+        }
+
+        public void ReleasePlayers()
+        {
+            foreach (var player in _lockedPlayers)
+                if (player != null) player.SetControlsLocked(false);
+            _lockedPlayers.Clear();
         }
     }
 }

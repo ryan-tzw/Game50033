@@ -17,11 +17,12 @@ namespace Game50033
         private void Awake()
         {
             if (MusicManager.Current == null && managerPrefab != null) Instantiate(managerPrefab);
+            if (mode == SceneMusicMode.OnReveal) MusicManager.Current?.StopMusic();
         }
         private void Start()
         {
-            if (mode == SceneMusicMode.OnReveal) MusicManager.Current?.StopMusic();
-            else Apply();
+            if (mode == SceneMusicMode.OnReveal) return;
+            Apply();
         }
         public void Apply()
         {

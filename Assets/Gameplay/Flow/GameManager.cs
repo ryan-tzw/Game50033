@@ -23,7 +23,7 @@ namespace Game50033
     /// them move, and the scene's VictoryReadyZone calls <see cref="Continue"/> once everyone is in it.
     /// What happens inside a fight belongs to the scene's EncounterManager, which reports the outcome here.
     ///
-    /// Holds nothing that must survive a scene change: where the run is comes from the active scene.
+    /// Run state stays with the scene and the load guard ends when loading finishes
     /// Players and device pairing live on the persistent GameSession root, not here.
     /// </summary>
     [DisallowMultipleComponent]
@@ -36,6 +36,23 @@ namespace Game50033
         private readonly HashSet<Player> _ready = new();
         private float _readyOpensAt;
         private bool _loading;
+        internal static bool IsSceneLoading { get; private set; }
+        private static float _timeScaleBeforeLoad;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSceneLoad()
+        {
+            IsSceneLoading = false;
+            SceneManager.sceneLoaded -= FinishSceneLoad;
+        }
+
+        private static void FinishSceneLoad(Scene scene, LoadSceneMode mode)
+        {
+            if (mode != LoadSceneMode.Single) return;
+            SceneManager.sceneLoaded -= FinishSceneLoad;
+            Time.timeScale = _timeScaleBeforeLoad;
+            IsSceneLoading = false;
+        }
 
         public GameState State { get; private set; }
         public GameFlow Flow => flow;
@@ -79,6 +96,11 @@ namespace Game50033
 
         private void OnDisable()
         {
+            if (IsGamePaused)
+            {
+                AudioListener.pause = false;
+                Time.timeScale = 1f;
+            }
             if (_session == null) return;
             _session.PlayerRegistered -= HandlePlayerRegistered;
             _session.PlayerUnregistered -= HandlePlayerUnregistered;
@@ -175,7 +197,7 @@ namespace Game50033
             else if (State == GameState.Defeat) ReturnToLobby();
         }
 
-        internal bool CanUseEncounterTesting => !_loading && (State == GameState.Lobby || IsEncounterScene);
+        internal bool CanUseEncounterTesting => !_loading && !IsSceneLoading && (State == GameState.Lobby || IsEncounterScene);
         internal bool IsEncounterScene => State is GameState.Encounter or GameState.Victory or GameState.Defeat;
 
         internal string DebugEncounterLoadBlock
@@ -204,10 +226,11 @@ namespace Game50033
 
         public void TogglePauseMenu()
         {
-            if (!pauseMenu || _loading) return;
+            if (!pauseMenu || _loading || IsSceneLoading) return;
             IsGamePaused = !IsGamePaused;
             pauseMenu.SetActive(IsGamePaused);
             Time.timeScale = IsGamePaused ? 0.0f : 1.0f;
+            AudioListener.pause = IsGamePaused;
             var inputType = IsGamePaused ? "UI" : "Player";
             foreach (var player in PlayerInput.all)
                 player.SwitchCurrentActionMap(inputType);
@@ -215,9 +238,24 @@ namespace Game50033
 
         private void LoadScene(string sceneName)
         {
-            if (_loading || string.IsNullOrEmpty(sceneName)) return;
+            if (_loading || IsSceneLoading || string.IsNullOrEmpty(sceneName)) return;
             if (IsGamePaused) TogglePauseMenu();
-            _loading = true;
+            _loading = LoadSceneAsync(sceneName);
+        }
+
+        internal static bool LoadSceneAsync(string sceneName)
+        {
+            if (IsSceneLoading || string.IsNullOrEmpty(sceneName)) return false;
+            if (!Application.CanStreamedLevelBeLoaded(sceneName))
+            {
+                Debug.LogError($"Cannot load '{sceneName}': check the enabled build scenes.");
+                return false;
+            }
+
+            IsSceneLoading = true;
+            _timeScaleBeforeLoad = Time.timeScale;
+            Time.timeScale = 0f;
+            SoundCue.BeginSceneTransition();
 
             if (PlayerInputManager.instance != null) PlayerInputManager.instance.DisableJoining();
 
@@ -230,7 +268,20 @@ namespace Game50033
                 DontDestroyOnLoad(playerInput.transform.root.gameObject);
             }
 
-            SceneManager.LoadScene(sceneName);
+            // Freeze the arena during loading
+            // Restore time before the next scene starts
+            SceneManager.sceneLoaded += FinishSceneLoad;
+            try
+            {
+                SceneManager.LoadSceneAsync(sceneName);
+            }
+            catch
+            {
+                FinishSceneLoad(default, LoadSceneMode.Single);
+                SoundCue.CancelSceneTransition();
+                throw;
+            }
+            return true;
         }
 
         private void ResetPlayers()

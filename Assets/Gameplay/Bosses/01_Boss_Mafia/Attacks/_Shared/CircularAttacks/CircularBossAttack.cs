@@ -3,10 +3,8 @@ namespace Game50033
     using System.Collections;
     using System.Collections.Generic;
     using System.ComponentModel;
-    using Unity.Pipeline.Scripting;
     using UnityEngine;
     using UnityEngine.UIElements;
-    using UnityPipeline.Microsoft.CodeAnalysis.CSharp.Syntax;
 
     // Actually since this is a phase transition it would make more sense to add it under phase transitions (KIV first)
     public class CircularBossAttack : TargetedBossAttack

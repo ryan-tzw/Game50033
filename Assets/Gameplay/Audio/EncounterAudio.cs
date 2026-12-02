@@ -70,7 +70,10 @@ namespace Game50033
             CancelInvoke();
         }
 
-        private void Start() => PlayFlow(flowAudio != null ? flowAudio.sceneTransition : null);
+        private void Start()
+        {
+            if (flowAudio != null) flowAudio.sceneTransition?.PlayTransition(flowAudio.output);
+        }
 
         private void HandleStateChanged(GameState previous, GameState next)
         {
@@ -104,6 +107,7 @@ namespace Game50033
 
         private void Update()
         {
+            if (AudioListener.pause) return;
             if (_ambience == null) return;
             if (!_approached && !_inBattle && _session != null && revealCamera != null && !bossAudio.approach.IsEmpty)
             {

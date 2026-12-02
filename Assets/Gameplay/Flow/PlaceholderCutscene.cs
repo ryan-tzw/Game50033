@@ -31,7 +31,7 @@ namespace Game50033
             yield return Fade(1f, 0f, fadeOutSeconds);
 
             if (gameManager != null) gameManager.LoadNext();
-            else SceneManager.LoadScene(nextSceneName);
+            else GameManager.LoadSceneAsync(nextSceneName);
         }
 
         private IEnumerator Fade(float from, float to, float seconds)

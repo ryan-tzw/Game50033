@@ -95,7 +95,7 @@ namespace Game50033
             Play(cue);
         }
 
-        // keep playing while paused so they finish through the scene load after Start
+        // UI sounds play during pause and stop on scene changes
         private void Play(SoundCue cue) => cue?.Play(tuning != null ? tuning.output : null, 1f, ignoreListenerPause: true);
 
         private void OnDisable() => _bound.Clear();

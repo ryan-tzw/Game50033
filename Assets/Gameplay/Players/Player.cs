@@ -54,6 +54,7 @@ namespace Game50033
         public Vector3 AimDirection { get; private set; } = Vector3.forward;
         public bool IsManualAiming { get; private set; }
         public Behaviour AutoTarget { get; private set; }
+        public bool ControlsLocked { get; private set; }
         public event Action<Player, Behaviour> AutoTargetChanged;
         public bool HasActiveInput =>
             _playerInput != null && _playerInput.isActiveAndEnabled && _playerInput.inputIsActive;
@@ -142,7 +143,7 @@ namespace Game50033
             if (_boundActions == null) { PublishAutoTarget(null); return; }
 
             // update movement facing before abilities acquire aim or dodge reads its direction.
-            var acceptsInput = _playerInput.isActiveAndEnabled && _playerInput.inputIsActive && !Health.IsDowned;
+            var acceptsInput = _playerInput.isActiveAndEnabled && _playerInput.inputIsActive && !Health.IsDowned && !ControlsLocked;
             var moveInput = acceptsInput ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
             Movement.ReadInput(moveInput);
 
@@ -385,6 +386,17 @@ namespace Game50033
             avatarRenderer.GetPropertyBlock(materialProperties);
             materialProperties.SetColor(PlayerTintId, color);
             avatarRenderer.SetPropertyBlock(materialProperties);
+        }
+
+        public void SetControlsLocked(bool locked)
+        {
+            ControlsLocked = locked;
+            if (locked)
+            {
+                Movement.CancelDodge();
+                Movement.ReadInput(Vector2.zero);
+                if (Abilities != null) Abilities.Cancel();
+            }
         }
     }
 }

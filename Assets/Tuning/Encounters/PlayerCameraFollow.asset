@@ -9,12 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9b6ef7a28620e47f59ae26a8558ac937, type: 3}
-  m_Name: BossOneIntro
-  m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossIntroTuning
-  panTime: 1.2
-  focusTime: 1.5
-  playerSpacing: 1.5
+  m_Script: {fileID: 11500000, guid: d316d0a1ab11da6468db7caf8ee96e51, type: 3}
+  m_Name: PlayerCameraFollow
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.PlayerCameraFollowTuning
   cameraOffset: {x: 0, y: 10, z: -10}
   followSmoothing: 8
   panSmoothing: 2.5

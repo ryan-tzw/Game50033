@@ -1,8 +1,10 @@
 namespace Game50033
 {
     using System;
+    using System.Collections.Generic;
     using UnityEngine;
     using UnityEngine.Audio;
+    using UnityEngine.SceneManagement;
     using Object = UnityEngine.Object;
 
     /// Defines a sound effect with optional clip variants, volume and pitch variation,
@@ -13,6 +15,55 @@ namespace Game50033
         // the lower the priority the more important it is.
         private const int NormalPriority = 128;
         private const int ImportantPriority = 32;
+        private static readonly Dictionary<AudioSource, bool> OneShots = new();
+        private static readonly List<AudioSource> DestroyedSources = new();
+        private static bool _changingScene;
+        internal static bool IsChangingScene => _changingScene;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSceneAudio()
+        {
+            OneShots.Clear();
+            DestroyedSources.Clear();
+            _changingScene = false;
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+        }
+
+        private static void ForgetDestroyedSources()
+        {
+            DestroyedSources.Clear();
+            foreach (var pair in OneShots)
+                if (pair.Key == null) DestroyedSources.Add(pair.Key);
+            foreach (var source in DestroyedSources) OneShots.Remove(source);
+            DestroyedSources.Clear();
+        }
+
+        private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (mode == LoadSceneMode.Single) _changingScene = false;
+        }
+
+        internal static void CancelSceneTransition() => _changingScene = false;
+
+        internal static void BeginSceneTransition()
+        {
+            _changingScene = true;
+            foreach (var encounter in Object.FindObjectsByType<EncounterAudio>(FindObjectsSortMode.None))
+                encounter.enabled = false;
+            MusicManager.Current?.StopImmediately();
+            ForgetDestroyedSources();
+            foreach (var source in Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                var owned = OneShots.TryGetValue(source, out var transition);
+                if (owned && transition) continue;
+                source.Stop();
+                source.clip = null;
+                if (!owned) continue;
+                Object.Destroy(source.gameObject);
+                OneShots.Remove(source);
+            }
+        }
 
         [Tooltip("One of the files would be picked at random per play")]
         public AudioClip[] clips;
@@ -37,8 +88,15 @@ namespace Game50033
         }
 
         public bool Play(AudioMixerGroup output, float level = 1f, bool ignoreListenerPause = false)
+            => PlayOneShot(output, level, ignoreListenerPause, transition: false);
+
+        // Transition swish carries across scenes
+        public bool PlayTransition(AudioMixerGroup output, float level = 1f)
+            => PlayOneShot(output, level, ignoreListenerPause: false, transition: true);
+
+        private bool PlayOneShot(AudioMixerGroup output, float level, bool ignoreListenerPause, bool transition)
         {
-            if (IsEmpty) return false;
+            if (IsEmpty || (_changingScene && !transition)) return false;
 
             var now = Time.unscaledTime;
             if (now < _lastPlayedAt) _lastPlayedAt = float.NegativeInfinity; // Reset timestamp from previous play session
@@ -50,9 +108,10 @@ namespace Game50033
 
             var go = new GameObject("SFX " + clip.name);
 
-            // Exceptions: to allow short sounds like confirmation clicks and victory cues to finish playing.
-            Object.DontDestroyOnLoad(go);
+            if (transition) Object.DontDestroyOnLoad(go);
             var source = go.AddComponent<AudioSource>();
+            ForgetDestroyedSources();
+            OneShots[source] = transition;
             Configure(source, clip, output, level, ignoreListenerPause);
             source.pitch = 1f + UnityEngine.Random.Range(-pitchVariation, pitchVariation);
             source.Play();
@@ -64,7 +123,7 @@ namespace Game50033
         /// Used for sounds that need to be stopped when an action ends or is cancelled
         public bool PlayOn(AudioSource source, float level = 1f, bool loop = false)
         {
-            if (source == null || IsEmpty) return false;
+            if (source == null || IsEmpty || _changingScene) return false;
             var clip = Pick();
             if (clip == null) return false;
             Configure(source, clip, source.outputAudioMixerGroup, level, source.ignoreListenerPause);
@@ -88,10 +147,12 @@ namespace Game50033
 
         internal void PlayEcho(AudioSource source)
         {
-            if (IsEmpty || source == null || !source.isActiveAndEnabled) return;
+            if (IsEmpty || source == null || !source.isActiveAndEnabled || _changingScene) return;
             var clip = clips[UnityEngine.Random.Range(0, clips.Length)];
             if (clip == null) return;
             var echo = new GameObject("Replay echo " + clip.name).AddComponent<AudioSource>();
+            ForgetDestroyedSources();
+            OneShots[echo] = false;
             Configure(echo, clip, source.outputAudioMixerGroup, source.volume * 0.45f, false);
             echo.PlayDelayed(0.1f);
             Object.Destroy(echo.gameObject, clip.length + 0.2f);
