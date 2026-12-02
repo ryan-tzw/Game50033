@@ -403,11 +403,11 @@ namespace Game50033
                     || target is Behaviour behaviour && !behaviour.isActiveAndEnabled) continue;
 
                 alreadyHit.Add(target);
-                target.TakeHit(new HitInfo(gameObject, damage, direction));
+                var landed = target.TakeHit(new HitInfo(gameObject, damage, direction));
 
                 if (!isActiveAndEnabled || Player.Health.IsDowned) return false;
-                if (combo.hitEffect != null)
-                    combo.hitEffect.Play(new HitEffectRequest(ContactPoint(candidate, point), direction, damage, big));
+                if (combo.hitEffect != null && landed > 0f)
+                    combo.hitEffect.Play(new HitEffectRequest(ContactPoint(candidate, point), direction, landed, big));
             }
             return true;
         }

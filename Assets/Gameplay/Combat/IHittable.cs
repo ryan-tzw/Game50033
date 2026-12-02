@@ -27,6 +27,11 @@ namespace Game50033
     /// </summary>
     public interface IHittable
     {
-        void TakeHit(in HitInfo hit);
+        /// <summary>
+        /// Applies a hit and returns the damage it actually dealt after this target's own modifiers (e.g. a boss's
+        /// Discordance resistance), not capped by the health left; 0 when the hit was ignored. Use the result for
+        /// damage numbers so they show what landed.
+        /// </summary>
+        float TakeHit(in HitInfo hit);
     }
 }

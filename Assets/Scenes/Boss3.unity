@@ -17398,8 +17398,10 @@ MonoBehaviour:
   - {fileID: 1313700157}
   - {fileID: 1225274694}
   - {fileID: 1365276039}
-  resultMenu: {fileID: 0}
-  readyLabels: []
+  startFightOnLoad: 1
+  resultMenu: {fileID: 1015967525}
+  readyLabels:
+  - {fileID: 1282194797}
   TargetFightTime: 120
 --- !u!4 &1776302814
 Transform:

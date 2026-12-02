@@ -16,6 +16,7 @@ namespace Game50033
         [SerializeField] private Transform entranceExit;
 
         private GameSession _session;
+        private EncounterManager _encounter;
         private IReadOnlyList<Player> _suppliedPlayers;
         public IReadOnlyList<Player> Players => _suppliedPlayers
             ?? (_session != null ? _session.LivingPlayers : System.Array.Empty<Player>());
@@ -27,8 +28,8 @@ namespace Game50033
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
-            // Hold boss attacks until players reach their slots
-            bossPrefab.DeferEncounterStart();
+            // the boss stays dormant until the encounter starts the fight, which this intro does when players reach their slots
+            _encounter = FindFirstObjectByType<EncounterManager>();
         }
 
         private void OnEnable() => _camera.FocusFinished += HandleArenaViewReady;
@@ -101,7 +102,8 @@ namespace Game50033
 
             ReleasePlayers();
             arenaCollider.gameObject.SetActive(true);
-            bossPrefab.ReleaseEncounterStart();
+            // development scenes without an encounter start the boss on their own (BaseBoss.Start)
+            if (_encounter != null) _encounter.StartFight();
             gameObject.SetActive(false);
         }
 

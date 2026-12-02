@@ -35,6 +35,9 @@ namespace Game50033
         [Tooltip("Where players start the fight, in player index order.")]
         [SerializeField] private Transform[] spawnPoints = System.Array.Empty<Transform>();
 
+        [Tooltip("Start the fight as soon as the encounter begins. Leave off when an intro (e.g. EntryPoint) calls StartFight() when it ends.")]
+        [SerializeField] private bool startFightOnLoad;
+
         [Header("Results")]
         [SerializeField] private GameObject resultMenu;
         [Tooltip("Filled with the ready-up prompt and count on defeat.")]
@@ -50,7 +53,7 @@ namespace Game50033
         [Tooltip("Most DMG, HP left, Knockdowns, Res-Rev activated.")]
         private readonly Dictionary<int, Player> _achievements = new();
         public string BattleOutcome { get; private set; }
-        private float _startedAt;
+        private float _startedAt = -1f;
         private float _endedAt = -1f;
         private int _bossPhase = 1;
         private int _startingPlayers = 1;
@@ -61,7 +64,17 @@ namespace Game50033
         public IReadOnlyList<Player> LivingPlayers => _session != null ? _session.LivingPlayers : Array.Empty<Player>();
         private IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
 
-        public float FightTime =>_endedAt >= 0f ? _endedAt - _startedAt : Time.time - _startedAt;
+        /// <summary>Seconds since the fight started (0 before it starts), frozen when the encounter ends.</summary>
+        public float FightTime => _startedAt < 0f ? 0f : (_endedAt >= 0f ? _endedAt - _startedAt : Time.time - _startedAt);
+
+        /// <summary>True once the fight has started: bosses act and can be hit, Discordance and the fight timer run.</summary>
+        public bool IsFightStarted { get; private set; }
+
+        /// <summary>
+        /// Raised once per encounter when the fight starts. Before it, players can walk in and watch an intro
+        /// while bosses stay dormant (no attacks, no damage, not targetable) and Discordance stays at 0.
+        /// </summary>
+        public event Action FightStarted;
         public DiscordanceTuning DiscordanceSettings => discordance;
         public float Discordance { get; private set; }
         public float DiscordanceMax => discordance != null ? discordance.max : 100f;
@@ -203,7 +216,7 @@ namespace Game50033
                 _lastHealth[player] = health;
             }
 
-            if (UsesLegacyDiscordance)
+            if (UsesLegacyDiscordance && IsFightStarted)
                 AddDiscordance(discordance.RateForPhase(_bossPhase) * Time.deltaTime + heartsLost * discordance.gainPerHit);
 
             if (!_defeatPending && players > 0 && downed == players)
@@ -257,18 +270,14 @@ namespace Game50033
             switch (next)
             {
                 case GameState.Encounter:
+                    // the encounter has begun, but the fight waits for StartFight (an intro, or start on load).
                     _defeatPending = false;
-                    foreach (var boss in _bosses)
-                    {
-                        boss.SetTargets(LivingPlayers);
-                        boss.StartEncounter();
-                    }
+                    IsFightStarted = false;
+                    foreach (var boss in _bosses) boss.SetTargets(LivingPlayers);
                     ResetDictionary();
-                    _startedAt = Time.time;
+                    _startedAt = -1f;
                     _endedAt = -1f;
-                    if (UsesLegacyDiscordance) StartDiscordance();
-                    foreach (var meter in _bossMeters)
-                        if (meter) meter.StartEncounter(_session);
+                    if (startFightOnLoad) StartFight();
                     break;
 
                 case GameState.Victory:
@@ -284,6 +293,22 @@ namespace Game50033
                     RefreshReadyLabels();
                     break;
             }
+        }
+
+        /// <summary>
+        /// Starts the fight: bosses wake up, Discordance and the fight timer start, and <see cref="FightStarted"/>
+        /// is raised. Called by an intro when it ends, or on load when Start Fight On Load is set. Once per encounter.
+        /// </summary>
+        public void StartFight()
+        {
+            if (IsFightStarted || gameManager == null || gameManager.State != GameState.Encounter) return;
+            IsFightStarted = true;
+            _startedAt = Time.time;
+            foreach (var boss in _bosses) boss.StartEncounter();
+            if (UsesLegacyDiscordance) StartDiscordance();
+            foreach (var meter in _bossMeters)
+                if (meter) meter.StartEncounter(_session);
+            FightStarted?.Invoke();
         }
 
         private void HandleBossDefeated(IEncounterBoss _)

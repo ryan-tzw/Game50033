@@ -92,17 +92,24 @@ namespace Game50033
             if (hitShakePivot) hitShakePivot.localPosition = _shakeRestPosition;
         }
 
-        public void TakeHit(in HitInfo hit) => ApplyHit(hit, ignoreDiscordanceResistance: false);
+        /// <summary>
+        /// False while the boss is dormant (not in the fight): player hits are ignored. Set by BaseBoss from its state;
+        /// true by default so a health without a BaseBoss still takes hits.
+        /// </summary>
+        public bool AcceptsHits { get; internal set; } = true;
+
+        public float TakeHit(in HitInfo hit) => AcceptsHits ? ApplyHit(hit, ignoreDiscordanceResistance: false) : 0f;
 
         internal void TakeDebugDamage() =>
             ApplyHit(new HitInfo(null, MaxHealth * 0.5f, Vector3.zero), ignoreDiscordanceResistance: true);
 
-        private void ApplyHit(in HitInfo hit, bool ignoreDiscordanceResistance)
+        /// <summary>Returns the damage after resistance (what the hit dealt, not capped by the health left); 0 if ignored.</summary>
+        private float ApplyHit(in HitInfo hit, bool ignoreDiscordanceResistance)
         {
             if (!isActiveAndEnabled || IsDead || hit.Damage <= 0f
                 || float.IsNaN(hit.Damage) || float.IsInfinity(hit.Damage))
             {
-                return;
+                return 0f;
             }
 
             var damage = hit.Damage;
@@ -114,7 +121,7 @@ namespace Game50033
                 var resonance = float.IsNaN(hit.ResonanceDamage) ? 0f : Mathf.Clamp(hit.ResonanceDamage, 0f, damage);
                 damage = (damage - resonance) * conventionalMultiplier + resonance;
             }
-            if (damage <= 0f) return;
+            if (damage <= 0f) return 0f;
 
             var before = _bossCurrentHealth;
             _bossCurrentHealth = Mathf.Max(0f, _bossCurrentHealth - damage);
@@ -132,6 +139,7 @@ namespace Game50033
                 IsDead = true;
                 Dead?.Invoke();
             }
+            return damage;
         }
 
         internal void LowerToPhaseTwoForTesting()

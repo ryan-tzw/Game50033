@@ -458,8 +458,8 @@ namespace Game50033
             _resonanceDamageRemaining -= resonanceDamage;
             _pulsesRemaining--;
             _nextPulseAt = Time.time + (_replay?.PulseSpacing ?? tuning.secondary.pulseSpacing);
-            _pulseTarget.TakeHit(new HitInfo(_source.gameObject, damage, _direction, resonanceDamage));
-            PlayHit(transform.position, damage);
+            var landed = _pulseTarget.TakeHit(new HitInfo(_source.gameObject, damage, _direction, resonanceDamage));
+            if (landed > 0f) PlayHit(transform.position, landed);
             if (_pulsesRemaining == 0)
             {
                 Finish(false);
