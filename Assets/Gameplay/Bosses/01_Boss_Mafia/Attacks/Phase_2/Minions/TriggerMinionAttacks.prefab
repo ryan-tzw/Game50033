@@ -47,9 +47,12 @@ MonoBehaviour:
   windUpTime: 0
   activeTime: 1.7
   recoveryTime: 2
-  _projectile: {fileID: 0}
+  _projectile: {fileID: 3230519977743985606, guid: 531c1a69f7c97f3468a04c1696da44fd, type: 3}
   _numberOfProjectiles: 1
   _numberOfTargets: 1
+  _numberOfInterval: 1
+  _intervalTime: 0
+  alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: 90774eec2862745d69e7d6c21d0be64f, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []

@@ -44,11 +44,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ab4a93e7718274a0d8aed1163c04d87d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.DogChargeAttack
+  windUpTime: 0
   activeTime: 999
   recoveryTime: 1
   _projectile: {fileID: 8170692767649633987, guid: b730d3f9122ade34ab99fb7a7b44af25, type: 3}
   _numberOfProjectiles: 1
   _numberOfTargets: 1
+  _numberOfInterval: 1
+  _intervalTime: 0
+  alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: aabe689b39e58404e96ce4d2001fc9fb, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
@@ -64,7 +68,7 @@ MonoBehaviour:
   projectileHomingHeight: 0
   spreadAngle: 0
   spreadRadius: 0
-  telegraphPrefab: {fileID: 133819519238865925, guid: 42ce7bdac8a64254fbbcc73e6d0a06f0, type: 3}
+  telegraphPrefab: {fileID: -6872507983776419308, guid: 42ce7bdac8a64254fbbcc73e6d0a06f0, type: 3}
   extendToWall: 1
   maxDistance: 30
   bossWindUpAnimationName: WindUpCharge

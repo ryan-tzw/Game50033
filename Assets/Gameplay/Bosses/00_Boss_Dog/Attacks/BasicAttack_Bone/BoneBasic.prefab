@@ -68,7 +68,7 @@ MonoBehaviour:
   projectileHomingHeight: 0
   spreadAngle: 30
   spreadRadius: 90
-  telegraphPrefab: {fileID: 0}
+  telegraphPrefab: {fileID: 6228110052029923596, guid: 2448ad922e290bf4bb72bf357875e3f0, type: 3}
   extendToWall: 0
   maxDistance: 30
   bossWindUpAnimationName: WindUpBone

@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4262635153515799432
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 638296554517278541}
+  - component: {fileID: 2709091288424218036}
+  m_Layer: 0
+  m_Name: MinionTelegraph
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &638296554517278541
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4262635153515799432}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2709091288424218036
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4262635153515799432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4801f0965b43f454790821ea764f37b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.LaneTelegraph
+  areaMaterial: {fileID: 0}
+  fillMaterial: {fileID: 0}
+  showFill: 0
+  heightAboveGround: 0.02
+  pixelsPerUnit: 16
+  maxTextureSize: 1024
+  mainColor: {r: 0.86, g: 0.05, b: 0, a: 1}
+  areaOpacity: 1
+  fillOpacity: 1
+  rimPixels: 1
+  glowWidth: 0.2
+  gradientSteps: 5
+  easeIn: 0
+  flash: 1
+  flashStart: 0.85
+  flashInterval: 0.08
+  width: 0.2
+  distance: 10
+  bordersOnSidesOnly: 1

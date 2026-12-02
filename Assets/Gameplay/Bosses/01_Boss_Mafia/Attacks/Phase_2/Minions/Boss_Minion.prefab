@@ -327,7 +327,7 @@ MonoBehaviour:
   projectileHomingHeight: 0
   spreadAngle: 0
   spreadRadius: 0
-  telegraphPrefab: {fileID: 0}
+  telegraphPrefab: {fileID: 2709091288424218036, guid: 67ba60e95f77cab44b59e242bf3b6981, type: 3}
   extendToWall: 0
   maxDistance: 20
   bossWindUpAnimationName: 

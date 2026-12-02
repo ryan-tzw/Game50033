@@ -50,6 +50,9 @@ MonoBehaviour:
   _projectile: {fileID: 621992513559929403, guid: 8d124fd84649e2e4081f441d448f6fdf, type: 3}
   _numberOfProjectiles: 1
   _numberOfTargets: 0
+  _numberOfInterval: 1
+  _intervalTime: 0
+  alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: 72aafe1d12f0e4ac7b3ca4a3aef18fe7, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
@@ -65,7 +68,7 @@ MonoBehaviour:
   projectileHomingHeight: 0
   spreadAngle: 0
   spreadRadius: 0
-  telegraphPrefab: {fileID: 3603931349917282795, guid: 5315c8d727c5cc44395d6683821efd35, type: 3}
+  telegraphPrefab: {fileID: -1102887207043998569, guid: 5315c8d727c5cc44395d6683821efd35, type: 3}
   extendToWall: 0
   maxDistance: 30
   bossWindUpAnimationName: WindUpHowl

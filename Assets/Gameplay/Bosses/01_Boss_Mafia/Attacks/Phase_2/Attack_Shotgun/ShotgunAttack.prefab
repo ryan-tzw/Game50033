@@ -44,7 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9f84c3e1209467f44a247eb2347738c7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.TargetedBossAttack
-  windUpTime: 0
+  windUpTime: 1
   activeTime: 0.5
   recoveryTime: 1.5
   _projectile: {fileID: 3230519977743985606, guid: 531c1a69f7c97f3468a04c1696da44fd, type: 3}
@@ -68,7 +68,7 @@ MonoBehaviour:
   projectileHomingHeight: 0
   spreadAngle: 15
   spreadRadius: 90
-  telegraphPrefab: {fileID: 0}
+  telegraphPrefab: {fileID: 7991610287742383724, guid: 334045252ca2a73489ba5dcf2a658bc4, type: 3}
   extendToWall: 0
   maxDistance: 30
   bossWindUpAnimationName: Jump

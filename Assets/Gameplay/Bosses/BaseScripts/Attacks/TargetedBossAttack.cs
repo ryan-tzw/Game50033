@@ -36,7 +36,7 @@ namespace Game50033
         public float projectileHomingHeight = 0f;
         [SerializeField] private float spreadAngle;
         [SerializeField] private float spreadRadius;
-        [SerializeField] private BaseTelegraph telegraphPrefab;
+        [SerializeField] private BaseTelegraphEffect telegraphPrefab;
         [SerializeField] private bool extendToWall = false;
         [SerializeField] protected float maxDistance = 30f;
         [SerializeField] private string bossWindUpAnimationName;
@@ -47,7 +47,7 @@ namespace Game50033
         private int projectileCount;
 
         private readonly List<BaseBossProjectile> _controlledProjectiles = new();
-        private readonly List<BaseTelegraph> _activeTelegraphs = new();
+        private readonly List<BaseTelegraphEffect> _activeTelegraphs = new();
         private int _pendingControlShots;
         private bool _controlReleased;
         private bool _controlStarted;
@@ -396,11 +396,28 @@ namespace Game50033
             Vector3 target = AimAround(bossPosition, aimPoint, angle);
             Vector3 end = GetTelegraphEnd(bossPosition, target);
 
-            BaseTelegraph telegraph = null;
-            if (telegraphPrefab != null & windUpTime > 0)
+            BaseTelegraphEffect telegraph = null;
+            //if (telegraphPrefab != null & windUpTime > 0)
+            //{
+            //    telegraph = Instantiate(telegraphPrefab);
+            //    telegraph.Begin(bossPosition, end, windUpTime);
+            //}
+            if (telegraphPrefab != null && windUpTime > 0f)
             {
-                telegraph = Instantiate(telegraphPrefab);
-                telegraph.Begin(bossPosition, end, windUpTime);
+                bool wholeWave = telegraphPrefab.CoversWholeWave;
+
+                // per-shot telegraphs spawn every shot; whole-wave ones (cone) only on the first
+                if (!wholeWave || isFirstShot)
+                {
+                    telegraph = Instantiate(telegraphPrefab);
+                    var info = new TelegraphInfo(bossPosition, wholeWave ? aimPoint : end, windUpTime);
+                    if (wholeWave)
+                    {
+                        info.Angle = Mathf.Abs(angle) * 2f;   // first shot is the outer one, so this is the whole spread
+                        info.Radius = maxDistance;
+                    }
+                    telegraph.Begin(info);
+                }
             }
 
             float waited = 0f;

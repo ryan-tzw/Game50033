@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6431056018947147889}
-  - component: {fileID: 682573474394280341}
+  - component: {fileID: 2766272240270744410}
   m_Layer: 0
   m_Name: FallingTelegraph
   m_TagString: Untagged
@@ -32,7 +32,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &682573474394280341
+--- !u!114 &2766272240270744410
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -41,21 +41,26 @@ MonoBehaviour:
   m_GameObject: {fileID: 6116949657756966864}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4da1b128c9d2d3d438173ab937b57a35, type: 3}
+  m_Script: {fileID: 11500000, guid: 200355ddea68d164a97a61ab1a4dce7f, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::FallingTelegraph
-  ringMaterial: {fileID: 2100000, guid: e573000645967d047b7a71e21fda097c, type: 2}
-  shadowMaterial: {fileID: 2100000, guid: b0404dc241823f04581ae802e5ea42a8, type: 2}
-  radius: 1
-  startSize: 0.2
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.CircleTelegraph
+  areaMaterial: {fileID: 2100000, guid: b0404dc241823f04581ae802e5ea42a8, type: 2}
+  fillMaterial: {fileID: 2100000, guid: e573000645967d047b7a71e21fda097c, type: 2}
+  showFill: 1
   heightAboveGround: 0.02
   pixelsPerUnit: 16
-  ringPixels: 2
-  dashCount: 16
-  ringColor: {r: 0.95, g: 0.1, b: 0.2, a: 0.9}
-  shadowColor: {r: 0.1, g: 0.02, b: 0.08, a: 0.75}
-  startDarkness: 0.15
-  flashStart: 0.8
-  flashInterval: 0
-  flashColor: {r: 1, g: 0.9, b: 0.9, a: 1}
+  maxTextureSize: 1024
+  mainColor: {r: 0.85882354, g: 0.047058824, b: 0, a: 1}
+  areaOpacity: 1
+  fillOpacity: 1
+  rimPixels: 1
+  glowWidth: 1.2
+  gradientSteps: 5
+  easeIn: 1
+  flash: 1
+  flashStart: 0.85
+  flashInterval: 0.08
+  radius: 1
+  snapToGround: 1
+  followTarget: 1
   followSmoothing: 15

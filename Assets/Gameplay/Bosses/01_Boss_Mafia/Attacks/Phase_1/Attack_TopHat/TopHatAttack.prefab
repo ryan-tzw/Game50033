@@ -44,12 +44,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9f84c3e1209467f44a247eb2347738c7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.TargetedBossAttack
-  windUpTime: 0
+  windUpTime: 1
   activeTime: 5
   recoveryTime: 0.2
   _projectile: {fileID: 3245715208617110006, guid: feed874b2e9ac3c4aa85a366d6a72118, type: 3}
   _numberOfProjectiles: 1
   _numberOfTargets: 1
+  _numberOfInterval: 1
+  _intervalTime: 0
+  alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: c1323d66f91694842885240f1fad7eec, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
@@ -65,7 +68,7 @@ MonoBehaviour:
   projectileHomingHeight: 0
   spreadAngle: 0
   spreadRadius: 0
-  telegraphPrefab: {fileID: 0}
+  telegraphPrefab: {fileID: 2696422336581815580, guid: 9b51556bcdc50e246874fc09a1408939, type: 3}
   extendToWall: 0
   maxDistance: 30
   bossWindUpAnimationName: 
