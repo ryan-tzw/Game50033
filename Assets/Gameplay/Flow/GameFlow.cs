@@ -16,6 +16,9 @@ namespace Game50033
         public string lobbyScene = SceneNames.Lobby;
         public string homeScene = SceneNames.MainMenu;
 
+        [Tooltip("Story intro played after Main Menu > Start, before the lobby. Leave empty to go straight to the lobby.")]
+        public string introScene = SceneNames.Intro;
+
         [Tooltip("Scenes played in order after the lobby. After the last one the game returns to the lobby.")]
         public string[] runScenes = { SceneNames.Cutscene1, SceneNames.Game };
 
