@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a22b77dec293f5dbb0389f8a63b9107, type: 3}
+  m_Name: Boss3ArenaEqualizerTuning
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3ArenaEqualizerTuning
+  barSpacing: 0.38
+  barWidth: 0.15
+  barDepth: 0.13
+  minimumBarHeight: 0.075
+  maximumRearBarHeight: 0.85
+  maximumForegroundBarHeight: 0.28
+  baseStripWidth: 0.19
+  frequencyBands: 20
+  spectrumRepetitions: 4
+  sensitivity: 360
+  amplitudeExponent: 1
+  riseSpeed: 26
+  decaySpeed: 26
+  baseStripColor: {r: 0.35, g: 0.045, b: 0.98, a: 1}
+  baseStripOpacity: 0.62
+  baseStripEmission: 1.65
+  barColors:
+  - {r: 0.59, g: 0.12, b: 1, a: 1}
+  - {r: 0.25, g: 0.27, b: 1, a: 1}
+  - {r: 0.025, g: 0.79, b: 1, a: 1}
+  - {r: 0.06, g: 1, b: 0.65, a: 1}
+  - {r: 1, g: 0.16, b: 0.48, a: 1}
+  - {r: 0.98, g: 0.055, b: 0.89, a: 1}
+  barOpacity: 0.347
+  barEmission: 2.1
