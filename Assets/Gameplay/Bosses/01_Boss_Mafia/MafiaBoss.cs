@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System.Collections;
+    using System.Collections.Generic;
     using UnityEngine;
 
     public class MafiaBoss : BaseBoss
@@ -38,8 +39,18 @@ namespace Game50033
 
         protected override void HandlePhaseChange(int phaseNumber)
         {
+            var players = new List<Player>(_session.Players);
+
+            for (int i = 0; i < players.Count; i++)
+            {
+                float sideOffset = (i - (players.Count - 1) / 2f) * 1.5f;
+                Vector3 spot = new Vector3(0f + 1f * sideOffset, 0f, -2f);
+                players[i].transform.position = spot;
+            }
+
             foreach (var minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 minion.gameObject.SetActive(true);
+
             if (terrainBossBlockage)
             {
                 var boundary = Instantiate(terrainBossBlockage, Vector3.zero, Quaternion.identity);
@@ -48,7 +59,15 @@ namespace Game50033
                 attack.Attack();
             }
 
+            PauseBeforeAttacking();
             base.HandlePhaseChange(phaseNumber);
+        }
+
+        IEnumerator PauseBeforeAttacking()
+        {
+            Attacks.enabled = false;
+            yield return new WaitForSeconds(3.0f);
+            Attacks.enabled = true;
         }
     }
 }

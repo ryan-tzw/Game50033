@@ -34,7 +34,7 @@ namespace Game50033
         public BossAttacks Attacks { get; private set; }
         private bool _initialized;
 
-        private GameSession _session;
+        protected GameSession _session;
         private IReadOnlyList<Player> _suppliedTargets;
         public IReadOnlyList<Player> Targets => _suppliedTargets
             ?? (_session != null ? _session.LivingPlayers : System.Array.Empty<Player>());
