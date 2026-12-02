@@ -222,3 +222,7 @@ MonoBehaviour:
   channelGlowTopRadius: 0.92
   channelGlowHeight: 2.78
   channelMoteMaterial: {fileID: 2100000, guid: 2705fdc5afc3abb4eab950b8bb786d09, type: 2}
+  stormWheelKunaiSpokesPerAnchor: 1
+  stormWheelKunaiLengthScale: 0.4
+  stormWheelKunaiWidthScale: 0.75
+  stormWheelKunaiStartAngle: 30

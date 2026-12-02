@@ -30,6 +30,7 @@ namespace Game50033
                     nameof(Boss3Tuning.chainLinkCount) => "Kunai Tethers",
                     nameof(Boss3Tuning.lightningDashWarningDuration) => "Lightning Dash",
                     nameof(Boss3Tuning.stormWheelSpokeCount) => "Storm Wheel",
+                    nameof(Boss3Tuning.stormWheelKunaiSpokesPerAnchor) => "Storm Wheel+",
                     _ => null
                 };
                 if (heading != null)

@@ -338,6 +338,15 @@ namespace Game50033
         public float channelGlowHeight = 3.08f;
         public Material channelMoteMaterial;
 
+        [InspectorName("Spokes Per Kunai"), Range(1, 4), Tooltip("Evenly spaced beams around each live tether anchor.")]
+        public int stormWheelKunaiSpokesPerAnchor = 1;
+        [Range(0.05f, 1f), Tooltip("Kunai beam reach, relative to the main wheel's reach in the same direction.")]
+        public float stormWheelKunaiLengthScale = 0.4f;
+        [Range(0.05f, 1f), Tooltip("Kunai beam warning, visual and damage width, relative to a main spoke.")]
+        public float stormWheelKunaiWidthScale = 0.75f;
+        [Range(-180f, 180f), Tooltip("Starting yaw of the first spoke at each tether anchor, relative to the first main spoke.")]
+        public float stormWheelKunaiStartAngle = 30f;
+
         private void OnValidate()
         {
             phaseTwoHealth = Mathf.Clamp(phaseTwoHealth, 0f, maxHealth);
