@@ -58,6 +58,8 @@ namespace Game50033
         private Boss3Controller _owner;
         private Boss3Tuning _tuning;
         private Boss3ChannelVFX _channel;
+        private Transform _shakeCamera;
+        private Vector3 _cameraShakeOffset;
         private readonly List<Vector2> _footprint = new(24);
         private Cell[] _cells;
         private Pattern _pattern;
@@ -197,6 +199,7 @@ namespace Game50033
                 _liveParity = (_firstParity + _strikes) & 1;
                 _strikes++;
                 _lastStrikeAt = now;
+                if (_strikes == 1) _shakeCamera = Camera.main ? Camera.main.transform : null;
                 // keep the next warning readable even when a delayed frame shifts the current beat.
                 _nextStrikeAt = now + _interval;
                 _contacted.Clear();
@@ -208,6 +211,14 @@ namespace Game50033
             var age = now - _lastStrikeAt;
             if (_strikes > 0)
             {
+                if (_shakeCamera)
+                {
+                    var amplitude = _strikes == 1 ? _tuning.staticGridFirstStrikeShake : _tuning.staticGridFollowupStrikeShake;
+                    var offset = Boss3Controller.GetCameraShakeOffset(_shakeCamera, age, amplitude,
+                        _tuning.staticGridShakeDuration, startAtPeak: true);
+                    _shakeCamera.position += offset - _cameraShakeOffset;
+                    _cameraShakeOffset = offset;
+                }
                 if (_channel) _channel.Present(elapsed, windUpTime, activeTime, 0f);
                 if (age < _damageWindow) ResolveGridDamage();
                 if (!_running) return;
@@ -641,6 +652,7 @@ namespace Game50033
         {
             if (!_running) return;
             _running = false;
+            ClearCameraShake();
             IsChanneling = false;
             if (_landingWarning) _landingWarning.enabled = false;
             if (_tileWarning) _tileWarning.enabled = false;
@@ -654,6 +666,15 @@ namespace Game50033
             }
             NotifyBossControlReleased();
         }
+
+        private void ClearCameraShake()
+        {
+            if (_shakeCamera) _shakeCamera.position -= _cameraShakeOffset;
+            _shakeCamera = null;
+            _cameraShakeOffset = Vector3.zero;
+        }
+
+        private void OnDisable() => ClearCameraShake();
 
         private void OnDestroy()
         {

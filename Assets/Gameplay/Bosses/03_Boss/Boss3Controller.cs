@@ -592,13 +592,18 @@ namespace Game50033
 
         private void ShakePhaseCamera(float elapsed, float amplitude, bool startAtPeak = false)
         {
-            if (!_phaseCamera || tuning.phaseShakeDuration <= 0f) return;
-            var strength = amplitude * (1f - Mathf.Clamp01(elapsed / tuning.phaseShakeDuration));
-            var angle = elapsed * 128f + (startAtPeak ? Mathf.PI * 0.5f : 0f);
-            var offset = (_phaseCamera.right * Mathf.Sin(angle)
-                + _phaseCamera.up * (0.65f * Mathf.Sin(angle * 0.73f))) * strength;
+            if (!_phaseCamera) return;
+            var offset = GetCameraShakeOffset(_phaseCamera, elapsed, amplitude, tuning.phaseShakeDuration, startAtPeak);
             _phaseCamera.position += offset - _phaseCameraOffset;
             _phaseCameraOffset = offset;
+        }
+
+        internal static Vector3 GetCameraShakeOffset(Transform camera, float elapsed, float amplitude, float duration, bool startAtPeak)
+        {
+            if (duration <= 0f || elapsed >= duration) return Vector3.zero;
+            var strength = amplitude * (1f - elapsed / duration);
+            var angle = elapsed * 128f + (startAtPeak ? Mathf.PI * 0.5f : 0f);
+            return (camera.right * Mathf.Sin(angle) + camera.up * (0.65f * Mathf.Sin(angle * 0.73f))) * strength;
         }
 
         private void ClearPhasePresentation()

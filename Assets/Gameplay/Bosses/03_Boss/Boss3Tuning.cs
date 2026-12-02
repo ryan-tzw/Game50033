@@ -483,6 +483,12 @@ namespace Game50033
         [Min(0.5f)] public float staticGridBoltHeight = 4.5f;
         [Min(0.03f)] public float staticGridBoltWidth = 0.36f;
         [Min(0f)] public float staticGridStrikeIntensity = 1.65f;
+        [Min(0f), Tooltip("Camera shake strength when the opening slam and first lightning strike hit together.")]
+        public float staticGridFirstStrikeShake = 0.12f;
+        [Min(0f), Tooltip("Camera shake strength for each strike after the opening slam.")]
+        public float staticGridFollowupStrikeShake = 0.08f;
+        [Min(0f), Tooltip("Seconds for each strike's camera shake to settle. Zero disables the shake.")]
+        public float staticGridShakeDuration = 0.18f;
         [Min(0.01f)] public float staticGridBoltHold = 0.05f;
         [Min(0.01f)] public float staticGridBoltFade = 0.05f;
         [Min(0.01f)] public float staticGridGroundArcDuration = 0.2f;

@@ -356,6 +356,9 @@ MonoBehaviour:
   staticGridBoltHeight: 4.5
   staticGridBoltWidth: 0.36
   staticGridStrikeIntensity: 1.65
+  staticGridFirstStrikeShake: 0.12
+  staticGridFollowupStrikeShake: 0.08
+  staticGridShakeDuration: 0.18
   staticGridBoltHold: 0.05
   staticGridBoltFade: 0.05
   staticGridGroundArcDuration: 0.2
