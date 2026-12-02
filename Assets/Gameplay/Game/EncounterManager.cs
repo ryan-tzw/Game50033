@@ -294,6 +294,7 @@ namespace Game50033
             if (discordance == null || gameManager.State != GameState.Encounter) return;
             var scale = discordance.referencePlayers / (float)Mathf.Max(1, _startingPlayers);
             AddDiscordance(-discordance.reductionPerResonance * scale);
+            _resRevActivation[activation.Resonator] += 1;
         }
 
         // every encounter starts the meter at 0, in the boss's current phase, with the team at fight start.
@@ -399,23 +400,23 @@ namespace Game50033
         private Player GetHighestStatPlayer(Dictionary<Player, int> dict)
         {
             int highest = dict.Values.Max();
-            if (dict.Values.Distinct().Contains(highest))
+            int count = 0;
+            Player player = null;
+            foreach (var keyValue in dict)
             {
-                foreach (var keyValue in _lastHealth)
+                if (keyValue.Value == highest)
                 {
-                    if (keyValue.Value == highest)
-                    {
-                        return keyValue.Key;
-                    }
+                    count++;
+                    player = keyValue.Key;
                 }
+                if (count > 1) return null;
             }
-            return null;
+            return player;
         }
         public int GetPlayerAchievements(Player player)
         {
             foreach (var keyValue in _achievements)
             {
-                Debug.Log(keyValue.Key);
                 if ( keyValue.Value == player)
                 {
                     return keyValue.Key;
