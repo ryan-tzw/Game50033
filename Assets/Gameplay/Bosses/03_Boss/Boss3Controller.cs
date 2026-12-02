@@ -336,11 +336,13 @@ namespace Game50033
             _batonAnimator.Update(0f);
         }
 
-        internal float BeginSpiralCharge()
+        internal float BeginSpiralCharge(float? landingDelay = null)
         {
             var rise = tuning.spiralRiseDuration;
-            var hold = tuning.spiralApexHoldDuration;
             var drop = tuning.spiralDropDuration;
+            var hold = landingDelay.HasValue
+                ? Mathf.Max(0f, landingDelay.Value - rise - drop)
+                : tuning.spiralApexHoldDuration;
             var landing = rise + hold + drop;
             if (_batonAnimator)
             {

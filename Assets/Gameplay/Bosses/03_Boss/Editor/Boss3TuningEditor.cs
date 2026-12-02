@@ -31,6 +31,7 @@ namespace Game50033
                     nameof(Boss3Tuning.lightningDashWarningDuration) => "Lightning Dash",
                     nameof(Boss3Tuning.stormWheelSpokeCount) => "Storm Wheel",
                     nameof(Boss3Tuning.stormWheelKunaiSpokesPerAnchor) => "Storm Wheel+",
+                    nameof(Boss3Tuning.staticGridWindup) => "Static Grid",
                     _ => null
                 };
                 if (heading != null)

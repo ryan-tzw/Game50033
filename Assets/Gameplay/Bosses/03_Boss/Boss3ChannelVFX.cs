@@ -64,6 +64,7 @@ namespace Game50033
         private float _nextSpark;
         private float _nextMote;
         private bool _surged;
+        private float _lastSurge = float.NegativeInfinity;
 
         internal void Begin(Transform pivot, SpriteRenderer sprite, Vector3 origin, Vector3 feet, Material material, Boss3Tuning tuning)
         {
@@ -190,7 +191,12 @@ namespace Game50033
             var charge = recovering
                 ? 1f - Mathf.Clamp01((sinceActivation - active) / Mathf.Max(0.001f, recovery))
                 : Mathf.SmoothStep(0f, 1f, elapsed / Mathf.Max(0.001f, windup));
-            var surge = sinceActivation >= 0f ? 1f - Mathf.Clamp01(sinceActivation / 0.16f) : 0f;
+            if (sinceActivation >= 0f && !recovering && !_surged)
+            {
+                _surged = true;
+                if (float.IsNegativeInfinity(_lastSurge)) Surge(elapsed);
+            }
+            var surge = 1f - Mathf.Clamp01((elapsed - _lastSurge) / 0.16f);
             var fluctuation = Mathf.PerlinNoise(_seed, elapsed * 4.7f);
             var pulse = 0.70f + 0.18f * Mathf.Sin(elapsed * _tuning.channelPulseFrequency * (2f * Mathf.PI))
                 + 0.16f * fluctuation + 0.34f * Mathf.SmoothStep(0.7f, 1f, fluctuation);
@@ -212,15 +218,6 @@ namespace Game50033
                 _glowProperties.SetVector(ColorId, new Vector4(0.32f, 1.35f, 2.5f, Mathf.Clamp01(glow) * 0.42f));
                 _column.SetPropertyBlock(_glowProperties);
                 _column.enabled = glow > 0f;
-            }
-
-            if (sinceActivation >= 0f && !recovering && !_surged)
-            {
-                _surged = true;
-                if (_tuning.channelArcDensity > 0f)
-                    for (var i = 0; i < 3; i++) Emit(Discharge.Body, elapsed, true);
-                if (_tuning.channelSparkRate > 0f)
-                    for (var i = 0; i < 6; i++) Emit(Discharge.Spark, elapsed, true);
             }
 
             var activity = charge * (0.7f + fluctuation * 0.55f);
@@ -304,6 +301,15 @@ namespace Game50033
                 _moteMesh.RecalculateBounds();
             }
 
+        }
+
+        internal void Surge(float elapsed)
+        {
+            _lastSurge = elapsed;
+            if (_tuning.channelArcDensity > 0f)
+                for (var i = 0; i < 3; i++) Emit(Discharge.Body, elapsed, true);
+            if (_tuning.channelSparkRate > 0f)
+                for (var i = 0; i < 6; i++) Emit(Discharge.Spark, elapsed, true);
         }
 
         private void Emit(Discharge kind, float elapsed, bool surge = false)

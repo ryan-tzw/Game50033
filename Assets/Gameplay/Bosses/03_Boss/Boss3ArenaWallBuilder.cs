@@ -79,6 +79,14 @@ namespace Game50033
             return distance;
         }
 
+        internal void CopyWallFootprintTo(System.Collections.Generic.List<Vector2> points)
+        {
+            var corners = GetWallCorners();
+            if (corners == null) return;
+            foreach (var corner in corners)
+                points.Add(new Vector2(corner.x, corner.z));
+        }
+
         private Vector3[] GetWallCorners()
         {
             var wall = WallCollider;

@@ -42,6 +42,7 @@ namespace Game50033
         private readonly List<BoltVolley> _kunaiVolleys = new();
         private BoltVolley _bossVolley;
         private MeshRenderer _landingDisc;
+        private Boss3ChannelVFX _channel;
         private Mesh _landingMesh;
         private MaterialPropertyBlock _landingProperties;
         private Vector3 _origin;
@@ -134,7 +135,7 @@ namespace Game50033
             _landingRadius = tuning.spiralLandingRadius;
             _landingCenter = _landingPosition;
             _landingCenter.y = _bot.ArenaGroundY + 0.025f;
-            CreateLandingDisc();
+            _landingDisc = CreateLandingDisc(transform, _landingCenter, _landingRadius, lightningMaterial, out _landingMesh);
             _landingProperties = new MaterialPropertyBlock();
             var firstShotAt = startTime + windUpTime;
             _bossVolley = CreateVolley(_origin, _firstDirection, _shotCount, _speed, tuning.spiralDegreesPerShot,
@@ -204,6 +205,7 @@ namespace Game50033
 
             var tuning = _bot.Tuning;
             var now = Time.time;
+            var elapsed = now - startTime;
             if (!_landed)
             {
                 var progress = now >= _landsAt ? 1f : Mathf.InverseLerp(startTime, _landsAt, now);
@@ -213,26 +215,24 @@ namespace Game50033
             {
                 _landed = true;
                 _landingDisc.enabled = false;
-                var targets = _bot.Targets;
-                for (var i = targets.Count - 1; i >= 0 && _running; i--)
-                {
-                    if (i >= targets.Count) continue;
-                    var player = targets[i];
-                    if (!player || !player.Hurtbox || !player.Hurtbox.IsAvailable) continue;
-                    player.Hurtbox.GetWorldCapsule(out var bottom, out _, out var radius);
-                    bottom.y = _landingCenter.y;
-                    var toCenter = _landingCenter - bottom;
-                    var reach = _landingRadius + radius;
-                    if (toCenter.sqrMagnitude <= reach * reach)
-                        player.Health.TryTakeDamage(tuning.spiralLandingDamage, toCenter.normalized, _bot);
-                }
+                ResolveLandingDamage(_bot, _landingCenter, _landingRadius, () => _running);
                 if (!_running) return;
                 _bot.PlayElectricalImpact(_landingCenter, lightningMaterial, tuning.slamImpact, _landingRadius);
+                if (_bot.ChannelShakePivot && _bot.ChannelSprite)
+                {
+                    _channel = gameObject.AddComponent<Boss3ChannelVFX>();
+                    var feet = new Vector3(_landingPosition.x, _bot.ArenaGroundY, _landingPosition.z);
+                    _channel.Begin(_bot.ChannelShakePivot, _bot.ChannelSprite, _origin, feet, lightningMaterial, tuning);
+                    _channel.Surge(elapsed);
+                }
             }
+
+            // the volley can extend for warned kunai bolts, so clear the sustained effect on cast completion.
+            if (_channel) _channel.Present(elapsed, _landsAt - startTime, float.PositiveInfinity, 0f);
 
             _landingProperties.Clear();
             _landingProperties.SetFloat(TelegraphId, 1f);
-            _landingProperties.SetVector(TelegraphColorId, tuning.GetWarningPulseColor(now - startTime));
+            _landingProperties.SetVector(TelegraphColorId, tuning.GetWarningPulseColor(elapsed));
             if (!_landed) _landingDisc.SetPropertyBlock(_landingProperties);
 
             var firstBossShot = _bossVolley.ShotsFired == 0;
@@ -289,15 +289,34 @@ namespace Game50033
             volley.NextShotAt = now + volley.ShotInterval;
         }
 
-        private void CreateLandingDisc()
+        internal static void ResolveLandingDamage(Boss3Controller bot, Vector3 center, float radius,
+            System.Func<bool> isActive)
+        {
+            var targets = bot.Targets;
+            for (var i = targets.Count - 1; i >= 0 && isActive(); i--)
+            {
+                if (i >= targets.Count) continue;
+                var player = targets[i];
+                if (!player || !player.Hurtbox || !player.Hurtbox.IsAvailable) continue;
+                player.Hurtbox.GetWorldCapsule(out var bottom, out _, out var playerRadius);
+                bottom.y = center.y;
+                var toCenter = center - bottom;
+                var reach = radius + playerRadius;
+                if (toCenter.sqrMagnitude <= reach * reach)
+                    player.Health.TryTakeDamage(bot.Tuning.spiralLandingDamage, toCenter.normalized, bot);
+            }
+        }
+
+        internal static MeshRenderer CreateLandingDisc(Transform parent, Vector3 center, float radius,
+            Material material, out Mesh mesh)
         {
             var disc = new GameObject("Spiral Landing Circle") { layer = LayerMask.NameToLayer("PixelWorldVFX") };
-            disc.transform.SetParent(transform, false);
-            disc.transform.position = _landingCenter;
-            _landingDisc = disc.AddComponent<MeshRenderer>();
-            _landingDisc.sharedMaterial = lightningMaterial;
-            _landingDisc.shadowCastingMode = ShadowCastingMode.Off;
-            _landingDisc.receiveShadows = false;
+            disc.transform.SetParent(parent, false);
+            disc.transform.position = center;
+            var renderer = disc.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
 
             // the intermediate ring keeps the shader fill solid across the warning.
             var vertices = new Vector3[1 + LandingSegments * 2];
@@ -313,8 +332,8 @@ namespace Game50033
                 var outer = inner + LandingSegments;
                 var innerNext = 1 + (i + 1) % LandingSegments;
                 var outerNext = innerNext + LandingSegments;
-                vertices[inner] = direction * (_landingRadius * 0.35f);
-                vertices[outer] = direction * _landingRadius;
+                vertices[inner] = direction * (radius * 0.35f);
+                vertices[outer] = direction * radius;
                 uv[inner] = new Vector2(0.5f, 0.60f);
                 uv[outer] = new Vector2(0.5f, 0.78f);
                 colors[inner] = colors[outer] = Color.white;
@@ -329,8 +348,9 @@ namespace Game50033
                 indices[start + 7] = outerNext;
                 indices[start + 8] = innerNext;
             }
-            _landingMesh = new Mesh { name = "Spiral Landing Disc", vertices = vertices, uv = uv, colors = colors, triangles = indices };
-            disc.AddComponent<MeshFilter>().sharedMesh = _landingMesh;
+            mesh = new Mesh { name = "Spiral Landing Disc", vertices = vertices, uv = uv, colors = colors, triangles = indices };
+            disc.AddComponent<MeshFilter>().sharedMesh = mesh;
+            return renderer;
         }
 
         private LineRenderer CreateLightningLine(string objectName, int pointCount, float width)
@@ -356,6 +376,7 @@ namespace Game50033
             foreach (var volley in _kunaiVolleys)
                 foreach (var warning in volley.Warnings) warning.Lane.enabled = false;
             _landingDisc.enabled = false;
+            if (_channel) _channel.Clear();
             if (_bot && _bot.ActiveSpiralSurge == this)
             {
                 _bot.FinishSpiralCharge(_completed ? recoveryTime : 0f);

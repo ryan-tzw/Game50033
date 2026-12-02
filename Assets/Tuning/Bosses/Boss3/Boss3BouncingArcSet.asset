@@ -112,3 +112,14 @@ MonoBehaviour:
       timeout: 0
       requireArrival: 0
       castBeforeArrival: 0
+  - attack: {fileID: 7356389114070936516, guid: cf5184dfc2642d99399af7ea640991e1, type: 3}
+    count: 1
+    positioning:
+      mode: 2
+      preferredDistance: 1.8
+      minimumCastDistance: 0
+      maximumCastDistance: 0
+      resumeBuffer: 0
+      timeout: 5
+      requireArrival: 1
+      castBeforeArrival: 0

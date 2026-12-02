@@ -226,3 +226,21 @@ MonoBehaviour:
   stormWheelKunaiLengthScale: 0.4
   stormWheelKunaiWidthScale: 0.75
   stormWheelKunaiStartAngle: 30
+  staticGridWindup: 1.5
+  staticGridStrikeCount: 4
+  staticGridStrikeInterval: 1
+  staticGridDamageWindow: 0.1
+  staticGridRecovery: 2
+  staticGridColumns: 10
+  staticGridRows: 8
+  staticGridDamage: 1
+  staticGridCentreApproach: 1.8
+  staticGridWarningFillOpacity: 0.5
+  staticGridWarningPulseAmplitude: 1
+  staticGridBoltHeight: 4.5
+  staticGridBoltWidth: 0.36
+  staticGridStrikeIntensity: 1.65
+  staticGridBoltHold: 0.05
+  staticGridBoltFade: 0.05
+  staticGridGroundArcDuration: 0.2
+  staticGridSparkDuration: 0.3

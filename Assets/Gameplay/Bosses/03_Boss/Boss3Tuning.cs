@@ -347,6 +347,33 @@ namespace Game50033
         [Range(-180f, 180f), Tooltip("Starting yaw of the first spoke at each tether anchor, relative to the first main spoke.")]
         public float stormWheelKunaiStartAngle = 30f;
 
+        [Min(0.05f), Tooltip("Seconds from takeoff to the first strike. Minimum is the Spiral Surge rise plus drop.")]
+        public float staticGridWindup = 1.5f;
+        [Range(1, 24), Tooltip("Number of beats in the sequence. Multiply by Strike Interval for its total duration.")]
+        public int staticGridStrikeCount = 8;
+        [Min(0.10f)] public float staticGridStrikeInterval = 0.5f;
+        [Min(0.01f), Tooltip("Seconds each beat can damage. Maximum is Strike Interval.")]
+        public float staticGridDamageWindow = 0.1f;
+        [Min(0f), Tooltip("Seconds the boss stays idle after the lightning sequence.")]
+        public float staticGridRecovery = 2f;
+        [Range(2, 16)] public int staticGridColumns = 10;
+        [Range(2, 16)] public int staticGridRows = 8;
+        [Min(1)] public int staticGridDamage = 1;
+        [Min(0.1f), Tooltip("Distance from arena centre where the jump can start drifting in.")]
+        public float staticGridCentreApproach = 1.8f;
+        [Range(0f, 1f), Tooltip("Opacity multiplier for the Static Grid floor warning.")]
+        public float staticGridWarningFillOpacity = 0.5f;
+        [Range(0f, 1f), Tooltip("Brightness swing relative to the shared pulse. Zero holds at the shared midpoint.")]
+        public float staticGridWarningPulseAmplitude = 1f;
+        [Header("Static Grid Lightning")]
+        [Min(0.5f)] public float staticGridBoltHeight = 4.5f;
+        [Min(0.03f)] public float staticGridBoltWidth = 0.36f;
+        [Min(0f)] public float staticGridStrikeIntensity = 1.65f;
+        [Min(0.01f)] public float staticGridBoltHold = 0.05f;
+        [Min(0.01f)] public float staticGridBoltFade = 0.05f;
+        [Min(0.01f)] public float staticGridGroundArcDuration = 0.2f;
+        [Min(0.01f)] public float staticGridSparkDuration = 0.3f;
+
         private void OnValidate()
         {
             phaseTwoHealth = Mathf.Clamp(phaseTwoHealth, 0f, maxHealth);
@@ -360,14 +387,16 @@ namespace Game50033
             spiralTelegraphDuration = Mathf.Max(spiralTelegraphDuration,
                 spiralRiseDuration + spiralApexHoldDuration + spiralDropDuration + SpiralLandingPoseDuration);
             spiralBoltWarningLead = Mathf.Clamp(spiralBoltWarningLead, 0.05f, spiralTelegraphDuration);
+            staticGridWindup = Mathf.Max(staticGridWindup, spiralRiseDuration + spiralDropDuration);
+            staticGridDamageWindow = Mathf.Clamp(staticGridDamageWindow, 0.01f, staticGridStrikeInterval);
             knifeRecoveryDuration = Mathf.Max(knifeRecoveryDuration, knifePostReleaseHold + knifeDropDuration);
             knifeTrackingPulseHz.x = Mathf.Max(0f, knifeTrackingPulseHz.x);
             knifeTrackingPulseHz.y = Mathf.Max(knifeTrackingPulseHz.x, knifeTrackingPulseHz.y);
         }
 
-        internal Vector4 GetWarningPulseColor(float elapsed)
+        internal Vector4 GetWarningPulseColor(float elapsed, float amplitudeScale = 1f)
         {
-            var pulse = 0.5f - 0.5f * Mathf.Cos(elapsed * warningPulseHz * 2f * Mathf.PI);
+            var pulse = 0.5f - 0.5f * amplitudeScale * Mathf.Cos(elapsed * warningPulseHz * 2f * Mathf.PI);
             var red = Mathf.Lerp(warningGlow.x, warningGlow.y, pulse);
             return new Vector4(red, red * 0.035f, red * 0.055f, 0.90f);
         }
