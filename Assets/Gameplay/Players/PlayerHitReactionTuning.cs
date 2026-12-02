@@ -12,8 +12,8 @@ namespace Game50033
         [Min(0f)] public float flashDuration = 0.2f;
         public AnimationCurve flashDecay = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
 
-        [Header("Post-hit Immunity Pulse")]
-        [Tooltip("White pulses per second after the initial hit flash. Set to zero to disable.")]
+        [Header("Immunity Pulse")]
+        [Tooltip("White pulses per second after damage or revival")]
         [Min(0f)] public float immunityPulseRate = 2.5f;
         [Tooltip("Peak white blend of each pulse.")]
         [Range(0f, 1f)] public float immunityPulseIntensity = 0.55f;
