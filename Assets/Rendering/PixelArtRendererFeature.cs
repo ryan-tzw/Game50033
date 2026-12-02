@@ -42,7 +42,7 @@ namespace Game50033
             _pass.Setup(resolution, worldLayers, toonLayers, spriteLayers, weaponLayers, floorLayers, transparentWorldLayers, toonOverrideShader, edgeDetectMat, worldOutlineMat, worldOutlineTuning);
             renderer.EnqueuePass(_pass);
         }
-        
+
         // ================================================== 
         // Basically everything happens in this class
         // ================================================== 
@@ -60,11 +60,11 @@ namespace Game50033
             private Material _edgeDetectMat;
             private Material _worldOutlineMat;
             private PixelWorldOutlineTuning _worldOutlineTuning;
-            
+
             // ==================================================  
             // shader pass tags
             // ==================================================  
-            
+
             private static readonly List<ShaderTagId> ForwardShaderTags = new()
             {
                 new("SRPDefaultUnlit"),
@@ -81,7 +81,7 @@ namespace Game50033
             // ==================================================  
             // shader property IDs
             // ==================================================  
-            
+
             private static readonly int CameraNormalsTextureId = Shader.PropertyToID("_CameraNormalsTexture");
             private static readonly int PixelArtResolutionId = Shader.PropertyToID("_PixelArtResolution");
             private static readonly int PixelArtColorTextureId = Shader.PropertyToID("_PixelArtColorTexture");
@@ -98,7 +98,7 @@ namespace Game50033
             // ==================================================  
             // Classes to store data for each render pass
             // ==================================================  
-            
+
             private sealed class WorldPassData
             {
                 internal RendererListHandle RegularRenderers;
@@ -133,7 +133,7 @@ namespace Game50033
             {
                 internal RendererListHandle Renderers;
             }
-            
+
             // ================================================== 
             // Setup
             // ================================================== 
@@ -154,7 +154,7 @@ namespace Game50033
                 _worldOutlineTuning = worldOutlineTuning;
                 requiresIntermediateTexture = true;
             }
-            
+
             // ==================================================  
             // Create renderer lists
             // ==================================================  
@@ -171,7 +171,7 @@ namespace Game50033
             {
                 DrawingSettings drawingSettings = RenderingUtils.CreateDrawingSettings(
                     ForwardShaderTags,
-                    renderingData, 
+                    renderingData,
                     cameraData,
                     lightData,
                     cameraData.defaultOpaqueSortFlags
@@ -212,11 +212,11 @@ namespace Game50033
 
                 return renderGraph.CreateRendererList(rendererListParams);
             }
-            
+
             // ==================================================
             // compose render passes
             // ==================================================
-            
+
             public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
             {
                 UniversalResourceData resourceData = frameData.Get<UniversalResourceData>();
@@ -235,7 +235,7 @@ namespace Game50033
                 // ==================================================  
                 // low-res render targets
                 // ==================================================  
-                
+
                 TextureDesc lowResColorDesc = renderGraph.GetTextureDesc(source);
                 lowResColorDesc.name = "PixelWorld_LowResolutionColor";
                 lowResColorDesc.sizeMode = TextureSizeMode.Explicit;
@@ -270,7 +270,7 @@ namespace Game50033
                 lowResNormalsDesc.clearBuffer = true;
                 lowResNormalsDesc.clearColor = Color.black;
                 TextureHandle lowResNormals = renderGraph.CreateTexture(lowResNormalsDesc);
-                
+
                 // ==================================================
                 // low-res color+depth pass
                 // ==================================================
@@ -300,7 +300,7 @@ namespace Game50033
                 // ==================================================
                 // low-res depth+normal pass
                 // ==================================================
-                
+
                 using (var builder = renderGraph.AddRasterRenderPass<DepthNormalPassData>("Pixel Art Low-Resolution Depth Normals", out var passData))
                 {
                     passData.Renderers = CreateDepthNormalRendererList(renderGraph, renderingData, cameraData, lightData, _worldLayers.value);
@@ -318,7 +318,7 @@ namespace Game50033
                 // ================================================== 
                 // edge detection pass
                 // ================================================== 
-                
+
                 TextureHandle outlinedColor = lowResColor;
 
                 if (_edgeDetectMat != null)
@@ -326,7 +326,7 @@ namespace Game50033
                     TextureDesc edgeDesc = lowResColorDesc;
                     edgeDesc.name = "PixelWorld_EdgeDetection";
                     edgeDesc.clearBuffer = false;
-                    
+
                     outlinedColor = renderGraph.CreateTexture(edgeDesc);
 
                     using var builder = renderGraph.AddRasterRenderPass<EdgePassData>("Pixel Art Edge Detection", out var passData);
@@ -354,7 +354,7 @@ namespace Game50033
                         context.cmd.DrawProcedural(Matrix4x4.identity, data.Material, 0, MeshTopology.Quads, 4, 1, EdgeProperties);
                     });
                 }
-                
+
                 // ================================================== 
                 // low-res transparent world effects
                 // ==================================================
@@ -434,6 +434,8 @@ namespace Game50033
                         passData.Width = Mathf.Clamp(_worldOutlineTuning.width, 1, 4);
                         builder.UseTexture(mask, AccessFlags.Read);
                         builder.SetRenderAttachment(outlinedColor, 0, AccessFlags.ReadWrite);
+                        // Keep world depth attached so the outline pass preserves combat VFX
+                        builder.SetRenderAttachmentDepth(lowResDepth, AccessFlags.Read);
                         builder.SetRenderFunc(static (OutlinePassData data, RasterGraphContext context) =>
                         {
                             OutlineProperties.Clear();
@@ -451,7 +453,7 @@ namespace Game50033
                 // ==================================================
                 // upscale low-res depth to use for sprite occlusion
                 // ================================================== 
-                
+
                 // weapon depth omits floors entirely; characters and effects retain the ordinary world depth.
                 var obstacleDepth = lowResDepth;
                 if ((_spriteLayers.value & _weaponLayers.value) != 0 && _floorLayers.value != 0)
@@ -516,7 +518,7 @@ namespace Game50033
                 fullResDesc.bindTextureMS = false;
                 fullResDesc.filterMode = FilterMode.Point;
                 fullResDesc.clearBuffer = false;
-                
+
                 TextureHandle fullRes = renderGraph.CreateTexture(fullResDesc);
 
                 renderGraph.AddBlitPass(
