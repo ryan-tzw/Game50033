@@ -75,6 +75,7 @@ namespace Game50033
         private ObjectPool<ElectricalImpactVFX> _impactPool;
 
         internal Boss3Tuning Tuning => tuning;
+        internal Boss3AttackAudio AttackAudio { get; private set; }
         internal BoxCollider ArenaFloor => arenaFloor;
         internal Boss3ArenaWallBuilder ArenaWalls => arenaWalls && arenaWalls.WallCollider ? arenaWalls : null;
         internal bool HasArena => ArenaWalls || arenaFloor;
@@ -150,6 +151,7 @@ namespace Game50033
 
         protected override void InitializeHealth()
         {
+            AttackAudio = GetComponent<Boss3AttackAudio>();
             Movement.UpdatesFacing = false;
             _batonAnimator = GetComponentInChildren<Animator>();
             if (_batonAnimator) _spriteRestY = _batonAnimator.transform.localPosition.y;
@@ -624,6 +626,7 @@ namespace Game50033
 
         protected override void HandlePhaseChange(int phaseNumber)
         {
+            AttackAudio?.StopAll();
             ClearSparks();
             ClearSpiralBolts();
             ClearKnives();
@@ -649,6 +652,7 @@ namespace Game50033
             _activeSparks.Add(projectile);
             projectile.transform.SetParent(null, true);
             projectile.Launch(this, target, position, speed, launchYaw);
+            AttackAudio?.Play(AttackAudio.Tuning?.sparkLaunch);
         }
 
         internal void ReturnSpark(HomingSparkProjectile projectile)
@@ -680,6 +684,7 @@ namespace Game50033
             _activeSpiralBolts.Add(launched);
             launched.transform.SetParent(null, true);
             launched.Launch(this, center, direction, speed, widthScale);
+            AttackAudio?.Play(AttackAudio.Tuning?.spiralBolt);
         }
 
         internal void ReturnSpiralBolt(SpiralSurgeProjectile bolt)
@@ -721,6 +726,7 @@ namespace Game50033
 
         protected override void OnDeathStarted()
         {
+            AttackAudio?.StopAll();
             if (Movement is Boss3Movement movement) movement.CancelDash();
             if (_presentingPhaseChange) ClearPhasePresentation();
             ResetSpiralHop();
@@ -911,6 +917,7 @@ namespace Game50033
             projectile.transform.SetParent(null, true);
             projectile.Launch(this, origin, landing, speed, releaseHeight, impactRadius, warning);
             if (_knifeTethers) _knifeTethers.AttachKnife(warning.transform, projectile);
+            AttackAudio?.Play(AttackAudio.Tuning?.knifeThrow);
         }
 
         internal void KnifeEmbedded()
@@ -960,6 +967,7 @@ namespace Game50033
             _phaseOverloadReleased = false;
             ClearOvercharge();
             if (_presentingPhaseChange) ClearPhasePresentation();
+            AttackAudio?.StopAll();
             base.OnDisable();
             ClearSparks();
             ClearSpiralBolts();

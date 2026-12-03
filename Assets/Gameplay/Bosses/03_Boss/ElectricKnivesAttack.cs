@@ -157,6 +157,7 @@ namespace Game50033
         private void BeginTracking()
         {
             _trackingStarted = true;
+            _bot.AttackAudio?.StartTracking(this);
             _lockedAt = Time.time + _targetingDuration;
             _throwAt = _lockedAt + _reactionDuration;
             SampleFillerCandidates();
@@ -381,6 +382,8 @@ namespace Game50033
                     if (now >= _lockedAt)
                     {
                         _locked = true;
+                        _bot.AttackAudio?.StopTracking(this);
+                        _bot.AttackAudio?.Play(_bot.AttackAudio.Tuning?.knifeLock);
                         _lockedAt = now;
                         _throwAt = now + _reactionDuration;
                         foreach (var outline in _warningOutlines)
@@ -491,6 +494,7 @@ namespace Game50033
 
         public override void Cancel()
         {
+            if (_bot) _bot.AttackAudio?.StopTracking(this);
             if (!_running) return;
             _running = false;
             foreach (var landing in _landings)

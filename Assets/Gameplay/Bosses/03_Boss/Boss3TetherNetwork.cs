@@ -128,7 +128,11 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            if (!_owner || !_owner.isActiveAndEnabled || _owner.IsDefeated || _links.Count == 0) return;
+            if (!_owner || !_owner.isActiveAndEnabled || _owner.IsDefeated || _links.Count == 0)
+            {
+                if (_owner) _owner.AttackAudio?.StopTether(this);
+                return;
+            }
 
             var origin = GroundOrigin();
             var visualOrigin = origin;
@@ -215,6 +219,8 @@ namespace Game50033
             }
 
             _previousOrigin = origin;
+            if (damaging && !_wasDamaging) _owner.AttackAudio?.StartTether(this);
+            if (!damaging && _wasDamaging) _owner.AttackAudio?.StopTether(this);
             _wasDamaging = damaging;
         }
 
@@ -223,6 +229,7 @@ namespace Game50033
             _wasDamaging = false;
             foreach (var link in _links)
                 if (link.Knife) link.Knife.SetConducting(false);
+            if (_owner) _owner.AttackAudio?.StopTether(this);
         }
 
         private Vector3 GroundOrigin()

@@ -1,0 +1,186 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1aeed0e5dfc04d12a5a6bb266389173f, type: 3}
+  m_Name: Boss3AttackAudio
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3AttackAudioTuning
+  output: {fileID: -8908325673530910376, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
+  volume: 1
+  arcWindup:
+    clips:
+    - {fileID: 8300000, guid: 568e94055dd04f6386bdb834d79a6fd8, type: 3}
+    volume: 0.96
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  arcDischarge:
+    clips:
+    - {fileID: 8300000, guid: a7b016ae0f31494b84200d5d0e13ea42, type: 3}
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  arcRicochet:
+    clips:
+    - {fileID: 8300000, guid: c51c1ad0ffc740e8b9b67e830228a7a0, type: 3}
+    volume: 0.56
+    pitchVariation: 0.04
+    minInterval: 0.09
+    important: 0
+  sparkWarning:
+    clips:
+    - {fileID: 8300000, guid: c0c6f186e5ca454eb01cfb89f27b39b4, type: 3}
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  sparkLaunch:
+    clips:
+    - {fileID: 8300000, guid: 69a3186ecffa46488bd98073eeea2557, type: 3}
+    volume: 1
+    pitchVariation: 0.035
+    minInterval: 0.08
+    important: 0
+  sparkImpact:
+    clips:
+    - {fileID: 8300000, guid: 2074febb6b334f508a8a9d34ddaf0cad, type: 3}
+    volume: 0.74
+    pitchVariation: 0.04
+    minInterval: 0.1
+    important: 0
+  spiralBuildup:
+    clips:
+    - {fileID: 8300000, guid: 9b3365e946d44bb3ade80452d12bfe0e, type: 3}
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  spiralSlam:
+    clips:
+    - {fileID: 8300000, guid: 78611e2eab1248b6925861e56ce638be, type: 3}
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  spiralBolt:
+    clips:
+    - {fileID: 8300000, guid: 71eef66f20094c38aa018359c276fe11, type: 3}
+    volume: 0.5
+    pitchVariation: 0.04
+    minInterval: 0
+    important: 0
+  knifeTracking:
+    clips:
+    - {fileID: 8300000, guid: b9ddaf21fa6040a39f8cd86eb501d5d7, type: 3}
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  knifeLock:
+    clips:
+    - {fileID: 8300000, guid: 58819a6493a44c2da13454e57f5ff108, type: 3}
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  knifeThrow:
+    clips:
+    - {fileID: 8300000, guid: 1ee33c8768bf4c078a67199cd42050e4, type: 3}
+    volume: 0.84
+    pitchVariation: 0.035
+    minInterval: 0.1
+    important: 0
+  knifeLanding:
+    clips:
+    - {fileID: 8300000, guid: 833d708accf7492f91ee727057715d28, type: 3}
+    volume: 0.68
+    pitchVariation: 0.04
+    minInterval: 0.1
+    important: 0
+  stormCharge:
+    clips:
+    - {fileID: 8300000, guid: 568e94055dd04f6386bdb834d79a6fd8, type: 3}
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  stormLoop:
+    clips:
+    - {fileID: 8300000, guid: d8958575cb7d4363be810d4737e01db4, type: 3}
+    volume: 0.44
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 0
+  reposition:
+    clips:
+    - {fileID: 8300000, guid: 1ee33c8768bf4c078a67199cd42050e4, type: 3}
+    volume: 0.52
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 0
+  dashWarning:
+    clips:
+    - {fileID: 8300000, guid: 5914438fe8a94c989d03291d67ad11ae, type: 3}
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  dashMovement:
+    clips:
+    - {fileID: 8300000, guid: 1ee33c8768bf4c078a67199cd42050e4, type: 3}
+    volume: 0.96
+    pitchVariation: 0.03
+    minInterval: 0.08
+    important: 0
+  dashSlash:
+    clips:
+    - {fileID: 8300000, guid: c9ce34850133481ca271b3b4e7a200a9, type: 3}
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  recallWarning:
+    clips:
+    - {fileID: 8300000, guid: b9ddaf21fa6040a39f8cd86eb501d5d7, type: 3}
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  recallReturn:
+    clips:
+    - {fileID: 8300000, guid: 0f6f654cff5b495b8fc817345a317319, type: 3}
+    volume: 0.96
+    pitchVariation: 0.035
+    minInterval: 0.1
+    important: 0
+  overload:
+    clips:
+    - {fileID: 8300000, guid: b10e07e7e6b1415180d0103f08fff13f, type: 3}
+    volume: 1
+    pitchVariation: 0.03
+    minInterval: 0.15
+    important: 1
+  tetherActivation:
+    clips:
+    - {fileID: 8300000, guid: 2074febb6b334f508a8a9d34ddaf0cad, type: 3}
+    volume: 0.9
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 1
+  tetherLoop:
+    clips:
+    - {fileID: 8300000, guid: d8958575cb7d4363be810d4737e01db4, type: 3}
+    volume: 0.2
+    pitchVariation: 0
+    minInterval: 0.08
+    important: 0
+  stormFadeSeconds: 0.25
+  repositionPitch: 1.12

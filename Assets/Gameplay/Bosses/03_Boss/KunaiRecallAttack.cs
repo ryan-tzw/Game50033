@@ -72,6 +72,7 @@ namespace Game50033
         {
             if (!CanStart || !_owner.BeginKnifeResolution()) return;
             _running = true;
+            _owner.AttackAudio?.StartTracking(this, recall: true);
             startTime = Time.time;
             _owner.Movement.StopMovement();
             _warningProperties = new MaterialPropertyBlock();
@@ -142,19 +143,25 @@ namespace Game50033
         private void Release()
         {
             _released = true;
+            _owner.AttackAudio?.StopTracking(this);
             _releasedAt = Time.time;
             if (!IsExpiry) SetPose(AnticipationFrames); // GroundpoundEnd_00 happens at the release.
             foreach (var anchor in _anchors)
             {
                 anchor.Circle.SetVisible(false);
                 if (anchor.Lane) anchor.Lane.enabled = false;
-                if (!IsExpiry && anchor.Knife) anchor.Knife.BeginRecall(_destination);
+                if (!IsExpiry && anchor.Knife)
+                {
+                    anchor.Knife.BeginRecall(_destination);
+                    _owner.AttackAudio?.Play(_owner.AttackAudio.Tuning?.recallReturn);
+                }
             }
 
             foreach (var anchor in _anchors)
             {
                 if (!_running) return;
                 if (!anchor.Knife || !anchor.Knife.isActiveAndEnabled) continue;
+                _owner.AttackAudio?.Play(_owner.AttackAudio.Tuning?.overload);
                 _owner.PlayElectricalImpact(anchor.Origin, lightningMaterial, _tuning.knifeOverloadImpact, _explosionRadius);
                 DamageAlong(anchor.Origin, anchor.Origin, _explosionRadius, _tuning.knifeOverloadDamage);
                 if (IsExpiry && _running) _owner.ReturnKnife(anchor.Knife);
@@ -214,6 +221,7 @@ namespace Game50033
 
         public override void Cancel()
         {
+            if (_owner) _owner.AttackAudio?.StopTracking(this);
             if (!_running) return;
             _running = false;
             foreach (var anchor in _anchors)

@@ -95,6 +95,7 @@ namespace Game50033
         {
             if (!CanStart) return;
             _stage = Stage.Warning;
+            _owner.AttackAudio?.Play(_owner.AttackAudio.Tuning?.dashWarning);
             startTime = Time.time;
             _movement.StopMovement();
             if (_sprite) _restSpriteScale = _sprite.transform.localScale;
@@ -126,6 +127,7 @@ namespace Game50033
                 ClearCharge();
                 _warning.enabled = false;
                 _stage = Stage.Moving;
+                _owner.AttackAudio?.Play(_owner.AttackAudio.Tuning?.dashMovement);
                 _dashStartedAt = Time.time;
                 SetSlashPose(2);
                 _previousPosition = position;
@@ -296,6 +298,7 @@ namespace Game50033
 
         private void ResolveSlash(Vector3 origin)
         {
+            _owner.AttackAudio?.Play(_owner.AttackAudio.Tuning?.dashSlash);
             var targets = _owner.Targets;
             for (var i = targets.Count - 1; i >= 0 && _stage == Stage.Recovery; i--)
             {

@@ -456,6 +456,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7837003075654805024}
+    - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8258552331535440159}
   m_SourcePrefab: {fileID: 100100000, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
 --- !u!4 &4190430555797214620 stripped
 Transform:
@@ -501,3 +504,16 @@ MonoBehaviour:
   arenaFloor: {fileID: 0}
   kunaiOverlay: {fileID: 8997194765536595497}
   channelShakePivot: {fileID: 6287127172671598334}
+--- !u!114 &8258552331535440159
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5724824148892804586}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8893780c27be4e0f9b8eab44dba50dbe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3AttackAudio
+  tuning: {fileID: 11400000, guid: a647425982b44d3fa530ec45e90b455e, type: 2}

@@ -82,6 +82,7 @@ namespace Game50033
         public override void Attack()
         {
             _running = true;
+            _owner.AttackAudio?.Play(_owner.AttackAudio.Tuning?.stormCharge);
             IsChanneling = true;
             startTime = Time.time;
             _properties = new MaterialPropertyBlock();
@@ -149,6 +150,7 @@ namespace Game50033
                 if (!_recovering)
                 {
                     _recovering = true;
+                    _owner.AttackAudio?.RecoverStorm(this, recoveryTime);
                     IsChanneling = false;
                     _recoveryAt = Time.time;
                     HideWarningAndSpokes();
@@ -201,8 +203,12 @@ namespace Game50033
 
             UpdateDirectionCue(_directionArc, _arrowhead, _origin, cueAngle, cueRadius, warning);
             if (warning) return;
+            if (!_activated)
+            {
+                _activated = true;
+                _owner.AttackAudio?.StartStorm(this);
+            }
 
-            _activated = true;
             var targets = _owner.Targets;
             for (var playerIndex = targets.Count - 1; playerIndex >= 0 && _running; playerIndex--)
             {
@@ -367,6 +373,7 @@ namespace Game50033
 
         public override void Cancel()
         {
+            if (_owner) _owner.AttackAudio?.StopStorm(this);
             if (!_running) return;
             _running = false;
             IsChanneling = false;

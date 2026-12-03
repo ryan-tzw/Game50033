@@ -137,6 +137,7 @@ namespace Game50033
 
         private void Depart()
         {
+            _boss.AttackAudio?.Reposition();
             var start = _body.position;
             var destination = _dashDestination;
             StopMovement();
@@ -244,6 +245,7 @@ namespace Game50033
 
         internal void CancelDash()
         {
+            if (_boss) _boss.AttackAudio?.StopReposition();
             if (_dust) Destroy(_dust.gameObject);
             _dust = null;
             if (IsDashing) FinishDash(completed: false);
