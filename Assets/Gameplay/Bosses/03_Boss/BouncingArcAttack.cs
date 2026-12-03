@@ -166,6 +166,7 @@ namespace Game50033
         public override void Attack()
         {
             _running = true;
+            _bot.AttackAudio?.Play(_bot.AttackAudio.Tuning?.arcWindup);
             _startedAt = Time.time;
             _bot.ActiveArc = this;
             _bot.BeginBatonWindup(windUpTime);
@@ -193,6 +194,7 @@ namespace Game50033
             if (!_fired)
             {
                 _fired = true;
+                _bot.AttackAudio?.Play(_bot.AttackAudio.Tuning?.arcDischarge);
                 _bot.SlashBaton();
             }
 
@@ -230,6 +232,10 @@ namespace Game50033
                         player.Health.TryTakeDamage(_tuning.beamDamage, -motion, boss);
                     }
                 }
+
+                for (var i = 1; i < _distances.Count - 1; i++)
+                    if (_traversed < _distances[i] && head >= _distances[i])
+                        _bot.AttackAudio?.Play(_bot.AttackAudio.Tuning?.arcRicochet);
                 _traversed = head;
             }
 

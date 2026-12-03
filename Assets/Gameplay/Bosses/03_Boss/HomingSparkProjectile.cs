@@ -110,6 +110,7 @@ namespace Game50033
             if (ending == Ending.Impact)
             {
                 _endingDuration = 0f;
+                _owner.AttackAudio?.Play(_owner.AttackAudio.Tuning?.sparkImpact);
                 _orbRenderer.enabled = false;
                 _owner.PlayElectricalImpact(position, lightningPalette, tuning.sparkImpact, inward: inward);
             }

@@ -38,6 +38,7 @@ namespace Game50033
         public override void Attack()
         {
             _running = true;
+            _bot.AttackAudio?.StartSparkWarning(this);
             _bot.ActiveSparkAttack = this;
             _bot.BeginBatonWindup(windUpTime);
             _nextReleaseAt = Time.time + windUpTime;
@@ -78,6 +79,7 @@ namespace Game50033
 
         public override void Cancel()
         {
+            if (_bot) _bot.AttackAudio?.StopSparkWarning(this);
             if (!_running) return;
             _running = false;
             if (_warning)

@@ -27,6 +27,7 @@ namespace Game50033
         private int _pose = -1;
         private bool _running;
         private bool _recovering;
+        private bool _audioActive;
 
         public override bool CanStart => _owner != null;
         public override bool ControlsBoss => true;
@@ -59,6 +60,7 @@ namespace Game50033
         public override void Attack()
         {
             _running = true;
+            _owner.AttackAudio?.Play(_owner.AttackAudio.Tuning?.stormCharge);
             IsChanneling = true;
             startTime = Time.time;
             _properties = new MaterialPropertyBlock();
@@ -118,6 +120,7 @@ namespace Game50033
                 if (!_recovering)
                 {
                     _recovering = true;
+                    _owner.AttackAudio?.RecoverStorm(this, recoveryTime);
                     IsChanneling = false;
                     _recoveryAt = Time.time;
                     HideWarningAndSpokes();
@@ -160,6 +163,11 @@ namespace Game50033
                 }
             }
             if (warning) return;
+            if (!_audioActive)
+            {
+                _audioActive = true;
+                _owner.AttackAudio?.StartStorm(this);
+            }
 
             // test each player's nearest angle within the frame's sweep, including between rendered poses.
             var travel = Mathf.Abs(angle - _lastAngle);
@@ -245,6 +253,7 @@ namespace Game50033
 
         public override void Cancel()
         {
+            if (_owner) _owner.AttackAudio?.StopStorm(this);
             if (!_running) return;
             _running = false;
             IsChanneling = false;

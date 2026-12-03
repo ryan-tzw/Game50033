@@ -16,28 +16,28 @@ MonoBehaviour:
   intro:
     clips:
     - {fileID: 8300000, guid: a44f8c0a9268437eb2cb05b3e86bf59b, type: 3}
-    volume: 0.7
+    volume: 1
     pitchVariation: 0
     minInterval: 1
     important: 0
   hurt:
     clips:
     - {fileID: 8300000, guid: 1c954b51ef8440fe914ed730a2bb030a, type: 3}
-    volume: 0.5
+    volume: 0.85
     pitchVariation: 0.03
     minInterval: 0.4
     important: 0
   phaseChange:
     clips:
-    - {fileID: 8300000, guid: a44f8c0a9268437eb2cb05b3e86bf59b, type: 3}
-    volume: 0.75
+    - {fileID: 8300000, guid: ebbecde160f74bc9913878992146bb80, type: 3}
+    volume: 1
     pitchVariation: 0
     minInterval: 1
     important: 1
   defeated:
     clips:
-    - {fileID: 8300000, guid: b13da13cf392445cb9897f3a320a7efe, type: 3}
-    volume: 0.77
+    - {fileID: 8300000, guid: ea45043f67a8429e82d08849599f5e19, type: 3}
+    volume: 1
     pitchVariation: 0
     minInterval: 1
     important: 1

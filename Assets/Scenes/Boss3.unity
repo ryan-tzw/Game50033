@@ -21649,7 +21649,7 @@ MonoBehaviour:
   managerPrefab: {fileID: 8043525856093902856, guid: d9d28f44c8c38486bb968d4aa66b3136, type: 3}
   mode: 3
   music: {fileID: 8300000, guid: e3b627ffe03044e4b39a72329b720e45, type: 3}
-  volume: 0.8
+  volume: 0.3
 --- !u!4 &7700000003
 Transform:
   m_ObjectHideFlags: 0

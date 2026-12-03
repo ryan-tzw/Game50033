@@ -96,6 +96,7 @@ namespace Game50033
             }
 
             _embedded = true;
+            _owner.AttackAudio?.Play(_owner.AttackAudio.Tuning?.knifeLanding);
             ClearLandingMarker();
 
             var targets = _owner.Targets;

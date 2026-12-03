@@ -103,6 +103,7 @@ namespace Game50033
         public override void Attack()
         {
             _running = true;
+            _bot.AttackAudio?.Play(_bot.AttackAudio.Tuning?.spiralBuildup);
             _bot.ActiveSpiralSurge = this;
             startTime = Time.time;
             _landsAt = startTime + _bot.BeginSpiralCharge();
@@ -151,6 +152,7 @@ namespace Game50033
             if (!_landed && now >= _landsAt)
             {
                 _landed = true;
+                _bot.AttackAudio?.Play(_bot.AttackAudio.Tuning?.spiralSlam);
                 _landingDisc.enabled = false;
                 var targets = _bot.Targets;
                 for (var i = targets.Count - 1; i >= 0 && _running; i--)
