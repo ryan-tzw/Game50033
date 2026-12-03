@@ -6,8 +6,18 @@ namespace Game50033
 
     public sealed class StormWheelAttack : BaseBossAttack
     {
+        private const int DirectionArcSegments = 20;
         private static readonly int TelegraphId = Shader.PropertyToID("_Telegraph");
         private static readonly int TelegraphColorId = Shader.PropertyToID("_TelegraphColor");
+
+        private struct KunaiWheel
+        {
+            public ElectricKnifeProjectile Anchor;
+            public LineRenderer[] Spokes;
+            public LineRenderer DirectionArc;
+            public LineRenderer Arrowhead;
+            public Vector3 Origin;
+        }
 
         [SerializeField] private Material lightningMaterial;
 
@@ -15,6 +25,13 @@ namespace Game50033
         private Boss3Tuning _tuning;
         private Vector3 _origin;
         private LineRenderer[] _spokes;
+        private KunaiWheel[] _kunaiWheels;
+        private float _kunaiHalfWidth;
+        private float _kunaiLengthScale;
+        private float _kunaiStartAngle;
+        private float _kunaiSpokeSpacing;
+        private float _spokeHalfWidth;
+        private float _rotationSpeed;
         private LineRenderer _directionArc;
         private LineRenderer _arrowhead;
         private MaterialPropertyBlock _properties;
@@ -27,7 +44,7 @@ namespace Game50033
         private int _pose = -1;
         private bool _running;
         private bool _recovering;
-        private bool _audioActive;
+        private bool _activated;
 
         public override bool CanStart => _owner != null;
         public override bool ControlsBoss => true;
@@ -55,6 +72,11 @@ namespace Game50033
             activeTime = _tuning.stormWheelActiveDuration;
             recoveryTime = _tuning.stormWheelRecoveryDuration;
             _spokeSpacing = 360f / _tuning.stormWheelSpokeCount;
+            _spokeHalfWidth = _tuning.stormWheelSpokeWidth * 0.5f;
+            _rotationSpeed = _tuning.stormWheelRotationSpeed;
+            _kunaiHalfWidth = _spokeHalfWidth * _tuning.stormWheelKunaiWidthScale;
+            _kunaiLengthScale = _tuning.stormWheelKunaiLengthScale;
+            _kunaiStartAngle = _tuning.stormWheelKunaiStartAngle;
         }
 
         public override void Attack()
@@ -75,32 +97,40 @@ namespace Game50033
             for (var i = 0; i < _spokes.Length; i++)
                 _spokes[i] = CreateLine("Storm Wheel Spoke", 2, _tuning.stormWheelSpokeWidth);
 
-            var spin = _tuning.stormWheelRotationSpeed;
-            if (spin != 0f)
+            if (_owner.Phase == 2 && _owner.HasActiveKnifeTethers)
             {
-                // keep the cue between two spokes so it reads separately from the damage lanes.
-                var radius = _tuning.stormWheelSpokeLength > 0f
-                    ? Mathf.Min(1.7f, _tuning.stormWheelSpokeLength * 0.5f)
-                    : 1.7f;
-                var sign = Mathf.Sign(spin);
-                var endAngle = sign * _spokeSpacing * 0.78f;
-                _directionArc = CreateLine("Storm Wheel Direction", 16, 0.16f);
-                for (var i = 0; i < _directionArc.positionCount; i++)
+                var anchors = new List<ElectricKnifeProjectile>(4);
+                _owner.CopyActiveKnifeAnchorsTo(anchors);
+                var spokesPerKunai = _tuning.stormWheelKunaiSpokesPerAnchor;
+                _kunaiSpokeSpacing = 360f / spokesPerKunai;
+                _kunaiWheels = new KunaiWheel[anchors.Count];
+                for (var i = 0; i < anchors.Count; i++)
                 {
-                    var angle = Mathf.Lerp(sign * _spokeSpacing * 0.22f, endAngle, i / 15f);
-                    var radial = Quaternion.AngleAxis(angle, Vector3.up) * Vector3.forward;
-                    _directionArc.SetPosition(i, _origin + radial * radius + Vector3.up * 0.015f);
+                    var anchor = anchors[i];
+                    var origin = anchor.transform.position;
+                    origin.y = _origin.y;
+                    var spokes = new LineRenderer[spokesPerKunai];
+                    for (var j = 0; j < spokes.Length; j++)
+                        spokes[j] = CreateLine("Storm Wheel Kunai Beam", 2, _kunaiHalfWidth * 2f);
+                    _kunaiWheels[i] = new KunaiWheel
+                    {
+                        Anchor = anchor,
+                        Origin = origin,
+                        Spokes = spokes
+                    };
+                    if (_rotationSpeed != 0f)
+                    {
+                        _kunaiWheels[i].DirectionArc = CreateLine("Storm Wheel Kunai Direction", DirectionArcSegments + 1, 0.095f);
+                        _kunaiWheels[i].Arrowhead = CreateLine("Storm Wheel Kunai Arrowhead", 3, 0.095f);
+                    }
+                    _owner.SurgeKnifeAnchor(anchor);
                 }
+            }
 
-                var tip = _directionArc.GetPosition(15);
-                var outward = Quaternion.AngleAxis(endAngle, Vector3.up) * Vector3.forward;
-                var tangent = Vector3.Cross(Vector3.up, outward) * sign;
-                var back = tip - tangent * Mathf.Min(0.32f, radius * 0.45f);
-                var halfWidth = Mathf.Min(0.20f, radius * 0.28f);
-                _arrowhead = CreateLine("Storm Wheel Arrowhead", 3, 0.16f);
-                _arrowhead.SetPosition(0, back - outward * halfWidth);
-                _arrowhead.SetPosition(1, tip);
-                _arrowhead.SetPosition(2, back + outward * halfWidth);
+            if (_rotationSpeed != 0f)
+            {
+                _directionArc = CreateLine("Storm Wheel Direction", DirectionArcSegments + 1, 0.12f);
+                _arrowhead = CreateLine("Storm Wheel Arrowhead", 3, 0.12f);
             }
             Update();
         }
@@ -140,38 +170,45 @@ namespace Game50033
             SetPose(elapsed < 1f / 12f ? 0 : 1);
             if (_channel) _channel.Present(elapsed, windUpTime, activeTime, recoveryTime);
             var warning = elapsed < windUpTime;
-            var angle = warning ? 0f : (elapsed - windUpTime) * _tuning.stormWheelRotationSpeed;
-            var halfWidth = _tuning.stormWheelSpokeWidth * 0.5f;
+            var angle = warning ? 0f : (elapsed - windUpTime) * _rotationSpeed;
             _properties.SetFloat(TelegraphId, warning ? 1f : 0f);
             _properties.SetVector(TelegraphColorId, _tuning.GetWarningPulseColor(elapsed));
+            const float defaultCueRadius = 1.4f;
+            var cueRadius = _tuning.stormWheelSpokeLength > 0f
+                ? Mathf.Min(defaultCueRadius, _tuning.stormWheelSpokeLength * 0.5f)
+                : defaultCueRadius;
+            var cueAngle = Mathf.Sign(_rotationSpeed) * Mathf.Clamp01(elapsed / windUpTime) * 360f;
             for (var i = 0; i < _spokes.Length; i++)
-            {
-                var direction = Quaternion.AngleAxis(angle + _spokeSpacing * i, Vector3.up) * Vector3.forward;
-                _spokes[i].SetPosition(0, _origin);
-                _spokes[i].SetPosition(1, SpokeEnd(direction, halfWidth));
-                _spokes[i].SetPropertyBlock(_properties);
-            }
+                DrawBeam(_spokes[i], _origin, angle + _spokeSpacing * i, auxiliary: false);
 
-            if (_directionArc)
+            if (_kunaiWheels != null)
             {
-                _directionArc.enabled = warning;
-                _arrowhead.enabled = warning;
-                if (warning)
+                for (var i = 0; i < _kunaiWheels.Length; i++)
                 {
-                    _directionArc.SetPropertyBlock(_properties);
-                    _arrowhead.SetPropertyBlock(_properties);
+                    ref var wheel = ref _kunaiWheels[i];
+                    if (!wheel.Anchor || _owner.Phase != 2 || !_owner.IsActiveKnifeAnchor(wheel.Anchor))
+                    {
+                        wheel.Anchor = null;
+                        foreach (var spoke in wheel.Spokes) spoke.enabled = false;
+                        UpdateDirectionCue(wheel.DirectionArc, wheel.Arrowhead, wheel.Origin, 0f, 0f, visible: false);
+                        continue;
+                    }
+                    for (var j = 0; j < wheel.Spokes.Length; j++)
+                        DrawBeam(wheel.Spokes[j], wheel.Origin, angle + _kunaiStartAngle + _kunaiSpokeSpacing * j, auxiliary: true);
+                    UpdateDirectionCue(wheel.DirectionArc, wheel.Arrowhead, wheel.Origin, cueAngle + _kunaiStartAngle,
+                        cueRadius * 0.52f, warning);
+                    if (!warning && !_activated) _owner.SurgeKnifeAnchor(wheel.Anchor);
                 }
             }
+
+            UpdateDirectionCue(_directionArc, _arrowhead, _origin, cueAngle, cueRadius, warning);
             if (warning) return;
-            if (!_audioActive)
+            if (!_activated)
             {
-                _audioActive = true;
+                _activated = true;
                 _owner.AttackAudio?.StartStorm(this);
             }
 
-            // test each player's nearest angle within the frame's sweep, including between rendered poses.
-            var travel = Mathf.Abs(angle - _lastAngle);
-            var sign = angle >= _lastAngle ? 1f : -1f;
             var targets = _owner.Targets;
             for (var playerIndex = targets.Count - 1; playerIndex >= 0 && _running; playerIndex--)
             {
@@ -181,42 +218,118 @@ namespace Game50033
 
                 player.Hurtbox.GetWorldCapsule(out var bottom, out _, out var radius);
                 bottom.y = _origin.y;
-                var offset = bottom - _origin;
-                var bearing = Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg;
-                var reach = halfWidth + radius;
-                for (var i = 0; i < _spokes.Length; i++)
-                {
-                    var before = _lastAngle + _spokeSpacing * i;
-                    var after = angle + _spokeSpacing * i;
-                    var nearest = bearing;
-                    if (Mathf.Repeat(sign * (bearing - before), 360f) > travel)
-                        nearest = Mathf.Abs(Mathf.DeltaAngle(before, bearing)) < Mathf.Abs(Mathf.DeltaAngle(after, bearing)) ? before : after;
+                if (!TryContactSpoke(bottom, radius, angle, out var incoming, out var direction)) continue;
 
-                    var direction = Quaternion.AngleAxis(nearest, Vector3.up) * Vector3.forward;
-                    var length = Vector3.Distance(_origin, SpokeEnd(direction, halfWidth));
-                    var contact = _origin + direction * Mathf.Clamp(Vector3.Dot(offset, direction), 0f, length);
-                    var incoming = contact - bottom;
-                    if (incoming.sqrMagnitude > reach * reach) continue;
-
-                    _contacts.Add(player);
-                    // keep ability avoidance callbacks for new contacts, without retrying an immune overlap each frame.
-                    if (!_previousContacts.Contains(player) || !player.Health.IsInvulnerable)
-                        player.Health.TryTakeDamage(_tuning.stormWheelDamage,
-                            incoming.sqrMagnitude > 0.0001f ? incoming.normalized : -direction, _owner);
-                    break;
-                }
+                _contacts.Add(player);
+                // keep ability avoidance callbacks for new contacts, without retrying an immune overlap each frame.
+                if (!_previousContacts.Contains(player) || !player.Health.IsInvulnerable)
+                    player.Health.TryTakeDamage(_tuning.stormWheelDamage,
+                        incoming.sqrMagnitude > 0.0001f ? incoming.normalized : -direction, _owner);
             }
             (_previousContacts, _contacts) = (_contacts, _previousContacts);
             _contacts.Clear();
             _lastAngle = angle;
         }
 
-        private Vector3 SpokeEnd(Vector3 direction, float halfWidth)
+        private void DrawBeam(LineRenderer lane, Vector3 origin, float angle, bool auxiliary)
         {
-            var distance = _owner.DistanceToArenaWall(_origin, direction, halfWidth, out _);
+            var direction = Quaternion.AngleAxis(angle, Vector3.up) * Vector3.forward;
+            var length = BeamLength(origin, direction, auxiliary);
+            lane.enabled = length > 0.001f;
+            if (!lane.enabled) return;
+            lane.SetPosition(0, origin);
+            lane.SetPosition(1, origin + direction * length);
+            lane.SetPropertyBlock(_properties);
+        }
+
+        private void UpdateDirectionCue(LineRenderer arc, LineRenderer arrowhead, Vector3 origin, float angle,
+            float radius, bool visible)
+        {
+            if (!arc) return;
+            arc.enabled = arrowhead.enabled = visible;
+            if (!visible) return;
+
+            var sign = Mathf.Sign(_rotationSpeed);
+            var center = origin + Vector3.up * 0.025f;
+            for (var i = 0; i <= DirectionArcSegments; i++)
+            {
+                var point = Quaternion.AngleAxis(angle - sign * 125f * (1f - i / (float)DirectionArcSegments),
+                    Vector3.up) * Vector3.forward;
+                arc.SetPosition(i, center + point * radius);
+            }
+
+            // retain the original Spiral Surge arrowhead proportions at the wheel's cue radius.
+            var headScale = radius / 0.88f;
+            var radial = Quaternion.AngleAxis(angle, Vector3.up) * Vector3.forward;
+            var tangent = Vector3.Cross(Vector3.up, radial) * sign;
+            var head = center + radial * radius;
+            var back = head - tangent * (0.23f * headScale);
+            var side = radial * (0.14f * headScale);
+            arrowhead.SetPosition(0, back + side);
+            arrowhead.SetPosition(1, head);
+            arrowhead.SetPosition(2, back - side);
+            arc.SetPropertyBlock(_properties);
+            arrowhead.SetPropertyBlock(_properties);
+        }
+
+        private bool TryContactSpoke(Vector3 point, float radius, float angle, out Vector3 incoming, out Vector3 direction)
+        {
+            for (var i = 0; i < _spokes.Length; i++)
+            {
+                if (TryContactBeam(point, radius, angle, _origin, _spokeSpacing * i, auxiliary: false,
+                    out incoming, out direction)) return true;
+            }
+
+            if (_kunaiWheels != null)
+            {
+                foreach (var wheel in _kunaiWheels)
+                {
+                    if (!wheel.Anchor) continue;
+                    for (var i = 0; i < wheel.Spokes.Length; i++)
+                    {
+                        var offset = _kunaiStartAngle + _kunaiSpokeSpacing * i;
+                        if (TryContactBeam(point, radius, angle, wheel.Origin, offset, auxiliary: true,
+                            out incoming, out direction)) return true;
+                    }
+                }
+            }
+
+            incoming = default;
+            direction = default;
+            return false;
+        }
+
+        private bool TryContactBeam(Vector3 point, float radius, float angle, Vector3 origin, float offsetAngle,
+            bool auxiliary, out Vector3 incoming, out Vector3 direction)
+        {
+            var offset = point - origin;
+            var bearing = Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg;
+            var travel = Mathf.Abs(angle - _lastAngle);
+            var sign = angle >= _lastAngle ? 1f : -1f;
+            var before = _lastAngle + offsetAngle;
+            var after = angle + offsetAngle;
+            var nearest = bearing;
+            // include contacts between the last and current rendered poses of the beam.
+            if (Mathf.Repeat(sign * (bearing - before), 360f) > travel)
+                nearest = Mathf.Abs(Mathf.DeltaAngle(before, bearing)) < Mathf.Abs(Mathf.DeltaAngle(after, bearing)) ? before : after;
+
+            direction = Quaternion.AngleAxis(nearest, Vector3.up) * Vector3.forward;
+            var length = BeamLength(origin, direction, auxiliary);
+            var contact = origin + direction * Mathf.Clamp(Vector3.Dot(offset, direction), 0f, length);
+            incoming = contact - point;
+            var reach = radius + (auxiliary ? _kunaiHalfWidth : _spokeHalfWidth);
+            return length > 0.001f && incoming.sqrMagnitude <= reach * reach;
+        }
+
+        private float BeamLength(Vector3 origin, Vector3 direction, bool auxiliary)
+        {
+            var mainLength = _owner.DistanceToArenaWall(_origin, direction, _spokeHalfWidth, out _);
             if (_tuning.stormWheelSpokeLength > 0f)
-                distance = Mathf.Min(distance, _tuning.stormWheelSpokeLength);
-            return _origin + direction * distance;
+                mainLength = Mathf.Min(mainLength, _tuning.stormWheelSpokeLength);
+            if (!auxiliary) return mainLength;
+
+            var anchorWall = _owner.DistanceToArenaWall(origin, direction, _kunaiHalfWidth, out _);
+            return Mathf.Min(mainLength * _kunaiLengthScale, anchorWall);
         }
 
         private LineRenderer CreateLine(string name, int points, float width)
@@ -247,8 +360,15 @@ namespace Game50033
         private void HideWarningAndSpokes()
         {
             foreach (var spoke in _spokes) spoke.enabled = false;
-            if (_directionArc) _directionArc.enabled = false;
-            if (_arrowhead) _arrowhead.enabled = false;
+            if (_kunaiWheels != null)
+            {
+                foreach (var wheel in _kunaiWheels)
+                {
+                    foreach (var spoke in wheel.Spokes) spoke.enabled = false;
+                    UpdateDirectionCue(wheel.DirectionArc, wheel.Arrowhead, wheel.Origin, 0f, 0f, visible: false);
+                }
+            }
+            UpdateDirectionCue(_directionArc, _arrowhead, _origin, 0f, 0f, visible: false);
         }
 
         public override void Cancel()

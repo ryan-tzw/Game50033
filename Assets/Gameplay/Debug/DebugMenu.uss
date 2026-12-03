@@ -2,8 +2,8 @@
     position: absolute;
     left: 12px;
     top: 12px;
-    width: 440px;
-    max-width: 92%;
+    width: 460px;
+    max-width: 94%;
     flex-shrink: 1;
     padding: 14px;
     background-color: rgba(18, 21, 28, 0.96);

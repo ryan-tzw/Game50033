@@ -36,6 +36,7 @@ namespace Game50033
         private readonly HashSet<Player> _ready = new();
         private float _readyOpensAt;
         private bool _loading;
+        private float _cinematicTimeScale = 1f;
         internal static bool IsSceneLoading { get; private set; }
         private static float _timeScaleBeforeLoad;
 
@@ -71,6 +72,7 @@ namespace Game50033
         public int PlayerCount => Players.Count;
         public bool IsReady(Player player) => _ready.Contains(player);
         public bool IsGamePaused { get; private set; }
+        internal float CinematicTimeScale => _cinematicTimeScale;
         [SerializeField] private GameObject pauseMenu;
 
         private void Awake()
@@ -96,9 +98,10 @@ namespace Game50033
 
         private void OnDisable()
         {
-            if (IsGamePaused)
+            if (IsGamePaused) AudioListener.pause = false;
+            if (_cinematicTimeScale != 1f || IsGamePaused)
             {
-                AudioListener.pause = false;
+                _cinematicTimeScale = 1f;
                 Time.timeScale = 1f;
             }
             if (_session == null) return;
@@ -232,17 +235,25 @@ namespace Game50033
             if (!pauseMenu || _loading || IsSceneLoading) return;
             IsGamePaused = !IsGamePaused;
             pauseMenu.SetActive(IsGamePaused);
-            Time.timeScale = IsGamePaused ? 0.0f : 1.0f;
+            Time.timeScale = IsGamePaused ? 0f : _cinematicTimeScale;
             AudioListener.pause = IsGamePaused;
             var inputType = IsGamePaused ? "UI" : "Player";
             foreach (var player in PlayerInput.all)
                 player.SwitchCurrentActionMap(inputType);
         }
 
+        internal void SetCinematicTimeScale(float scale)
+        {
+            if (_loading) return;
+            _cinematicTimeScale = scale;
+            if (!IsGamePaused) Time.timeScale = scale;
+        }
+
         private void LoadScene(string sceneName)
         {
             if (_loading || IsSceneLoading || string.IsNullOrEmpty(sceneName)) return;
             if (IsGamePaused) TogglePauseMenu();
+            if (_cinematicTimeScale != 1f) SetCinematicTimeScale(1f);
             _loading = LoadSceneAsync(sceneName);
         }
 

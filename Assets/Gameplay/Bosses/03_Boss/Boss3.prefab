@@ -497,7 +497,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3Controller
   BossTotalPhases: 0
   BossNextPhase: 2
-  _bossName: Exterminator Bot
+  _bossName: DJ Bot
   _healthBar: {fileID: 0}
   _bossText: {fileID: 0}
   tuning: {fileID: 11400000, guid: 06443402e7a6f3f3196ab4599a90a1ce, type: 2}
@@ -514,6 +514,6 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8893780c27be4e0f9b8eab44dba50dbe, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3AttackAudio
   tuning: {fileID: 11400000, guid: a647425982b44d3fa530ec45e90b455e, type: 2}

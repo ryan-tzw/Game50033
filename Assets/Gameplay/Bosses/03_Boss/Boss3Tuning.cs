@@ -20,10 +20,108 @@ namespace Game50033
             [Range(0f, 45f)] public float directionVariation;
         }
 
+        [System.Serializable]
+        public struct DoorDustBurst
+        {
+            [Min(0), Tooltip("Particles emitted on each side of the doorway.")]
+            public int countPerSide;
+            [Min(0f), Tooltip("Multiplier on the randomized puff size.")]
+            public float sizeMultiplier;
+            [Min(0f), Tooltip("Speed away from the doorway, in world units per second.")]
+            public float outwardSpeed;
+            [Min(0f), Tooltip("Speed along the wall toward the ends of the doorway.")]
+            public float sidewaysSpeed;
+            [Tooltip("Vertical speed in world units per second. Positive rises, negative falls.")]
+            public float verticalSpeed;
+        }
+
         [Header("Encounter")]
         [Min(1f)] public float maxHealth = 30000f;
         [Tooltip("Health at the phase-two transition, between zero and Max Health.")]
         [Min(0f)] public float phaseTwoHealth = 20000f;
+
+        [Header("Phase 2 Transition")]
+        [Min(0f), Tooltip("At this distance or farther, dash to the centre. Zero always uses ground movement.")]
+        public float phaseDashDistance = 6f;
+        [Min(0.1f), Tooltip("Failsafe for a blocked centre approach, in seconds.")]
+        public float phaseApproachTimeout = 4f;
+        [Min(0.01f)] public float phasePoundRiseDuration = 0.1f;
+        [Min(0f)] public float phasePoundApexDuration = 0.6f;
+        [Min(0f), Tooltip("Extra height reached halfway through the apex hang, in world units.")]
+        public float phasePoundApexDriftHeight = 0.12f;
+        [Min(0.01f)] public float phasePoundDropDuration = 0.1f;
+        [Min(0f)] public float phasePoundHopHeight = 0.65f;
+        [Min(0.01f)] public float phaseChargeDuration = 1.35f;
+        [Min(0.01f)] public float phasePoundRecovery = 0.5f;
+        [Min(0f), Tooltip("Seconds spent idle after the transition recovery, before Phase 2 movement and attacks.")]
+        public float phasePostTransitionIdle = 1.5f;
+        [Min(0f)] public float phasePoundPushRadius = 5f;
+        [Min(0.01f)] public float phasePoundPushDuration = 0.24f;
+        [Min(0.1f), Tooltip("Outward speed of the cosmetic dust front in world units per second.")]
+        public float phasePoundDustExpansionSpeed = 17f;
+        [Min(0f), Tooltip("Opacity and puff size of the ground-pound dust. Zero disables the dust.")]
+        public float phasePoundDustIntensity = 1.3f;
+        [Min(0f)] public float phasePoundShake = 0.085f;
+        [Min(0f)] public float phaseSurgeShake = 0.14f;
+        [Min(0f)] public float phaseShakeDuration = 0.24f;
+        public Material phaseLightningMaterial;
+
+        [Header("Phase 2 Overcharge")]
+        [Min(0.1f), Tooltip("How far the one-shot overload arcs extend from the torso in world units.")]
+        public float phaseOverloadBurstReach = 2.5f;
+        [Min(0f), Tooltip("Brightness of the one-shot overload discharge. Zero disables the burst and sprite flash.")]
+        public float phaseOverloadBurstBrightness = 2.2f;
+        [Min(0.01f), Tooltip("Maximum lifetime in seconds of the main overload arcs and sparks. The sprite flash and residual sparks use separate timings.")]
+        public float phaseOverloadBurstDuration = 0.30f;
+        [Min(0f), Tooltip("Maximum time the last sparks linger after their initial flight. Zero removes the residual tail.")]
+        public float phaseOverloadResidualDuration = 0.4f;
+        [Min(0f), Tooltip("Brightness of the persistent blue silhouette and cyan armour accents.")]
+        public float phaseOverchargeIntensity = 0.7f;
+        [Min(0f), Tooltip("Average body arcs per second while fully overcharged.")]
+        public float phaseOverchargeArcRate = 3f;
+        [Min(0f), Tooltip("Average outward sparks per second while fully overcharged.")]
+        public float phaseOverchargeSparkRate = 4f;
+        [Range(0f, 1f), Tooltip("Fraction of the persistent effect retained under active channel glow.")]
+        public float phaseOverchargeDuringChannel = 0.22f;
+
+        [Header("Death Cinematic")]
+        public bool playDeathCinematic;
+        [Min(0f), Tooltip("Ground displacement away from the attacker before wall clearance is applied.")]
+        public float deathKnockbackDistance = 2.6f;
+        [Min(0f), Tooltip("Extra visual height at the apex of the knockdown.")]
+        public float deathHopHeight = 0.65f;
+        [Min(0.1f), Tooltip("Playback rate of the knockdown and death clips before global slow motion is applied.")]
+        public float deathAnimationSpeed = 1f;
+        [Range(0.05f, 1f)] public float deathSlowTimeScale = 0.35f;
+        [Min(0f), Tooltip("Real-time seconds to hold the killing blow at the slow-motion scale.")]
+        public float deathSlowHoldDuration = 1f;
+        [Min(0f), Tooltip("Real-time seconds to return to full speed after the hold. Zero restores full speed immediately after the hold.")]
+        public float deathSlowRecoveryDuration = 1f;
+        [Range(0.1f, 1f), Tooltip("Fraction of the gameplay camera's orthographic size during the close-up.")]
+        public float deathCameraSizeScale = 0.65f;
+        [Min(0f)] public float deathCameraPanDuration = 0.26f;
+        [Min(0f)] public float deathCameraReturnDuration = 0.35f;
+        [Min(0f)] public float deathLandingShakeAmplitude = 0.12f;
+        [Min(0f)] public float deathLandingShakeDuration = 0.18f;
+        [Min(0f)] public float deathSparkIntensity = 0.55f;
+
+        [Header("Arena Entrance")]
+        [Min(0.1f)] public float introWalkSpeed = 1.8f;
+        [Min(0.4f)] public float introPlayerSpacing = 0.72f;
+        [Min(0.1f)] public float introCameraSize = 2.65f;
+        [Min(0f)] public float introRevealDuration = 1.1f;
+        [Min(0f), Tooltip("Total time for the door's closing anticipation and slam.")]
+        public float doorCloseDuration = 1.05f;
+        [Tooltip("Door travel over normalized close time. The first lift overshoots and settles at 20% before the final slam.")]
+        public AnimationCurve doorCloseCurve = new(
+            new Keyframe(0f, 0f), new Keyframe(0.17f, 0.27f), new Keyframe(0.66f, 0.20f),
+            new Keyframe(0.84f, 0.20f), new Keyframe(1f, 1f, 5f, 0f));
+        public DoorDustBurst doorFloorDust = new()
+            { countPerSide = 6, sizeMultiplier = 0.7f, outwardSpeed = 0.9f, sidewaysSpeed = 0.6f, verticalSpeed = 1f };
+        public DoorDustBurst doorSeamDust = new()
+            { countPerSide = 18, sizeMultiplier = 1f, outwardSpeed = 1.4f, sidewaysSpeed = 0.9f, verticalSpeed = -1f };
+        [Min(0.01f)] public float doorDustLifetime = 0.43f;
+        public Color doorDustColor = new(0.70f, 0.65f, 0.57f, 0.75f);
 
         [Header("Positioning Movement")]
         [Min(0.01f)] public float walkSpeed = 3.1f;
@@ -64,8 +162,8 @@ namespace Game50033
         [Min(0f)] public float beamDashStartDistance = 4f;
         [Min(0.01f)] public float beamWidth = 0.36f;
         [Min(1f)] public float beamSpeed = 200f;
+        [Tooltip("Number of wall reflections before the beam stops at its next wall contact.")]
         [Range(0, 12)] public int maxRicochets = 3;
-        [Min(0.01f)] public float beamLifetime = 0.33f;
         [Min(0.01f)] public float telegraphDuration = 0.8f;
         [Min(0f)] public float dissipationDuration = 0.16f;
         [Min(0f)] public float recoveryDuration = 0.5f;
@@ -76,10 +174,20 @@ namespace Game50033
         [Min(0.05f)] public float lightningFlashInterval = 0.095f;
         [Min(0f)] public float beamSideFlashReach = 0.75f;
 
+        [Tooltip("Angle each branch turns away from the incoming beam at the embedded kunai.")]
+        [Range(1f, 89f)] public float refractionAngle = 30f;
+        [Tooltip("Number of wall reflections per branch before that branch stops at its next wall contact.")]
+        [Range(0, 12)] public int refractionBranchRicochets = 2;
+
+        [Tooltip("Maximum number of distinct embedded kunai visited by the beam. With fewer than two reachable anchors, it uses normal Bouncing Arc.")]
+        [Range(2, 8)] public int ricochetNetworkAnchorCount = 4;
+
         [Min(1)] public int sparkDamage = 1;
         [Min(0.01f)] public float sparkRadius = 0.2f;
         [Min(0.01f)] public float sparkSpeed = 5f;
         [Min(0f)] public float sparkTurnRate = 105f;
+        [Range(0f, 90f), Tooltip("Phase 2 launch offset on each side of the direct orb, in degrees.")]
+        public float sparkPhaseTwoSpreadAngle = 30f;
         [Min(0.01f)] public float sparkLifetime = 3f;
         [Min(0.01f)] public float sparkTelegraphDuration = 0.6f;
         [Min(0f)] public float sparkRecoveryDuration = 0.55f;
@@ -105,6 +213,20 @@ namespace Game50033
         [Header("Homing Spark End Effects")]
         [Min(0.01f)] public float sparkFizzleDuration = 0.28f;
         public ElectricalImpact sparkImpact = new() { radius = 1.05f, intensity = 1.9f, duration = 0.36f, directionVariation = 23f };
+
+        [Header("Homing Spark Positioning")]
+        [Min(0f), Tooltip("Preferred minimum ground distance to every living player.")]
+        public float sparkMinimumCastDistance = 7f;
+        [Min(0.25f), Tooltip("World-space spacing between candidate positions sampled across the arena.")]
+        public float sparkCandidateSpacing = 2f;
+        [Min(0f), Tooltip("Estimated seconds of ground movement allowed while tethered. Also sets the base search radius for untethered movement. Zero casts in place.")]
+        public float sparkRepositionTimeBudget = 2f;
+        [Min(0f), Tooltip("Minimum ground distance from the boss's destination to the arena wall.")]
+        public float sparkWallInset = 1f;
+        [Min(0f), Tooltip("Multiplies the tethered search radius for untethered casts.")]
+        public float sparkUntetheredRangeMultiplier = 2f;
+        [Min(0f), Tooltip("Required gain in ground distance to the nearest living player before repositioning.")]
+        public float sparkMinimumPositionImprovement = 1f;
 
         [Tooltip("At this distance or closer, skip the ground approach and start the jump.")]
         [Min(0f)] public float spiralCloseRange = 1.4f;
@@ -147,10 +269,34 @@ namespace Game50033
         public ElectricalImpact slamImpact = new() { radius = 1.8f, intensity = 2.3f, duration = 0.40f, directionVariation = 20f };
         public ElectricalImpact spiralBoltImpact = new() { radius = 0.57f, intensity = 1.35f, duration = 0.30f, directionVariation = 25f };
 
+        [Tooltip("Bolts per active Phase 2 tether. Zero disables kunai volleys. Discordance does not change this count.")]
+        [Min(0)] public int spiralKunaiShotCount = 3;
+        [Tooltip("Seconds after the boss fires its first bolt before a kunai can fire.")]
+        [Min(0f)] public float spiralKunaiStartDelay = 0.35f;
+        [Min(0.05f)] public float spiralKunaiShotInterval = 0.36f;
+        [Min(0.01f)] public float spiralKunaiSpeed = 6f;
+        [Tooltip("Kunai bolt visuals, hitbox and warning width relative to the boss’s bolts.")]
+        [Range(0.1f, 1f)] public float spiralKunaiBoltWidthScale = 0.8f;
+        [Tooltip("Degrees to rotate between successive bolts from the same kunai.")]
+        [Range(-180f, 180f)] public float spiralKunaiDegreesPerShot = 65f;
+        [Tooltip("First bolt's yaw offset in degrees. Zero points away from the boss's locked landing point.")]
+        [Range(-180f, 180f)] public float spiralKunaiInitialAngle;
+        [Tooltip("Minimum seconds each kunai bolt's warning is visible before the bolt fires.")]
+        [Min(0.05f)] public float spiralKunaiWarningLead = 0.6f;
+
         [Min(1)] public int knifeBlastDamage = 1;
         [Min(0.01f)] public float knifeBlastRadius = 0.62f;
         [Min(0.01f)] public float knifeSpeed = 14f;
-        [Min(0.01f)] public float knifeThrowRadius = 4.25f;
+        [Tooltip("Maximum distance from the arena centre at which Electric Knives can start.")]
+        [Min(0.05f)] public float knifeCentralCastRadius = 3f;
+        [Tooltip("Preferred minimum separation between a filler kunai and any other kunai.")]
+        [Min(0f)] public float knifeFillerSpacing = 2f;
+        [Tooltip("Minimum clearance between a filler landing point and the arena wall.")]
+        [Min(0f)] public float knifeFillerWallClearance = 1.2f;
+        [InspectorName("Filler Placement Spread"), Tooltip("Base sampling radius for filler kunai measured from the arena centre.")]
+        [Min(0.01f)] public float knifeThrowRadius = 6.5f;
+        [Tooltip("Maximum forward drift on the jump if the boss has just finished approaching the centre.")]
+        [Min(0f)] public float knifeApproachDrift = 0.75f;
         [Tooltip("Total time from release to recovery end, including the post-release hold and drop. Minimum is the sum of those two durations.")]
         [Min(0f)] public float knifeRecoveryDuration = 0.55f;
         [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
@@ -203,6 +349,30 @@ namespace Game50033
         [Tooltip("Full width of the warning and damage lane, in world units.")]
         [Min(0.01f)] public float chainWidth = 0.36f;
         [Min(1)] public int chainDamage = 1;
+
+        [Header("Embedded Kunai VFX")]
+        [Min(0.1f), Tooltip("Typical maximum reach for outward sparks and ground arcs, in world units.")]
+        public float kunaiDischargeReach = 0.78f;
+        [Min(0.01f), Tooltip("Length of the soft glow around the embedded blade tip, in world units.")]
+        public float kunaiGroundGlowReach = 0.45f;
+        [Range(0f, 1f), Tooltip("Ground glow and discharge brightness without a live tether.")]
+        public float kunaiUntetheredBrightness = 0.40f;
+        [Range(0f, 1f), Tooltip("Discharge rate without a live tether, relative to the active rate.")]
+        public float kunaiUntetheredRate = 0.30f;
+        [Range(0f, 1f), Tooltip("Peak opacity of the localized glow around the blade tip before a surge.")]
+        public float kunaiGroundGlowOpacity = 0.60f;
+        [ColorUsage(false, true), Tooltip("HDR tint for the localized ground glow.")]
+        public Color kunaiGroundGlowTint = new(0.13f, 0.83f, 2.15f);
+        [Min(0f), Tooltip("Average sparks per second per conducting kunai. Zero disables sparks.")]
+        public float kunaiSparkRate = 8f;
+        [Min(0f), Tooltip("Average ground arcs per second per conducting kunai. Zero disables arcs.")]
+        public float kunaiArcRate = 4f;
+        [Min(0f), Tooltip("Average blade arcs per second per conducting kunai. Zero disables blade arcs.")]
+        public float kunaiBladeArcRate = 5f;
+        [Min(0f), Tooltip("Seconds for the visual surge to decay after a conductive attack uses the anchor.")]
+        public float kunaiSurgeDuration = 0.24f;
+        [Min(0f), Tooltip("Extra ground glow opacity and discharge rate at the start of a surge. One doubles the usual intensity.")]
+        public float kunaiSurgeStrength = 1f;
 
         [Min(0.05f)] public float lightningDashWarningDuration = 0.8f;
         [Min(0.1f)] public float lightningDashSpeed = 22f;
@@ -282,6 +452,48 @@ namespace Game50033
         public float channelGlowHeight = 3.08f;
         public Material channelMoteMaterial;
 
+        [InspectorName("Spokes Per Kunai"), Range(1, 4), Tooltip("Evenly spaced beams around each live tether anchor.")]
+        public int stormWheelKunaiSpokesPerAnchor = 1;
+        [Range(0.05f, 1f), Tooltip("Kunai beam reach, relative to the main wheel's reach in the same direction.")]
+        public float stormWheelKunaiLengthScale = 0.4f;
+        [Range(0.05f, 1f), Tooltip("Kunai beam warning, visual and damage width, relative to a main spoke.")]
+        public float stormWheelKunaiWidthScale = 0.75f;
+        [Range(-180f, 180f), Tooltip("Starting yaw of the first spoke at each tether anchor, relative to the first main spoke.")]
+        public float stormWheelKunaiStartAngle = 30f;
+
+        [Min(0.05f), Tooltip("Seconds from takeoff to the first strike. Minimum is the Spiral Surge rise plus drop.")]
+        public float staticGridWindup = 1.5f;
+        [Range(1, 24), Tooltip("Number of beats in the sequence. Multiply by Strike Interval for its total duration.")]
+        public int staticGridStrikeCount = 8;
+        [Min(0.10f)] public float staticGridStrikeInterval = 0.5f;
+        [Min(0.01f), Tooltip("Seconds each beat can damage. Maximum is Strike Interval.")]
+        public float staticGridDamageWindow = 0.1f;
+        [Min(0f), Tooltip("Seconds the boss stays idle after the lightning sequence.")]
+        public float staticGridRecovery = 2f;
+        [Range(2, 16)] public int staticGridColumns = 10;
+        [Range(2, 16)] public int staticGridRows = 8;
+        [Min(1)] public int staticGridDamage = 1;
+        [Min(0.1f), Tooltip("Distance from arena centre where the jump can start drifting in.")]
+        public float staticGridCentreApproach = 1.8f;
+        [Range(0f, 1f), Tooltip("Opacity multiplier for the Static Grid floor warning.")]
+        public float staticGridWarningFillOpacity = 0.5f;
+        [Range(0f, 1f), Tooltip("Brightness swing relative to the shared pulse. Zero holds at the shared midpoint.")]
+        public float staticGridWarningPulseAmplitude = 1f;
+        [Header("Static Grid Lightning")]
+        [Min(0.5f)] public float staticGridBoltHeight = 4.5f;
+        [Min(0.03f)] public float staticGridBoltWidth = 0.36f;
+        [Min(0f)] public float staticGridStrikeIntensity = 1.65f;
+        [Min(0f), Tooltip("Camera shake strength when the opening slam and first lightning strike hit together.")]
+        public float staticGridFirstStrikeShake = 0.12f;
+        [Min(0f), Tooltip("Camera shake strength for each strike after the opening slam.")]
+        public float staticGridFollowupStrikeShake = 0.08f;
+        [Min(0f), Tooltip("Seconds for each strike's camera shake to settle. Zero disables the shake.")]
+        public float staticGridShakeDuration = 0.18f;
+        [Min(0.01f)] public float staticGridBoltHold = 0.05f;
+        [Min(0.01f)] public float staticGridBoltFade = 0.05f;
+        [Min(0.01f)] public float staticGridGroundArcDuration = 0.2f;
+        [Min(0.01f)] public float staticGridSparkDuration = 0.3f;
+
         private void OnValidate()
         {
             phaseTwoHealth = Mathf.Clamp(phaseTwoHealth, 0f, maxHealth);
@@ -295,14 +507,16 @@ namespace Game50033
             spiralTelegraphDuration = Mathf.Max(spiralTelegraphDuration,
                 spiralRiseDuration + spiralApexHoldDuration + spiralDropDuration + SpiralLandingPoseDuration);
             spiralBoltWarningLead = Mathf.Clamp(spiralBoltWarningLead, 0.05f, spiralTelegraphDuration);
+            staticGridWindup = Mathf.Max(staticGridWindup, spiralRiseDuration + spiralDropDuration);
+            staticGridDamageWindow = Mathf.Clamp(staticGridDamageWindow, 0.01f, staticGridStrikeInterval);
             knifeRecoveryDuration = Mathf.Max(knifeRecoveryDuration, knifePostReleaseHold + knifeDropDuration);
             knifeTrackingPulseHz.x = Mathf.Max(0f, knifeTrackingPulseHz.x);
             knifeTrackingPulseHz.y = Mathf.Max(knifeTrackingPulseHz.x, knifeTrackingPulseHz.y);
         }
 
-        internal Vector4 GetWarningPulseColor(float elapsed)
+        internal Vector4 GetWarningPulseColor(float elapsed, float amplitudeScale = 1f)
         {
-            var pulse = 0.5f - 0.5f * Mathf.Cos(elapsed * warningPulseHz * 2f * Mathf.PI);
+            var pulse = 0.5f - 0.5f * amplitudeScale * Mathf.Cos(elapsed * warningPulseHz * 2f * Mathf.PI);
             var red = Mathf.Lerp(warningGlow.x, warningGlow.y, pulse);
             return new Vector4(red, red * 0.035f, red * 0.055f, 0.90f);
         }

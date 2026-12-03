@@ -14,6 +14,7 @@ namespace Game50033
 
         private MaterialPropertyBlock _properties;
         private MeshFilter _landingMarker;
+        private KunaiConductiveVFX _field;
         private Boss3Controller _owner;
         private Vector3 _origin;
         private Vector3 _landing;
@@ -28,6 +29,17 @@ namespace Game50033
         private bool _returning;
 
         internal bool IsEmbedded => _embedded;
+        internal Vector3 TetherPoint => blade ? blade.transform.position : transform.position;
+
+        internal void SetConducting(bool conducting)
+        {
+            if (_field) _field.SetConducting(_embedded && conducting);
+        }
+
+        internal void SurgeField()
+        {
+            if (_embedded && _field) _field.Surge();
+        }
 
         internal void Launch(Boss3Controller owner, Vector3 origin, Vector3 landing, float speed, float releaseHeight,
             float impactRadius, MeshFilter marker)
@@ -57,6 +69,7 @@ namespace Game50033
         {
             _embedded = false;
             _returning = true;
+            if (_field) _field.gameObject.SetActive(false);
             var direction = destination - transform.position;
             direction.y = 0f;
             if (direction.sqrMagnitude > 0.000001f) transform.rotation = Quaternion.LookRotation(direction);
@@ -124,8 +137,23 @@ namespace Game50033
             _properties.SetFloat(SpriteFlatDepthId, 2f);
             blade.SetPropertyBlock(_properties);
 
+            ShowEmbeddedField(tuning);
             _owner.PlayElectricalImpact(_landing, lightningMaterial, tuning.knifeImpact, _impactRadius);
             _owner.KnifeEmbedded();
+        }
+
+        private void ShowEmbeddedField(Boss3Tuning tuning)
+        {
+            if (!lightningMaterial) return;
+            if (!_field)
+            {
+                var field = new GameObject("Kunai Electrical Field") { layer = LayerMask.NameToLayer("PixelWorldVFX") };
+                field.transform.SetParent(blade.transform, false);
+                _field = field.AddComponent<KunaiConductiveVFX>();
+                _field.Build(lightningMaterial, tuning);
+            }
+            _field.ResetField(blade);
+            _field.gameObject.SetActive(true);
         }
 
         private void ClearLandingMarker()
@@ -141,6 +169,7 @@ namespace Game50033
         {
             _embedded = false;
             _returning = false;
+            if (_field) _field.gameObject.SetActive(false);
             ClearLandingMarker();
         }
     }

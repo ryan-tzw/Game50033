@@ -31,13 +31,16 @@ namespace Game50033
         private MaterialPropertyBlock _dashProperties;
         private Boss3DashVFX _anticipation;
         private Boss3DashVFX _dust;
+        private float _knifeApproachStoppedAt = float.NegativeInfinity;
 
         internal bool IsDashing => _dashPhase != DashPhase.None;
+        internal bool JustFinishedKnifeApproach => Time.time - _knifeApproachStoppedAt <= Time.fixedDeltaTime * 2f;
         internal event Action<bool> DashEnded;
 
-        internal bool CanDash => isActiveAndEnabled && _boss && _boss.isActiveAndEnabled && _boss.HasArena && _capsule && _sprite
-            && (_boss.State is BossState.Positioning or BossState.Waiting) && !_boss.Attacks.IsAttacking
-            && !IsDashing && !_boss.HasKnifeTethers && !_boss.Attacks.IsPostAttackIdle;
+        private bool CanDashWithoutState => isActiveAndEnabled && _boss && _boss.isActiveAndEnabled
+            && _boss.HasArena && _capsule && _sprite && !_boss.Attacks.IsAttacking && !IsDashing && !_boss.HasKnifeTethers;
+        internal bool CanDash => CanDashWithoutState && (_boss.State is BossState.Positioning or BossState.Waiting)
+            && !_boss.Attacks.IsPostAttackIdle;
 
         private void Awake()
         {
@@ -50,9 +53,14 @@ namespace Game50033
             _overlay = _boss.KunaiOverlay;
         }
 
-        internal bool TryDash(Vector3 destination)
+        internal bool TryDash(Vector3 destination) => CanDash && BeginDash(destination);
+
+        internal bool TryPhaseDash(Vector3 destination) =>
+            CanDashWithoutState && _boss.State == BossState.PhaseTransition && BeginDash(destination);
+
+        private bool BeginDash(Vector3 destination)
         {
-            if (!CanDash || !float.IsFinite(destination.x) || !float.IsFinite(destination.z)) return false;
+            if (!float.IsFinite(destination.x) || !float.IsFinite(destination.z)) return false;
 
             var start = _body.position;
             destination.y = start.y;
@@ -266,6 +274,15 @@ namespace Game50033
             if (_anticipation) ClearDashAnticipation();
         }
 
+        protected override void FixedUpdate()
+        {
+            base.FixedUpdate();
+            if (_boss.State is not (BossState.Positioning or BossState.PhaseTransition) || IsDashing || !_sprite) return;
+
+            var horizontalSpeed = _body.linearVelocity.x;
+            if (Mathf.Abs(horizontalSpeed) > 0.01f) _sprite.flipX = horizontalSpeed < 0f;
+        }
+
         protected override float GetPositioningSpeed(float distance)
         {
             var nextMode = _boss.IsPositioningForSpiral ? MovementMode.Running : _mode switch
@@ -286,6 +303,12 @@ namespace Game50033
 
         public override void StopMovement()
         {
+            if (_boss && _boss.State == BossState.Positioning && IsMoving)
+            {
+                var attack = _boss.Attacks.ReservedAttack.attack;
+                _knifeApproachStoppedAt = attack && attack.TryGetComponent<ElectricKnivesAttack>(out _)
+                    ? Time.time : float.NegativeInfinity;
+            }
             base.StopMovement();
             _mode = MovementMode.Walking;
             if (_animator) _animator.SetBool(IsRunningId, false);

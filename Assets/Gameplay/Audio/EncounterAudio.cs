@@ -15,6 +15,7 @@ namespace Game50033
 
         [SerializeField] private CameraMovement revealCamera;
         [SerializeField] private SceneMusic revealMusic;
+        [SerializeField] private bool stopMusicOnResults;
         private AudioSource _ambience;
         private GameSession _session;
         private bool _approached;
@@ -80,7 +81,7 @@ namespace Game50033
             if (_inBattle && (next == GameState.Victory || next == GameState.Defeat))
             {
                 _inBattle = false;
-                if (revealMusic != null) MusicManager.Current?.StopMusic();
+                if (revealMusic != null || stopMusicOnResults) MusicManager.Current?.StopMusic();
             }
             switch (next)
             {

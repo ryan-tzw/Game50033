@@ -13,11 +13,11 @@ namespace Game50033
         {
             Attacker = attacker;
             var player = attacker != null ? attacker.GetComponentInParent<Player>() : null;
-            var multiplier = player != null && player.Session != null
-                ? player.Session.Debug.ForPlayer(player).DamageMultiplier : 1f;
-
-            if (float.IsNaN(multiplier) || float.IsInfinity(multiplier)) multiplier = 1f;
-            multiplier = Mathf.Clamp(multiplier, 1f, 100f);
+            var debug = player != null ? player.Session?.Debug : null;
+            var multiplier = debug != null ? debug.ForPlayer(player).DamageMultiplier : 1f;
+            if (float.IsNaN(multiplier) || float.IsInfinity(multiplier) || multiplier <= 1f)
+                multiplier = debug?.PlayerDamageMultiplier ?? 1;
+            multiplier = Mathf.Clamp(multiplier, 1f, DebugState.MaxPlayerDamageMultiplier);
             Damage = damage * multiplier;
             Direction = direction;
             ResonanceDamage = resonanceDamage * multiplier;

@@ -25,7 +25,7 @@ namespace Game50033
         {
             HitCount++;
             LastDamage = hit.Damage;
-            TotalDamage += hit.Damage;
+            TotalDamage += LastDamage;
             _lastHitAt = Time.time;
             if (damageLabel != null) damageLabel.text = $"{LastDamage:0.#}\ntotal {TotalDamage:0.#}";
             return hit.Damage;

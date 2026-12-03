@@ -16,6 +16,7 @@ namespace Game50033
         private const int FirstFallLoopFrame = 9;
         private const float FallFrameDuration = 1f / 12f;
         private const float ThrowClipSamples = 12f;
+        private const int SamplesPerSector = 8;
         private const int CircleSegments = BossWarningRing.Segments;
         private const float LowRed = 1.7f;
         private const float HighRed = 3.4f;
@@ -23,6 +24,7 @@ namespace Game50033
         private struct Landing
         {
             public Player Target;
+            public bool Placed;
             public Vector3 Position;
             public MeshFilter Marker;
         }
@@ -31,7 +33,12 @@ namespace Game50033
         [SerializeField] private Material lightningMaterial;
 
         private readonly Landing[] _landings = new Landing[KnivesPerCast];
-        private System.Random _placementRandom;
+        private readonly Vector3[] _fillerCandidates = new Vector3[KnivesPerCast * SamplesPerSector];
+        private readonly int[] _candidateSectors = new int[KnivesPerCast * SamplesPerSector];
+        private readonly int[] _sectorOccupancy = new int[KnivesPerCast];
+        private Vector3 _arenaCenter;
+        private float _firstSectorAngle;
+        private float _fillerSpacingSquared;
         private MeshRenderer[] _warningRenderers;
         private readonly BossWarningRing[] _warningOutlines = new BossWarningRing[KnivesPerCast];
         private MaterialPropertyBlock _warningProperties;
@@ -46,6 +53,8 @@ namespace Game50033
         private Boss3Controller _bot;
         private Animator _animator;
         private Vector3 _origin;
+        private Vector3 _takeoff;
+        private Vector3 _driftDestination;
         private float _speed;
         private float _throwAt;
         private float _riseAt;
@@ -63,10 +72,26 @@ namespace Game50033
         private bool _animating;
         private bool _running;
         private bool _released;
+        internal float FallProgress => _released ? Mathf.InverseLerp(_fallAt, _touchdownAt, Time.time) : 0f;
         public override bool CanStart => _canStart && _bot && !_bot.HasKnifeBatch;
         internal override bool CanReserve(BaseBoss owner) => owner is Boss3Controller bot && !bot.HasKnifeBatch;
         public override bool ControlsBoss => true;
         public override float BossControlTimeout => windUpTime + activeTime + 1f;
+
+        public override Vector3 GetPositioningDestination(BaseBoss owner, BossAttackPositioning settings) =>
+            owner is Boss3Controller bot && bot.HasArena ? bot.ArenaCenter : base.GetPositioningDestination(owner, settings);
+
+        public override BossPositioning EvaluatePositioning(BaseBoss owner, Player target,
+            BossAttackPositioning settings, Vector3 destination, bool holding)
+        {
+            if (owner is Boss3Controller bot && bot.Tuning)
+            {
+                settings.mode = BossPositioningMode.ArenaCenter;
+                settings.requireArrival = true;
+                settings.preferredDistance = bot.Tuning.knifeCentralCastRadius;
+            }
+            return base.EvaluatePositioning(owner, target, settings, destination, holding);
+        }
 
         public override void Setup(BaseBoss owner)
         {
@@ -80,8 +105,20 @@ namespace Game50033
             if (arena.extents.x < _impactRadius || arena.extents.z < _impactRadius) return;
 
             _animator = _bot.GetComponentInChildren<Animator>();
-            _origin = _bot.transform.position;
+            _takeoff = _bot.Movement.Position;
+            _driftDestination = _takeoff;
+            _origin = _takeoff;
             _origin.y = _bot.ArenaGroundY + 0.05f;
+            _arenaCenter = _bot.ArenaCenter;
+            _arenaCenter.y = _origin.y;
+            _fillerSpacingSquared = tuning.knifeFillerSpacing * tuning.knifeFillerSpacing;
+            if (_bot.Movement is Boss3Movement movement && movement.JustFinishedKnifeApproach && tuning.knifeApproachDrift > 0f)
+            {
+                var towardCenter = _arenaCenter - _takeoff;
+                towardCenter.y = 0f;
+                _driftDestination = movement.GetReachableGroundPoint(
+                    _takeoff + Vector3.ClampMagnitude(towardCenter, tuning.knifeApproachDrift));
+            }
             var meter = _bot.GetComponent<BossDiscordance>();
             _speed = tuning.knifeSpeed * (meter ? meter.ProjectileSpeedMultiplier : 1f);
 
@@ -123,7 +160,7 @@ namespace Game50033
             _bot.AttackAudio?.StartTracking(this);
             _lockedAt = Time.time + _targetingDuration;
             _throwAt = _lockedAt + _reactionDuration;
-            _placementRandom = new System.Random(GetInstanceID());
+            SampleFillerCandidates();
             _warningProperties = new MaterialPropertyBlock();
             _warningRenderers = new MeshRenderer[KnivesPerCast];
             var playerCount = 0;
@@ -133,13 +170,11 @@ namespace Game50033
                 ref var landing = ref _landings[playerCount++];
                 landing.Target = player;
                 landing.Position = ClampLanding(player.transform.position);
+                landing.Placed = true;
                 if (playerCount == KnivesPerCast) break;
             }
 
-            var startAngle = (float)_placementRandom.NextDouble() * 360f;
-            var radialStep = 360f / Mathf.Max(1, KnivesPerCast - playerCount);
-            for (var i = playerCount; i < KnivesPerCast; i++)
-                _landings[i].Position = RadialLanding(startAngle + (i - playerCount) * radialStep, i, i);
+            for (var i = playerCount; i < KnivesPerCast; i++) PlaceFiller(i);
 
             var vertices = new Vector3[1 + CircleSegments * 2];
             var uvs = new Vector2[vertices.Length];
@@ -193,6 +228,7 @@ namespace Game50033
                 _warningOutlines[i] = outline;
             }
             _warningProperties.SetFloat(TelegraphId, 1f);
+            _bot.BeginKnifeTetherWarning(_warningRenderers, _animator ? _animator.transform : null);
         }
 
         private Vector3 ClampLanding(Vector3 point)
@@ -201,32 +237,75 @@ namespace Game50033
             return _bot.ClampToArena(point, _impactRadius);
         }
 
-        private Vector3 RadialLanding(float angle, int existingCount, int skip)
+        private void SampleFillerCandidates()
         {
             var tuning = _bot.Tuning;
-            angle += Mathf.Lerp(-tuning.knifeAngularVariation, tuning.knifeAngularVariation, (float)_placementRandom.NextDouble());
-            var radius = tuning.knifeThrowRadius * Mathf.Lerp(1f - tuning.knifeRadiusVariation,
-                1f + tuning.knifeRadiusVariation, (float)_placementRandom.NextDouble());
-            var best = _origin;
-            var bestClearance = -1f;
-            // try neighboring bearings if a wall or another circle crowds the preferred placement.
-            for (var attempt = 0; attempt < 16; attempt++)
+            var random = new System.Random(GetInstanceID());
+            var inset = Mathf.Max(_impactRadius, tuning.knifeFillerWallClearance);
+            _firstSectorAngle = (float)random.NextDouble() * 360f;
+            var sectorSize = 360f / KnivesPerCast;
+            for (var sector = 0; sector < KnivesPerCast; sector++)
             {
-                var offset = (attempt % 2 == 0 ? 1f : -1f) * ((attempt + 1) / 2) * 12f;
-                var direction = Quaternion.Euler(0f, angle + offset, 0f) * Vector3.forward;
-                var candidate = ClampLanding(_origin + direction * radius);
-                var clearance = float.PositiveInfinity;
-                for (var i = 0; i < existingCount; i++)
+                for (var sample = 0; sample < SamplesPerSector; sample++)
                 {
-                    if (i == skip) continue;
-                    clearance = Mathf.Min(clearance, (candidate - _landings[i].Position).sqrMagnitude);
+                    var angle = _firstSectorAngle + sector * sectorSize
+                        + Mathf.Lerp(-tuning.knifeAngularVariation, tuning.knifeAngularVariation, (float)random.NextDouble());
+                    var direction = Quaternion.AngleAxis(angle, Vector3.up) * Vector3.forward;
+                    var radius = tuning.knifeThrowRadius * Mathf.Lerp(1f - tuning.knifeRadiusVariation,
+                        1f + tuning.knifeRadiusVariation, (float)random.NextDouble());
+                    var limit = _bot.DistanceToArenaWall(_arenaCenter, direction, inset, out _);
+                    var index = sector * SamplesPerSector + sample;
+                    _fillerCandidates[index] = _arenaCenter + direction * Mathf.Min(radius, limit);
+                    _candidateSectors[index] = GetSector(angle);
                 }
-                if (clearance >= 4f * _impactRadius * _impactRadius) return candidate;
-                if (clearance <= bestClearance) continue;
+            }
+        }
+
+        private void PlaceFiller(int index)
+        {
+            _landings[index].Placed = false;
+            System.Array.Clear(_sectorOccupancy, 0, _sectorOccupancy.Length);
+            foreach (var landing in _landings)
+            {
+                if (!landing.Placed) continue;
+                _sectorOccupancy[GetSector(landing.Position)]++;
+            }
+
+            var best = _arenaCenter;
+            var bestClearance = -1f;
+            var bestOccupancy = int.MaxValue;
+            for (var i = 0; i < _fillerCandidates.Length; i++)
+            {
+                var candidate = _fillerCandidates[i];
+                var clearance = float.PositiveInfinity;
+                foreach (var other in _landings)
+                {
+                    if (other.Placed)
+                        clearance = Mathf.Min(clearance, (candidate - other.Position).sqrMagnitude);
+                }
+
+                // prefer empty sectors among spaced options. if none fit, take the least crowded point.
+                var occupancy = clearance >= _fillerSpacingSquared ? _sectorOccupancy[_candidateSectors[i]] : int.MaxValue;
+                if (occupancy > bestOccupancy || (occupancy == bestOccupancy && clearance <= bestClearance)) continue;
                 best = candidate;
+                bestOccupancy = occupancy;
                 bestClearance = clearance;
             }
-            return best;
+
+            _landings[index].Position = best;
+            _landings[index].Placed = true;
+        }
+
+        private int GetSector(float angle)
+        {
+            const float sectorSize = 360f / KnivesPerCast;
+            return Mathf.FloorToInt(Mathf.Repeat(angle - _firstSectorAngle + sectorSize * 0.5f, 360f) / sectorSize) % KnivesPerCast;
+        }
+
+        private int GetSector(Vector3 point)
+        {
+            var offset = point - _arenaCenter;
+            return GetSector(Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg);
         }
 
         private void Update()
@@ -250,6 +329,7 @@ namespace Game50033
                 var tuning = _bot.Tuning;
                 if (!_locked)
                 {
+                    var coverageChanged = false;
                     for (var i = 0; i < _landings.Length; i++)
                     {
                         ref var landing = ref _landings[i];
@@ -266,13 +346,38 @@ namespace Game50033
                         }
 
                         if (eligible)
-                            landing.Position = ClampLanding(landing.Target.transform.position);
+                        {
+                            var point = ClampLanding(landing.Target.transform.position);
+                            coverageChanged |= GetSector(landing.Position) != GetSector(point);
+                            landing.Position = point;
+                        }
                         else
                         {
                             landing.Target = null;
-                            landing.Position = RadialLanding((float)_placementRandom.NextDouble() * 360f, KnivesPerCast, i);
+                            landing.Placed = false;
                         }
                         landing.Marker.transform.position = landing.Position;
+                    }
+                    // move only fillers crowded by tracking or sharing a newly occupied sector.
+                    for (var i = 0; i < _landings.Length; i++)
+                    {
+                        ref var filler = ref _landings[i];
+                        if (filler.Target) continue;
+                        if (filler.Placed)
+                        {
+                            var sector = GetSector(filler.Position);
+                            foreach (var tracked in _landings)
+                            {
+                                if (!tracked.Target) continue;
+                                var crowded = (tracked.Position - filler.Position).sqrMagnitude < _fillerSpacingSquared;
+                                if (!crowded && !(coverageChanged && GetSector(tracked.Position) == sector)) continue;
+                                filler.Placed = false;
+                                break;
+                            }
+                        }
+                        if (filler.Placed) continue;
+                        PlaceFiller(i);
+                        filler.Marker.transform.position = filler.Position;
                     }
                     if (now >= _lockedAt)
                     {
@@ -338,7 +443,7 @@ namespace Game50033
             }
             else if (now < _touchdownAt)
             {
-                var fallProgress = Mathf.InverseLerp(_fallAt, _touchdownAt, now);
+                var fallProgress = FallProgress;
                 var fallElapsed = now - _fallAt;
                 var transitionDuration = Mathf.Min(FallFrameDuration, _dropDuration / 3f);
                 // fit both loop poses into short falls, then keep alternating at the clip cadence.
@@ -351,6 +456,12 @@ namespace Game50033
             {
                 Cancel();
                 return;
+            }
+
+            if (!_released && _takeoff != _driftDestination)
+            {
+                var progress = Mathf.InverseLerp(_riseAt, _apexAt + _preReleaseHold, now);
+                _bot.SetPosition(Vector3.Lerp(_takeoff, _driftDestination, 1f - (1f - progress) * (1f - progress)));
             }
 
             if (_animating && _animator)
@@ -407,7 +518,11 @@ namespace Game50033
                 }
                 if (_bot && _bot.KunaiOverlay) _bot.KunaiOverlay.sprite = null;
             }
-            if (_bot && _bot.ActiveElectricKnives == this) _bot.ActiveElectricKnives = null;
+            if (_bot && _bot.ActiveElectricKnives == this)
+            {
+                if (!_released) _bot.ClearKnifeTethers();
+                _bot.ActiveElectricKnives = null;
+            }
             NotifyBossControlReleased();
         }
     }

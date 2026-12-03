@@ -31,6 +31,13 @@ namespace Game50033
         public IReadOnlyList<DebugProjectileTrace> ProjectileTraces => _projectileTracesView ??= _projectileTraces.AsReadOnly();
         internal IReadOnlyList<BossCollider> BossColliders => _bossColliders;
 
+        internal const int MaxPlayerDamageMultiplier = 1000;
+        private int _playerDamageMultiplier = 1;
+        internal int PlayerDamageMultiplier
+        {
+            get => _playerDamageMultiplier;
+            set => _playerDamageMultiplier = Mathf.Clamp(value, 1, MaxPlayerDamageMultiplier);
+        }
         private readonly Dictionary<Player, PlayerModifiers> _modifiers = new();
 
         public sealed class PlayerModifiers
@@ -59,6 +66,7 @@ namespace Game50033
         public void ResetModifiers()
         {
             _modifiers.Clear();
+            PlayerDamageMultiplier = 1;
             DisableDiscordanceIncrease = false;
         }
 

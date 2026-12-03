@@ -14,7 +14,8 @@ namespace Game50033
         Attacking,
         Recovering,
         PhaseTransition,
-        Dead
+        Dead,
+        Dying
     }
 
     /// <summary>Coordinates the encounter lifecycle and selects when to position and cast.</summary>
@@ -24,6 +25,7 @@ namespace Game50033
     {
         // IEncounterBoss: what the encounter may know about this boss (victory, fight stats, Discordance fill rate).
         public bool IsDefeated => Health != null && Health.IsDead;
+        public bool DeathPresentationComplete => State == BossState.Dead;
         public int Phase => Attacks != null ? Attacks.CurrentPhase : 1;
         public event System.Action<IEncounterBoss> Defeated;
         public event System.Action<HitInfo, float> Damaged;
@@ -83,6 +85,7 @@ namespace Game50033
         private bool _cancelRequested;
         private int _pendingPhase;
         private Coroutine _phaseRoutine;
+        private Coroutine _deathRoutine;
         private Player _positioningTarget;
         private BaseBossAttack _plannedAttack;
         private float _positioningDeadline;
@@ -186,12 +189,14 @@ namespace Game50033
         {
             if (_phaseRoutine != null) StopCoroutine(_phaseRoutine);
             _phaseRoutine = null;
+            if (_deathRoutine != null) StopCoroutine(_deathRoutine);
+            _deathRoutine = null;
             _pendingPhase = 0;
             _startRequested = false;
             _cancelRequested = false;
             _plannedAttack = null;
             _positioningTarget = null;
-            if (State != BossState.Dead) State = BossState.Inactive;
+            if (State is not (BossState.Dead or BossState.Dying)) State = BossState.Inactive;
             if (Movement) Movement.enabled = false;
             if (Attacks)
             {
@@ -204,12 +209,11 @@ namespace Game50033
 
         protected virtual void Update()
         {
+            if (State is BossState.Dead or BossState.Dying) return;
             if (_attackAnimator) _attackAnimator.SetBool(IsWalkingId, Movement.IsMoving);
 
             switch (State)
             {
-                case BossState.Dead:
-                    return;
                 case BossState.Inactive:
                     // a defeat during an intro must also cancel the deferred start.
                     if (_cancelRequested) _startRequested = false;
@@ -392,9 +396,33 @@ namespace Game50033
 
         protected virtual void Die()
         {
-            SetState(BossState.Dead);
+            var presentation = CreateDeathPresentation();
+            SetState(presentation == null ? BossState.Dead : BossState.Dying);
+            if (_phaseRoutine != null) StopCoroutine(_phaseRoutine);
+            _phaseRoutine = null;
+            _pendingPhase = 0;
+            Attacks.ClearReservation();
             Attacks.EndCast();
             Movement.StopMovement();
+
+            OnDeathStarted();
+            if (presentation != null) _deathRoutine = StartCoroutine(FinishDeathPresentation(presentation));
+            else CompleteDeath();
+        }
+
+        protected virtual IEnumerator CreateDeathPresentation() => null;
+        protected virtual void OnDeathStarted() { }
+
+        private IEnumerator FinishDeathPresentation(IEnumerator presentation)
+        {
+            yield return presentation;
+            _deathRoutine = null;
+            SetState(BossState.Dead);
+            CompleteDeath();
+        }
+
+        private void CompleteDeath()
+        {
             Defeated?.Invoke(this);
             gameObject.SetActive(false);
         }

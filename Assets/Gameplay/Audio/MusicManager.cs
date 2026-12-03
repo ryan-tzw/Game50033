@@ -1,5 +1,6 @@
 namespace Game50033
 {
+    using System;
     using System.Collections;
     using UnityEngine;
 
@@ -18,6 +19,31 @@ namespace Game50033
         private Coroutine _prepare;
 
         public static MusicManager Current => _current;
+
+        internal bool IsPlaying(AudioClip clip)
+        {
+            if (!clip || AudioListener.pause) return false;
+            return IsAudible(firstSource, clip) || IsAudible(secondSource, clip);
+        }
+
+        private static bool IsAudible(AudioSource source, AudioClip clip) =>
+            source && source.clip == clip && source.isPlaying && !source.mute && source.volume > 0f;
+
+        // Both sources already include their playback volume in the measured spectrum.
+        internal void SampleSpectrum(float[] spectrum, float[] scratch)
+        {
+            Array.Clear(spectrum, 0, spectrum.Length);
+            Accumulate(firstSource);
+            Accumulate(secondSource);
+
+            void Accumulate(AudioSource source)
+            {
+                if (!source || !source.isPlaying || source.mute || source.volume <= 0f) return;
+                Array.Clear(scratch, 0, scratch.Length);
+                source.GetSpectrumData(scratch, 0, FFTWindow.Hanning);
+                for (var i = 0; i < spectrum.Length; i++) spectrum[i] += scratch[i];
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatic() => _current = null;

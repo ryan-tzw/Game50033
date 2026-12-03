@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f57277c37c52e390584635676e4c0142, type: 3}
+  m_Name: Boss3ClubLightingTuning
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.Boss3ClubLightingTuning
+  movementSpeed: 22
+  sweepRange: {x: 1.65, y: 1.15}
+  orbitRadii: {x: 5.4, y: 3.4}
+  minimumPatternDuration: 8
+  maximumPatternDuration: 16
+  patternBlendDuration: 2
+  outerSpotAngle: 33
+  innerAngleFraction: 0.7
+  spotlightRange: 19
+  maximumTilt: 24
+  activationPatterns: 00000000
+  minimumActivationPatternDuration: 8
+  maximumActivationPatternDuration: 16
+  activationStepInterval: 1
+  minimumSwitchInterval: 0.5
+  beatPulseDuration: 0.5
+  beatThreshold: 0.055
+  activeIntensity: 90
+  phase1Palette:
+  - {r: 0.58, g: 0.46, b: 1, a: 1}
+  - {r: 0.4, g: 0.78, b: 1, a: 1}
+  - {r: 0.92, g: 0.43, b: 0.9, a: 1}
+  - {r: 0.47, g: 0.64, b: 1, a: 1}
+  phase2Palette:
+  - {r: 0.53, g: 0.29, b: 1, a: 1}
+  - {r: 0.2, g: 0.85, b: 1, a: 1}
+  - {r: 1, g: 0.28, b: 0.83, a: 1}
+  - {r: 0.33, g: 0.6, b: 1, a: 1}
+  bassBands: 3
+  audioSensitivity: 1.28
+  pulseRise: 9
+  pulseDecay: 4
+  neonEmissionStrength: 0.16
+  phaseBlendDuration: 1.6
+  phase2MovementMultiplier: 1.45
+  phase2PulseMultiplier: 1.25
+  beamOpacity: 0.19
+  beamSoftness: 0.75
+  beamLength: 17
+  noiseStrength: 0.3

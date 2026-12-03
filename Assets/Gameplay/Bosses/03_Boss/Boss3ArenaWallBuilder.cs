@@ -12,6 +12,45 @@ namespace Game50033
         private Matrix4x4 _wallMatrix;
         private Vector3[] _wallCorners;
 
+        public Boss3ArenaDoorway EntranceDoor => FindDoor("Entrance Door");
+        public Boss3ArenaDoorway ExitDoor => FindDoor("Exit Door");
+        internal bool TryGetGameplayEntrance(out Vector3 threshold, out Vector3 inward)
+        {
+            threshold = default;
+            inward = default;
+            var closed = WallCollider;
+            var open = generatedRoot ? generatedRoot.transform.Find("Wall Collision With Entrance") : null;
+            var opening = open ? open.GetComponent<MeshCollider>() : null;
+            if (!closed || !closed.sharedMesh || !opening || !opening.sharedMesh) return false;
+
+            var corners = opening.sharedMesh.vertices;
+            // the two jambs are appended after the full ring, with four vertices per jamb.
+            var firstJamb = closed.sharedMesh.vertexCount;
+            if (corners.Length != firstJamb + 8) return false;
+            var start = open.TransformPoint(corners[firstJamb]);
+            var end = open.TransformPoint(corners[firstJamb + 4]);
+            threshold = (start + end) * 0.5f;
+            threshold.y = generatedRoot.transform.position.y;
+            inward = Vector3.Cross(end - start, Vector3.up).normalized;
+            return inward.sqrMagnitude > 0f;
+        }
+
+        private Boss3ArenaDoorway FindDoor(string name)
+        {
+            var child = generatedRoot ? generatedRoot.transform.Find(name) : null;
+            return child ? child.GetComponent<Boss3ArenaDoorway>() : null;
+        }
+
+        public void SetEntrancePassable(bool passable)
+        {
+            if (!generatedRoot) return;
+            var entranceRing = generatedRoot.transform.Find("Wall Collision With Entrance");
+            var closedRing = generatedRoot.transform.Find("Wall Collision");
+            if (!entranceRing || !closedRing) return;
+            entranceRing.gameObject.SetActive(passable);
+            closedRing.gameObject.SetActive(!passable);
+        }
+
         internal MeshCollider WallCollider
         {
             get
@@ -79,6 +118,14 @@ namespace Game50033
             return distance;
         }
 
+        internal void CopyWallFootprintTo(System.Collections.Generic.List<Vector2> points)
+        {
+            var corners = GetWallCorners();
+            if (corners == null) return;
+            foreach (var corner in corners)
+                points.Add(new Vector2(corner.x, corner.z));
+        }
+
         private Vector3[] GetWallCorners()
         {
             var wall = WallCollider;
@@ -117,6 +164,10 @@ namespace Game50033
         [SerializeField, Range(3, 128)] private int segmentCount = 16;
         [SerializeField, Tooltip("Angle of the first vertex around the ellipse, in degrees.")]
         private float rotationOffset;
+        [SerializeField, Min(0f), Tooltip("Perpendicular distance in world units from the gameplay ring to the inside face of the visual walls.")]
+        private float exteriorWallOffset;
+        [SerializeField, Tooltip("Material for the floor under the space added outside the playable ring.")]
+        private Material exteriorFloorMaterial;
         [SerializeField, Min(1f), Tooltip("Total depth multiplier. Adds width in the middle while keeping the inner and outer profiles intact.")]
         private float wallDepthScale = 1f;
         [SerializeField, Tooltip("Fits visual wall ends to their adjacent edges. Turn off to use Wall Overlap.")]
@@ -131,6 +182,14 @@ namespace Game50033
         private Material foregroundFadeMaterial;
         [SerializeField] private Camera foregroundCamera;
         [SerializeField, Min(0.01f)] private float colliderHeight = 3f;
+
+        [SerializeField] private Boss3ArenaDoorway doorwayPrefab;
+        [SerializeField, Tooltip("Zero-based wall segment. Use -1 to omit the entrance.")]
+        private int entranceSegment = 6;
+        [SerializeField, Tooltip("Zero-based wall segment. Use -1 to omit the exit.")]
+        private int exitSegment = 1;
+        [SerializeField, Min(0f), Tooltip("Clear width between the jambs in world units. Zero fits the model's original proportions to the wall segment.")]
+        private float doorwayWidth;
 
         [SerializeField, HideInInspector] private Mesh[] generatedMeshes;
 #endif

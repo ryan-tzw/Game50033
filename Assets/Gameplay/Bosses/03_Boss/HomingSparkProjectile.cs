@@ -39,7 +39,7 @@ namespace Game50033
         internal static bool CanTrack(Player player) =>
             player != null && player.isActiveAndEnabled && player.Session != null && !player.Health.IsDowned;
 
-        internal void Launch(Boss3Controller owner, Player target, Vector3 position, float speed)
+        internal void Launch(Boss3Controller owner, Player target, Vector3 position, float speed, float launchYaw)
         {
             _owner = owner;
             _target = target;
@@ -55,6 +55,7 @@ namespace Game50033
             _direction = target.transform.position - position;
             _direction.y = 0f;
             _direction = _direction.sqrMagnitude > 0.0001f ? _direction.normalized : Vector3.forward;
+            _direction = Quaternion.AngleAxis(launchYaw, Vector3.up) * _direction;
             transform.SetPositionAndRotation(position, Quaternion.LookRotation(_direction));
             // the inner sphere uses the collision diameter. the outer mesh leaves room for lightning.
             orb.localPosition = Vector3.zero;

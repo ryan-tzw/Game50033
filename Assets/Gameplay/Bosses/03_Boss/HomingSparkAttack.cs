@@ -18,6 +18,90 @@ namespace Game50033
         public override bool CanStart => _targets.Count > 0;
         public override bool ControlsBoss => true;
         public override float BossControlTimeout => windUpTime + 1f;
+        public override BossPositioning EvaluatePositioning(BaseBoss owner, Player target,
+            BossAttackPositioning settings, Vector3 destination, bool holding)
+        {
+            var current = owner.Movement.Position;
+            var offset = current - destination;
+            offset.y = 0f;
+            var arrived = offset.sqrMagnitude <= 0.12f * 0.12f;
+            return owner is Boss3Controller bot && bot.Tuning
+                ? bot.EvaluateSparkPositioning(destination, arrived)
+                : new BossPositioning(destination, canCast: true, arrived: arrived);
+        }
+
+        public override Vector3 GetPositioningDestination(BaseBoss owner, BossAttackPositioning settings)
+        {
+            var current = owner.Movement.Position;
+            if (owner is not Boss3Controller bot || !bot.Tuning || !bot.HasArena
+                || bot.Movement is not Boss3Movement movement)
+                return current;
+
+            var tuning = bot.Tuning;
+            var currentNearest = GetNearestPlayerDistanceSquared(bot, current);
+            if (currentNearest >= tuning.sparkMinimumCastDistance * tuning.sparkMinimumCastDistance)
+                return current;
+
+            var best = current;
+            var bestNearest = currentNearest;
+            var bestTravel = 0f;
+            var bounds = bot.ArenaBounds;
+            var center = bot.ArenaCenter;
+            var spacing = tuning.sparkCandidateSpacing;
+            var tethered = bot.HasKnifeTethers;
+            var budget = tuning.sparkRepositionTimeBudget;
+            var radius = tuning.runSpeed * budget;
+            if (!tethered) radius *= tuning.sparkUntetheredRangeMultiplier;
+            var firstX = Mathf.CeilToInt((Mathf.Max(bounds.min.x, current.x - radius) - center.x) / spacing);
+            var lastX = Mathf.FloorToInt((Mathf.Min(bounds.max.x, current.x + radius) - center.x) / spacing);
+            var firstZ = Mathf.CeilToInt((Mathf.Max(bounds.min.z, current.z - radius) - center.z) / spacing);
+            var lastZ = Mathf.FloorToInt((Mathf.Min(bounds.max.z, current.z + radius) - center.z) / spacing);
+
+            const float positionToleranceSquared = 0.001f * 0.001f;
+            // only check wall clearance and sweep points that could improve the destination.
+            for (var x = firstX; x <= lastX; x++)
+            for (var z = firstZ; z <= lastZ; z++)
+            {
+                var candidate = new Vector3(center.x + x * spacing, current.y, center.z + z * spacing);
+                var travel = (candidate - current).sqrMagnitude;
+                if (travel > radius * radius) continue;
+                if (tethered)
+                {
+                    var distance = Mathf.Sqrt(travel);
+                    var walkDistance = distance <= tuning.runStartDistance ? distance : tuning.runStopDistance;
+                    var travelTime = walkDistance / tuning.walkSpeed + (distance - walkDistance) / tuning.runSpeed;
+                    if (travelTime > budget) continue;
+                }
+
+                var nearest = GetNearestPlayerDistanceSquared(bot, candidate);
+                if (nearest < bestNearest || (nearest == bestNearest && travel >= bestTravel)) continue;
+                if ((bot.ClampToArena(candidate, tuning.sparkWallInset) - candidate).sqrMagnitude > positionToleranceSquared)
+                    continue;
+                if ((movement.GetReachableGroundPoint(candidate) - candidate).sqrMagnitude > positionToleranceSquared)
+                    continue;
+
+                best = candidate;
+                bestNearest = nearest;
+                bestTravel = travel;
+            }
+            return Mathf.Sqrt(bestNearest) - Mathf.Sqrt(currentNearest) >= tuning.sparkMinimumPositionImprovement
+                ? best : current;
+        }
+
+        private static float GetNearestPlayerDistanceSquared(Boss3Controller boss, Vector3 position)
+        {
+            var nearest = float.PositiveInfinity;
+            var targets = boss.Targets;
+            for (var index = 0; index < targets.Count; index++)
+            {
+                var player = targets[index];
+                if (!HomingSparkProjectile.CanTrack(player)) continue;
+                var offset = player.transform.position - position;
+                offset.y = 0f;
+                nearest = Mathf.Min(nearest, offset.sqrMagnitude);
+            }
+            return nearest;
+        }
 
         public override void Setup(BaseBoss owner)
         {
@@ -61,12 +145,19 @@ namespace Game50033
             if (Time.time < _nextReleaseAt) return;
             var origin = _bot.transform.position;
             origin.y = _bot.ArenaGroundY + 0.19f;
+            var useSpread = _bot.Phase == 2;
+            var spread = _bot.Tuning.sparkPhaseTwoSpreadAngle;
             var fired = false;
             foreach (var target in _targets)
             {
                 if (!HomingSparkProjectile.CanTrack(target)) continue;
                 fired = true;
-                _bot.LaunchSpark(projectilePrefab, target, origin, _speed);
+                _bot.LaunchSpark(projectilePrefab, target, origin, _speed, 0f);
+                if (useSpread)
+                {
+                    _bot.LaunchSpark(projectilePrefab, target, origin, _speed, -spread);
+                    _bot.LaunchSpark(projectilePrefab, target, origin, _speed, spread);
+                }
             }
             if (fired)
             {

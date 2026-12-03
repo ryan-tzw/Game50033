@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -111,6 +112,13 @@ namespace Game50033
             var radiusZ = Mathf.Max(0.1f, serializedObject.FindProperty("radiusZ").floatValue);
             var count = Mathf.Clamp(serializedObject.FindProperty("segmentCount").intValue, 3, 128);
             var offset = serializedObject.FindProperty("rotationOffset").floatValue * Mathf.Deg2Rad;
+            var exteriorOffset = Mathf.Max(0f, serializedObject.FindProperty("exteriorWallOffset").floatValue);
+            var exteriorFloor = (Material)serializedObject.FindProperty("exteriorFloorMaterial").objectReferenceValue;
+            if (exteriorOffset > 0f && !exteriorFloor)
+            {
+                _error = "Assign an Exterior Floor Material before moving the visual walls outward.";
+                return;
+            }
             var depthScale = Mathf.Max(1f, serializedObject.FindProperty("wallDepthScale").floatValue);
             var extraDepth = bounds.size.z * (depthScale - 1f);
             var mitreCorners = serializedObject.FindProperty("mitreCorners").boolValue;
@@ -122,6 +130,7 @@ namespace Game50033
             var ring = new Vector3[count];
             var outward = new Vector3[count];
             var cornerOffsets = new Vector3[count];
+            var visualRing = new Vector3[count];
             for (var i = 0; i < count; i++)
             {
                 var angle = offset + i * (2f * Mathf.PI / count);
@@ -133,6 +142,7 @@ namespace Game50033
             {
                 var bisector = outward[(i + count - 1) % count] + outward[i];
                 cornerOffsets[i] = bisector / Vector3.Dot(bisector, outward[i]);
+                visualRing[i] = ring[i] + cornerOffsets[i] * exteriorOffset;
             }
 
             var root = new GameObject("Generated Arena Walls");
@@ -149,24 +159,65 @@ namespace Game50033
                     || root.transform.TransformVector(Vector3.forward) != Vector3.forward)
                     throw new InvalidOperationException("The builder hierarchy needs a transform that preserves world XZ and unit scale.");
 
+                var doorwayPrefab = serializedObject.FindProperty("doorwayPrefab").objectReferenceValue as Boss3ArenaDoorway;
+                var entrance = doorwayPrefab ? serializedObject.FindProperty("entranceSegment").intValue : -1;
+                var exit = doorwayPrefab ? serializedObject.FindProperty("exitSegment").intValue : -1;
+                var openingOverride = serializedObject.FindProperty("doorwayWidth").floatValue;
+                var entranceOpening = 0f;
+                if (entrance >= count || exit >= count || (entrance >= 0 && entrance == exit))
+                    throw new InvalidOperationException("Choose different doorway segments within the ring, or use -1 to omit a door.");
+
                 for (var i = 0; i < count; i++)
                 {
                     var next = (i + 1) % count;
-                    var start = ring[i];
-                    var end = ring[next];
+                    var start = visualRing[i];
+                    var end = visualRing[next];
                     var edge = end - start;
-                    var xScale = (edge.magnitude + 2f * overlap) / bounds.size.x;
-                    var startExtension = mitreCorners ? Vector3.Dot(cornerOffsets[i], edge.normalized) / xScale : 0f;
-                    var endExtension = mitreCorners ? Vector3.Dot(cornerOffsets[next], edge.normalized) / xScale : 0f;
                     var mid = (start + end) * 0.5f;
-                    var angleFromCentre = new Vector3(mid.x / radiusX, 0f, mid.z / radiusZ).normalized;
+                    var gameplayMid = (ring[i] + ring[next]) * 0.5f;
+                    var angleFromCentre = new Vector3(gameplayMid.x / radiusX, 0f, gameplayMid.z / radiusZ).normalized;
                     var foreground = Mathf.Max(0f, Vector3.Dot(angleFromCentre, towardCamera));
                     var transparent = fade && foreground > Epsilon;
                     var cutHeight = fade ? height : Mathf.SmoothStep(height, minHeight, foreground);
-                    var segment = new GameObject($"Wall {i + 1:00}").transform;
+                    var rotation = Quaternion.LookRotation(-outward[i], Vector3.up);
+                    var wallName = $"Wall {i + 1:00}";
+                    if (i != entrance && i != exit)
+                    {
+                        BuildSpan(wallName, start, end, i, next, rotation, transparent, cutHeight);
+                        continue;
+                    }
+
+                    var direction = edge.normalized;
+                    var span = edge.magnitude + 2f * overlap;
+                    var gameplayLength = Vector3.Distance(ring[i], ring[next]);
+                    var opening = openingOverride > 0f ? openingOverride : (gameplayLength + 2f * overlap) * 0.6f;
+                    if (opening >= gameplayLength - Epsilon)
+                        throw new InvalidOperationException($"{wallName} needs room for both doorway jambs.");
+                    var startMitre = mitreCorners ? Vector3.Dot(cornerOffsets[i], direction) : 0f;
+                    var endMitre = mitreCorners ? Vector3.Dot(cornerOffsets[next], direction) : 0f;
+                    meshes.Add(PlaceDoor(doorwayPrefab, root.transform, mid, rotation, span, height,
+                        bounds.size.z, extraDepth, opening, startMitre, endMitre, i == entrance));
+                    if (i == entrance) entranceOpening = opening;
+                }
+
+                if (exteriorOffset > 0f)
+                    meshes.Add(BuildExteriorFloor(root.transform, ring, visualRing, cornerOffsets, exteriorFloor));
+
+                void BuildSpan(string name, Vector3 start, Vector3 end, int startCorner, int endCorner,
+                    Quaternion rotation, bool transparent, float cutHeight)
+                {
+                    var direction = (end - start).normalized;
+                    if (startCorner >= 0) start -= direction * overlap;
+                    if (endCorner >= 0) end += direction * overlap;
+                    var xScale = Vector3.Distance(start, end) / bounds.size.x;
+                    var startExtension = mitreCorners && startCorner >= 0
+                        ? Vector3.Dot(cornerOffsets[startCorner], direction) / xScale : 0f;
+                    var endExtension = mitreCorners && endCorner >= 0
+                        ? Vector3.Dot(cornerOffsets[endCorner], direction) / xScale : 0f;
+                    var segment = new GameObject(name).transform;
                     segment.SetParent(root.transform, false);
-                    segment.localPosition = mid;
-                    segment.localRotation = Quaternion.LookRotation(-outward[i], Vector3.up);
+                    segment.localPosition = (start + end) * 0.5f;
+                    segment.localRotation = rotation;
                     segment.localScale = new Vector3(xScale, 1f, 1f);
 
                     foreach (var (filter, renderer, toAssembly, vertices) in visuals)
@@ -237,33 +288,69 @@ namespace Game50033
                 // adjacent panels share their corner vertices so the inner collider has no seams.
                 const float thickness = 0.12f;
                 var collisionVertices = new Vector3[count * 4];
-                var collisionTriangles = new List<int>(count * 24);
                 for (var i = 0; i < count; i++)
                 {
-                    var previous = outward[(i + count - 1) % count];
-                    var miter = previous + outward[i];
-                    miter *= thickness / Vector3.Dot(miter, outward[i]);
                     var corner = ring[i];
+                    var miter = cornerOffsets[i] * thickness;
                     var index = i * 4;
                     collisionVertices[index] = corner - Vector3.up * thickness;
                     collisionVertices[index + 1] = corner + Vector3.up * colliderHeight;
                     collisionVertices[index + 2] = collisionVertices[index] + miter;
                     collisionVertices[index + 3] = collisionVertices[index + 1] + miter;
-                    var next = ((i + 1) % count) * 4;
-                    collisionTriangles.AddRange(new[]
-                    {
-                        index, next, next + 1, index, next + 1, index + 1,
-                        index + 2, next + 3, next + 2, index + 2, index + 3, next + 3,
-                        index + 1, next + 1, next + 3, index + 1, next + 3, index + 3,
-                        index, next + 2, next, index, index + 2, next + 2
-                    });
                 }
-                var collision = new Mesh { name = "Arena Wall Collision", vertices = collisionVertices };
-                meshes.Add(collision);
-                collision.SetTriangles(collisionTriangles, 0);
-                var collider = new GameObject("Wall Collision") { tag = "Wall" };
-                collider.transform.SetParent(root.transform, false);
-                collider.AddComponent<MeshCollider>().sharedMesh = collision;
+
+                var collisionTriangles = new List<int>(count * 24);
+                for (var i = 0; i < count; i++)
+                    AddCollisionSpan(collisionTriangles, i * 4, (i + 1) % count * 4);
+                AddCollisionMesh("Wall Collision", collisionVertices, collisionTriangles, active: true);
+
+                if (entrance >= 0)
+                {
+                    var points = new List<Vector3>(collisionVertices);
+                    var start = ring[entrance];
+                    var end = ring[(entrance + 1) % count];
+                    var center = (start + end) * 0.5f;
+                    var openingOffset = (end - start).normalized * (entranceOpening * 0.5f);
+                    var outer = outward[entrance] * thickness;
+                    foreach (var point in new[] { center - openingOffset, center + openingOffset })
+                    {
+                        var bottom = point - Vector3.up * thickness;
+                        var top = point + Vector3.up * colliderHeight;
+                        points.AddRange(new[] { bottom, top, bottom + outer, top + outer });
+                    }
+
+                    var triangles = new List<int>((count + 1) * 24);
+                    for (var i = 0; i < count; i++)
+                    {
+                        if (i == entrance)
+                        {
+                            var openingStart = collisionVertices.Length;
+                            var openingEnd = openingStart + 4;
+                            AddCollisionSpan(triangles, i * 4, openingStart);
+                            AddCollisionSpan(triangles, openingEnd, (i + 1) % count * 4);
+                            triangles.AddRange(new[]
+                            {
+                                openingStart, openingStart + 1, openingStart + 3,
+                                openingStart, openingStart + 3, openingStart + 2,
+                                openingEnd, openingEnd + 3, openingEnd + 1,
+                                openingEnd, openingEnd + 2, openingEnd + 3
+                            });
+                        }
+                        else AddCollisionSpan(triangles, i * 4, (i + 1) % count * 4);
+                    }
+                    AddCollisionMesh("Wall Collision With Entrance", points.ToArray(), triangles, active: false);
+                }
+
+                void AddCollisionMesh(string name, Vector3[] vertices, List<int> triangles, bool active)
+                {
+                    var mesh = new Mesh { name = name, vertices = vertices };
+                    meshes.Add(mesh);
+                    mesh.SetTriangles(triangles, 0);
+                    var collider = new GameObject(name) { tag = "Wall" };
+                    collider.transform.SetParent(root.transform, false);
+                    collider.AddComponent<MeshCollider>().sharedMesh = mesh;
+                    collider.SetActive(active);
+                }
             }
             catch (Exception exception)
             {
@@ -274,6 +361,143 @@ namespace Game50033
             }
 
             ReplaceGenerated(root, meshes.ToArray());
+        }
+
+        private static Mesh BuildExteriorFloor(Transform root, Vector3[] inner, Vector3[] outer, Vector3[] mitres, Material material)
+        {
+            var count = inner.Length;
+            var vertices = new Vector3[count * 2];
+            var uv = new Vector2[vertices.Length];
+            var triangles = new int[count * 6];
+            for (var i = 0; i < count; i++)
+            {
+                // tuck the strip just below the interior floor and a little under both seams.
+                var height = Vector3.down * 0.015f;
+                vertices[i * 2] = inner[i] - mitres[i] * 0.03f + height;
+                vertices[i * 2 + 1] = outer[i] + mitres[i] * 0.03f + height;
+                for (var side = 0; side < 2; side++)
+                {
+                    var point = vertices[i * 2 + side];
+                    uv[i * 2 + side] = new Vector2(point.x, point.z);
+                }
+
+                var next = (i + 1) % count * 2;
+                var index = i * 6;
+                triangles[index] = i * 2;
+                triangles[index + 1] = next;
+                triangles[index + 2] = next + 1;
+                triangles[index + 3] = i * 2;
+                triangles[index + 4] = next + 1;
+                triangles[index + 5] = i * 2 + 1;
+            }
+
+            var mesh = new Mesh { name = "Exterior Arena Floor", vertices = vertices, uv = uv, triangles = triangles };
+            mesh.RecalculateNormals();
+            var floor = new GameObject(mesh.name);
+            var floorLayer = LayerMask.NameToLayer("Floor");
+            if (floorLayer >= 0) floor.layer = floorLayer;
+            floor.transform.SetParent(root, false);
+            floor.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = floor.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return mesh;
+        }
+
+        private static void AddCollisionSpan(List<int> triangles, int index, int next) =>
+            triangles.AddRange(new[]
+            {
+                index, next, next + 1, index, next + 1, index + 1,
+                index + 2, next + 3, next + 2, index + 2, index + 3, next + 3,
+                index + 1, next + 1, next + 3, index + 1, next + 3, index + 3,
+                index, next + 2, next, index, index + 2, next + 2
+            });
+
+        private static Mesh PlaceDoor(Boss3ArenaDoorway prefab, Transform root, Vector3 position, Quaternion rotation,
+            float span, float height, float baseDepth, float extraDepth, float opening, float startMitre,
+            float endMitre, bool entrance)
+        {
+            const float apertureRatio = 0.6f;
+            const float openingTopRatio = 0.7f;
+            var doorway = (Boss3ArenaDoorway)PrefabUtility.InstantiatePrefab(prefab, root.gameObject.scene);
+            doorway.gameObject.name = entrance ? "Entrance Door" : "Exit Door";
+            doorway.transform.SetParent(root, false);
+            doorway.transform.SetLocalPositionAndRotation(position, rotation);
+
+            var frame = doorway.transform.Find("Frame");
+            var frameFilter = frame ? frame.GetComponent<MeshFilter>() : null;
+            var properties = new SerializedObject(doorway);
+            var panel = properties.FindProperty("panel").objectReferenceValue as Transform;
+            var panelFilter = panel ? panel.GetComponentInChildren<MeshFilter>(true) : null;
+            if (!frameFilter || !frameFilter.sharedMesh || !panelFilter || !panelFilter.sharedMesh)
+                throw new InvalidOperationException("Use a doorway prefab with the wide frame mesh and sliding panel.");
+
+            var source = frameFilter.sharedMesh;
+            var bounds = source.bounds;
+            var points = source.vertices;
+            var normals = source.normals;
+            var scaleY = height / bounds.size.y;
+            var scaleZ = baseDepth / bounds.size.z;
+            for (var i = 0; i < points.Length; i++)
+            {
+                var p = points[i];
+                var x = (p.x - bounds.center.x) / bounds.size.x;
+                var across = x + 0.5f;
+                var z = (p.z - bounds.max.z) * scaleZ;
+                if (p.z < bounds.center.z) z -= extraDepth;
+                // preserve the profiled jambs while fitting the aperture and joining the neighbouring wall.
+                var inOpening = Mathf.Abs(x) <= apertureRatio * 0.5f + Epsilon;
+                var fitX = inOpening
+                    ? x * opening / apertureRatio
+                    : Mathf.Sign(x) * (opening * 0.5f
+                        + (Mathf.Abs(x) - apertureRatio * 0.5f) * (span - opening) / (1f - apertureRatio));
+                var xFromDepth = -Mathf.LerpUnclamped(startMitre, endMitre, across);
+                points[i] = new Vector3(fitX + z * xFromDepth, (p.y - bounds.min.y) * scaleY, z);
+                if (normals.Length != points.Length) continue;
+                var xScale = inOpening ? opening / apertureRatio : (span - opening) / (1f - apertureRatio);
+                xScale = (xScale - z * (endMitre - startMitre)) / bounds.size.x;
+                var n = normals[i];
+                n.x /= xScale;
+                n.y /= scaleY;
+                n.z = n.z / scaleZ - xFromDepth * n.x;
+                normals[i] = n.normalized;
+            }
+
+            var mesh = Instantiate(source);
+            mesh.name = doorway.name + " Frame";
+            mesh.vertices = points;
+            if (normals.Length == points.Length) mesh.normals = normals;
+            mesh.RecalculateBounds();
+            frameFilter.sharedMesh = mesh;
+            frame.localPosition = Vector3.zero;
+            frame.localScale = Vector3.one;
+
+            var panelBounds = panelFilter.sharedMesh.bounds;
+            var open = properties.FindProperty("openPosition");
+            var closed = properties.FindProperty("closedPosition");
+            var openPosition = open.vector3Value;
+            var closedPosition = closed.vector3Value;
+            // retain the full door image proportions. its excess width and height sit behind the frame and floor.
+            var apertureHeight = height * openingTopRatio;
+            var panelScale = Mathf.Max((opening + 0.02f) / panelBounds.size.x,
+                (apertureHeight + 0.04f) / panelBounds.size.y);
+            var authoredPanelHeight = panelBounds.size.y * panel.localScale.y;
+            var resize = panelBounds.size.y * panelScale - authoredPanelHeight;
+            panel.localScale = Vector3.one * panelScale;
+            openPosition.y -= resize;
+            closedPosition.y += apertureHeight - bounds.size.y * openingTopRatio - resize;
+            open.vector3Value = openPosition;
+            closed.vector3Value = closedPosition;
+            properties.FindProperty("startsOpen").boolValue = entrance;
+            properties.ApplyModifiedPropertiesWithoutUndo();
+            if (entrance) doorway.Open();
+            else doorway.Close();
+
+            foreach (var instance in new UnityEngine.Object[]
+                { doorway.gameObject, doorway.transform, frame, frameFilter, panel, panel.gameObject })
+                PrefabUtility.RecordPrefabInstancePropertyModifications(instance);
+
+            return mesh;
         }
 
         private static Mesh SliceWall(Mesh source, Vector3[] points, Vector3[] sourceNormals, Vector4[] sourceTangents, float cut)
@@ -525,7 +749,10 @@ namespace Game50033
             var meshesProperty = serializedObject.FindProperty("generatedMeshes");
             var oldRoot = (GameObject)rootProperty.objectReferenceValue;
             var oldMeshes = new List<Mesh>();
-            if (oldRoot && oldRoot.transform.parent == owner.transform)
+            var ownsOldRoot = oldRoot && oldRoot.transform.parent == owner.transform;
+            var retainedColliders = new List<Transform>(2);
+            var retainedMeshes = new HashSet<Mesh>();
+            if (ownsOldRoot)
             {
                 for (var i = 0; i < meshesProperty.arraySize; i++)
                 {
@@ -533,13 +760,40 @@ namespace Game50033
                     if (mesh && !EditorUtility.IsPersistent(mesh)) oldMeshes.Add(mesh);
                 }
 
-                Undo.DestroyObjectImmediate(oldRoot);
-                foreach (var mesh in oldMeshes) Undo.DestroyObjectImmediate(mesh);
+                if (root && oldRoot.transform.localToWorldMatrix.Equals(root.transform.localToWorldMatrix))
+                {
+                    foreach (var name in new[] { "Wall Collision", "Wall Collision With Entrance" })
+                    {
+                        var existing = oldRoot.transform.Find(name)?.GetComponent<MeshCollider>();
+                        var replacement = root.transform.Find(name)?.GetComponent<MeshCollider>();
+                        if (!existing || !replacement || !existing.sharedMesh || !replacement.sharedMesh) continue;
+                        var existingMesh = existing.sharedMesh;
+                        var replacementMesh = replacement.sharedMesh;
+                        if (!existing.transform.localToWorldMatrix.Equals(replacement.transform.localToWorldMatrix)
+                            || !existingMesh.vertices.SequenceEqual(replacementMesh.vertices)
+                            || !existingMesh.triangles.SequenceEqual(replacementMesh.triangles)) continue;
+
+                        // keep the original collider and mesh references when only the exterior changed.
+                        retainedColliders.Add(existing.transform);
+                        retainedMeshes.Add(existingMesh);
+                        meshes[Array.IndexOf(meshes, replacementMesh)] = existingMesh;
+                        DestroyImmediate(replacement.gameObject);
+                        DestroyImmediate(replacementMesh);
+                    }
+                }
             }
 
             Undo.SetCurrentGroupName(UndoName);
-            foreach (var mesh in meshes) Undo.RegisterCreatedObjectUndo(mesh, UndoName);
+            foreach (var mesh in meshes)
+                if (!retainedMeshes.Contains(mesh)) Undo.RegisterCreatedObjectUndo(mesh, UndoName);
             if (root) Undo.RegisterCreatedObjectUndo(root, UndoName);
+            foreach (var collider in retainedColliders) Undo.SetTransformParent(collider, root.transform, UndoName);
+            if (ownsOldRoot)
+            {
+                Undo.DestroyObjectImmediate(oldRoot);
+                foreach (var mesh in oldMeshes)
+                    if (!retainedMeshes.Contains(mesh)) Undo.DestroyObjectImmediate(mesh);
+            }
             serializedObject.Update();
             rootProperty.objectReferenceValue = root;
             meshesProperty.arraySize = meshes.Length;

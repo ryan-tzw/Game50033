@@ -68,7 +68,7 @@ namespace Game50033
             {
                 var idleDuration = _activeAttack ? _boss.GetPostAttackIdleDuration(_activeAttack) : 0f;
                 EndCast();
-                _postAttackIdleUntil = Time.time + Mathf.Max(0f, idleDuration);
+                StartPostAttackIdle(idleDuration);
             }
         }
 
@@ -237,6 +237,8 @@ namespace Game50033
             if (!FindEntry(DebugQueuedAttack).attack) DebugQueuedAttack = null;
             if (!FindEntry(DebugRepeatedAttack).attack) DebugRepeatedAttack = null;
         }
+
+        internal void StartPostAttackIdle(float duration) => _postAttackIdleUntil = Time.time + Mathf.Max(0f, duration);
 
         internal void ClearPostAttackIdle() => _postAttackIdleUntil = 0f;
 
