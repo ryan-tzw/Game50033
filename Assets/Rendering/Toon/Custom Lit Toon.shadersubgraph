@@ -982,6 +982,12 @@
         },
         {
             "m_Id": "01e60afc8a7946f8bc561b35cfbbe4cf"
+        },
+        {
+            "m_Id": "0c4cae80a4144bfba1647e4d9db59c87"
+        },
+        {
+            "m_Id": "a6d88874f74b4b80834bcc2f98955707"
         }
     ],
     "synonyms": [],
@@ -998,14 +1004,18 @@
         "0e4b64ab-a663-416d-8b63-6d6a46583cb1",
         "68662586-84cf-4f1f-bae3-2945f46cc245",
         "f91732ea-cc62-40f9-a614-594371974f36",
-        "8492098e-57a1-48d5-947d-0dab9c08d259"
+        "8492098e-57a1-48d5-947d-0dab9c08d259",
+        "e6981259-0cba-418c-8274-d94f3a4b2b72",
+        "f21f458d-35a7-4360-b285-a863da697493"
     ],
     "m_PropertyIds": [
         831556504,
         -1804076795,
         663891463,
         -856130209,
-        1050159911
+        1050159911,
+        -1696194213,
+        1101241410
     ],
     "m_Dropdowns": [],
     "m_DropdownSelectedEntries": []
@@ -1032,7 +1042,7 @@
     "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
     "m_ObjectId": "3c0f624e3bac40d284b66320fc345358",
     "m_Id": 1050159911,
-    "m_DisplayName": "Steps",
+    "m_DisplayName": "Main Light Steps",
     "m_SlotType": 0,
     "m_Hidden": false,
     "m_ShaderOutputName": "_Steps",
@@ -2474,3 +2484,34 @@
     "m_Labels": []
 }
 
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "0c4cae80a4144bfba1647e4d9db59c87",
+    "m_Id": -1696194213,
+    "m_DisplayName": "Additional Light Steps",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "_AdditionalLightSteps",
+    "m_StageCapability": 3,
+    "m_Value": 8.0,
+    "m_DefaultValue": 8.0,
+    "m_Labels": [],
+    "m_LiteralMode": false
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "a6d88874f74b4b80834bcc2f98955707",
+    "m_Id": 1101241410,
+    "m_DisplayName": "Additional Light Curve",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "_AdditionalLightCurve",
+    "m_StageCapability": 3,
+    "m_Value": 0.7,
+    "m_DefaultValue": 0.7,
+    "m_Labels": [],
+    "m_LiteralMode": false
+}

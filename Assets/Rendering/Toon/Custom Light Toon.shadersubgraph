@@ -17,6 +17,12 @@
         },
         {
             "m_Id": "647b51d0e08a4ddf9cea9becc045f526"
+        },
+        {
+            "m_Id": "679f2341ea014f0c868c5d8be903efe0"
+        },
+        {
+            "m_Id": "ca5da7b627eb4cc3bfd7299d2255800f"
         }
     ],
     "m_Keywords": [],
@@ -173,6 +179,12 @@
         },
         {
             "m_Id": "f5bc412d6e764cfebeef57e067e84763"
+        },
+        {
+            "m_Id": "efb551098df1460196c3568d34078263"
+        },
+        {
+            "m_Id": "364b1d49cfe74e30a687e01aef4e7160"
         }
     ],
     "m_GroupDatas": [
@@ -1110,6 +1122,34 @@
                     "m_Id": "f5bc412d6e764cfebeef57e067e84763"
                 },
                 "m_SlotId": 10
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "efb551098df1460196c3568d34078263"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "f5bc412d6e764cfebeef57e067e84763"
+                },
+                "m_SlotId": 11
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "364b1d49cfe74e30a687e01aef4e7160"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "f5bc412d6e764cfebeef57e067e84763"
+                },
+                "m_SlotId": 12
             }
         }
     ],
@@ -3313,9 +3353,9 @@
     "promotedFromAssetID": "",
     "promotedFromCategoryName": "",
     "promotedOrdering": -1,
-    "m_Name": "Steps",
+    "m_Name": "Main Light Steps",
     "m_DefaultRefNameVersion": 1,
-    "m_RefNameGeneratedByDisplayName": "Steps",
+    "m_RefNameGeneratedByDisplayName": "Main Light Steps",
     "m_DefaultReferenceName": "_Steps",
     "m_OverrideReferenceName": "",
     "m_GeneratePropertyBlock": true,
@@ -3328,7 +3368,7 @@
     "m_Hidden": false,
     "m_PerRendererData": false,
     "m_customAttributes": [],
-    "m_Value": 4.0,
+    "m_Value": 5.0,
     "m_FloatType": 0,
     "m_LiteralFloatMode": false,
     "m_RangeValues": {
@@ -4118,7 +4158,7 @@
     "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
     "m_ObjectId": "88ce27029d354a01a531f686e0d9f6cb",
     "m_Id": 0,
-    "m_DisplayName": "Steps",
+    "m_DisplayName": "Main Light Steps",
     "m_SlotType": 1,
     "m_Hidden": false,
     "m_ShaderOutputName": "Out",
@@ -4364,6 +4404,12 @@
         },
         {
             "m_Id": "647b51d0e08a4ddf9cea9becc045f526"
+        },
+        {
+            "m_Id": "679f2341ea014f0c868c5d8be903efe0"
+        },
+        {
+            "m_Id": "ca5da7b627eb4cc3bfd7299d2255800f"
         }
     ]
 }
@@ -5107,7 +5153,7 @@
     "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
     "m_ObjectId": "b6c6b6b957574783bdff37bcbef0b374",
     "m_Id": 0,
-    "m_DisplayName": "Steps",
+    "m_DisplayName": "Main Light Steps",
     "m_SlotType": 1,
     "m_Hidden": false,
     "m_ShaderOutputName": "Out",
@@ -6437,7 +6483,7 @@
     "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
     "m_ObjectId": "f0a4579462a14efb8c31615f19e64d65",
     "m_Id": 0,
-    "m_DisplayName": "Steps",
+    "m_DisplayName": "Main Light Steps",
     "m_SlotType": 1,
     "m_Hidden": false,
     "m_ShaderOutputName": "Out",
@@ -6540,7 +6586,7 @@
     "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
     "m_ObjectId": "f3783bc1a9cd4255bc332c4efe9d2b5a",
     "m_Id": 0,
-    "m_DisplayName": "Steps",
+    "m_DisplayName": "Main Light Steps",
     "m_SlotType": 1,
     "m_Hidden": false,
     "m_ShaderOutputName": "Out",
@@ -6877,10 +6923,10 @@
     "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
     "m_ObjectId": "9b2280a1a6ff48ffb93603131cf32103",
     "m_Id": 4,
-    "m_DisplayName": "Steps",
+    "m_DisplayName": "Main Light Steps",
     "m_SlotType": 0,
     "m_Hidden": false,
-    "m_ShaderOutputName": "Steps",
+    "m_ShaderOutputName": "MainLightSteps",
     "m_StageCapability": 3,
     "m_Value": 0.0,
     "m_DefaultValue": 0.0,
@@ -6960,6 +7006,12 @@
             "m_Id": "8aececa72382489da91d5ab716f31dc5"
         },
         {
+            "m_Id": "4df70c382e494f4dadc9f986a07374ea"
+        },
+        {
+            "m_Id": "a1bc8976e9e84e6fb6290bb03679eccf"
+        },
+        {
             "m_Id": "b282ae345a1d42ab9fb91fb4e7f656ad"
         }
     ],
@@ -6978,7 +7030,7 @@
     "m_FunctionName": "BandToonLighting",
     "m_FunctionSource": "",
     "m_FunctionSourceUsePragmas": true,
-    "m_FunctionBody": "float litBands = max(round(Steps) - 1.0, 1.0);\nfloat3 luminanceWeights = float3(0.2126729, 0.7151522, 0.0721750);\nfloat3 averageWeights = float3(0.333, 0.333, 0.333);\nfloat3 localTint = LightTint;\nfloat3 sunlight = 0.0;\n\nif (any(UnshadowedMainColor > 0.0))\n{\n    // restore the directional response before HDR banding was applied to the combined lights\n    float3 mainWeightedColor = MainColor * (MainDiffuse + MainSpecular);\n    float3 mainTintColor = mainWeightedColor;\n    float localDiffuse = max(0.0, Diffuse - MainDiffuse);\n    float3 localSpecular = max(0.0, Specular - MainSpecular);\n    #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)\n        float mainTotal = MainDiffuse + dot(MainSpecular, averageWeights);\n        float combinedTotal = Diffuse + dot(Specular, averageWeights);\n        float localTotal = localDiffuse + dot(localSpecular, averageWeights);\n        mainTintColor = mainTotal > 0.0 ? mainWeightedColor / mainTotal : MainColor;\n        float3 localColor = max(0.0, CombinedColor * combinedTotal - mainWeightedColor) / max(localTotal, 0.0001);\n        float3 localGray = dot(localColor, luminanceWeights);\n        localTint = lerp(lerp(localGray, localColor, 1.4) * 0.1, localColor * 2.0,\n            dot(saturate(localColor), averageWeights));\n    #endif\n\n    float3 mainGray = dot(mainTintColor, luminanceWeights);\n    float mainBlend = floor(dot(saturate(mainTintColor), averageWeights) * litBands) / litBands;\n    float3 mainTint = lerp(lerp(mainGray, mainTintColor, 1.4) * 0.1, mainTintColor * 2.0, mainBlend);\n    sunlight = (BaseColor * floor(MainDiffuse * litBands) + floor(MainSpecular * litBands)) * (mainTint / litBands);\n    Diffuse = localDiffuse;\n    Specular = localSpecular;\n}\n\nfloat3 diffuseLight = max(Diffuse * localTint, 0.0);\nfloat3 specularLight = max(Specular * localTint, 0.0);\nfloat brightness = dot(diffuseLight + specularLight, float3(0.2126, 0.7152, 0.0722));\nfloat brightestBand = 3.0;\nfloat bandWidth = brightestBand / litBands;\nfloat bandBrightness = min(round(brightness / bandWidth), litBands) * bandWidth;\nfloat bandScale = bandBrightness / max(brightness, 0.0001);\nDirectLighting = sunlight + (BaseColor * diffuseLight + specularLight) * bandScale;"
+    "m_FunctionBody": "float litBands = max(round(MainLightSteps) - 1.0, 1.0);\nfloat3 luminanceWeights = float3(0.2126729, 0.7151522, 0.0721750);\nfloat3 averageWeights = float3(0.333, 0.333, 0.333);\nfloat3 localTint = LightTint;\nfloat3 sunlight = 0.0;\n\nif (any(UnshadowedMainColor > 0.0))\n{\n    // restore the directional response before HDR banding was applied to the combined lights\n    float3 mainWeightedColor = MainColor * (MainDiffuse + MainSpecular);\n    float3 mainTintColor = mainWeightedColor;\n    float localDiffuse = max(0.0, Diffuse - MainDiffuse);\n    float3 localSpecular = max(0.0, Specular - MainSpecular);\n    #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)\n        float mainTotal = MainDiffuse + dot(MainSpecular, averageWeights);\n        float combinedTotal = Diffuse + dot(Specular, averageWeights);\n        float localTotal = localDiffuse + dot(localSpecular, averageWeights);\n        mainTintColor = mainTotal > 0.0 ? mainWeightedColor / mainTotal : MainColor;\n        float3 localColor = max(0.0, CombinedColor * combinedTotal - mainWeightedColor) / max(localTotal, 0.0001);\n        float3 localGray = dot(localColor, luminanceWeights);\n        localTint = lerp(lerp(localGray, localColor, 1.4) * 0.1, localColor * 2.0,\n            dot(saturate(localColor), averageWeights));\n    #endif\n\n    float3 mainGray = dot(mainTintColor, luminanceWeights);\n    float mainBlend = floor(dot(saturate(mainTintColor), averageWeights) * litBands) / litBands;\n    float3 mainTint = lerp(lerp(mainGray, mainTintColor, 1.4) * 0.1, mainTintColor * 2.0, mainBlend);\n    sunlight = (BaseColor * floor(MainDiffuse * litBands) + floor(MainSpecular * litBands)) * (mainTint / litBands);\n    Diffuse = localDiffuse;\n    Specular = localSpecular;\n}\n\nfloat3 diffuseLight = max(Diffuse * localTint, 0.0);\nfloat3 specularLight = max(Specular * localTint, 0.0);\nfloat brightness = dot(diffuseLight + specularLight, float3(0.2126, 0.7152, 0.0722));\nfloat brightestBand = 3.0;\nfloat additionalBands = max(round(AdditionalLightSteps) - 1.0, 1.0);\nfloat bandWidth = brightestBand / additionalBands;\nfloat bandBrightness = min(round(brightness / bandWidth), additionalBands) * bandWidth;\nif (AdditionalLightCurve > 0.0 && AdditionalLightCurve != 1.0)\n{\n    // quantize in curve space, then recover the HDR value of the selected band\n    float mapped = pow(saturate(brightness / brightestBand), AdditionalLightCurve);\n    float band = round(mapped * additionalBands) / additionalBands;\n    bandBrightness = brightestBand * pow(band, rcp(AdditionalLightCurve));\n}\nfloat bandScale = bandBrightness / max(brightness, 0.0001);\nDirectLighting = sunlight + (BaseColor * diffuseLight + specularLight) * bandScale;"
 }
 
 {
@@ -7085,5 +7137,227 @@
         "y": 0.0,
         "z": 0.0
     },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "679f2341ea014f0c868c5d8be903efe0",
+    "m_Guid": {
+        "m_GuidSerialized": "e6981259-0cba-418c-8274-d94f3a4b2b72"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "Additional Light Steps",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "Additional Light Steps",
+    "m_DefaultReferenceName": "_AdditionalLightSteps",
+    "m_OverrideReferenceName": "",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": 8.0,
+    "m_FloatType": 0,
+    "m_LiteralFloatMode": false,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 1.0
+    },
+    "m_SliderType": 0,
+    "m_SliderPower": 3.0,
+    "m_EnumType": 0,
+    "m_CSharpEnumString": "",
+    "m_EnumNames": [
+        "Default"
+    ],
+    "m_EnumValues": [
+        0
+    ]
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "8a5a68ab7cde4f5aa3e8013aebf8d7eb",
+    "m_Id": 0,
+    "m_DisplayName": "Additional Light Steps",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": [],
+    "m_LiteralMode": false
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "efb551098df1460196c3568d34078263",
+    "m_Group": {
+        "m_Id": "b9ccc212a3424b888040789520e60bcf"
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": 812.0001831054688,
+            "y": 1204.0,
+            "width": 104.99993896484375,
+            "height": 34.0001220703125
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "8a5a68ab7cde4f5aa3e8013aebf8d7eb"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": true,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "679f2341ea014f0c868c5d8be903efe0"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "4df70c382e494f4dadc9f986a07374ea",
+    "m_Id": 11,
+    "m_DisplayName": "Additional Light Steps",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "AdditionalLightSteps",
+    "m_StageCapability": 3,
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "ca5da7b627eb4cc3bfd7299d2255800f",
+    "m_Guid": {
+        "m_GuidSerialized": "f21f458d-35a7-4360-b285-a863da697493"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "Additional Light Curve",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "Additional Light Curve",
+    "m_DefaultReferenceName": "_AdditionalLightCurve",
+    "m_OverrideReferenceName": "",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": 0.7,
+    "m_FloatType": 0,
+    "m_LiteralFloatMode": false,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 1.0
+    },
+    "m_SliderType": 0,
+    "m_SliderPower": 3.0,
+    "m_EnumType": 0,
+    "m_CSharpEnumString": "",
+    "m_EnumNames": [
+        "Default"
+    ],
+    "m_EnumValues": [
+        0
+    ]
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "c3bab5cf80e2468399b47eb3b39c3ce1",
+    "m_Id": 0,
+    "m_DisplayName": "Additional Light Curve",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": [],
+    "m_LiteralMode": false
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "364b1d49cfe74e30a687e01aef4e7160",
+    "m_Group": {
+        "m_Id": "b9ccc212a3424b888040789520e60bcf"
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": 812.0001831054688,
+            "y": 1269.0,
+            "width": 104.99993896484375,
+            "height": 34.0001220703125
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "c3bab5cf80e2468399b47eb3b39c3ce1"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": true,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "ca5da7b627eb4cc3bfd7299d2255800f"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "a1bc8976e9e84e6fb6290bb03679eccf",
+    "m_Id": 12,
+    "m_DisplayName": "Additional Light Curve",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "AdditionalLightCurve",
+    "m_StageCapability": 3,
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
     "m_Labels": []
 }
