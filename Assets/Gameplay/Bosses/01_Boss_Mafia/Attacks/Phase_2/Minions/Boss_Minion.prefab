@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 2531048735433631150}
   - component: {fileID: 2036972999417525540}
   - component: {fileID: 3201840411266186389}
-  m_Layer: 0
+  m_Layer: 14
   m_Name: Capsule
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -198,7 +198,7 @@ SpriteRenderer:
   m_MaskInteraction: 0
   m_Sprite: {fileID: -313876242, guid: fdff3a5b3b59c9b429f93260fe65e485, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_FlipX: 0
+  m_FlipX: 1
   m_FlipY: 0
   m_DrawMode: 0
   m_Size: {x: 1, y: 1}
@@ -238,7 +238,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8982467153100081366}
   - component: {fileID: 5961002604987523193}
-  - component: {fileID: 7706348071032104077}
+  - component: {fileID: 8847104070621921605}
   m_Layer: 0
   m_Name: Boss_Minion
   m_TagString: Untagged
@@ -291,7 +291,7 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 112
   m_CollisionDetection: 0
---- !u!114 &7706348071032104077
+--- !u!114 &8847104070621921605
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -300,44 +300,18 @@ MonoBehaviour:
   m_GameObject: {fileID: 3785190006842466232}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9642f5ec08c38784b8862b4d8dc7257a, type: 3}
+  m_Script: {fileID: 11500000, guid: 13810264e8a7de84792ea86611db1604, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game50033.MinionBehaviour
-  windUpTime: 1.2
-  activeTime: 0.5
-  recoveryTime: 0
-  _projectile: {fileID: 3230519977743985606, guid: 531c1a69f7c97f3468a04c1696da44fd, type: 3}
-  _numberOfProjectiles: 1
-  _numberOfTargets: 1
-  _numberOfInterval: 1
-  _intervalTime: 0
-  alternatingBarrage: 0
-  audioTuning: {fileID: 11400000, guid: 9dcdb510436284659bd4f1df8a123d91, type: 2}
-  TriggerAttack: 0
-  _targetedPlayers: []
-  lingeringObject: {fileID: 0}
-  homing: 0
-  destroyOnArrival: 0
-  bouncy: 0
-  blockedByObstacles: 0
-  lingeringEffect: 0
-  piercing: 0
-  projectileSpeed: 10
-  projectileSpeedMultiplier: 1
-  projectileHomingHeight: 0
-  spreadAngle: 0
-  spreadRadius: 0
-  telegraphPrefab: {fileID: 2709091288424218036, guid: 67ba60e95f77cab44b59e242bf3b6981, type: 3}
-  extendToWall: 0
-  maxDistance: 20
-  bossWindUpAnimationName: 
-  bossAttackAnimationName: 
-  _startPosition: {x: 0, y: 0, z: 0}
-  _endPosition: {x: 0, y: 0, z: 0}
-  MovementSpeed: 3
-  layerMask:
-    serializedVersion: 2
-    m_Bits: 4096
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.Minion
+  telegraphPrefab: {fileID: 7695191250606231188, guid: e9de4ab7bb7818947923325da04d44f7, type: 3}
+  projectilePrefab: {fileID: -3003959615465334645, guid: 4fcade416547b2e4ca5525e162a3421e, type: 3}
+  attackCooldown: 10
+  startingTimer: 5
+  windUpTime: 1
+  range: 25
+  shotHeight: 0.5
+  minionPositioning: {fileID: 0}
+  moveSpeed: 5
 --- !u!1 &8015593611677871613
 GameObject:
   m_ObjectHideFlags: 0

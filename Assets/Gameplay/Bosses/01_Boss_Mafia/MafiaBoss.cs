@@ -9,6 +9,8 @@ namespace Game50033
         [Header("Phase Changes")]
         public GameObject terrainBossBlockage;
 
+        [SerializeField] private List<GameObject> minions;
+
         protected override IEnumerator PreparePhaseTransition()
         {
             var deadline = Time.time + 4f;
@@ -21,8 +23,12 @@ namespace Game50033
 
         protected override void Die()
         {
-            foreach (MinionBehaviour minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-                minion.gameObject.SetActive(false);
+            //foreach (MinionBehaviour minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            //    minion.gameObject.SetActive(false);
+            foreach(var minion in minions)
+            {
+                minion.gameObject.SetActive(true);
+            }
             var ringOfFire = FindFirstObjectByType<TerrainBossBlockage>();
             if (ringOfFire != null)
             {
@@ -49,8 +55,13 @@ namespace Game50033
                 players[i].transform.position = spot;
             }
 
-            foreach (var minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            //foreach (var minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            //    minion.gameObject.SetActive(true);
+
+            foreach (var minion in minions)
+            {
                 minion.gameObject.SetActive(true);
+            }
 
             if (terrainBossBlockage)
             {

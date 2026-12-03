@@ -20,7 +20,7 @@ TagManager:
   - SpriteVisual
   - Player
   - Boss
-  - 
+  - Minions
   - PixelWorldVFX
   - WeaponVisual
   - Floor
