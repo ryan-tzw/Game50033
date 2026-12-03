@@ -21,13 +21,14 @@ namespace Game50033
             _properties ??= new MaterialPropertyBlock();
         }
 
-        public void TakeHit(in HitInfo hit)
+        public float TakeHit(in HitInfo hit)
         {
             HitCount++;
-            LastDamage = hit.Damage * hit.DebugDamageMultiplier;
+            LastDamage = hit.Damage;
             TotalDamage += LastDamage;
             _lastHitAt = Time.time;
             if (damageLabel != null) damageLabel.text = $"{LastDamage:0.#}\ntotal {TotalDamage:0.#}";
+            return hit.Damage;
         }
 
         private void LateUpdate()

@@ -49,9 +49,10 @@ MonoBehaviour:
   recoveryTime: 1
   _projectile: {fileID: 6759275388771745837, guid: c197b35afe9946c4798bb58b898713b1, type: 3}
   _numberOfProjectiles: 3
-  _numberOfTargets: 4
+  _numberOfTargets: 1
   _numberOfInterval: 1
   _intervalTime: 0
+  alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: c56ad7fadf1144cb3bb44e6e08f82523, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
@@ -65,9 +66,9 @@ MonoBehaviour:
   projectileSpeed: 7
   projectileSpeedMultiplier: 1
   projectileHomingHeight: 0
-  spreadAngle: 90
-  spreadRadius: 5
-  telegraphPrefab: {fileID: 0}
+  spreadAngle: 30
+  spreadRadius: 90
+  telegraphPrefab: {fileID: 6228110052029923596, guid: 2448ad922e290bf4bb72bf357875e3f0, type: 3}
   extendToWall: 0
   maxDistance: 30
   bossWindUpAnimationName: WindUpBone

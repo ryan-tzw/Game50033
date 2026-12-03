@@ -29,11 +29,12 @@ namespace Game50033
         public int MaxHealth => tuning.maxHealth;
         public PlayerLifeState LifeState { get; private set; }
         public bool IsDowned => LifeState != PlayerLifeState.Alive;
+        public bool RevivalPrevented => _revivalPrevented;
         public float RevivalRemaining => IsDowned && !_revivalPrevented ? Mathf.Max(0f, _reviveAt - Time.time) : 0f;
         public float PostHitInvulnerabilityRemaining => Mathf.Max(0f, _postHitImmuneUntil - Time.time);
         public float RevivalImmunityRemaining => Mathf.Max(0f, _immuneUntil - Time.time);
         public float AbilityInvulnerabilityRemaining => Mathf.Max(0f, _abilityImmuneUntil - (_hitstop != null ? _hitstop.ActionTime : Time.time));
-        public bool IsInvulnerable => (_player != null && _player.Session != null && _player.Session.Debug.Invincibility)
+        public bool IsInvulnerable => (_player != null && _player.Session != null && _player.Session.Debug.ForPlayer(_player).Invincibility)
             || PostHitInvulnerabilityRemaining > 0f || RevivalImmunityRemaining > 0f || AbilityInvulnerabilityRemaining > 0f
             || (_movement != null && _movement.IsInvulnerable);
 
@@ -68,6 +69,18 @@ namespace Game50033
         {
             if (!IsDowned || _revivalPrevented || Time.time < _reviveAt) return;
 
+            Revive();
+        }
+
+        internal bool DebugRevive()
+        {
+            if (!isActiveAndEnabled || !IsDowned || _revivalPrevented) return false;
+            Revive();
+            return true;
+        }
+
+        private void Revive()
+        {
             LifeState = PlayerLifeState.Alive;
             CurrentHealth = Mathf.Clamp(tuning.reviveHealth, 1, MaxHealth);
             _immuneUntil = Time.time + tuning.revivalImmunityDuration;
@@ -111,10 +124,9 @@ namespace Game50033
 
         internal bool TryTakeDamage(int damage, Vector3 incomingFrom, IEncounterBoss bossSource)
         {
-            Debug.Log($"TakeDamage: movement={(_movement != null)}, dodgeInvulnerable={(_movement != null && _movement.IsInvulnerable)}, healthInvulnerable={IsInvulnerable}", this);
             if (damage > 0 && !IsDowned && AbilityInvulnerabilityRemaining > 0f
                 && PostHitInvulnerabilityRemaining <= 0f && RevivalImmunityRemaining <= 0f && (_movement == null || !_movement.IsInvulnerable)
-                && !(_player != null && _player.Session != null && _player.Session.Debug.Invincibility))
+                && !(_player != null && _player.Session != null && _player.Session.Debug.ForPlayer(_player).Invincibility))
             {
                 AbilityHitAvoided?.Invoke();
                 return false;
@@ -123,6 +135,17 @@ namespace Game50033
             if (incomingFrom != Vector3.zero && _player != null && _player.isActiveAndEnabled
                 && _player.Abilities != null && _player.Abilities.TryParryHit(incomingFrom)) return false;
 
+            return ApplyDamage(damage, bossSource);
+        }
+
+        internal bool TakeDebugDamage(int damage)
+        {
+            if (!isActiveAndEnabled || damage <= 0 || IsDowned) return false;
+            return ApplyDamage(damage, null);
+        }
+
+        private bool ApplyDamage(int damage, IEncounterBoss bossSource)
+        {
             var applied = Mathf.Min(CurrentHealth, damage);
             CurrentHealth -= applied;
             if (CurrentHealth == 0)

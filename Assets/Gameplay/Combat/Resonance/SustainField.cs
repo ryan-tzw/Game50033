@@ -3,6 +3,7 @@ namespace Game50033
     using System;
     using System.Collections.Generic;
     using UnityEngine;
+    using Game50033.Examples;
 
     [DisallowMultipleComponent]
     public sealed class SustainField : MonoBehaviour
@@ -12,8 +13,14 @@ namespace Game50033
         [SerializeField, Min(0.01f)] private float tickInterval = 0.5f;
         [SerializeField, Min(0.01f)] private float duration = 3f;
         [SerializeField] private LayerMask hitMask = ~0;
+        // Previous visual reference
+        /*
         [Tooltip("Optional child GameObject displaying the lingering damage area.")]
         [SerializeField] private GameObject visualRoot;
+        */
+        [SerializeField] private ReverberationEnergyField energyFieldPrefab;
+
+        private ReverberationEnergyField _visual;
 
         private readonly HashSet<IHittable> _hitThisTick = new();
         private float _strength;
@@ -59,6 +66,22 @@ namespace Game50033
             _strength = strength;
             _expiresAt = Time.time + Mathf.Max(0.01f, duration);
             _nextTickAt = Time.time + Mathf.Max(0.01f, tickInterval);
+            if (energyFieldPrefab != null)
+            {
+                var ground = transform.position;
+                ground.y = 0f;
+                _visual = Instantiate(energyFieldPrefab, ground, Quaternion.identity);
+                _visual.transform.SetParent(transform, true);
+                _visual.SetShape(new ReverberationFieldShape
+                {
+                    kind = ReverberationFieldShapeKind.Circle,
+                    outerRadius = radius * _strength,
+                    stretchFactor = 1f
+                });
+                var color = creator.PlayerColor;
+                _visual.ConfigureGameplayAppearance(color, Color.Lerp(Color.black, color, 0.35f), Camera.main,
+                    _visual.GetSpawnAnimation(Time.time, 0f), _expiresAt);
+            }
             SetVisualActive(true);
         }
 
@@ -145,10 +168,22 @@ namespace Game50033
 
         private void SetVisualActive(bool active)
         {
+            if (_visual != null)
+            {
+                _visual.gameObject.SetActive(active);
+            }
+        }
+
+        // Previous sustain visual
+        /*
+        private void SetVisualActive(bool active)
+        {
             if (visualRoot != null && visualRoot != gameObject && visualRoot.transform.IsChildOf(transform))
             {
                 visualRoot.SetActive(active);
             }
         }
+        */
+
     }
 }

@@ -149,7 +149,8 @@ Shader "Experimental/2D Sprite Lit"
             #pragma shader_feature_local _RECEIVE_FILTERED_SPOT_SHADOWS
             #pragma shader_feature_local _ _DETAIL_MULX2 _DETAIL_SCALED
             #pragma shader_feature_local_fragment _SURFACE_TYPE_TRANSPARENT
-            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            // Keep sprite transparency working (idk this made my shit not render properly and i got pissed)
+            #define _ALPHATEST_ON 1
             #pragma shader_feature_local_fragment _ _ALPHAPREMULTIPLY_ON _ALPHAMODULATE_ON
             #pragma shader_feature_local_fragment _EMISSION
             #pragma shader_feature_local_fragment _METALLICSPECGLOSSMAP
@@ -253,7 +254,7 @@ Shader "Experimental/2D Sprite Lit"
 
             // -------------------------------------
             // Material Keywords
-            #pragma shader_feature_local _ALPHATEST_ON
+            #define _ALPHATEST_ON 1
             #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
 
             //--------------------------------------
@@ -342,7 +343,7 @@ Shader "Experimental/2D Sprite Lit"
             // -------------------------------------
             // Material Keywords
             #pragma shader_feature_local _NORMALMAP
-            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #define _ALPHATEST_ON 1
             //#pragma shader_feature_local_fragment _ALPHAPREMULTIPLY_ON
             #pragma shader_feature_local_fragment _EMISSION
             #pragma shader_feature_local_fragment _METALLICSPECGLOSSMAP
@@ -424,7 +425,7 @@ Shader "Experimental/2D Sprite Lit"
 
             // -------------------------------------
             // Material Keywords
-            #pragma shader_feature_local _ALPHATEST_ON
+            #define _ALPHATEST_ON 1
             #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
 
             // -------------------------------------
@@ -470,7 +471,7 @@ Shader "Experimental/2D Sprite Lit"
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local _PARALLAXMAP
             #pragma shader_feature_local _ _DETAIL_MULX2 _DETAIL_SCALED
-            #pragma shader_feature_local _ALPHATEST_ON
+            #define _ALPHATEST_ON 1
             #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
 
             // -------------------------------------
@@ -519,7 +520,7 @@ Shader "Experimental/2D Sprite Lit"
             #pragma shader_feature_local_fragment _SPECULAR_SETUP
             #pragma shader_feature_local_fragment _EMISSION
             #pragma shader_feature_local_fragment _METALLICSPECGLOSSMAP
-            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #define _ALPHATEST_ON 1
             #pragma shader_feature_local_fragment _ _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
             #pragma shader_feature_local _ _DETAIL_MULX2 _DETAIL_SCALED
             #pragma shader_feature_local_fragment _SPECGLOSSMAP
@@ -557,7 +558,7 @@ Shader "Experimental/2D Sprite Lit"
 
             // -------------------------------------
             // Material Keywords
-            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #define _ALPHATEST_ON 1
             #pragma shader_feature_local_fragment _ALPHAPREMULTIPLY_ON
 
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
@@ -576,7 +577,7 @@ Shader "Experimental/2D Sprite Lit"
             ColorMask RG
 
             HLSLPROGRAM
-            #pragma shader_feature_local _ALPHATEST_ON
+            #define _ALPHATEST_ON 1
             #pragma multi_compile _ LOD_FADE_CROSSFADE
             #pragma shader_feature_local_vertex _ADD_PRECOMPUTED_VELOCITY
 
@@ -601,7 +602,7 @@ Shader "Experimental/2D Sprite Lit"
             }
 
             HLSLPROGRAM
-            #pragma shader_feature_local _ALPHATEST_ON
+            #define _ALPHATEST_ON 1
             #pragma multi_compile _ LOD_FADE_CROSSFADE
             #pragma shader_feature_local_vertex _ADD_PRECOMPUTED_VELOCITY
             #define APPLICATION_SPACE_WARP_MOTION 1

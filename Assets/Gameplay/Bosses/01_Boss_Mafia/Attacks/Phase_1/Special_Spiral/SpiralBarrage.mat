@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: SpiralBarrage
+  m_Shader: {fileID: 4800000, guid: 2b28bbfb9d9a71d4a9cbc7a650a4f647, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Amplitude: 2.25
+    - _AngleOffset: 0
+    - _ArmBend: -150
+    - _Arms: 4
+    - _BulletSize: 0.02
+    - _BulletSpeed: 0.6
+    - _DotAspect: 1
+    - _DotCount: 20
+    - _DotSize: 0.408
+    - _FadeStart: 0.75
+    - _FireInterval: 0.1
+    - _Frequency: 1.3
+    - _InnerSize: 0.55
+    - _MirrorWave: 0
+    - _PixelResolution: 1000
+    - _Radius: 15
+    - _RotationSpeed: 90
+    - _Rows: 3
+    - _ScrollSpeed: 4
+    - _Stagger: 1
+    - _StartTime: 0
+    - _WaveAngle: 100
+    m_Colors:
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _InnerColor: {r: 1, g: 0.85, b: 0.3, a: 1}
+    - _OuterColor: {r: 1, g: 0.12, b: 0.1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

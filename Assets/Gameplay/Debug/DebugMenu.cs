@@ -26,6 +26,30 @@ namespace Game50033
         private Button _returnToLobby;
         private Button _resetDiscordance;
         private Button _damageBossButton;
+        private Button _killBossButton;
+        private Button _restoreBossButton;
+        private Label _bossHealth;
+        private Toggle _discordanceGain;
+        private Button _healAll;
+        private Button _reviveAll;
+        private Toggle _allInvincible;
+        private readonly List<Player> _players = new();
+        private DropdownField _playerChoice;
+        private Label _playerHealth;
+        private VisualElement _playerActions;
+        private Button _takeDamage;
+        private Button _healPlayer;
+        private Button _restorePlayer;
+        private Button _downPlayer;
+        private Button _revivePlayer;
+        private Toggle _invincibility;
+        private Toggle _noCooldowns;
+        private Toggle _infiniteDodge;
+        private DropdownField _damageMultiplier;
+        private static readonly List<string> DamageOptions = new() { "1x", "2x", "5x", "10x", "100x" };
+        private static readonly float[] DamageMultipliers = { 1f, 2f, 5f, 10f, 100f };
+        private Player SelectedPlayer => _playerChoice.index >= 0 && _playerChoice.index < _players.Count
+            ? _players[_playerChoice.index] : null;
 
         private static readonly (string Label, string ScenePath)[] TestEncounters =
         {
@@ -34,7 +58,6 @@ namespace Game50033
             ("Load Boss 3", "Assets/Scenes/Boss3.unity")
         };
         private readonly Button[] _loadEncounter = new Button[TestEncounters.Length];
-        private readonly Button[] _damageButtons = new Button[4];
 
         private readonly List<BaseBoss> _bosses = new();
         private readonly List<GameObject> _attackPrefabs = new();
@@ -78,12 +101,11 @@ namespace Game50033
             root.pickingMode = PickingMode.Ignore;
             if (styleSheet != null && !root.styleSheets.Contains(styleSheet)) root.styleSheets.Add(styleSheet);
             if (visualizationTuning == null) Debug.LogError("DebugMenu requires a DebugVisualizationTuning asset.", this);
-            // keep the overlay below the controls and outside the panel whose visibility F1 toggles.
             _hitboxOverlay = new HitboxDebugOverlay(_session.Debug, visualizationTuning, _session.Players);
             root.Add(_hitboxOverlay);
             _panel = new VisualElement { name = "debug-panel", pickingMode = PickingMode.Position };
             _panel.AddToClassList("debug-panel");
-            // dropdown popups live outside the document, on the same dedicated debug panel.
+
             _panel.RegisterCallback<AttachToPanelEvent>(evt =>
             {
                 var panelRoot = evt.destinationPanel.visualTree;
@@ -103,11 +125,18 @@ namespace Game50033
                 panelRoot.UnregisterCallback<NavigationCancelEvent>(BlockMenuNavigation, TrickleDown.TrickleDown);
             });
             root.Add(_panel);
-            _panel.style.maxHeight = new Length(96f, LengthUnit.Percent);
-            var content = new ScrollView { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
-            content.style.flexShrink = 1f;
+
+            root.RegisterCallback<GeometryChangedEvent>(evt =>
+                _panel.style.maxHeight = Mathf.Max(120f, evt.newRect.height - 24f));
+            var content = new ScrollView(ScrollViewMode.Vertical)
+            {
+                horizontalScrollerVisibility = ScrollerVisibility.Hidden,
+                verticalScrollerVisibility = ScrollerVisibility.Auto
+            };
+            content.AddToClassList("debug-scroll");
             _panel.Add(content);
             _bossScene = default;
+            _players.Clear();
             var title = new Label("Debug / Cheats");
             title.AddToClassList("debug-title");
             content.Add(title);
@@ -124,103 +153,166 @@ namespace Game50033
             {
                 var (label, path) = TestEncounters[i];
                 _loadEncounter[i] = new Button(() => _gameManager?.LoadDebugEncounter(path))
-                    { name = $"load-boss-{i + 1}", text = label, focusable = false };
+                { name = $"load-boss-{i + 1}", text = label, focusable = false };
                 _encounterControls.Add(_loadEncounter[i]);
             }
 
             var navigation = new VisualElement();
             navigation.AddToClassList("debug-navigation");
             _restartEncounter = new Button(() => _gameManager?.RestartDebugEncounter())
-                { name = "restart-encounter", text = "Restart current encounter", focusable = false };
+            { name = "restart-encounter", text = "Restart current encounter", focusable = false };
             _returnToLobby = new Button(() => _gameManager?.ReturnToLobby())
-                { name = "return-to-lobby", text = "Return to lobby", focusable = false };
+            { name = "return-to-lobby", text = "Return to lobby", focusable = false };
             navigation.Add(_restartEncounter);
             navigation.Add(_returnToLobby);
             _encounterControls.Add(navigation);
 
-            _damageBossButton = new Button(() =>
-            {
-                if (_gameManager && _gameManager.CanUseEncounterTesting && _encounter)
-                    _encounter.GetDebugDamageTarget()?.TakeDebugDamage();
-            })
-            {
-                name = "damage-boss",
-                text = "Damage boss (50% max HP)",
-                focusable = false
-            };
-            _damageBossButton.SetEnabled(false);
-            _encounterControls.Add(_damageBossButton);
-
-            var discordanceGain = new Toggle("Disable Discordance increase")
-                { name = "disable-discordance-increase", focusable = false };
-            discordanceGain.SetValueWithoutNotify(_session.Debug.DisableDiscordanceIncrease);
-            discordanceGain.RegisterValueChangedCallback(evt => _session.Debug.DisableDiscordanceIncrease = evt.newValue);
-            _encounterControls.Add(discordanceGain);
+            _discordanceGain = new Toggle("Disable Discordance increase")
+            { name = "disable-discordance-increase", focusable = false };
+            _discordanceGain.RegisterValueChangedCallback(evt => _session.Debug.DisableDiscordanceIncrease = evt.newValue);
+            _encounterControls.Add(_discordanceGain);
             _resetDiscordance = new Button(() => _encounter?.ResetDiscordance())
-                { name = "reset-discordance", text = "Reset Discordance", focusable = false };
+            { name = "reset-discordance", text = "Reset Discordance", focusable = false };
             _encounterControls.Add(_resetDiscordance);
 
-            var playerControls = new Foldout { text = "Players", value = false };
-            playerControls.AddToClassList("debug-foldout");
-            content.Add(playerControls);
 
-            // controls write session data; closing the panel never restores or disables cheats.
-            var cooldowns = new Toggle("No cooldowns") { name = "no-cooldowns", focusable = false };
-            cooldowns.SetValueWithoutNotify(_session.Debug.NoCooldowns);
-            cooldowns.RegisterValueChangedCallback(evt => _session.Debug.SetNoCooldowns(evt.newValue));
-            playerControls.Add(cooldowns);
-            var invincibility = new Toggle("Invincibility") { name = "invincibility", focusable = false };
-            invincibility.SetValueWithoutNotify(_session.Debug.Invincibility);
-            invincibility.RegisterValueChangedCallback(evt => _session.Debug.Invincibility = evt.newValue);
-            playerControls.Add(invincibility);
-            var dodge = new Toggle("Infinite dodge") { name = "infinite-dodge", focusable = false };
-            dodge.SetValueWithoutNotify(_session.Debug.InfiniteDodge);
-            dodge.RegisterValueChangedCallback(evt => _session.Debug.InfiniteDodge = evt.newValue);
-            playerControls.Add(dodge);
-            var damageMultiplier = new SliderInt("Player damage (×)", 1, DebugState.MaxPlayerDamageMultiplier)
+            // all things global
+            var global = new Foldout { text = "Global", value = true };
+            global.AddToClassList("debug-foldout");
+
+            _healAll = new Button(() => _session.Debug.HealToFull())
+            { name = "heal-to-full", text = "Heal all living players", focusable = false };
+
+            _reviveAll = new Button(() => _session.Debug.ReviveAll())
+            { text = "Revive all players", focusable = false };
+            global.Add(_healAll);
+            global.Add(_reviveAll);
+
+            _allInvincible = new Toggle("All players invincible") { name = "all-invincible", focusable = false };
+
+            _allInvincible.RegisterValueChangedCallback(evt =>
+            {
+                foreach (var player in _session.Players)
+                    if (player != null) _session.Debug.ForPlayer(player).Invincibility = evt.newValue;
+            });
+            global.Add(_allInvincible);
+            var globalDamage = new SliderInt("Default player damage (×)", 1, DebugState.MaxPlayerDamageMultiplier)
             {
                 name = "player-damage-multiplier",
                 focusable = false,
                 showInputField = true,
-                tooltip = "Multiplies damage dealt by all players to bosses and damage-tracking dummies."
+                tooltip = "Applies to players without an individual damage override."
             };
-            damageMultiplier.SetValueWithoutNotify(_session.Debug.PlayerDamageMultiplier);
-            damageMultiplier.RegisterValueChangedCallback(evt => _session.Debug.PlayerDamageMultiplier = evt.newValue);
-            playerControls.Add(damageMultiplier);
-            playerControls.Add(new Button(() => _session.Debug.HealToFull())
+            globalDamage.SetValueWithoutNotify(_session.Debug.PlayerDamageMultiplier);
+            globalDamage.RegisterValueChangedCallback(evt => _session.Debug.PlayerDamageMultiplier = evt.newValue);
+            global.Add(globalDamage);
+            global.Add(new Button(() =>
             {
-                name = "heal-to-full", text = "Heal living players to full", focusable = false
-            });
-            var damageRow = new VisualElement();
-            damageRow.style.flexDirection = FlexDirection.Row;
-            damageRow.style.flexWrap = Wrap.Wrap;
-            for (var i = 0; i < _damageButtons.Length; i++)
-            {
-                var playerIndex = i;
-                var button = new Button(() => GetDamageTarget(playerIndex)?.Health.TryTakeDamage(1))
+                _session.Debug.ResetModifiers();
+                globalDamage.SetValueWithoutNotify(_session.Debug.PlayerDamageMultiplier);
+                _dashArmed = false;
+                foreach (var boss in _bosses)
                 {
-                    name = "damage-player-" + (i + 1),
-                    text = $"Damage P{i + 1}",
-                    focusable = false,
-                    tooltip = "Apply 1 damage through the normal damage rules, including invulnerability."
-                };
-                button.style.display = DisplayStyle.None;
-                _damageButtons[i] = button;
-                damageRow.Add(button);
-            }
-            playerControls.Add(damageRow);
+                    if (boss == null || boss.Attacks == null) continue;
+                    boss.Attacks.ClearDebugOverrides();
+                }
+                RefreshAttackPicker();
+            })
+            { text = "Reset all debug modifiers", focusable = false });
+            content.Add(global);
 
-            _bossControls = new Foldout { name = "debug-boss-controls", text = "Boss Attacks", value = false };
+            // all things players
+            var playerControls = new Foldout { text = "Player", value = false };
+            playerControls.AddToClassList("debug-foldout");
+            content.Add(playerControls);
+            _playerChoice = new DropdownField("Player") { name = "debug-player-choice" };
+            playerControls.Add(_playerChoice);
+            _playerHealth = new Label();
+            _playerHealth.AddToClassList("debug-hint");
+            playerControls.Add(_playerHealth);
+            _playerActions = new VisualElement();
+            playerControls.Add(_playerActions);
+            _takeDamage = new Button(() => SelectedPlayer?.Health.TakeDebugDamage(1))
+            { text = "Take 1 damage", focusable = false };
+            _healPlayer = new Button(() => SelectedPlayer?.Health.Heal(1))
+            { text = "Heal 1 heart", focusable = false };
+            _restorePlayer = new Button(() =>
+            {
+                var health = SelectedPlayer?.Health;
+                if (health != null) health.Heal(health.MaxHealth);
+            })
+            { text = "Restore full health", focusable = false };
+            _downPlayer = new Button(() =>
+            {
+                var health = SelectedPlayer?.Health;
+                if (health != null) health.TakeDebugDamage(health.CurrentHealth);
+            })
+            { text = "Force down", focusable = false };
+            _revivePlayer = new Button(() => SelectedPlayer?.Health.DebugRevive())
+            { text = "Revive now", focusable = false };
+            _playerActions.Add(_takeDamage);
+            _playerActions.Add(_healPlayer);
+            _playerActions.Add(_restorePlayer);
+            _playerActions.Add(_downPlayer);
+            _playerActions.Add(_revivePlayer);
+            _invincibility = new Toggle("Invulnerability") { focusable = false };
+            _invincibility.RegisterValueChangedCallback(evt =>
+            {
+                if (SelectedPlayer != null) _session.Debug.ForPlayer(SelectedPlayer).Invincibility = evt.newValue;
+            });
+            _playerActions.Add(_invincibility);
+            _noCooldowns = new Toggle("No ability cooldowns") { focusable = false };
+            _noCooldowns.RegisterValueChangedCallback(evt =>
+            {
+                var player = SelectedPlayer;
+                if (player != null) _session.Debug.ForPlayer(player).SetNoCooldowns(player, evt.newValue);
+            });
+            _playerActions.Add(_noCooldowns);
+            _infiniteDodge = new Toggle("Infinite dodge") { focusable = false };
+            _infiniteDodge.RegisterValueChangedCallback(evt =>
+            {
+                if (SelectedPlayer != null) _session.Debug.ForPlayer(SelectedPlayer).InfiniteDodge = evt.newValue;
+            });
+            _playerActions.Add(_infiniteDodge);
+            _playerActions.Add(new Button(() => SelectedPlayer?.Abilities?.ClearCooldowns())
+            { text = "Reset ability cooldowns", focusable = false });
+            _damageMultiplier = new DropdownField("Damage", DamageOptions, 0);
+            _damageMultiplier.RegisterValueChangedCallback(_ =>
+            {
+                if (SelectedPlayer != null && _damageMultiplier.index >= 0)
+                    _session.Debug.ForPlayer(SelectedPlayer).DamageMultiplier = DamageMultipliers[_damageMultiplier.index];
+            });
+            _playerActions.Add(_damageMultiplier);
+
+            _bossControls = new Foldout { name = "debug-boss-controls", text = "Boss", value = false };
             _bossControls.AddToClassList("debug-foldout");
             _bossControls.style.display = DisplayStyle.None;
 
             _bossChoice = new DropdownField("Boss") { name = "debug-boss-choice" };
             _bossChoice.RegisterValueChangedCallback(_ => RefreshAttackPicker());
             _bossControls.Add(_bossChoice);
+            _bossHealth = new Label();
+            _bossHealth.AddToClassList("debug-hint");
+            _bossControls.Add(_bossHealth);
+            _damageBossButton = new Button(() => SelectedBoss?.Health.TakeDebugDamage())
+            { name = "damage-boss", text = "Halve current HP", focusable = false };
+            _bossControls.Add(_damageBossButton);
+            _killBossButton = new Button(() => SelectedBoss?.Health.DebugKill())
+            { text = "Kill boss", focusable = false };
+            _bossControls.Add(_killBossButton);
+            _restoreBossButton = new Button(() => SelectedBoss?.Health.DebugRestoreHealth())
+            {
+                text = "Restore boss HP",
+                focusable = false,
+                tooltip = "Keep the current phase and any queued phase transition"
+            };
+            _bossControls.Add(_restoreBossButton);
             _phaseTwoButton = new Button(() => SelectedBoss?.DebugEnterPhaseTwo())
             {
-                name = "enter-boss-phase-two", text = "Set HP below Phase 2 threshold", focusable = false,
-                tooltip = "Lower the selected boss's HP and let the normal Phase 2 transition run after its current cast and recovery."
+                name = "enter-boss-phase-two",
+                text = "Enter Phase 2",
+                focusable = false,
+                tooltip = "Lower HP and transition after the current cast and recovery"
             };
             _bossControls.Add(_phaseTwoButton);
             _attackChoice = new DropdownField("Attack") { name = "debug-attack-choice" };
@@ -236,8 +328,10 @@ namespace Game50033
                 if (boss != null) boss.Attacks.QueueDebugAttack(SelectedAttack);
             })
             {
-                name = "queue-boss-attack", text = "Queue next", focusable = false,
-                tooltip = "Use this attack at the next legal cast, after the current cast, recovery and cooldown."
+                name = "queue-boss-attack",
+                text = "Queue next",
+                focusable = false,
+                tooltip = "Use this attack at the next legal cast after the current cast recovery and cooldown"
             };
             _bossControls.Add(_queueAttack);
             _repeatAttack = new Toggle("Repeat selected") { name = "repeat-boss-attack", focusable = false };
@@ -254,7 +348,8 @@ namespace Game50033
             {
                 _dashArmed = !_dashArmed;
                 if (_dashArmed) _dashHint.text = "Click the arena to dash.";
-            }) { name = "test-boss3-dash", text = "Test Boss 3 Dash", focusable = false };
+            })
+            { name = "test-boss3-dash", text = "Test Boss 3 Dash", focusable = false };
             _bossControls.Add(_dashButton);
             _dashHint = new Label { name = "test-boss3-dash-hint" };
             _dashHint.AddToClassList("debug-hint");
@@ -277,8 +372,9 @@ namespace Game50033
             visualizations.Add(showHitboxes);
             var playerHurtboxes = new Toggle("Player hurtboxes")
             {
-                name = "player-hurtboxes", focusable = false,
-                tooltip = "Shows damage-receiving players; hidden while downed or invulnerable (including Invincibility)."
+                name = "player-hurtboxes",
+                focusable = false,
+                tooltip = "Shows damage-receiving players hidden while downed or invulnerable (including Invincibility)"
             };
             playerHurtboxes.SetValueWithoutNotify(_session.Debug.ShowPlayerHurtboxes);
             playerHurtboxes.RegisterValueChangedCallback(evt => _session.Debug.ShowPlayerHurtboxes = evt.newValue);
@@ -365,7 +461,7 @@ namespace Game50033
             _attackChoice.choices = labels;
             var selected = attacks == null ? null : attacks.DebugRepeatedAttack ?? attacks.DebugQueuedAttack ?? previous;
             var index = _attackPrefabs.IndexOf(selected);
-            // changing bosses or phase must not edit a repeat request as a dropdown side effect.
+            // changing bosses or phase must not edit a repeat request as a dropdown side effect
             _attackChoice.SetValueWithoutNotify(labels.Count == 0 ? string.Empty : labels[Mathf.Max(0, index)]);
             _repeatAttack.SetValueWithoutNotify(attacks != null && attacks.DebugRepeatedAttack != null);
             _attackChoice.SetEnabled(labels.Count > 0);
@@ -376,29 +472,90 @@ namespace Game50033
         private static string AttackLabel(GameObject prefab) =>
             Regex.Replace(prefab.name.Replace('_', ' '), "(?<=[a-z0-9])(?=[A-Z])", " ");
 
-        private Player GetDamageTarget(int playerIndex)
+        private void RefreshPlayerControls()
         {
-            var players = _session.Players;
-            for (var i = 0; i < players.Count; i++)
+            var selected = SelectedPlayer;
+            var canHealAll = false;
+            var canReviveAll = false;
+            var roster = new List<Player>();
+            foreach (var player in _session.Players)
             {
-                var player = players[i];
-                if (player != null && player.PlayerIndex == playerIndex && player.isActiveAndEnabled
-                    && player.Health != null && player.Health.isActiveAndEnabled) return player;
+                if (player == null) continue;
+
+                roster.Add(player);
+                var playerHealth = player.Health;
+
+                if (playerHealth == null || !playerHealth.isActiveAndEnabled) continue;
+
+                canHealAll |= !playerHealth.IsDowned && playerHealth.CurrentHealth < playerHealth.MaxHealth;
+                canReviveAll |= playerHealth.IsDowned && !playerHealth.RevivalPrevented;
             }
-            return null;
+
+            var everyoneInvincible = roster.Count > 0;
+
+            foreach (var player in roster) everyoneInvincible &= _session.Debug.ForPlayer(player).Invincibility;
+            _allInvincible.SetValueWithoutNotify(everyoneInvincible);
+            _healAll.SetEnabled(canHealAll && !GameManager.IsSceneLoading);
+            _reviveAll.SetEnabled(canReviveAll && !GameManager.IsSceneLoading);
+            roster.Sort((a, b) => a.PlayerIndex.CompareTo(b.PlayerIndex));
+
+            var labels = new List<string>();
+
+            foreach (var player in roster)
+                labels.Add($"P{player.PlayerIndex + 1} · {(player.Character != null ? player.Character.DisplayName : player.name)}");
+
+            var changed = roster.Count != _players.Count;
+
+            for (var i = 0; !changed && i < roster.Count; i++)
+                changed = roster[i] != _players[i] || labels[i] != _playerChoice.choices[i];
+
+            if (changed)
+            {
+                _players.Clear();
+                _players.AddRange(roster);
+                _playerChoice.choices = labels;
+                var index = _players.IndexOf(selected);
+                _playerChoice.SetValueWithoutNotify(labels.Count == 0 ? string.Empty : labels[Mathf.Max(0, index)]);
+            }
+
+            var target = SelectedPlayer;
+            var health = target != null ? target.Health : null;
+            var available = health != null && health.isActiveAndEnabled && target.isActiveAndEnabled
+                && !GameManager.IsSceneLoading;
+            _playerChoice.SetEnabled(_players.Count > 0);
+            _playerActions.SetEnabled(available);
+            _playerHealth.text = health != null
+                ? $"HP {health.CurrentHealth}/{health.MaxHealth} · {health.LifeState}"
+                    + (health.RevivalPrevented ? " · Revival blocked by encounter" : string.Empty)
+                : "No joined player";
+
+            _takeDamage.SetEnabled(available && !health.IsDowned);
+            _downPlayer.SetEnabled(available && !health.IsDowned);
+            _healPlayer.SetEnabled(available && !health.IsDowned && health.CurrentHealth < health.MaxHealth);
+            _restorePlayer.SetEnabled(available && !health.IsDowned && health.CurrentHealth < health.MaxHealth);
+            _revivePlayer.SetEnabled(available && health.IsDowned && !health.RevivalPrevented);
+
+            if (target == null) return;
+
+            var modifiers = _session.Debug.ForPlayer(target);
+            _invincibility.SetValueWithoutNotify(modifiers.Invincibility);
+            _noCooldowns.SetValueWithoutNotify(modifiers.NoCooldowns);
+            _infiniteDodge.SetValueWithoutNotify(modifiers.InfiniteDodge);
+
+            var damageIndex = System.Array.IndexOf(DamageMultipliers, modifiers.DamageMultiplier);
+
+            _damageMultiplier.SetValueWithoutNotify(DamageOptions[Mathf.Max(0, damageIndex)]);
         }
 
         private void LateUpdate()
         {
             if (_session == null || _hitboxOverlay == null) return;
-            // expire even while hidden, so toggling the menu/filters cannot accumulate or replay old impacts.
             if (visualizationTuning != null) _session.Debug.ExpireAttackSnapshots(visualizationTuning.snapshotDuration);
             var show = visualizationTuning != null && (_session.Debug.ShowInvisibleWalls || _session.Debug.ShowHitboxes
                 && (_session.Debug.ShowPlayerHurtboxes || _session.Debug.ShowEnemyHurtboxes
                     || _session.Debug.ShowPlayerAttacks || _session.Debug.ShowBossAttacks
                     || _session.Debug.ShowSpecialZones || _session.Debug.ShowReverberationAreas));
             _hitboxOverlay.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
-            // sample after gameplay movement; no polling or path generation is needed while hidden.
             if (show) _hitboxOverlay.MarkDirtyRepaint();
         }
 
@@ -436,12 +593,21 @@ namespace Game50033
                     _restartEncounter.SetEnabled(loadBlock == null && _gameManager.IsEncounterScene &&
                         Application.CanStreamedLevelBeLoaded(_bossScene.path));
                     _returnToLobby.SetEnabled(_gameManager.CanUseEncounterTesting && _gameManager.IsEncounterScene);
-                    _damageBossButton.SetEnabled(_gameManager.CanUseEncounterTesting && _encounter
-                        && _encounter.GetDebugDamageTarget() != null);
                     _resetDiscordance.SetEnabled(_encounter && _encounter.HasDiscordance && _gameManager.IsEncounterScene
                         && _gameManager.CanUseEncounterTesting);
                 }
 
+                RefreshPlayerControls();
+
+                _discordanceGain.SetValueWithoutNotify(_session.Debug.DisableDiscordanceIncrease);
+
+                var bossAvailable = boss != null && boss.Health != null && !boss.IsDefeated && !GameManager.IsSceneLoading;
+
+                _damageBossButton.SetEnabled(bossAvailable);
+                _killBossButton.SetEnabled(bossAvailable);
+                _restoreBossButton.SetEnabled(bossAvailable && boss.Health.CurrentHealth < boss.Health.MaxHealth);
+
+                _bossHealth.text = bossAvailable ? $"{boss.DisplayName} · Phase {boss.Phase}/{boss.BossTotalPhases} · HP {boss.Health.CurrentHealth:0.##}/{boss.Health.MaxHealth:0.##}" : string.Empty;
                 if (boss != null)
                 {
                     if (boss.Attacks.CurrentPhase != _shownAttackPhase) RefreshAttackPicker();
@@ -459,17 +625,9 @@ namespace Game50033
                 _dashButton.text = _dashArmed ? "Cancel dash test" : "Test Boss 3 Dash";
                 _dashButton.SetEnabled(dash && (_dashArmed || dash.CanDash));
                 _dashHint.style.display = _dashArmed ? DisplayStyle.Flex : DisplayStyle.None;
-
-                for (var i = 0; i < _damageButtons.Length; i++)
-                {
-                    var target = GetDamageTarget(i);
-                    _damageButtons[i].style.display = target != null ? DisplayStyle.Flex : DisplayStyle.None;
-                    _damageButtons[i].SetEnabled(target != null && !target.Health.IsDowned);
-                }
             }
 
-            // run before player input routing. UI event consumption alone does not block InputAction.IsPressed().
-            // block the opening frame too, while the previously hidden panel is waiting for its first layout.
+            // block mouse combat before player input routing
             var blockMouse = false;
             var mouse = Mouse.current;
             if (mouse == null || !mouse.leftButton.isPressed) _suppressDashClick = false;

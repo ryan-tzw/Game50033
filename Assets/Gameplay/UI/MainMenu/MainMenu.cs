@@ -6,7 +6,7 @@ namespace Game50033
     using UnityEngine.UIElements;
 
     /// <summary>
-    /// Placeholder main menu: Start loads the lobby (where players join), Settings holds volume sliders,
+    /// Placeholder main menu: Start plays the story intro, then the lobby (where players join), Settings holds volume sliders,
     /// Quit closes the game. Works with no joined players: UI Toolkit reads the project-wide UI actions, so
     /// any keyboard, mouse or gamepad can drive it. An option is always focused (Start by default), so a
     /// controller only needs up/down and confirm; mouse hover is never required.
@@ -15,7 +15,7 @@ namespace Game50033
     [RequireComponent(typeof(UIDocument))]
     public sealed class MainMenu : MonoBehaviour
     {
-        [Tooltip("Run order asset; Start loads its lobby scene.")]
+        [Tooltip("Run order asset; Start loads its intro scene, or its lobby scene when no intro is set.")]
         [SerializeField] private GameFlow flow;
         [Tooltip("Mixer whose exposed volume parameters the Settings sliders drive.")]
         [SerializeField] private AudioMixer mixer;
@@ -150,10 +150,12 @@ namespace Game50033
         private void StartGame()
         {
             if (_loading) return;
-            _loading = true;
             if (_audio != null) _audio.PlayConfirm();
-            _start.SetEnabled(false);
-            SceneManager.LoadScene(flow != null ? flow.lobbyScene : SceneNames.Lobby);
+            // the story intro plays first when the flow names one; it loads the lobby when it ends.
+            var next = flow == null ? SceneNames.Lobby
+                : string.IsNullOrEmpty(flow.introScene) ? flow.lobbyScene : flow.introScene;
+            _loading = GameManager.LoadSceneAsync(next);
+            _start.SetEnabled(!_loading);
         }
 
         private void Quit()

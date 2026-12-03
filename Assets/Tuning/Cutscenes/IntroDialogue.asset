@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfd8fa96918083141aa2d419a94b6479, type: 3}
+  m_Name: IntroDialogue
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.DialogueScript
+  lines:
+  - id: mom_studying
+    speaker: 4
+    text: 'I''ve had it with you kids hugging your instruments all day!
+
+      Why
+      can''t you put that effort into studying?'
+  - id: dad_game
+    speaker: 5
+    text: 'You kids gotta lock in and think about your future.
+
+      Do you think
+      this is some kind of game?'
+  - id: mom_boarding
+    speaker: 4
+    text: 'Your father and I have decided that its best if you all go to boarding
+      school.
+
+      So pack up, y''all. We leave FIRST THING TOMORROW!'
+  - id: flute_panic
+    speaker: 2
+    text: Boarding school?! What do we do?
+  - id: trombone_sulk
+    speaker: 3
+    text: No more music. Just... homework. Forever.
+  - id: cymbals_joke
+    speaker: 1
+    text: RAHHHHHHHH.
+  - id: guitar_plan
+    speaker: 0
+    text: 'Guys, I have a plan.
+
+      Let''s make a name for ourselves as a band.
+      Prove Mom and Dad wrong!'
+  - id: trombone_club
+    speaker: 3
+    text: '...Wait. There''s a club down the street.
+
+      Their DJ takes on anyone
+      in a music battle.
+
+      But nobody''s ever beaten him...'
+  - id: guitar_club
+    speaker: 0
+    text: 'Then that''s where we''re going.
+
+      We beat the DJ, and everyone will
+      know us!'
+  - id: cymbals_in
+    speaker: 1
+    text: WOOHOO!
+  - id: flute_in
+    speaker: 2
+    text: ...Okay. If we're together, I'm in.

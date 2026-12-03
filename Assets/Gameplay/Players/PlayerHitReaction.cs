@@ -47,7 +47,8 @@ namespace Game50033
 
             _health.Damaged += HandleDamage;
             _health.Downed += Clear;
-            _health.Revived += Clear;
+            // _health.Revived += Clear;
+            _health.Revived += HandleRevived;
         }
 
         private void OnDisable()
@@ -56,7 +57,8 @@ namespace Game50033
             {
                 _health.Damaged -= HandleDamage;
                 _health.Downed -= Clear;
-                _health.Revived -= Clear;
+                // _health.Revived -= Clear;
+                _health.Revived -= HandleRevived;
             }
             Clear();
         }
@@ -78,6 +80,14 @@ namespace Game50033
             if (_flashing) SetFlash(1f);
         }
 
+        private void HandleRevived()
+        {
+            Clear();
+            // Start with the immunity pulse instead of the hit flash
+            _hitAt = Time.time - tuning.flashDuration;
+            _pulsing = _health.RevivalImmunityRemaining > 0f;
+        }
+
         private void Update()
         {
             // release our blend before ability visuals write their own flash in LateUpdate.
@@ -91,7 +101,8 @@ namespace Game50033
             var elapsed = Time.time - _hitAt;
 
             _flashing &= elapsed < tuning.flashDuration;
-            var remaining = _health.PostHitInvulnerabilityRemaining;
+            // var remaining = _health.PostHitInvulnerabilityRemaining;
+            var remaining = Mathf.Max(_health.PostHitInvulnerabilityRemaining, _health.RevivalImmunityRemaining);
             _pulsing &= remaining > 0f;
 
             if (_health.AbilityInvulnerabilityRemaining <= 0f)

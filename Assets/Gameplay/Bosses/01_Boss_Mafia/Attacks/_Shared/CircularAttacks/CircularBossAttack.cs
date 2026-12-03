@@ -3,10 +3,8 @@ namespace Game50033
     using System.Collections;
     using System.Collections.Generic;
     using System.ComponentModel;
-    using Unity.Pipeline.Scripting;
     using UnityEngine;
     using UnityEngine.UIElements;
-    using UnityPipeline.Microsoft.CodeAnalysis.CSharp.Syntax;
 
     // Actually since this is a phase transition it would make more sense to add it under phase transitions (KIV first)
     public class CircularBossAttack : TargetedBossAttack
@@ -15,7 +13,7 @@ namespace Game50033
         public int numberOfPoints;
         public float radius;
         public bool rotating;
-        protected bool _rotating;
+        [SerializeField] protected bool _rotating;
         public float rotationSpeed;
         private float _rotateAmount;
 
@@ -35,8 +33,8 @@ namespace Game50033
         private bool _finishedAttack;
 
         // the old cast lock included the circular effect's active time in its authored recovery.
-        internal override float CastDuration => windUpTime + Mathf.Min(activeTime, recoveryTime);
-        internal override float MandatoryRecovery => Mathf.Max(0f, recoveryTime - activeTime);
+        internal override float CastDuration => windUpTime + activeTime;
+        // internal override float MandatoryRecovery => Mathf.Max(0f, recoveryTime - activeTime);
 
         protected virtual Vector3 CastOrigin => Vector3.zero;
 
@@ -70,15 +68,14 @@ namespace Game50033
                 }
                 _blinking = false;
             }
-            if (_elapsed > (windUpTime + activeTime))
+            if (_elapsed >= (windUpTime + activeTime - 0.1f))
             {
                 _finishedAttack = true;
-                Destroy(gameObject);
+                Destroy(gameObject, 0.15f);
             }
             if (_alreadyBlinked && _rotating)
             {
                 PlayReleaseSound();
-                if (bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
                 if (_lingering)
                 {
                     lingerHolder.SetActive(true);
@@ -89,7 +86,7 @@ namespace Game50033
             }
         }
 
-        protected override IEnumerator FireAfterWindUp(Player player)
+        protected override IEnumerator FireShot(Player player, float angle, bool isFirstShot)
         {
             if (lingeringEffect && lingeringObject) lingeringLifeTime = lingeringObject.GetComponent<LingeringEffect>().lifetime;
             if (_lingering)
@@ -137,6 +134,18 @@ namespace Game50033
             yield break;
         }
 
+        protected override void FireAttack(Player player)
+        {
+            StartCoroutine(FireShot(player, 0f, true));
+        }
+
+        // Commented out due to redundancy (spawns double)
+        // public override void Attack()
+        // {
+        //     base.Attack();
+        //     FireAttack(null);
+        // }
+
         IEnumerator BlinkWarning(MeshRenderer child)
         {
             for (int i = 0; i < 3; i++)
@@ -148,6 +157,7 @@ namespace Game50033
             }
             yield return new WaitForSeconds(windUpTime * 0.1f);
             _alreadyBlinked = true;
+            if (bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
         }
 
         protected virtual void RotateAttack()

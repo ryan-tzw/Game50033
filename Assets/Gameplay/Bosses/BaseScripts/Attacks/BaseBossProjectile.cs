@@ -20,15 +20,15 @@ namespace Game50033
         protected Player _targetedPlayer;
         protected BaseBoss _boss;
         protected bool _destroyOnArrival, _homing, _bouncy, _blockedByObstacles, _lingeringEffect, _piercing;
-        private GameObject _lingeringObject;
+        protected GameObject _lingeringObject;
 
         protected Vector3 _lockedPosition;
-        private bool _lockPosition;
+        protected bool _lockPosition;
 
         // If the projectile uses animator for animations
         protected Animator _animator;
         protected TrailRenderer _trail;
-        private bool _destroying;
+        protected bool _destroying;
 
         public virtual bool ControlsBoss => false;
         public virtual void InterruptBossControl() { }
@@ -36,9 +36,9 @@ namespace Game50033
 
         protected static Vector3 GetLaunchPosition(Vector3 origin) => origin + Vector3.up * 0.15f;
 
-        private static readonly int HitStateId = Animator.StringToHash("Hit");
+        protected static readonly int HitStateId = Animator.StringToHash("Hit");
 
-        private void Start()
+        protected void Start()
         {
             var session = _targetedPlayer != null ? _targetedPlayer.Session : null;
             if (session == null) session = FindAnyObjectByType<GameSession>();
@@ -72,7 +72,7 @@ namespace Game50033
             Initialize(target);
         }
 
-        protected void Initialize(Vector3 target)
+        protected virtual void Initialize(Vector3 target)
         {
 
             _target = GetLaunchPosition(target);
@@ -112,13 +112,14 @@ namespace Game50033
             }
         }
 
-        private void LateUpdate()
+        protected void LateUpdate()
         {
             if (_lockPosition) transform.position = _lockedPosition;
         }
 
         public virtual void OnTriggerEnter(Collider other)
         {
+            if (!isActiveAndEnabled || _destroying) return;
             if (other.TryGetComponent(out Player player))
             {
                 var incomingFrom = -_targetDirection;
@@ -221,7 +222,7 @@ namespace Game50033
 
             _windUpTimer = _windUpDuration;
         }
-        private IEnumerator PlayHitThenDestroy()
+        protected IEnumerator PlayHitThenDestroy()
         {
             _animator.Play(HitStateId);
             yield return null;
@@ -232,7 +233,7 @@ namespace Game50033
             Destroy(gameObject);
         }
 
-        private void CheckLingeringEffect()
+        protected void CheckLingeringEffect()
         {
             if (_lingeringEffect && _lingeringObject != null)
                 Instantiate(_lingeringObject, transform.position, Quaternion.identity);

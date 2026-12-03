@@ -109,7 +109,7 @@ Animator:
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
   m_AnimatePhysics: 0
-  m_WarningMessage:
+  m_WarningMessage: 
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
@@ -214,11 +214,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 605493741427175594, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       propertyPath: phase1
-      value:
+      value: 
       objectReference: {fileID: 11400000, guid: a28267631e7fede47b9ab0085afd99ef, type: 2}
     - target: {fileID: 605493741427175594, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       propertyPath: phase2
-      value:
+      value: 
       objectReference: {fileID: 11400000, guid: dadbb8d162db00f4ebeed11e968a786d, type: 2}
     - target: {fileID: 1661262397093640761, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       propertyPath: _bossHealthPoints
@@ -296,6 +296,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       insertIndex: 4
       addedObject: {fileID: 7583376022568589219}
+    - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5139027468815002931}
+    - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7355837599124772662}
   m_SourcePrefab: {fileID: 100100000, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
 --- !u!4 &411742278691821094 stripped
 Transform:
@@ -317,7 +323,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2ff0439c96c0f2741b35a52461106011, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.MafiaBoss
   BossTotalPhases: 2
   BossNextPhase: 2
@@ -335,6 +341,116 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d7ad55b7403cc204e98482e473b1d0bb, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossMovement
   BossMovementSpeed: 3
+--- !u!82 &5139027468815002931
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8134347773752813136}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: -8908325673530910376, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!114 &7355837599124772662
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8134347773752813136}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 566ce6e17c8a24bb2b9c274c193d6df2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossDiscordance
+  tuning: {fileID: 11400000, guid: dcde2663e7f2dbf4a83c28250b43ff84, type: 2}

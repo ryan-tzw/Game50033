@@ -50,7 +50,10 @@ MonoBehaviour:
   recoveryTime: 5
   _projectile: {fileID: 0}
   _numberOfProjectiles: 1
-  _numberOfTargets: 1
+  _numberOfTargets: 0
+  _numberOfInterval: 1
+  _intervalTime: 0
+  alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: 58d796f5626444f4db072e23b0a9725d, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
@@ -82,7 +85,6 @@ MonoBehaviour:
   a: 0.05
   b: 0.12
   revolutions: 8
-  m: 0.9
 --- !u!54 &-6916892837839011205
 Rigidbody:
   m_ObjectHideFlags: 0

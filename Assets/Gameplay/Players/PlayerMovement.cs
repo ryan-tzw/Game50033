@@ -28,7 +28,7 @@ namespace Game50033
         private float _curveStart;
         private float _curveSpan;
 
-        private bool InfiniteDodge => _player != null && _player.Session != null && _player.Session.Debug.InfiniteDodge;
+        private bool InfiniteDodge => _player != null && _player.Session != null && _player.Session.Debug.ForPlayer(_player).InfiniteDodge;
         public float DodgeRechargeTime => Mathf.Max(0.01f, dodgeTuning.rechargeTime);
 
         public event Action<Vector3> DodgeStarted;
@@ -37,6 +37,7 @@ namespace Game50033
 
         public Vector3 MoveDirection { get; private set; }
         public Vector3 FacingDirection { get; private set; } = Vector3.forward;
+        internal Vector3 EntranceVelocity { get; private set; }
         public bool IsDodging { get; private set; }
         public float DodgeProgress => Mathf.Clamp01(_dodgeElapsed / Mathf.Max(0.01f, dodgeTuning.dodgeDuration));
         public bool IsDisplacing { get; private set; }
@@ -69,6 +70,7 @@ namespace Game50033
 
         private void OnDisable()
         {
+            StopEntrance();
             CancelDodge();
             CancelDisplacement();
             ReadInput(Vector2.zero);
@@ -108,6 +110,7 @@ namespace Game50033
         public void ResetForEncounter()
         {
             Initialize();
+            StopEntrance();
             CancelDodge();
             CancelDisplacement();
             ReadInput(Vector2.zero);
@@ -137,6 +140,22 @@ namespace Game50033
         {
             IsDisplacing = false;
         }
+
+        // Move through the controller without reading gameplay input
+        internal void MoveForEntrance(Vector3 step)
+        {
+            EntranceVelocity = Vector3.zero;
+            if (_player == null || !_player.ControlsLocked || !isActiveAndEnabled
+                || _controller == null || !_controller.enabled || Time.deltaTime <= 0f) return;
+            step.y = 0f;
+            var before = transform.position;
+            _controller.Move(step);
+            EntranceVelocity = (transform.position - before) / Time.deltaTime;
+            EntranceVelocity = new Vector3(EntranceVelocity.x, 0f, EntranceVelocity.z);
+            if (EntranceVelocity.sqrMagnitude > 0.0001f) FacingDirection = EntranceVelocity.normalized;
+        }
+
+        internal void StopEntrance() => EntranceVelocity = Vector3.zero;
 
         internal void Tick(float deltaTime, bool canMove, float movementSpeedMultiplier = 1f)
         {

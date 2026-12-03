@@ -68,7 +68,9 @@ namespace Game50033
         private void LateUpdate()
         {
             if (_camera == null) _camera = Camera.main;
-            var visible = _camera != null && _player.isActiveAndEnabled && _player.HasActiveInput
+            // var visible = _camera != null && _player.isActiveAndEnabled && _player.HasActiveInput
+            // && !_player.Health.IsDowned && _abilities.isActiveAndEnabled;
+            var visible = _camera != null && FloatingWeaponVisual.CanShowCarriedWeapon(_player)
                 && !_player.Health.IsDowned && _abilities.isActiveAndEnabled;
             pressureRoot.gameObject.SetActive(visible);
             if (!visible)

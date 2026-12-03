@@ -231,12 +231,14 @@ namespace Game50033
             [Header("Cone")]
             [Tooltip("Full angle of the cone, centred on the aim locked when parry starts.")]
             [Range(1f, 180f)] public float coneAngle = 60f;
-            [Tooltip("Ground reach of the parry visual and its Amp field.")]
+            [Tooltip("Radius of the parry curve. The Amp field starts at this curve.")]
             [Min(0.1f)] public float range = 2.5f;
             [Header("Reward")]
             [Tooltip("Crash charges granted by the first parry of a press; later parries in the same press give nothing more.")]
             [Min(0)] public int crashChargeReward = 1;
             public Reverberation ampReverberation;
+            [Tooltip("How far the Amp field reaches past the parry curve: an arc band from the curve outwards, at the cone's angle.")]
+            [Min(0.1f)] public float ampDepth = 2f;
             [Tooltip("Played where each projectile is parried. Optional; use one without damage numbers.")]
             public HitEffect parryEffect;
             [Tooltip("Scale pop on both cymbals (and a flash on the parry line) when a projectile is parried.")]

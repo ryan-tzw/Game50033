@@ -47,10 +47,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.SpecialSpiralAttack
   windUpTime: 1
   activeTime: 5
-  recoveryTime: 5
+  recoveryTime: 3
   _projectile: {fileID: 0}
   _numberOfProjectiles: 1
-  _numberOfTargets: 1
+  _numberOfTargets: 0
+  _numberOfInterval: 1
+  _intervalTime: 0
+  alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: 0815c408da6eb48b3b281944df47f660, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
@@ -74,6 +77,7 @@ MonoBehaviour:
   numberOfPoints: 4
   radius: 15
   rotating: 1
+  _rotating: 0
   rotationSpeed: 3
   pointsOnLine: 30
   amplitude: 1.5

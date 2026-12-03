@@ -50,6 +50,9 @@ MonoBehaviour:
   _projectile: {fileID: 5460919325267313009, guid: 0c9477eba3e50b94e90b7a0152aa30e2, type: 3}
   _numberOfProjectiles: 1
   _numberOfTargets: 4
+  _numberOfInterval: 1
+  _intervalTime: 0
+  alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: b8a638b4212ad4443b2a0a0a818475dd, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
@@ -65,7 +68,7 @@ MonoBehaviour:
   projectileHomingHeight: 10
   spreadAngle: 0
   spreadRadius: 0
-  telegraphPrefab: {fileID: 682573474394280341, guid: 6565387fa135b234b90e8771fd2f3f16, type: 3}
+  telegraphPrefab: {fileID: 2766272240270744410, guid: 6565387fa135b234b90e8771fd2f3f16, type: 3}
   extendToWall: 0
   maxDistance: 30
   bossWindUpAnimationName: WindUpSpecial

@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/Scenes/MainMenu.unity
     guid: 2a019a06886b0ff499ce0db2c513320e
   - enabled: 1
+    path: Assets/Scenes/CutScenes/Intro.unity
+    guid: c4379fe5a147a4c4a91205d3304e4023
+  - enabled: 1
     path: Assets/Scenes/Lobby.unity
     guid: 265591210f77a7e4fbecb0f495b9df1b
   - enabled: 1
@@ -26,7 +29,7 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/Scenes/TestScenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/CutScenes/Cutscene2.unity
     guid: 3b358a43ea3bece48b4a1b38e79c75f3
   - enabled: 1

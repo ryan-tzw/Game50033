@@ -171,8 +171,8 @@ namespace Game50033
                     || target is Behaviour behaviour && !behaviour.isActiveAndEnabled) continue;
 
                 _hitTargets.Add(target);
-                target.TakeHit(new HitInfo(_attacker, _damage, _direction));
-                if (_hitEffect != null) _hitEffect.Play(new HitEffectRequest(contact.point, _direction, _damage, false));
+                var landed = target.TakeHit(new HitInfo(_attacker, _damage, _direction));
+                if (_hitEffect != null && landed > 0f) _hitEffect.Play(new HitEffectRequest(contact.point, _direction, landed, false));
                 if (!isActiveAndEnabled || IsFinished) return;
                 if (_impacts != null) _impacts.PlayImpact(contact.point, false);
             }

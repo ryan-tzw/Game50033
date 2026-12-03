@@ -90,13 +90,35 @@ namespace Game50033
             animator.speed = hitstop.IsStopped ? 0f : 1f;
             if (hitstop.IsStopped) return;
 
+            var velocity = _player.ControlsLocked ? _player.Movement.EntranceVelocity
+                : controller.enabled ? controller.velocity : Vector3.zero;
+            UpdateLocomotion(velocity);
+        }
+
+        private void LateUpdate()
+        {
+            // Read cinematic steps after the walk coroutine runs
+            if (_player.ControlsLocked && !_health.IsDowned && !hitstop.IsStopped)
+                UpdateLocomotion(_player.Movement.EntranceVelocity);
+        }
+
+        private void UpdateLocomotion(Vector3 velocity)
+        {
             var camera = Camera.main;
-            var horizontalAim = camera != null ? Vector3.Dot(_player.AimDirection, camera.transform.right) : _player.AimDirection.x;
+            var facing = _player.ControlsLocked && velocity.sqrMagnitude > 0.0001f
+                ? velocity.normalized : _player.AimDirection;
+            var horizontalAim = camera != null ? Vector3.Dot(facing, camera.transform.right) : facing.x;
             if (Mathf.Abs(horizontalAim) > 0.01f) _sprite.flipX = horizontalAim < 0f;
 
-            var velocity = controller.enabled ? controller.velocity : Vector3.zero;
             velocity.y = 0f;
             var speed = velocity.magnitude;
+            if (_player.ControlsLocked) animator.speed = 1f;
+            if (_player.ControlsLocked && speed > tuning.idleSpeed)
+            {
+                var reference = speed > tuning.runSpeed ? tuning.cinematicRunReferenceSpeed : tuning.cinematicWalkReferenceSpeed;
+                animator.speed = Mathf.Clamp(speed / Mathf.Max(0.01f, reference),
+                    tuning.cinematicMinimumPlaybackSpeed, Mathf.Max(tuning.cinematicMinimumPlaybackSpeed, tuning.cinematicMaximumPlaybackSpeed));
+            }
             animator.SetBool(MovingId, speed > tuning.idleSpeed);
             animator.SetFloat(SpeedId, speed / Mathf.Max(0.01f, tuning.runSpeed));
         }
@@ -109,5 +131,44 @@ namespace Game50033
             animator.SetBool(HitStunnedId, false);
             animator.speed = 1f;
         }
+
+        // Previous animation update
+        /*
+        private void Update()
+        {
+            if (_health.IsDowned)
+            {
+                if (_health.LifeState == PlayerLifeState.Dying)
+                {
+                    var state = animator.GetCurrentAnimatorStateInfo(0);
+                    if (state.fullPathHash == DyingId && state.normalizedTime >= 1f)
+                    {
+                        _health.CompleteDeathAnimation();
+                        animator.Play(DeadId, 0, 0f);
+                    }
+                }
+                return;
+            }
+
+            animator.SetBool(HitStunnedId, _player.IsHitStunned);
+            animator.SetInteger(AttackPhaseId, (int)(_abilities != null && _abilities.isActiveAndEnabled
+                ? _abilities.AnimationPhase : PlayerAttackPhase.None));
+
+            // sample after movement and abilities; hold the current state and pose during hitstop.
+            animator.speed = hitstop.IsStopped ? 0f : 1f;
+            if (hitstop.IsStopped) return;
+
+            var camera = Camera.main;
+            var horizontalAim = camera != null ? Vector3.Dot(_player.AimDirection, camera.transform.right) : _player.AimDirection.x;
+            if (Mathf.Abs(horizontalAim) > 0.01f) _sprite.flipX = horizontalAim < 0f;
+
+            var velocity = controller.enabled ? controller.velocity : Vector3.zero;
+            velocity.y = 0f;
+            var speed = velocity.magnitude;
+            animator.SetBool(MovingId, speed > tuning.idleSpeed);
+            animator.SetFloat(SpeedId, speed / Mathf.Max(0.01f, tuning.runSpeed));
+        }
+        */
+
     }
 }

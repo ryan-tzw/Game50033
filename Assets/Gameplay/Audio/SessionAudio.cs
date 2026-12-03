@@ -66,7 +66,7 @@ namespace Game50033
                 if (pair.Key == null) _stale.Add(pair.Key);
             foreach (var player in _stale) Remove(player);
 
-            var quiet = Time.unscaledTime < _quietUntil;
+            var quiet = Time.unscaledTime < _quietUntil || AudioListener.pause;
             foreach (var listener in _listeners.Values) listener.PollReadiness(quiet);
         }
 

@@ -6,10 +6,8 @@ namespace Game50033
 {
     public class CameraMovement : MonoBehaviour
     {
-        [SerializeField] private BossIntroTuning tuning;
-
+        [SerializeField] private PlayerCameraFollowTuning tuning;
         private Vector3 Offset => tuning != null ? tuning.cameraOffset : offset;
-        // only an encounter with a long approach (Boss One) asks to follow the first player before the intro.
         private bool FollowBeforeIntro => tuning != null && tuning.followPlayersBeforeIntro;
         private float FollowSmoothing => tuning != null ? tuning.followSmoothing : smoothing;
         private float PanSmoothing => tuning != null ? tuning.panSmoothing : panSmoothing;
@@ -42,38 +40,27 @@ namespace Game50033
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
-            // the viewpoint authored in the scene is the encounter's fixed camera unless something holds elsewhere.
+            // the viewpoint authored in the scene is the encounter's fixed camera unless something holds elsewhere.  
             _restLookAt = transform.position - Offset;
         }
 
-        private void OnEnable()
+        private Vector3 GetPlayerLookAt()
         {
-            if (_session == null || !FollowBeforeIntro) return;
-            _session.PlayerRegistered += HandlePlayerRegistered;
-            _session.PlayerUnregistered += HandlePlayerUnregistered;
-
-            if (_session.Players.Count > 0) SetTarget(_session.Players[0].transform, snap: true);
-        }
-
-        private void OnDisable()
-        {
-            if (_session == null || !FollowBeforeIntro) return;
-            _session.PlayerRegistered -= HandlePlayerRegistered;
-            _session.PlayerUnregistered -= HandlePlayerUnregistered;
-        }
-
-        private void HandlePlayerRegistered(Player player)
-        {
-            if (_target == null) SetTarget(player.transform, snap: true);
-        }
-
-        private void HandlePlayerUnregistered(Player player)
-        {
-            if (_target == player.transform)
+            // Read the current roster so joining/leaving needs no target switch or snapping
+            // Include downed players
+            Vector3 totalPosition = Vector3.zero;
+            int playerCount = 0;
+            if (_session != null)
             {
-                _target = null;
-                if (_session.Players.Count > 0) SetTarget(_session.Players[0].transform, snap: true);
+                foreach (var player in _session.Players)
+                {
+                    if (player == null || !player.gameObject.activeInHierarchy) continue;
+                    totalPosition += player.transform.position;
+                    playerCount++;
+                }
             }
+
+            return playerCount > 0 ? totalPosition / playerCount : _target != null ? _target.position : _restLookAt;
         }
 
         public void SetTarget(Transform newTarget, bool snap = false)
@@ -120,12 +107,12 @@ namespace Game50033
                 _revealAt = float.PositiveInfinity;
                 FocusReached?.Invoke();
             }
-            // look at focus target else held point; only an approach before the intro follows a player,
-            // otherwise the camera rests on its fixed viewpoint.
+            // Keep the combat view fixed after the intro
             Vector3 lookAt;
             if (_focusTarget != null) lookAt = _focusTarget.position;
             else if (_holding) lookAt = _holdPoint;
-            else if (FollowBeforeIntro && !_introDone && _focusRoutine == null && _target != null) lookAt = _target.position;
+            // else if (FollowBeforeIntro && !_introDone && _focusRoutine == null && _target != null) lookAt = _target.position;
+            else if (FollowBeforeIntro && !_introDone && _focusRoutine == null) lookAt = GetPlayerLookAt();
             else lookAt = _restLookAt;
 
             // pan slowly while focusing or returning from a focus, settle quickly otherwise
@@ -137,5 +124,39 @@ namespace Game50033
             else
                 transform.position = Vector3.Lerp(transform.position, desired, 1f - Mathf.Exp(-speed * Time.deltaTime));
         }
+
+        // Previous single player camera follow
+        /*
+        private void OnEnable()
+        {
+            if (_session == null || !FollowBeforeIntro) return;
+            _session.PlayerRegistered += HandlePlayerRegistered;
+            _session.PlayerUnregistered += HandlePlayerUnregistered;
+
+            if (_session.Players.Count > 0) SetTarget(_session.Players[0].transform, snap: true);
+        }
+
+        private void OnDisable()
+        {
+            if (_session == null || !FollowBeforeIntro) return;
+            _session.PlayerRegistered -= HandlePlayerRegistered;
+            _session.PlayerUnregistered -= HandlePlayerUnregistered;
+        }
+
+        private void HandlePlayerRegistered(Player player)
+        {
+            if (_target == null) SetTarget(player.transform, snap: true);
+        }
+
+        private void HandlePlayerUnregistered(Player player)
+        {
+            if (_target == player.transform)
+            {
+                _target = null;
+                if (_session.Players.Count > 0) SetTarget(_session.Players[0].transform, snap: true);
+            }
+        }
+        */
+
     }
 }

@@ -961,7 +961,10 @@ namespace Game50033
             ClearOvercharge();
             if (_presentingPhaseChange) ClearPhasePresentation();
             base.OnDisable();
+            ClearSparks();
+            ClearSpiralBolts();
             ClearKnives();
+            ClearElectricalImpacts();
         }
 
         private void ClearOvercharge()

@@ -36,7 +36,7 @@ namespace Game50033
         public BossAttacks Attacks { get; private set; }
         private bool _initialized;
 
-        private GameSession _session;
+        protected GameSession _session;
         private IReadOnlyList<Player> _suppliedTargets;
         public IReadOnlyList<Player> Targets => _suppliedTargets
             ?? (_session != null ? _session.LivingPlayers : System.Array.Empty<Player>());
@@ -50,21 +50,38 @@ namespace Game50033
         [SerializeField] private string _bossName;
         [SerializeField] private Slider _healthBar;
         [SerializeField] private Text _bossText;
-        private CanvasGroup _bossUi;
 
         public string DisplayName => string.IsNullOrWhiteSpace(_bossName) ? name : _bossName;
 
         private static readonly int AttackId = Animator.StringToHash("Attack");
         private static readonly int IsWalkingId = Animator.StringToHash("IsWalking");
+        private readonly int IntroId = Animator.StringToHash("Encounter");
         protected static readonly int PhaseChangeId = Animator.StringToHash("ChangingPhase");
 
         protected Animator _attackAnimator;
         protected virtual bool PlayAttackAnimationOnStart => true;
 
-        public BossState State { get; private set; }
+        private BossState _state;
+
+        /// <summary>
+        /// Inactive means not in the fight (before the encounter starts it, or after it ends): the boss neither
+        /// acts nor takes hits, and is not a target.
+        /// </summary>
+        public BossState State
+        {
+            get => _state;
+            private set
+            {
+                _state = value;
+                if (Health) Health.AcceptsHits = value != BossState.Inactive;
+            }
+        }
+
+        /// <summary>Whether player aiming may pick this boss: it is in the fight and alive.</summary>
+        public bool CanBeTargeted => isActiveAndEnabled && State != BossState.Inactive && !IsDefeated
+            && Health && !Health.IsDead;
 
         private bool _startRequested;
-        private bool _waitForIntro;
         private bool _cancelRequested;
         private int _pendingPhase;
         private Coroutine _phaseRoutine;
@@ -93,8 +110,6 @@ namespace Game50033
 
             if (!_bossText) _bossText = GameObject.Find("BossText")?.GetComponent<Text>();
             if (!_healthBar) _healthBar = GameObject.Find("BossHealthBar")?.GetComponent<Slider>();
-            if (_bossText) _bossUi = _bossText.GetComponentInParent<CanvasGroup>();
-            if (_waitForIntro) SetBossUiVisible(false);
             HandleHealthChange(Health.CurrentHealth, Health.MaxHealth);
 
             if (BossNextPhase != 2) BossNextPhase = 2;
@@ -107,24 +122,12 @@ namespace Game50033
             if (!encounter || !encounter.ManagesBoss(this)) StartEncounter();
         }
 
+        /// <summary>Joins the fight. The EncounterManager calls this when it starts the fight (after any intro).</summary>
         public void StartEncounter()
         {
             if (State != BossState.Inactive || IsDefeated) return;
             _startRequested = true;
-            if (!_waitForIntro) SetState(BossState.Waiting);
-        }
-
-        internal void DeferEncounterStart()
-        {
-            _waitForIntro = true;
-            SetBossUiVisible(false);
-        }
-
-        internal void ReleaseEncounterStart()
-        {
-            _waitForIntro = false;
-            SetBossUiVisible(true);
-            if (_startRequested) StartEncounter();
+            SetState(BossState.Waiting);
         }
 
         public void RequestEncounterCancellation() => _cancelRequested = true;
@@ -151,6 +154,7 @@ namespace Game50033
 
             Movement = GetComponent<BossMovement>();
             Health = GetComponent<BossHealth>();
+            Health.AcceptsHits = State != BossState.Inactive;
             Attacks = GetComponent<BossAttacks>();
             Movement.Initialize(_sr);
             Attacks.Initialize();
@@ -370,6 +374,13 @@ namespace Game50033
 
         protected void ClearPreCastReposition() => _repositionedForCast = false;
 
+        public void PlayIntro()
+        {
+            if (_attackAnimator && System.Array.Exists(_attackAnimator.parameters,
+                parameter => parameter.nameHash == IntroId && parameter.type == AnimatorControllerParameterType.Trigger))
+                _attackAnimator.SetTrigger(IntroId);
+        }
+
         private void SetState(BossState state)
         {
             if (State == state) return;
@@ -478,9 +489,5 @@ namespace Game50033
             }
         }
 
-        private void SetBossUiVisible(bool visible)
-        {
-            if (_bossUi != null) _bossUi.alpha = visible ? 1f : 0f;
-        }
     }
 }

@@ -4,6 +4,7 @@
     top: 12px;
     width: 460px;
     max-width: 94%;
+    flex-shrink: 1;
     padding: 14px;
     background-color: rgba(18, 21, 28, 0.96);
     border-width: 1px;
@@ -22,8 +23,12 @@
 }
 .debug-foldout > Toggle { -unity-font-style: bold; }
 .debug-hint { white-space: normal; }
-.debug-navigation { flex-direction: row; }
-.debug-navigation Button { flex-grow: 1; font-size: 13px; }
+.debug-scroll { flex-shrink: 1; flex-grow: 0; }
+.debug-scroll > .unity-scroll-view__content-container { padding-right: 8px; }
+.debug-navigation { flex-direction: row; flex-wrap: wrap; }
+.debug-navigation Button { flex-grow: 1; font-size: 13px; white-space: normal; }
+.debug-panel Toggle Label, .debug-panel DropdownField Label { white-space: normal; min-width: 110px; }
+.debug-panel Button { white-space: normal; }
 .debug-panel Toggle { margin-top: 5px; margin-bottom: 5px; }
 .debug-panel Button {
     margin-top: 6px;

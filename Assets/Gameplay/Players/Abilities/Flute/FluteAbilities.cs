@@ -179,8 +179,7 @@ namespace Game50033
             }
             SceneManager.activeSceneChanged -= HandleSceneChanged;
             _gameplayReady = false;
-            if (_chargeStartVoice != null) _chargeStartVoice.Stop(0f);
-            if (_primaryVoice != null) _primaryVoice.Stop(0f);
+            SuspendVoices();
             base.OnDisable();
         }
 
@@ -501,6 +500,8 @@ namespace Game50033
         {
             _movementVelocity = Vector3.zero;
             EndAction();
+            if (!Player.isActiveAndEnabled || !Player.HasActiveInput || SoundCue.IsChangingScene)
+                SuspendVoices();
             _specialRequiresRelease = true;
             _speedRewardUntil = 0f;
             _evasionRewarded = false;
@@ -508,6 +509,19 @@ namespace Game50033
             {
                 _visual.Cancel();
             }
+        }
+
+        private void SuspendVoices()
+        {
+            _primaryVoice?.Suspend();
+            _secondaryVoice?.Suspend();
+            _chargeStartVoice?.Suspend();
+            _chargeReadyVoice?.Suspend();
+            _chargeReleaseVoice?.Suspend();
+            _evasiveStepVoice?.Suspend();
+            _evasionSuccessVoice?.Suspend();
+            _homingHitVoice?.Suspend();
+            _rapidHitVoice?.Suspend();
         }
 
         public override AbilityInteraction GetReadyInteractions(PlayerAbility ability) =>

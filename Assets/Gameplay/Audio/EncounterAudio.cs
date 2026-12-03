@@ -15,6 +15,7 @@ namespace Game50033
 
         [SerializeField] private CameraMovement revealCamera;
         [SerializeField] private SceneMusic revealMusic;
+        [SerializeField] private bool stopMusicOnResults;
         private AudioSource _ambience;
         private GameSession _session;
         private bool _approached;
@@ -70,14 +71,17 @@ namespace Game50033
             CancelInvoke();
         }
 
-        private void Start() => PlayFlow(flowAudio != null ? flowAudio.sceneTransition : null);
+        private void Start()
+        {
+            if (flowAudio != null) flowAudio.sceneTransition?.PlayTransition(flowAudio.output);
+        }
 
         private void HandleStateChanged(GameState previous, GameState next)
         {
             if (_inBattle && (next == GameState.Victory || next == GameState.Defeat))
             {
                 _inBattle = false;
-                if (revealMusic != null) MusicManager.Current?.StopMusic();
+                if (revealMusic != null || stopMusicOnResults) MusicManager.Current?.StopMusic();
             }
             switch (next)
             {
@@ -104,6 +108,7 @@ namespace Game50033
 
         private void Update()
         {
+            if (AudioListener.pause) return;
             if (_ambience == null) return;
             if (!_approached && !_inBattle && _session != null && revealCamera != null && !bossAudio.approach.IsEmpty)
             {

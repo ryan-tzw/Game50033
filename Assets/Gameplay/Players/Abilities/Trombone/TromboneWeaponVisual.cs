@@ -197,7 +197,9 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            var visible = _player.isActiveAndEnabled && _player.HasActiveInput && !_player.Health.IsDowned
+            // var visible = _player.isActiveAndEnabled && _player.HasActiveInput && !_player.Health.IsDowned
+            // && _abilities.isActiveAndEnabled;
+            var visible = CanShowCarriedWeapon(_player) && !_player.Health.IsDowned
                 && _abilities.isActiveAndEnabled;
             presentationRoot.gameObject.SetActive(visible);
             if (!visible)
