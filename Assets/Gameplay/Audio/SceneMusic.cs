@@ -14,6 +14,8 @@ namespace Game50033
         [Tooltip("Track level before the Music group and slider")]
         [SerializeField, Range(0f, 1f)] private float volume = 1f;
 
+        internal bool IsPlaying => MusicManager.Current && MusicManager.Current.IsPlaying(music);
+
         private void Awake()
         {
             if (MusicManager.Current == null && managerPrefab != null) Instantiate(managerPrefab);

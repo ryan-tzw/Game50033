@@ -65,10 +65,18 @@ namespace Game50033
             var viewRight = gameplayCamera.transform.right;
             var viewUp = gameplayCamera.transform.up;
             var doorway = new Bounds(Project(threshold), Vector3.zero);
-            var frame = door.transform.Find("Frame");
-            if (frame && frame.TryGetComponent<MeshFilter>(out var doorMesh) && doorMesh.sharedMesh)
-                foreach (var vertex in doorMesh.sharedMesh.vertices)
-                    doorway.Encapsulate(Project(frame.TransformPoint(vertex)));
+            var panel = door.transform.Find("Sliding Panel");
+            if (panel && panel.TryGetComponent<MeshFilter>(out var panelMesh) && panelMesh.sharedMesh)
+            {
+                // Frame the opening at floor level, independent of the panel's slide and the frame's mitres.
+                var size = panelMesh.sharedMesh.bounds.size;
+                var across = door.transform.right * (size.x * Mathf.Abs(panel.lossyScale.x) * 0.5f);
+                var top = Vector3.up * (size.y * Mathf.Abs(panel.lossyScale.y));
+                doorway.Encapsulate(Project(threshold - across));
+                doorway.Encapsulate(Project(threshold + across));
+                doorway.Encapsulate(Project(threshold + top - across));
+                doorway.Encapsulate(Project(threshold + top + across));
+            }
 
             Vector3 Project(Vector3 point)
             {

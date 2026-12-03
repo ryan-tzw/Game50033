@@ -22442,6 +22442,7 @@ MonoBehaviour:
   arena: {fileID: 1878780117}
   boss: {fileID: 6287137083579991104}
   gameManager: {fileID: 907111923}
+  music: {fileID: 1718629069}
   gameplayCamera: {fileID: 958298939}
   tuning: {fileID: 11400000, guid: 93e19f1b6ec0a1861b5c076f5a3577fa, type: 2}
   neonMaterial: {fileID: 2100000, guid: a657d4e77548157698f52c320222854a, type: 2}

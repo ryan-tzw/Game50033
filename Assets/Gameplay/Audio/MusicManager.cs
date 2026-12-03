@@ -20,6 +20,15 @@ namespace Game50033
 
         public static MusicManager Current => _current;
 
+        internal bool IsPlaying(AudioClip clip)
+        {
+            if (!clip || AudioListener.pause) return false;
+            return IsAudible(firstSource, clip) || IsAudible(secondSource, clip);
+        }
+
+        private static bool IsAudible(AudioSource source, AudioClip clip) =>
+            source && source.clip == clip && source.isPlaying && !source.mute && source.volume > 0f;
+
         // Both sources already include their playback volume in the measured spectrum.
         internal void SampleSpectrum(float[] spectrum, float[] scratch)
         {

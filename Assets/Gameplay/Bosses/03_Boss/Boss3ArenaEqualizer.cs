@@ -24,6 +24,7 @@ namespace Game50033
         [SerializeField] private Boss3ArenaWallBuilder arena;
         [SerializeField] private Boss3Controller boss;
         [SerializeField] private GameManager gameManager;
+        [SerializeField] private SceneMusic music;
         [SerializeField] private Camera gameplayCamera;
         [SerializeField] private Boss3ArenaEqualizerTuning tuning;
         [SerializeField] private Material neonMaterial;
@@ -57,36 +58,38 @@ namespace Game50033
         {
             _spectrum = GetComponent<Boss3MusicSpectrum>();
             _properties = new MaterialPropertyBlock();
+            // Cache the closed ring before the walk-in swaps to the entrance collider.
+            if (arena) arena.CopyWallFootprintTo(_footprint);
         }
 
         private void LateUpdate()
         {
             if (!arena || !boss || !gameManager || !tuning || !neonMaterial || !_spectrum) return;
             var delta = Time.unscaledDeltaTime;
-            var active = gameManager.State == GameState.Encounter && !boss.IsDefeated;
             _spectrum.Sample(tuning, gameManager.IsGamePaused, delta);
+            var active = music && music.IsPlaying && !boss.IsDefeated
+                && gameManager.State is not (GameState.Victory or GameState.Defeat);
 
             var palette = tuning.barColors;
             var layout = (tuning.barSpacing, tuning.barWidth, tuning.barDepth, tuning.baseStripWidth,
                 _spectrum.Levels.Length, tuning.spectrumRepetitions, palette?.Length ?? 0);
-            if (_generated && active && _layout != layout) ClearGeometry();
-            if (!_generated && (!active || !Build())) return;
+            if (_generated && _layout != layout) ClearGeometry();
+            if (!_generated && !Build()) return;
             _layout = layout;
             _raised = Mathf.MoveTowards(_raised, active ? 1f : 0f, delta * 5f);
-            if (active)
-                _visibility = tuning.fadeInDuration > 0f
-                    ? Mathf.MoveTowards(_visibility, 1f, delta / tuning.fadeInDuration)
-                    : 1f;
-            Paint(_baseRenderer, tuning.baseStripColor,
-                Mathf.Lerp(0f, tuning.baseStripOpacity, _visibility), tuning.baseStripEmission);
+            var targetVisibility = active ? 1f : 0f;
+            _visibility = tuning.fadeInDuration > 0f
+                ? Mathf.MoveTowards(_visibility, targetVisibility, delta / tuning.fadeInDuration)
+                : targetVisibility;
+            Paint(_baseRenderer, tuning.baseStripColor, tuning.baseStripOpacity, tuning.baseStripEmission);
 
             var levels = _spectrum.Levels;
             for (var groupIndex = 0; groupIndex < _groups.Length; groupIndex++)
             {
                 var group = _groups[groupIndex];
                 if (!group.Renderer) continue;
-                group.Renderer.enabled = _raised > 0f;
-                if (_raised <= 0f) continue;
+                group.Renderer.enabled = _raised > 0f && _visibility > 0f;
+                if (!group.Renderer.enabled) continue;
                 var color = palette != null && groupIndex < palette.Length ? palette[groupIndex] : tuning.baseStripColor;
                 Paint(group.Renderer, color, Mathf.Lerp(0f, tuning.barOpacity, _visibility), tuning.barEmission);
                 for (var i = 0; i < group.Bars.Count; i++)
@@ -108,8 +111,11 @@ namespace Game50033
 
         private bool Build()
         {
-            _footprint.Clear();
-            arena.CopyWallFootprintTo(_footprint);
+            if (arena.WallCollider)
+            {
+                _footprint.Clear();
+                arena.CopyWallFootprintTo(_footprint);
+            }
             if (_footprint.Count < 3) return false;
 
             // Default-layer transparencies blend after SpriteVisual and test against its depth.

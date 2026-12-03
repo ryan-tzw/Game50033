@@ -126,6 +126,7 @@ namespace Game50033
                         state.Beam.enabled = false;
                     }
                     _lights.Add(state);
+                    light.enabled = false;
                 }
             }
             BindNeonAccents();
