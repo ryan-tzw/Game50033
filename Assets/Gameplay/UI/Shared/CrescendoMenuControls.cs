@@ -175,11 +175,13 @@ namespace Game50033
             private readonly MainMenuTuning _tuning;
             private readonly VisualElement _host;
             private readonly VisualElement _note;
+            private Vector3? _mousePosition;
 
             internal FloatingNote(VisualElement host, MainMenuTuning tuning)
             {
                 _tuning = tuning;
                 _host = host;
+                host.RegisterCallback<PointerMoveEvent>(FocusOnMouseMove, TrickleDown.TrickleDown);
                 _note = new VisualElement { name = "menu-focus-note", pickingMode = PickingMode.Ignore };
                 _note.AddToClassList("crescendo-menu-note");
                 _note.style.width = _note.style.height = tuning.noteSize;
@@ -190,6 +192,20 @@ namespace Game50033
                     PaintNote(painter, tuning.noteSize, Vector2.zero, tuning.theme.Cream);
                 };
                 host.Add(_note);
+            }
+
+            private void FocusOnMouseMove(PointerMoveEvent evt)
+            {
+                if (evt.pointerId != PointerId.mousePointerId || _mousePosition == evt.position) return;
+                _mousePosition = evt.position;
+                for (var element = evt.target as VisualElement; element != null && element != _host; element = element.parent)
+                {
+                    if (!element.ClassListContains("crescendo-menu-button") && !element.ClassListContains("crescendo-volume-slider"))
+                        continue;
+                    if (element.enabledInHierarchy && element.focusController?.focusedElement != element)
+                        element.Focus();
+                    break;
+                }
             }
 
             private static void PaintNote(Painter2D painter, float size, Vector2 offset, Color color)

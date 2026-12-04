@@ -30,11 +30,10 @@
     bottom: 1px;
     opacity: 0;
 }
-.crescendo-menu-button:hover > .crescendo-menu-highlight,
 .crescendo-menu-button:focus > .crescendo-menu-highlight {
     opacity: 1;
 }
-.crescendo-menu-button:active > .crescendo-menu-highlight {
+.crescendo-menu-button:focus:active > .crescendo-menu-highlight {
     opacity: 0.65;
 }
 .crescendo-menu-button:disabled {
@@ -83,8 +82,7 @@
     border-radius: 9px;
     background-color: rgba(0, 0, 0, 0);
 }
-.crescendo-volume-slider:focus,
-.crescendo-volume-slider:hover {
+.crescendo-volume-slider:focus {
     border-color: rgba(243, 228, 207, 0.55);
     background-color: rgba(223, 139, 121, 0.15);
 }
