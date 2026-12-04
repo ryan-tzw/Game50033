@@ -1,0 +1,19 @@
+.crescendo-panel {
+    position: relative;
+    overflow: visible;
+}
+
+.crescendo-panel-surface {
+    border-width: 1px;
+    border-radius: 16px;
+    padding: 12px;
+}
+
+.crescendo-panel-backing,
+.crescendo-panel-motif {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+}

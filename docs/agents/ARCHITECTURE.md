@@ -179,6 +179,14 @@ The overlay receives the session’s live read-only player roster from `DebugMen
 
 `Assets/Gameplay/UI/BossEncounterHUD/` owns the encounter-local UI Toolkit prefab. It shares the gameplay panel settings and typography. An encounter assigns its scene boss and flow controller. The HUD reacts to BossHealth, BaseBoss phase, BossDiscordance, and GameManager state events. The HP and Discordance meters scale to the viewport, and the status row shows active threshold effects alongside the boss name. Authored threshold marks come from the health and Discordance components. The HUD shows only while the game is in the Encounter state and the boss has left `BossState.Inactive`, so it appears when a boss that waits for an intro (Boss One's camera reveal) actually starts, and hides on results. All three boss scenes use this prefab; the legacy uGUI `Canvas/BossUI` health/Discordance sliders were removed from BossOneScene and MafiaTest (`BaseBoss` still tolerates their absence).
 
+### Shared UI foundations
+
+`Assets/Tuning/UI/CrescendoUiTheme.asset` owns the shared menu palette and five typography roles. Each role selects a font face, size in reference-resolution UI pixels, and style. Use Agbalumo for display headings and the authored Mali weights for subheadings, body, labels and numbers. Future screens can take a serialized theme reference. Instrument accents still come from `CharacterDefinition.Tint` and mechanic colours from their existing tuning.
+
+`Assets/Gameplay/UI/Shared/CrescendoUI.uss` provides opt-in panel geometry and decorative layer positioning. Apply palette and typography from the theme at the consuming screen. Set decorative elements to `PickingMode.Ignore` so they cannot take pointer input.
+
+For clefs and notes, use a UI Toolkit label with `Assets/Fonts/Bravura/BravuraText.otf` assigned as its font. The SMuFL code points are `U+E050` for treble clef, `U+E062` for bass clef, `U+E1D5` for quarter note, and `U+E1D7` for eighth note. For example, set the label text to `"\uE050"` in C#. Set the size and colour through the label's style. The Bravura license is beside the font files. `Shared/Art/Music/FlowingStaff.svg` remains a tintable UI Toolkit VectorImage made from five Bézier paths. Run `python tools/ui/generate_music_motifs.py` to regenerate the staff.
+
 ### Gameplay HUD
 
 The ability inspector is a temporary overlay above each ready or gameplay panel. `PlayerHudPanel` reads hold and browse actions from its paired `PlayerInput` asset, and only the inspecting keyboard/mouse panel makes its four class icons pickable. `PlayerAbilities.GetAbilityStats` supplies formatted, authored stats directly from instrument tuning. `CharacterDefinition` supplies names and descriptions, and `GetAbilityState` still supplies live cooldowns and charges to the gameplay icons.
