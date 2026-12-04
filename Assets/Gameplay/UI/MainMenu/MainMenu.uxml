@@ -1,19 +1,39 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="../Shared/CrescendoUI.uss" />
+    <Style src="../Shared/CrescendoMenu.uss" />
     <Style src="MainMenu.uss" />
     <ui:VisualElement name="menu-root" class="menu-root">
-        <ui:Label text="CRESCENDO" class="menu-title" />
-        <ui:VisualElement name="main-panel" class="menu-panel">
-            <ui:Button name="start" text="Start" class="menu-button" />
-            <ui:Button name="settings" text="Settings" class="menu-button" />
-            <ui:Button name="quit" text="Quit" class="menu-button" />
+        <ui:VisualElement name="logo" class="menu-logo" picking-mode="Ignore">
+            <ui:Label name="logo-overprint" text="Crescendo" class="menu-logo-text" picking-mode="Ignore" />
+            <ui:Label name="logo-title" text="Crescendo" class="menu-logo-text" picking-mode="Ignore" />
         </ui:VisualElement>
-        <ui:VisualElement name="settings-panel" class="menu-panel settings-panel">
-            <ui:Label text="Settings" class="settings-title" />
-            <ui:Slider name="master-volume" label="Master volume" low-value="0" high-value="1" value="1" class="menu-slider" />
-            <ui:Slider name="music-volume" label="Music volume" low-value="0" high-value="1" value="1" class="menu-slider" />
-            <ui:Slider name="sfx-volume" label="SFX volume" low-value="0" high-value="1" value="1" class="menu-slider" />
-            <ui:Button name="back" text="Back" class="menu-button" />
+        <ui:VisualElement name="main-panel" class="main-options">
+            <ui:VisualElement name="main-options" class="crescendo-menu-card-content">
+                <ui:Button name="start" text="Play" class="crescendo-menu-button" />
+                <ui:Button name="settings" text="Settings" class="crescendo-menu-button" />
+                <ui:Button name="quit" text="Quit" class="crescendo-menu-button" />
+            </ui:VisualElement>
         </ui:VisualElement>
-        <ui:Label name="hint" text="Up / Down to move  ·  A / Enter to select" class="menu-hint" />
+        <ui:VisualElement name="settings-overlay" class="settings-overlay">
+            <ui:VisualElement name="settings-panel" class="settings-panel">
+                <ui:VisualElement name="settings-options" class="crescendo-menu-card-content">
+                    <ui:Label name="settings-title" text="Settings" class="crescendo-menu-heading" />
+                    <ui:VisualElement class="crescendo-volume-row">
+                        <ui:Slider name="master-volume" label="Master volume" low-value="0" high-value="1" value="1" class="crescendo-volume-slider" />
+                        <ui:Label name="master-value" class="crescendo-volume-value" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="crescendo-volume-row">
+                        <ui:Slider name="music-volume" label="Music volume" low-value="0" high-value="1" value="1" class="crescendo-volume-slider" />
+                        <ui:Label name="music-value" class="crescendo-volume-value" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="crescendo-volume-row">
+                        <ui:Slider name="sfx-volume" label="SFX volume" low-value="0" high-value="1" value="1" class="crescendo-volume-slider" />
+                        <ui:Label name="sfx-value" class="crescendo-volume-value" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Button name="back" text="Back" class="crescendo-menu-button settings-back" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Label name="hint" class="menu-hint" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

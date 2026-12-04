@@ -85,6 +85,9 @@ namespace Game50033
             [Tooltip("Number of wave cycles across the width of the staff.")]
             [Min(0f)] public float waveCycles = 1f;
             [Range(0f, 1f)] public float wavePhase = 0.14f;
+            [Tooltip("Optional downward curve at the right end of the staff.")]
+            [Min(0f)] public float tailDrop;
+            [Range(0f, 0.95f)] public float tailDropStart = 0.73f;
             [Range(1, 8)] public int lineCount = 5;
             [Min(1f)] public float lineSpacing = 7f;
             [Min(0.25f)] public float thickness = 1.35f;
@@ -92,7 +95,12 @@ namespace Game50033
             [Min(1f)] public float noteSize = 52f;
             [Min(1f)] public float clefSize = 94f;
             public Vector2 clefOverprintOffset = new(3f, 2f);
+            public Vector2 noteOverprintOffset = new(2f, 3f);
             public MusicalGlyph[] glyphs = { MusicalGlyph.EighthNote, MusicalGlyph.EighthNote, MusicalGlyph.TrebleClef };
+            [Tooltip("Glyph positions from 0 (left) to 1 (right). Missing entries use even spacing.")]
+            public float[] glyphPositions;
+            [Tooltip("Staff line for each note, numbered from bottom to top. Zero or a missing entry keeps the default placement.")]
+            public int[] glyphStaffLines;
         }
 
         internal static VisualElement Surface(SurfaceStyle settings, Color plum, Color outline)
@@ -216,7 +224,8 @@ namespace Game50033
             painter.Fill();
         }
 
-        internal static VisualElement Staff(StaffStyle settings, Font font, Color tint, float width, float height, Color? clefOverprint = null)
+        internal static VisualElement Staff(StaffStyle settings, Font font, Color tint, float width, float height,
+            Color? clefOverprint = null, Color? clefOutline = null, float clefOutlineWidth = 0f, Color? noteOverprint = null)
         {
             width = Mathf.Max(1f, width);
             var element = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -240,17 +249,45 @@ namespace Game50033
                 var glyph = settings.glyphs[index];
                 if (glyph == MusicalGlyph.Empty) continue;
                 var clef = glyph is MusicalGlyph.TrebleClef or MusicalGlyph.BassClef;
-                var position = (index + 1f) / (settings.glyphs.Length + 1f);
-                var y = height * 0.51f + WaveOffset(position, settings);
+                var position = settings.glyphPositions != null && index < settings.glyphPositions.Length
+                    ? Mathf.Clamp01(settings.glyphPositions[index])
+                    : (index + 1f) / (settings.glyphs.Length + 1f);
+                var y = height * 0.51f + WaveOffset(position, settings, out _);
                 var glyphSize = clef ? settings.clefSize : settings.noteSize;
-                var overprint = clef && clefOverprint.HasValue;
-                var top = y - glyphSize * (clef ? (overprint ? 0.72f : 0.50f) : 0.65f);
+                var overprint = clef ? clefOverprint : noteOverprint;
+                var offset = clef ? settings.clefOverprintOffset : settings.noteOverprintOffset;
+                var top = y - glyphSize * (clef ? (overprint.HasValue ? 0.72f : 0.50f) : 0.65f);
                 var left = -glyphSize * (clef ? 0.247f : 0.193f);
-                if (overprint)
+                var staffLine = settings.glyphStaffLines != null && index < settings.glyphStaffLines.Length
+                    ? settings.glyphStaffLines[index]
+                    : 0;
+                if (!clef && staffLine > 0)
                 {
-                    var offset = settings.clefOverprintOffset;
-                    var shadow = MusicGlyph(glyph, font, clefOverprint.Value, glyphSize, position, left + offset.x, top + offset.y);
-                    shadow.name = "clef-overprint";
+                    var lineCount = Mathf.Max(1, settings.lineCount);
+                    var lineOffset = ((lineCount + 1) * 0.5f - Mathf.Min(staffLine, lineCount)) * settings.lineSpacing;
+                    // anchor Bravura Text’s standalone notes by the head, including the label ascent.
+                    left = -glyphSize * 0.133f;
+                    top = y + lineOffset - glyphSize * 0.73f;
+                }
+                if (clef && clefOutline.HasValue && clefOutlineWidth > 0f)
+                {
+                    var silhouette = MusicGlyph(glyph, font, clefOutline.Value, glyphSize, position, left, top);
+                    silhouette.style.unityTextOutlineWidth = clefOutlineWidth;
+                    silhouette.style.unityTextOutlineColor = clefOutline.Value;
+                    element.Add(silhouette);
+                    if (overprint.HasValue)
+                    {
+                        var offsetSilhouette = MusicGlyph(glyph, font, clefOutline.Value, glyphSize, position,
+                            left + offset.x, top + offset.y);
+                        offsetSilhouette.style.unityTextOutlineWidth = clefOutlineWidth;
+                        offsetSilhouette.style.unityTextOutlineColor = clefOutline.Value;
+                        element.Add(offsetSilhouette);
+                    }
+                }
+                if (overprint.HasValue)
+                {
+                    var shadow = MusicGlyph(glyph, font, overprint.Value, glyphSize, position, left + offset.x, top + offset.y);
+                    shadow.name = clef ? "clef-overprint" : "note-overprint";
                     element.Add(shadow);
                 }
                 element.Add(MusicGlyph(glyph, font, tint, glyphSize, position, left, top));
@@ -280,16 +317,14 @@ namespace Game50033
             const float feather = 0.6f;
             var inner = Mathf.Max(0.02f, settings.thickness * 0.5f - feather);
             var outer = settings.thickness * 0.5f + feather;
-            var radiansPerPixel = 2f * Mathf.PI * settings.waveCycles / width;
             for (var line = 0; line < lineCount; line++)
             {
                 var y = height * 0.51f + (line - (lineCount - 1) * 0.5f) * settings.lineSpacing;
                 for (var point = 0; point <= segments; point++)
                 {
                     var time = point / (float)segments;
-                    var position = new Vector2(time * width, y + WaveOffset(time, settings));
-                    var slope = settings.waveHeight * radiansPerPixel * Mathf.Cos(WaveAngle(time, settings));
-                    var normal = new Vector2(-slope, 1f).normalized;
+                    var position = new Vector2(time * width, y + WaveOffset(time, settings, out var slope));
+                    var normal = new Vector2(-slope / width, 1f).normalized;
                     var alpha = settings.endFade > 0f
                         ? Mathf.SmoothStep(0f, 1f, Mathf.Min(time, 1f - time) / settings.endFade)
                         : 1f;
@@ -312,11 +347,15 @@ namespace Game50033
             }
         }
 
-        private static float WaveOffset(float time, StaffStyle settings) =>
-            settings.waveHeight * Mathf.Sin(WaveAngle(time, settings));
-
-        private static float WaveAngle(float time, StaffStyle settings) =>
-            (time * settings.waveCycles + settings.wavePhase) * (2f * Mathf.PI);
+        private static float WaveOffset(float time, StaffStyle settings, out float slope)
+        {
+            var angle = (time * settings.waveCycles + settings.wavePhase) * (2f * Mathf.PI);
+            var tailLength = 1f - Mathf.Clamp(settings.tailDropStart, 0f, 0.95f);
+            var tailTime = Mathf.Clamp01((time - (1f - tailLength)) / tailLength);
+            slope = settings.waveHeight * (2f * Mathf.PI * settings.waveCycles) * Mathf.Cos(angle)
+                + settings.tailDrop * 6f * tailTime * (1f - tailTime) / tailLength;
+            return settings.waveHeight * Mathf.Sin(angle) + settings.tailDrop * Mathf.SmoothStep(0f, 1f, tailTime);
+        }
 
         private static void RoundedCorner(Painter2D painter, Vector2 corner, Vector2 next, float round)
         {

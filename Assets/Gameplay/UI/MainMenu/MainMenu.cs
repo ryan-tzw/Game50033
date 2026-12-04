@@ -6,7 +6,7 @@ namespace Game50033
     using UnityEngine.UIElements;
 
     /// <summary>
-    /// Placeholder main menu: Start plays the story intro, then the lobby (where players join), Settings holds volume sliders,
+    /// Play opens the story intro, then the lobby (where players join), Settings holds volume sliders,
     /// Quit closes the game. Works with no joined players: UI Toolkit reads the project-wide UI actions, so
     /// any keyboard, mouse or gamepad can drive it. An option is always focused (Start by default), so a
     /// controller only needs up/down and confirm; mouse hover is never required.
@@ -37,13 +37,18 @@ namespace Game50033
         private Focusable _defaultFocus;
         private bool _loading;
         private UIAudio _audio;
+        private CrescendoMenuControls.FloatingNote _focusNote;
+        private CrescendoMenuControls _controls;
+        private VisualElement _logo;
+        private int _logoRevision;
+        private int _logoThemeRevision;
 
         private void OnEnable()
         {
             _audio = GetComponent<UIAudio>();
             var root = GetComponent<UIDocument>().rootVisualElement;
             _mainPanel = root.Q("main-panel");
-            _settingsPanel = root.Q("settings-panel");
+            _settingsPanel = root.Q("settings-overlay");
             _start = root.Q<Button>("start");
             _settings = root.Q<Button>("settings");
             _quit = root.Q<Button>("quit");
@@ -52,13 +57,28 @@ namespace Game50033
             _music = root.Q<Slider>("music-volume");
             _sfx = root.Q<Slider>("sfx-volume");
             _hint = root.Q<Label>("hint");
+            _logo = root.Q("logo");
             if (_mainPanel == null || _settingsPanel == null || _start == null || _settings == null || _quit == null
-                || _back == null || _master == null || _music == null || _sfx == null)
+                || _back == null || _master == null || _music == null || _sfx == null || _logo == null || tuning == null
+                || tuning.theme == null || tuning.decorations == null)
             {
                 Debug.LogError("MainMenu could not find its elements in the UXML.", this);
                 enabled = false;
                 return;
             }
+
+            var controls = _controls = new CrescendoMenuControls(tuning);
+            RefreshLogo();
+            _logo.parent.RegisterCallback<GeometryChangedEvent>(ResizeLogo);
+            controls.DecorateCard(_mainPanel, root.Q("main-options"));
+            controls.DecorateCard(root.Q("settings-panel"), root.Q("settings-options"));
+            controls.StyleHeading(root.Q<Label>("settings-title"));
+            controls.StyleButton(_start, "play", 1.25f);
+            controls.StyleButton(_settings, "settings", 1.25f);
+            controls.StyleButton(_quit, "log-out", 1.25f);
+            controls.StyleButton(_back, "arrow-left");
+            controls.StyleText(_hint, tuning.theme.Body, tuning.theme.Cream, 20f);
+            _focusNote = controls.AddFloatingNote(root.Q("menu-root"));
 
             _start.clicked += StartGame;
             _settings.clicked += OpenSettings;
@@ -67,15 +87,16 @@ namespace Game50033
             root.RegisterCallback<NavigationCancelEvent>(HandleCancel);
 
             VolumeSettings.ApplyAll(mixer);
-            BindSlider(_master, VolumeSettings.Channel.Master);
-            BindSlider(_music, VolumeSettings.Channel.Music);
-            BindSlider(_sfx, VolumeSettings.Channel.Sfx);
+            BindSlider(_master, root.Q<Label>("master-value"), VolumeSettings.Channel.Master, controls);
+            BindSlider(_music, root.Q<Label>("music-value"), VolumeSettings.Channel.Music, controls);
+            BindSlider(_sfx, root.Q<Label>("sfx-value"), VolumeSettings.Channel.Sfx, controls);
 
             ShowPanel(settings: false, _start);
         }
 
         private void OnDisable()
         {
+            _logo?.parent?.UnregisterCallback<GeometryChangedEvent>(ResizeLogo);
             if (_start == null) return;
             _start.clicked -= StartGame;
             _settings.clicked -= OpenSettings;
@@ -86,23 +107,36 @@ namespace Game50033
 
         private void Update()
         {
+            if (_logoRevision != tuning.Revision || _logoThemeRevision != tuning.theme.Revision)
+                RefreshLogo();
+            CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
             // a mouse click on empty space clears focus; give it back so a controller is never stranded.
             var focusController = _mainPanel?.focusController;
             if (focusController != null && focusController.focusedElement == null && _defaultFocus != null)
                 _defaultFocus.Focus();
+            _focusNote?.Update(Time.unscaledTime);
         }
 
-        private void BindSlider(Slider slider, VolumeSettings.Channel channel)
+        private void RefreshLogo()
         {
-            var title = slider.label;
+            _controls.RefreshLogo(_logo);
+            _logoRevision = tuning.Revision;
+            _logoThemeRevision = tuning.theme.Revision;
+        }
+
+        private void ResizeLogo(GeometryChangedEvent change) => _controls.FitLogo(_logo, change.newRect.width);
+
+        private void BindSlider(Slider slider, Label value, VolumeSettings.Channel channel, CrescendoMenuControls controls)
+        {
+            controls.StyleSlider(slider, value);
             slider.lowValue = 0f;
             slider.highValue = 1f;
             slider.SetValueWithoutNotify(VolumeSettings.Get(channel));
-            slider.label = $"{title}  {Mathf.RoundToInt(slider.value * 100f)}%";
+            value.text = $"{Mathf.RoundToInt(slider.value * 100f)}%";
             slider.RegisterValueChangedCallback(evt =>
             {
                 VolumeSettings.Set(mixer, channel, evt.newValue);
-                slider.label = $"{title}  {Mathf.RoundToInt(evt.newValue * 100f)}%";
+                value.text = $"{Mathf.RoundToInt(evt.newValue * 100f)}%";
             });
             // left/right steps by the tuning's volume step (the built-in step is 1%, too slow on a controller);
             // up/down still moves focus.
@@ -124,7 +158,7 @@ namespace Game50033
             if (_hint != null) _hint.text = settings ? SettingsHint : MainHint;
             _defaultFocus = focus;
             // focus after layout so the newly shown panel can take it.
-            _mainPanel.schedule.Execute(() => focus.Focus());
+            _hint.schedule.Execute(() => focus.Focus());
         }
 
         private void OpenSettings()

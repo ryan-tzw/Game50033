@@ -13,3 +13,69 @@ MonoBehaviour:
   m_Name: MainMenuTuning
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.MainMenuTuning
   volumeStep: 0.1
+  theme: {fileID: 11400000, guid: a393f42fde2a81db4890e71160de48cd, type: 2}
+  decorations: {fileID: 11400000, guid: 907316164b2e4cfa28ceaf6b44649308, type: 2}
+  musicFont: {fileID: 12800000, guid: 40c8c8cbeeec3a9a2b754c823e616fd2, type: 3}
+  logoWidth: 890
+  logoSize: 144
+  logoLetterSpacing: -1.96
+  logoFinalLetterSpacing: -5
+  logoLetterStep: 6.25
+  logoTextTop: 0
+  logoOutlineWidth: 10
+  logoOverprint: {x: 5, y: 9}
+  logoStaffSize: {x: 716.4, y: 92}
+  logoClefPosition: {x: 777, y: 30.7}
+  logoClefSize: 134
+  logoClefOverprint: {x: 5, y: 7}
+  logoStaff:
+    position: {x: 141.9, y: 171.5}
+    rotation: -3.91
+    scale: 1
+    opacity: 1
+    tintMultiplier: {r: 1, g: 1, b: 1, a: 1}
+    waveHeight: 13.7
+    waveCycles: 1.27
+    wavePhase: 0.925
+    tailDrop: 0
+    tailDropStart: 0.73
+    lineCount: 5
+    lineSpacing: 9.46
+    thickness: 2.45
+    endFade: 0.223
+    noteSize: 63
+    clefSize: 94
+    clefOverprintOffset: {x: 3, y: 2}
+    noteOverprintOffset: {x: 3, y: 4}
+    glyphs: d7e10000d5e10000d7e10000
+    glyphPositions:
+    - 0.18
+    - 0.47
+    - 0.82
+    glyphStaffLines: 000000000000000000000000
+  noteSize: 25
+  noteAmplitude: 4
+  noteFrequency: 0.65
+  pauseStaff:
+    position: {x: 161, y: -10}
+    rotation: 0
+    scale: 1
+    opacity: 0.88
+    tintMultiplier: {r: 1, g: 1, b: 1, a: 1}
+    waveHeight: 12
+    waveCycles: 1
+    wavePhase: 0.51
+    tailDrop: 0
+    tailDropStart: 0.73
+    lineCount: 5
+    lineSpacing: 6
+    thickness: 1.35
+    endFade: 0.28
+    noteSize: 30
+    clefSize: 79
+    clefOverprintOffset: {x: 3, y: 3}
+    noteOverprintOffset: {x: 2, y: 3}
+    glyphs: d7e10000d7e1000050e00000
+    glyphPositions: []
+  pauseBlurShader: {fileID: 4800000, guid: 0841aab567b3c39d49c092eff916d1f0, type: 3}
+  pauseBlurRadius: 16

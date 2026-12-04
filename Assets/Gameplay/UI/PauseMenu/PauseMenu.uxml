@@ -1,0 +1,15 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="../Shared/CrescendoUI.uss" />
+    <Style src="../Shared/CrescendoMenu.uss" />
+    <ui:VisualElement name="pause-overlay" class="crescendo-pause-overlay">
+        <ui:Image name="pause-backdrop" class="crescendo-pause-backdrop" scale-mode="ScaleAndCrop" tint-color="#d7d1de" picking-mode="Ignore" />
+        <ui:VisualElement name="pause-card" class="crescendo-pause-card">
+            <ui:VisualElement name="pause-options" class="crescendo-menu-card-content">
+                <ui:Label name="pause-title" text="Paused" class="crescendo-menu-heading" />
+                <ui:Button name="resume" text="Resume" class="crescendo-menu-button" />
+                <ui:Button name="restart" text="Restart" class="crescendo-menu-button" />
+                <ui:Button name="quit" text="Quit" class="crescendo-menu-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
