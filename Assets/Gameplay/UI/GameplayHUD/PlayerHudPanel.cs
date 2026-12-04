@@ -7,24 +7,21 @@ namespace Game50033
     public sealed class PlayerHudPanel : VisualElement
     {
         private enum PanelMode { Selecting, Ready, Gameplay }
-        private static readonly PlayerAbility[] PreviewSlots =
-            { PlayerAbility.Primary, PlayerAbility.Secondary, PlayerAbility.Special, PlayerAbility.Defensive };
         private Player _player;
         private PlayerInput _input;
         private PlayerCharacterSelect _selector;
         private readonly GameplayHudTuning _tuning;
         private readonly HudAbilityIcon[] _icons = new HudAbilityIcon[5];
-        private readonly HudAbilityIcon[] _previews = new HudAbilityIcon[4];
-        private readonly Label[] _previewTitles = new Label[4];
-        private readonly Label[] _previewTypes = new Label[4];
-        private readonly Label[] _previewDescriptions = new Label[4];
+        private readonly InstrumentAbilitiesView _abilitiesView;
+        private VisualElement _selectionCard;
+        private int _cardThemeRevision = -1;
+        private int _cardTuningRevision = -1;
         private readonly PlayerAbility[] _slots = new PlayerAbility[4];
         private readonly VisualElement _selection, _gameplay, _rosterRow;
         private readonly HudHealthBar _hearts;
-        private readonly Label _highlightName, _selectionStatus;
+        private readonly Label _selectionStatus;
         private readonly VisualElement _portrait;
         private readonly HudAbilityIcon _inspectArtwork;
-        private readonly VisualElement[] _surfaces;
         private VisualElement[] _portraits = System.Array.Empty<VisualElement>();
         private CharacterRoster _shownRoster;
         private CharacterDefinition _shownCharacter;
@@ -46,30 +43,24 @@ namespace Game50033
 
         public Player BoundPlayer => _player;
 
-        public PlayerHudPanel(Player player, GameplayHudTuning tuning, VisualTreeAsset template)
+        internal bool HasOpenPicker => _mode == PanelMode.Selecting && _selectionCard != null;
+
+        internal PlayerHudPanel(Player player, GameplayHudTuning tuning, VisualTreeAsset template, InstrumentAbilitiesView abilitiesView)
         {
             _tuning = tuning;
+            _abilitiesView = abilitiesView;
             pickingMode = PickingMode.Ignore;
             AddToClassList("player-hud-panel");
             template.CloneTree(this);
             for (var i = 0; i < 5; i++) _icons[i] = this.Q<HudAbilityIcon>("slot-" + i);
-            for (var i = 0; i < 4; i++)
-            {
-                _previews[i] = this.Q<HudAbilityIcon>("preview-icon-" + i);
-                _previewTitles[i] = this.Q<Label>("preview-title-" + i);
-                _previewTypes[i] = this.Q<Label>("preview-type-" + i);
-                _previewDescriptions[i] = this.Q<Label>("preview-description-" + i);
-            }
             _hearts = this.Q<HudHealthBar>("hearts");
             _selection = this.Q("selection");
             _gameplay = this.Q("gameplay");
             _rosterRow = this.Q("roster");
-            _highlightName = this.Q<Label>("highlight-name");
             _selectionStatus = this.Q<Label>("selection-status");
             _inspector = this.Q("ability-inspector");
             _portrait = this.Q("active-portrait");
             _inspectArtwork = this.Q<HudAbilityIcon>("inspect-icon");
-            _surfaces = new[] { _selection, _inspector };
             _inspectHint = this.Q("inspect-hint");
             _inspectKey = this.Q<Label>("inspect-key");
             _inspectCaption = this.Q<Label>("inspect-caption");
@@ -121,7 +112,10 @@ namespace Game50033
         public void ApplyTuning()
         {
             // theme text elements can override the inherited font definition, so apply the authored font to each label.
-            this.Query<TextElement>().ForEach(text => text.style.unityFontDefinition = FontDefinition.FromFont(_tuning.font));
+            var defaultFont = FontDefinition.FromFont(_tuning.font);
+            _gameplay.Query<TextElement>().ForEach(text => text.style.unityFontDefinition = defaultFont);
+            _inspector.Query<TextElement>().ForEach(text => text.style.unityFontDefinition = defaultFont);
+            _selectionStatus.style.unityFontDefinition = defaultFont;
             var headingFont = FontDefinition.FromFont(_tuning.headingFont != null ? _tuning.headingFont : _tuning.font);
             var labelFont = FontDefinition.FromFont(_tuning.promptFont != null ? _tuning.promptFont : _tuning.font);
             var iconWidth = _tuning.iconSize * 4 + _tuning.dodgeIconSize + _tuning.iconGap * 4;
@@ -133,16 +127,10 @@ namespace Game50033
             style.width = _tuning.columnWidth;
             style.height = StyleKeyword.Auto;
             style.marginLeft = style.marginRight = _tuning.playerGap * 0.5f;
-            foreach (var surface in _surfaces)
-            {
-                surface.style.paddingLeft = surface.style.paddingRight = _tuning.panelPadding;
-                surface.style.paddingTop = surface.style.paddingBottom = _tuning.panelPadding;
-                surface.style.backgroundColor = _tuning.panelBackground;
-                surface.style.borderTopWidth = surface.style.borderBottomWidth = _tuning.panelBorderWidth;
-                surface.style.borderLeftWidth = surface.style.borderRightWidth = _tuning.panelBorderWidth;
-                surface.style.borderTopLeftRadius = surface.style.borderTopRightRadius = _tuning.panelCornerRadius;
-                surface.style.borderBottomLeftRadius = surface.style.borderBottomRightRadius = _tuning.panelCornerRadius;
-            }
+            _inspector.style.borderTopWidth = _inspector.style.borderBottomWidth = _tuning.panelBorderWidth;
+            _inspector.style.borderLeftWidth = _inspector.style.borderRightWidth = _tuning.panelBorderWidth;
+            _inspector.style.borderTopLeftRadius = _inspector.style.borderTopRightRadius = _tuning.panelCornerRadius;
+            _inspector.style.borderBottomLeftRadius = _inspector.style.borderBottomRightRadius = _tuning.panelCornerRadius;
             _gameplay.style.height = controlsHeight;
             var group = this.Q("gameplay-group");
             group.style.width = groupWidth;
@@ -171,26 +159,6 @@ namespace Game50033
                 _icons[i].Configure(_tuning, i == 4);
                 if (i < 4) _icons[i].style.marginRight = _tuning.iconGap;
             }
-            for (var i = 0; i < 4; i++)
-            {
-                _previews[i].Configure(_tuning, false);
-                _previews[i].style.alignSelf = Align.FlexStart;
-                _previews[i].SetState(new PlayerAbilityState(0, 1));
-                var row = this.Q("preview-row-" + i);
-                row.style.paddingLeft = _tuning.previewIconInset;
-                row.style.paddingTop = row.style.paddingBottom = _tuning.previewIconInset;
-                row.style.alignItems = Align.FlexStart;
-                row.style.height = StyleKeyword.Auto;
-                row.style.minHeight = _tuning.previewRowHeight;
-                row.style.marginBottom = _tuning.iconGap;
-                _previewTitles[i].style.unityFontDefinition = headingFont;
-                _previewTitles[i].style.unityFontStyleAndWeight = FontStyle.Normal;
-                _previewTypes[i].style.unityFontDefinition = labelFont;
-                _previewTitles[i].style.fontSize = _tuning.previewFontSize * 1.2f;
-                _previewTypes[i].text = PreviewSlots[i].ToString();
-                _previewTypes[i].style.fontSize = _tuning.previewFontSize * 0.85f;
-                _previewDescriptions[i].style.fontSize = _tuning.previewFontSize;
-            }
             var inspectPadding = _tuning.inspectPadding;
             _inspector.style.paddingLeft = _inspector.style.paddingRight = inspectPadding;
             _inspector.style.paddingTop = _inspector.style.paddingBottom = inspectPadding;
@@ -210,11 +178,6 @@ namespace Game50033
                 stat.Value.style.fontSize = _tuning.inspectStatFontSize;
             }
             _renderedInspectSlot = -1;
-            _highlightName.style.unityFontDefinition = headingFont;
-            _highlightName.style.unityFontStyleAndWeight = FontStyle.Normal;
-            _highlightName.style.height = 34f;
-            _highlightName.style.fontSize = _tuning.previewFontSize * 1.3f;
-            _rosterRow.style.height = _tuning.portraitSize * _tuning.portraitHighlightScale;
             _selectionStatus.style.height = 22f;
             _selectionStatus.style.fontSize = _tuning.previewFontSize * 0.85f;
             _shownRoster = null;
@@ -258,12 +221,6 @@ namespace Game50033
                 _accent = accent;
                 _shownCharacter = null;
                 _shownHighlight = -1;
-                foreach (var surface in _surfaces)
-                {
-                    var borderColor = Color.Lerp(accent, Color.white, 0.18f);
-                    surface.style.borderTopColor = surface.style.borderBottomColor = borderColor;
-                    surface.style.borderLeftColor = surface.style.borderRightColor = borderColor;
-                }
                 SetPortrait(_portrait, chosen);
                 _portrait.style.display = chosen != null && chosen.Portrait != null ? DisplayStyle.Flex : DisplayStyle.None;
                 var keyboard = scheme == "Keyboard&Mouse";
@@ -315,15 +272,9 @@ namespace Game50033
                             _selector.TryConfirm();
                             evt.StopPropagation();
                         });
-                        frame.style.width = frame.style.height = _tuning.portraitSize;
-                        var margin = 3f + _tuning.portraitSize * (_tuning.portraitHighlightScale - 1f) * 0.6f;
-                        frame.style.marginLeft = frame.style.marginRight = margin;
-                        // scale the artwork inside a fixed pointer target so mouse hover remains stable.
-                        var portrait = new VisualElement { pickingMode = PickingMode.Ignore };
-                        portrait.AddToClassList("hud-portrait");
-                        portrait.AddToClassList("roster-portrait");
+                        frame.AddToClassList("instrument-card-medallion-target");
+                        var portrait = _abilitiesView.BuildMedallion(roster[i]);
                         portrait.style.transitionDuration = new System.Collections.Generic.List<TimeValue> { new(_tuning.portraitHighlightDuration, TimeUnit.Second) };
-                        SetPortrait(portrait, roster[i]);
                         frame.Add(portrait);
                         _portraits[i] = portrait;
                         _rosterRow.Add(frame);
@@ -332,7 +283,8 @@ namespace Game50033
                 }
                 if (roster.Count == 0)
                 {
-                    _highlightName.text = string.Empty;
+                    ClearSelectionCard();
+                    _shownCharacter = null;
                     _selectionStatus.text = "No characters configured";
                     return;
                 }
@@ -347,39 +299,24 @@ namespace Game50033
                     _shownTaken = taken;
                     for (var i = 0; i < _portraits.Length; i++)
                     {
-                        var frame = _portraits[i];
-                        frame.style.opacity = (taken & (1 << i)) != 0 ? 0.3f : 1f;
                         var classColor = roster[i] != null ? roster[i].Tint : accent;
-                        var border = i == highlight ? Color.Lerp(classColor, Color.white, 0.55f) : classColor * 0.7f;
-                        border.a = 1f;
-                        var scale = i == highlight ? _tuning.portraitHighlightScale : 1f;
-                        frame.style.scale = new Scale(new Vector3(scale, scale, 1f));
-                        frame.style.borderTopColor = frame.style.borderBottomColor = border;
-                        frame.style.borderLeftColor = frame.style.borderRightColor = border;
+                        _abilitiesView.StyleMedallion(_portraits[i], classColor, i == highlight, (taken & (1 << i)) != 0);
                     }
                     _selectionStatus.text = (taken & (1 << highlight)) != 0 ? "Taken by another player" : string.Empty;
                 }
-                if (_shownCharacter != character || character != null && _shownPreviewRevision != character.PreviewRevision)
+                if (_shownCharacter != character || character != null && _shownPreviewRevision != character.PreviewRevision
+                    || _cardThemeRevision != _abilitiesView.ThemeRevision || _cardTuningRevision != _abilitiesView.TuningRevision)
                 {
                     _shownCharacter = character;
                     _shownPreviewRevision = character != null ? character.PreviewRevision : -1;
-                    _highlightName.text = character != null ? character.DisplayName : "Unavailable";
-                    var previewAccent = character != null ? character.Tint : accent;
-                    var titleColor = Color.Lerp(previewAccent, Color.white, 0.3f);
-                    var keyboard = scheme == "Keyboard&Mouse";
-                    _highlightName.style.color = titleColor;
-                    for (var i = 0; i < 4; i++)
+                    _cardThemeRevision = _abilitiesView.ThemeRevision;
+                    _cardTuningRevision = _abilitiesView.TuningRevision;
+                    ClearSelectionCard();
+                    if (character == null) _selectionStatus.text = "Unavailable";
+                    if (character != null)
                     {
-                        var ability = PreviewSlots[i];
-                        var prompt = keyboard ? i == 2 ? "E" : i == 3 ? "Q" : string.Empty
-                            : i == 0 ? "X" : i == 1 ? "Y" : i == 2 ? "A" : "B";
-                        var image = keyboard ? i == 0 ? _tuning.leftMouse : i == 1 ? _tuning.rightMouse : null : null;
-                        var preview = character != null ? character.GetAbilityPreview(ability) : default;
-                        _previews[i].SetAppearance(previewAccent, preview.icon, character != null ? character.AbilityPalette : null, false, prompt, image, !keyboard);
-                        _previews[i].SetInteractionBadges(preview.interactions);
-                        _previewTitles[i].style.color = titleColor;
-                        _previewTitles[i].text = string.IsNullOrWhiteSpace(preview.name) ? ability.ToString() : preview.name;
-                        _previewDescriptions[i].text = string.IsNullOrWhiteSpace(preview.description) ? "Details coming soon." : preview.description;
+                        _selectionCard = _abilitiesView.BuildPicker(character, character.Tint, scheme == "Keyboard&Mouse", _rosterRow, _player.PlayerIndex);
+                        _selection.Insert(0, _selectionCard);
                     }
                 }
                 return;
@@ -402,6 +339,15 @@ namespace Game50033
             var movement = _player.Movement;
             _icons[4].SetState(movement != null ? new PlayerAbilityState(movement.DodgeRechargeRemaining,
                 movement.DodgeRechargeTime, movement.DodgeCharges, movement.MaxDodgeCharges) : default);
+        }
+
+        private void ClearSelectionCard()
+        {
+            if (_selectionCard == null) return;
+            _rosterRow.RemoveFromHierarchy();
+            _selectionCard.RemoveFromHierarchy();
+            _selection.Insert(0, _rosterRow);
+            _selectionCard = null;
         }
 
         private void SetPortrait(VisualElement portrait, CharacterDefinition character)

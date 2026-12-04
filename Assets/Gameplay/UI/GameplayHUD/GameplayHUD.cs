@@ -12,6 +12,10 @@ namespace Game50033
         [SerializeField] private GameplayHudTuning tuning;
         [SerializeField] private VisualTreeAsset playerPanel;
         [SerializeField] private StyleSheet styleSheet;
+        [SerializeField] private CrescendoUiTheme instrumentTheme;
+        [SerializeField] private CrescendoUiPlaygroundTuning instrumentTuning;
+        [SerializeField] private StyleSheet instrumentStyles;
+        [SerializeField] private Font musicFont;
         private readonly PlayerHudPanel[] _panels = new PlayerHudPanel[4];
         private readonly bool[] _present = new bool[4];
         private VisualElement _row;
@@ -21,6 +25,7 @@ namespace Game50033
         private bool _rosterDirty;
         private bool _hidden;
         private int _appliedRevision = -1;
+        private InstrumentAbilitiesView _abilitiesView;
 
         private void Start()
         {
@@ -37,12 +42,15 @@ namespace Game50033
             root.pickingMode = PickingMode.Ignore;
             _row = root.Q("players");
             _joinHint = root.Q<Label>("join-hint");
-            if (tuning == null || playerPanel == null || styleSheet == null || _row == null || _joinHint == null || session == null)
+            if (tuning == null || playerPanel == null || styleSheet == null || _row == null || _joinHint == null || session == null
+                || instrumentTheme == null || instrumentTuning == null || instrumentStyles == null)
             {
                 Debug.LogError("GameplayHUD requires its session, tuning, template, stylesheet and document roots.", this);
                 return;
             }
             if (!root.styleSheets.Contains(styleSheet)) root.styleSheets.Add(styleSheet);
+            if (!root.styleSheets.Contains(instrumentStyles)) root.styleSheets.Add(instrumentStyles);
+            _abilitiesView = new InstrumentAbilitiesView(instrumentTheme, instrumentTuning, tuning, musicFont);
             session.PlayerRegistered += RosterChanged;
             session.PlayerUnregistered += RosterChanged;
             SceneManager.sceneLoaded += SceneLoaded;
@@ -64,7 +72,7 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            if (_row == null || _joinHint == null || session == null || tuning == null) return;
+            if (_abilitiesView == null || _row == null || _joinHint == null || session == null || tuning == null) return;
             if (_appliedRevision != tuning.Revision)
             {
                 _appliedRevision = tuning.Revision;
@@ -89,7 +97,7 @@ namespace Game50033
                     _present[index] = true;
                     if (_panels[index] == null)
                     {
-                        _panels[index] = new PlayerHudPanel(player, tuning, playerPanel) { name = "player-panel-" + index };
+                        _panels[index] = new PlayerHudPanel(player, tuning, playerPanel, _abilitiesView) { name = "player-panel-" + index };
                         _row.Add(_panels[index]);
                     }
                     else if (_panels[index].BoundPlayer != player) _panels[index].BindPlayer(player);
@@ -111,7 +119,14 @@ namespace Game50033
             _joinHint.style.left = _row.childCount == 0 ? new StyleLength(0f) : new StyleLength(StyleKeyword.Auto);
             _joinHint.style.right = _row.childCount == 0 ? 0 : 20;
             if (_hidden) return;
-            foreach (var panel in _panels) panel?.Refresh(_lobby);
+            var pickerOpen = false;
+            foreach (var panel in _panels)
+            {
+                if (panel == null) continue;
+                panel.Refresh(_lobby);
+                pickerOpen |= panel.HasOpenPicker;
+            }
+            if (pickerOpen) CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
         }
 
         private void OnDisable()
@@ -124,6 +139,7 @@ namespace Game50033
             SceneManager.sceneLoaded -= SceneLoaded;
             for (var i = 0; i < _panels.Length; i++) _panels[i] = null;
             _row?.Clear();
+            _abilitiesView = null;
         }
     }
 }

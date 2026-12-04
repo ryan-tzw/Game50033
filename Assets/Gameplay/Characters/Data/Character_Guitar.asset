@@ -29,10 +29,12 @@ MonoBehaviour:
   - name: Backstep Sweep
     icon: {fileID: 2800000, guid: a4cbbbd8ac872c4ebbf5b0243d7feb74, type: 3}
     interactions: 1
+    revType: 2
     conditionalInteractions: 0
     description: Backstep and sweep with brief invulnerability. The sweep leaves an Encore REV and keeps your Primary combo.
   - name: Overhead Smash
     icon: {fileID: 2800000, guid: 18e1ea66b0b7dcbca95f2608f40a0fe2, type: 3}
     interactions: 3
+    revType: 1
     conditionalInteractions: 0
     description: Smash down to resonate with nearby REVs and leave a Reprise REV. Hit near the centre for bonus damage.

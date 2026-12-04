@@ -50,5 +50,8 @@ namespace Game50033
         public Typography Body => body;
         public Typography Label => label;
         public Typography Numbers => numbers;
+
+        internal int Revision { get; private set; }
+        private void OnValidate() => Revision++;
     }
 }

@@ -7,6 +7,7 @@
     border-width: 1px;
     border-radius: 16px;
     padding: 12px;
+    overflow: hidden;
 }
 
 .crescendo-panel-backing,
@@ -16,4 +17,176 @@
     right: 0;
     bottom: 0;
     left: 0;
+}
+
+.crescendo-highlight {
+    align-self: flex-start;
+    justify-content: center;
+    overflow: visible;
+}
+
+.crescendo-music-glyph {
+    position: absolute;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+}
+
+.instrument-card-explainer {
+    margin-bottom: 30px;
+}
+
+.instrument-card-mechanic {
+    flex-direction: row;
+    align-items: center;
+    min-height: 27px;
+}
+
+.instrument-card-mechanic .instrument-card-mechanic-name {
+    width: 116px;
+    flex-shrink: 0;
+    margin-left: 10px;
+}
+
+.instrument-card-header {
+    min-height: 73px;
+    margin-bottom: 6px;
+    padding-left: 4px;
+    justify-content: center;
+}
+
+.instrument-card-label {
+    margin: 0;
+    padding: 0;
+}
+
+.instrument-card-title {
+    margin-top: -5px;
+    margin-bottom: 4px;
+    align-self: flex-start;
+}
+
+.instrument-card-ability {
+    flex-direction: row;
+    align-items: flex-start;
+    padding-left: 4px;
+}
+
+.instrument-card-icon-slot {
+    position: relative;
+    justify-content: flex-start;
+    flex-shrink: 0;
+    margin-right: 13px;
+    margin-top: 3px;
+}
+
+.instrument-card-icon-slot .hud-ability {
+    margin: 0;
+}
+
+.instrument-card-prompt {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    bottom: 0;
+    left: 50%;
+    translate: -50% 0;
+    border-radius: 6px;
+    border-width: 1.5px;
+    align-items: center;
+    justify-content: center;
+}
+
+.instrument-card-prompt-icon {
+    width: 15px;
+    height: 16px;
+}
+
+.instrument-card-ability-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.instrument-card-ability-heading {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 2px;
+}
+
+.instrument-card-ability-heading .crescendo-highlight {
+    align-self: center;
+    margin-left: 6px;
+}
+
+.instrument-card-description {
+    white-space: normal;
+    padding-bottom: 2px;
+}
+
+.instrument-card-effect {
+    flex-direction: row;
+    align-items: center;
+    align-self: flex-start;
+    border-radius: 12px;
+    padding: 2px 9px;
+    margin-top: 3px;
+}
+
+.instrument-card-effects {
+    flex-direction: column;
+    margin-top: 1px;
+}
+
+.instrument-card-effect > .instrument-card-label {
+    margin-left: 6px;
+}
+
+.instrument-card-medallions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    height: 62px;
+}
+
+.instrument-card-medallion {
+    width: 43px;
+    height: 43px;
+    margin-left: 7px;
+    margin-right: 7px;
+    border-radius: 50%;
+    border-width: 2px;
+    overflow: hidden;
+    background-color: #242030;
+}
+
+.instrument-card-medallion-art {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+}
+
+.instrument-card-mechanic-description {
+    white-space: normal;
+    flex-shrink: 1;
+}
+
+.instrument-card-roster {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.instrument-card-medallion-target {
+    width: 57px;
+    height: 57px;
+    justify-content: center;
+    align-items: center;
+}
+.instrument-card-medallion-target .instrument-card-medallion {
+    margin-left: 0;
+    margin-right: 0;
+    transition-property: scale;
+    transition-timing-function: ease-out-back;
 }

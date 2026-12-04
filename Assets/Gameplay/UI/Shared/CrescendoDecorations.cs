@@ -1,0 +1,347 @@
+namespace Game50033
+{
+    using System;
+    using UnityEngine;
+    using UnityEngine.Serialization;
+    using UnityEngine.UIElements;
+
+    internal static class CrescendoDecorations
+    {
+        private static readonly int DecorationTime = Shader.PropertyToID("_CrescendoUiDecorationTime");
+
+        [Serializable]
+        internal sealed class SurfaceStyle
+        {
+            [Range(0f, 1f)] public float opacity = 0.92f;
+            [Min(0f)] public float radius = 32f;
+            [Min(0f)] public float horizontalPadding = 18f;
+            [Min(0f)] public float verticalPadding = 12f;
+            [Min(0f)] public float borderWidth = 2f;
+        }
+
+        [Serializable]
+        internal sealed class BackingStyle
+        {
+            [Range(-1f, 1f)] public float shapeVariation;
+            public Vector2 offset = new(0f, 5f);
+            [Min(0f)] public float protrusion = 25f;
+            [Min(0f)] public float distortionStrength = 5f;
+            [Min(0.1f)] public float noiseScale = 2.1f;
+            [Min(0f)] public float distortionSpeed = 0.50f;
+            [Min(0f)] public float edgeSoftness = 1.05f;
+        }
+
+        [Serializable]
+        internal sealed class DitherStyle
+        {
+            [Min(2f)] public float spacing = 6.4f;
+            [Tooltip("Maximum dot diameter in UI units. The current spacing limits the rendered diameter so the dots remain separate.")]
+            [Min(0.1f)] public float dotDiameter = 5.4f;
+            [Tooltip("Minimum diameter in screen pixels. Smaller dots fade instead of shrinking further. Grid spacing limits the footprint.")]
+            [Min(0f)] public float minimumDotDiameter = 3f;
+            [Range(0f, 1f)] public float opacity = 1f;
+            [Tooltip("Controls the opacity fade toward the edge of the corner. 0 disables the fade and 1 fades linearly.")]
+            [Min(0f)] public float opacityFalloff = 1f;
+            public Vector2 cornerSize = new(123.4f, 98.7f);
+            [Tooltip("A value of 1 gives the original study's linear radius falloff.")]
+            [Min(0.1f), FormerlySerializedAs("falloffExponent")] public float sizeFalloff = 1f;
+            public bool animationEnabled = true;
+            [Tooltip("Distance travelled along the noise's time axis per unscaled second. A value of 0 stops the motion.")]
+            [Min(0f)] public float evolutionSpeed = 0.34f;
+            [Tooltip("Spatial frequency of the simplex noise across the grid. A value of 0 disables the motion.")]
+            [Min(0f)] public float spatialFrequency = 1f;
+            [Tooltip("Maximum additive change in dot radius, in reference UI units.")]
+            [Min(0f)] public float sizeVariation = 0.8f;
+        }
+
+        [Serializable]
+        internal sealed class StripStyle
+        {
+            [Min(0f)] public float slant = 10f;
+            [Min(0f)] public float softness = 7f;
+            [Min(0f)] public float horizontalPadding = 13f;
+            [Min(0f)] public float verticalPadding = 2f;
+        }
+
+        internal enum MusicalGlyph
+        {
+            Empty = 0,
+            TrebleClef = 0xE050,
+            BassClef = 0xE062,
+            QuarterNote = 0xE1D5,
+            EighthNote = 0xE1D7
+        }
+
+        [Serializable]
+        internal sealed class StaffStyle
+        {
+            public Vector2 position;
+            public float rotation;
+            [Min(0.1f)] public float scale = 1f;
+            [Range(0f, 1f)] public float opacity = 0.85f;
+            public Color tintMultiplier = Color.white;
+            [Tooltip("Distance from the staff's center line to the crest of the wave.")]
+            [Min(0f)] public float waveHeight = 14f;
+            [Tooltip("Number of wave cycles across the width of the staff.")]
+            [Min(0f)] public float waveCycles = 1f;
+            [Range(0f, 1f)] public float wavePhase = 0.14f;
+            [Range(1, 8)] public int lineCount = 5;
+            [Min(1f)] public float lineSpacing = 7f;
+            [Min(0.25f)] public float thickness = 1.35f;
+            [Range(0f, 0.45f)] public float endFade = 0.10f;
+            [Min(1f)] public float noteSize = 52f;
+            [Min(1f)] public float clefSize = 94f;
+            public Vector2 clefOverprintOffset = new(3f, 2f);
+            public MusicalGlyph[] glyphs = { MusicalGlyph.EighthNote, MusicalGlyph.EighthNote, MusicalGlyph.TrebleClef };
+        }
+
+        internal static VisualElement Surface(SurfaceStyle settings, Color plum, Color outline)
+        {
+            var surface = new VisualElement();
+            surface.AddToClassList("crescendo-panel-surface");
+            var style = surface.style;
+            style.backgroundColor = Alpha(plum, settings.opacity);
+            style.borderTopColor = style.borderBottomColor = style.borderLeftColor = style.borderRightColor = outline;
+            style.borderTopWidth = style.borderBottomWidth = style.borderLeftWidth = style.borderRightWidth = settings.borderWidth;
+            style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = settings.radius;
+            style.paddingLeft = style.paddingRight = settings.horizontalPadding;
+            style.paddingTop = style.paddingBottom = settings.verticalPadding;
+            return surface;
+        }
+
+        internal static void UpdateDecorationTime(float seconds) => Shader.SetGlobalFloat(DecorationTime, seconds);
+
+        internal static VisualElement Backing(SurfaceStyle surface, BackingStyle backing, Material material, Color tint,
+            float horizontalAllowance = float.PositiveInfinity, int playerSlot = 0)
+        {
+            var element = new VisualElement { pickingMode = PickingMode.Ignore };
+            element.AddToClassList("crescendo-panel-backing");
+            if (material == null || backing.protrusion <= 0f) return element;
+
+            var verticalPadding = backing.protrusion + backing.offset.magnitude + backing.distortionStrength + backing.edgeSoftness + 2f;
+            var horizontalPadding = Mathf.Min(verticalPadding, horizontalAllowance);
+            element.style.left = element.style.right = -horizontalPadding;
+            element.style.top = element.style.bottom = -verticalPadding;
+            // stable slot offsets keep the motion from restarting when a card is rebuilt.
+            var phase = playerSlot * 6.7f;
+            var speed = backing.distortionSpeed * (1f + playerSlot * 0.04f);
+            element.RegisterCallback<GeometryChangedEvent>(evt =>
+            {
+                var cardWidth = evt.newRect.width - horizontalPadding * 2f;
+                var cardHeight = evt.newRect.height - verticalPadding * 2f;
+                if (cardWidth <= 0f || cardHeight <= 0f) return;
+                var definition = MaterialDefinition.FromMaterial(material);
+                definition.SetVector("_Card", new Vector4(cardWidth, cardHeight, horizontalPadding, verticalPadding));
+                definition.SetVector("_Shape", new Vector4(backing.offset.x, backing.offset.y, backing.protrusion, backing.shapeVariation));
+                definition.SetVector("_Motion", new Vector4(backing.distortionStrength, backing.noiseScale, speed, backing.edgeSoftness));
+                definition.SetFloat("_Phase", phase);
+                definition.SetFloat("_Radius", surface.radius);
+                definition.SetColor("_Tint", Alpha(tint, 1f));
+                element.style.unityMaterial = new StyleMaterialDefinition(definition);
+                element.style.backgroundColor = Color.white;
+            });
+            return element;
+        }
+
+        internal static VisualElement CornerInk(DitherStyle dither, Material material, Color tint, float opacityMultiplier = 1f)
+        {
+            var element = new VisualElement { pickingMode = PickingMode.Ignore, name = "corner-dither" };
+            element.AddToClassList("crescendo-panel-motif");
+            if (material == null || dither.opacity <= 0f || dither.cornerSize.x <= 0f || dither.cornerSize.y <= 0f)
+                return element;
+            var animated = dither.animationEnabled && dither.evolutionSpeed > 0f
+                && dither.spatialFrequency > 0f && dither.sizeVariation > 0f;
+            var support = animated ? Mathf.Pow(1f + 2f * dither.sizeVariation / dither.dotDiameter, 1f / dither.sizeFalloff) : 1f;
+            element.RegisterCallback<GeometryChangedEvent>(evt =>
+            {
+                var size = evt.newRect.size;
+                if (size.x <= 0f || size.y <= 0f) return;
+                var definition = MaterialDefinition.FromMaterial(material);
+                definition.SetVector("_Card", new Vector4(size.x, size.y, dither.cornerSize.x, dither.cornerSize.y));
+                definition.SetVector("_Pattern", new Vector4(dither.spacing, dither.dotDiameter, dither.sizeFalloff, support));
+                definition.SetVector("_Motion", new Vector4(dither.sizeVariation, dither.spatialFrequency, dither.evolutionSpeed,
+                    animated ? 1f : 0f));
+                definition.SetVector("_Coverage", new Vector4(dither.opacityFalloff, dither.minimumDotDiameter, 0f, 0f));
+                definition.SetColor("_Tint", Alpha(tint, dither.opacity * opacityMultiplier));
+                element.style.unityMaterial = new StyleMaterialDefinition(definition);
+                element.style.backgroundColor = Color.white;
+            });
+            return element;
+        }
+
+        internal static VisualElement Strip(Label text, StripStyle settings, Color tint, bool trailingStripes = false)
+        {
+            const float stripeWidth = 5f;
+            const float stripeGap = 3.5f;
+            var extension = trailingStripes ? 2f * (stripeGap + stripeWidth) : 0f;
+            var element = new VisualElement { pickingMode = PickingMode.Ignore };
+            element.AddToClassList("crescendo-highlight");
+            var inset = settings.horizontalPadding + settings.slant * 0.5f;
+            element.style.paddingLeft = inset;
+            element.style.paddingRight = inset + extension;
+            element.style.paddingTop = element.style.paddingBottom = settings.verticalPadding;
+            element.generateVisualContent += context =>
+            {
+                var rect = element.localBound;
+                var width = rect.width - extension;
+                var height = rect.height;
+                if (width <= 0f || height <= 0f) return;
+                var slant = Mathf.Clamp(settings.slant, 0f, width * 0.35f);
+                var painter = context.painter2D;
+                painter.fillColor = tint;
+                PaintStrip(painter, 0f, width, height, slant, settings.softness);
+                if (!trailingStripes) return;
+                var stripeStart = width - slant + stripeGap;
+                PaintStrip(painter, stripeStart, stripeWidth + slant, height, slant, settings.softness);
+                PaintStrip(painter, stripeStart + stripeWidth + stripeGap, stripeWidth + slant, height, slant, settings.softness);
+            };
+            element.Add(text);
+            return element;
+        }
+
+        private static void PaintStrip(Painter2D painter, float left, float width, float height, float slant, float softness)
+        {
+            var topLeft = new Vector2(left + slant, 0f);
+            var topRight = new Vector2(left + width, 0f);
+            var bottomRight = new Vector2(left + width - slant, height);
+            var bottomLeft = new Vector2(left, height);
+            var round = Mathf.Min(softness, height * 0.48f, width * 0.16f, (width - slant) * 0.45f);
+            painter.BeginPath();
+            painter.MoveTo(topLeft + (bottomLeft - topLeft).normalized * round);
+            RoundedCorner(painter, topLeft, topRight, round);
+            RoundedCorner(painter, topRight, bottomRight, round);
+            RoundedCorner(painter, bottomRight, bottomLeft, round);
+            RoundedCorner(painter, bottomLeft, topLeft, round);
+            painter.ClosePath();
+            painter.Fill();
+        }
+
+        internal static VisualElement Staff(StaffStyle settings, Font font, Color tint, float width, float height, Color? clefOverprint = null)
+        {
+            width = Mathf.Max(1f, width);
+            var element = new VisualElement { pickingMode = PickingMode.Ignore };
+            element.style.position = Position.Absolute;
+            element.style.width = width;
+            element.style.height = height;
+            element.style.left = settings.position.x;
+            element.style.top = settings.position.y;
+            element.style.scale = new Scale(Vector2.one * settings.scale);
+            element.style.rotate = new Rotate(new Angle(settings.rotation));
+            element.style.opacity = settings.opacity;
+            tint *= settings.tintMultiplier;
+            element.generateVisualContent += context =>
+            {
+                var drawingWidth = element.contentRect.width;
+                if (drawingWidth > 0f) PaintStaff(context, drawingWidth, height, settings, tint);
+            };
+            if (font == null || settings.glyphs == null) return element;
+            for (var index = 0; index < settings.glyphs.Length; index++)
+            {
+                var glyph = settings.glyphs[index];
+                if (glyph == MusicalGlyph.Empty) continue;
+                var clef = glyph is MusicalGlyph.TrebleClef or MusicalGlyph.BassClef;
+                var position = (index + 1f) / (settings.glyphs.Length + 1f);
+                var y = height * 0.51f + WaveOffset(position, settings);
+                var glyphSize = clef ? settings.clefSize : settings.noteSize;
+                var overprint = clef && clefOverprint.HasValue;
+                var top = y - glyphSize * (clef ? (overprint ? 0.72f : 0.50f) : 0.65f);
+                var left = -glyphSize * (clef ? 0.247f : 0.193f);
+                if (overprint)
+                {
+                    var offset = settings.clefOverprintOffset;
+                    var shadow = MusicGlyph(glyph, font, clefOverprint.Value, glyphSize, position, left + offset.x, top + offset.y);
+                    shadow.name = "clef-overprint";
+                    element.Add(shadow);
+                }
+                element.Add(MusicGlyph(glyph, font, tint, glyphSize, position, left, top));
+            }
+            return element;
+        }
+
+        private static Label MusicGlyph(MusicalGlyph glyph, Font font, Color tint, float size, float position, float left, float top)
+        {
+            var label = new Label(((char)glyph).ToString()) { pickingMode = PickingMode.Ignore };
+            label.AddToClassList("crescendo-music-glyph");
+            label.style.unityFontDefinition = FontDefinition.FromFont(font);
+            label.style.color = tint;
+            label.style.fontSize = size;
+            label.style.left = Length.Percent(position * 100f);
+            label.style.translate = new Translate(left, 0f);
+            label.style.top = top;
+            return label;
+        }
+
+        private static void PaintStaff(MeshGenerationContext context, float width, float height, StaffStyle settings, Color tint)
+        {
+            const int segments = 64;
+            const int rowVertices = (segments + 1) * 4;
+            var lineCount = Mathf.Max(1, settings.lineCount);
+            var mesh = context.Allocate(rowVertices * lineCount, segments * 18 * lineCount);
+            const float feather = 0.6f;
+            var inner = Mathf.Max(0.02f, settings.thickness * 0.5f - feather);
+            var outer = settings.thickness * 0.5f + feather;
+            var radiansPerPixel = 2f * Mathf.PI * settings.waveCycles / width;
+            for (var line = 0; line < lineCount; line++)
+            {
+                var y = height * 0.51f + (line - (lineCount - 1) * 0.5f) * settings.lineSpacing;
+                for (var point = 0; point <= segments; point++)
+                {
+                    var time = point / (float)segments;
+                    var position = new Vector2(time * width, y + WaveOffset(time, settings));
+                    var slope = settings.waveHeight * radiansPerPixel * Mathf.Cos(WaveAngle(time, settings));
+                    var normal = new Vector2(-slope, 1f).normalized;
+                    var alpha = settings.endFade > 0f
+                        ? Mathf.SmoothStep(0f, 1f, Mathf.Min(time, 1f - time) / settings.endFade)
+                        : 1f;
+                    var ink = Alpha(tint, tint.a * alpha);
+                    var clear = Alpha(ink, 0f);
+                    WriteVertex(mesh, position - normal * outer, clear);
+                    WriteVertex(mesh, position - normal * inner, ink);
+                    WriteVertex(mesh, position + normal * inner, ink);
+                    WriteVertex(mesh, position + normal * outer, clear);
+                }
+                for (var point = 0; point < segments; point++)
+                {
+                    var first = line * rowVertices + point * 4;
+                    for (var band = 0; band < 3; band++)
+                    {
+                        var edge = first + band;
+                        WriteQuad(mesh, edge, edge + 4, edge + 5, edge + 1);
+                    }
+                }
+            }
+        }
+
+        private static float WaveOffset(float time, StaffStyle settings) =>
+            settings.waveHeight * Mathf.Sin(WaveAngle(time, settings));
+
+        private static float WaveAngle(float time, StaffStyle settings) =>
+            (time * settings.waveCycles + settings.wavePhase) * (2f * Mathf.PI);
+
+        private static void RoundedCorner(Painter2D painter, Vector2 corner, Vector2 next, float round)
+        {
+            var step = (next - corner).normalized * round;
+            painter.QuadraticCurveTo(corner, corner + step);
+            painter.LineTo(next - step);
+        }
+
+        private static void WriteVertex(MeshWriteData mesh, Vector2 position, Color color) =>
+            mesh.SetNextVertex(new Vertex { position = new Vector3(position.x, position.y, Vertex.nearZ), tint = color });
+
+        private static void WriteQuad(MeshWriteData mesh, int a, int b, int c, int d)
+        {
+            mesh.SetNextIndex((ushort)a);
+            mesh.SetNextIndex((ushort)b);
+            mesh.SetNextIndex((ushort)c);
+            mesh.SetNextIndex((ushort)a);
+            mesh.SetNextIndex((ushort)c);
+            mesh.SetNextIndex((ushort)d);
+        }
+
+        internal static Color Alpha(Color color, float alpha)
+        {
+            color.a = alpha;
+            return color;
+        }
+    }
+}

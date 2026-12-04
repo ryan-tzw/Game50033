@@ -3,6 +3,17 @@ namespace Game50033
     using System;
     using UnityEngine;
 
+    [Flags]
+    public enum RevPreviewType
+    {
+        None = 0,
+        Reprise = 1,
+        Encore = 2,
+        Burst = 4,
+        Amp = 8,
+        Sustain = 16
+    }
+
     /// <summary>
     /// One selectable character. Each player in the lobby must pick a different one.
     /// </summary>
@@ -33,6 +44,8 @@ namespace Game50033
             public string name;
             public Texture2D icon;
             public AbilityInteraction interactions;
+            [Tooltip("REV effect shown in the abilities card. This only affects the preview.")]
+            public RevPreviewType revType;
             [Tooltip("Effects that can become available or be spent before the cast. Include them in Interactions too.")]
             public AbilityInteraction conditionalInteractions;
             [TextArea(2, 5)] public string description;

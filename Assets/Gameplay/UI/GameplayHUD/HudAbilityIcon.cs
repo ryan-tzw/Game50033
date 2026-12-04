@@ -255,6 +255,16 @@ namespace Game50033
             painter.Stroke();
         }
 
+        internal static VisualElement CreatePreviewBadge(GameplayHudTuning tuning, AbilityInteraction kind, float size)
+        {
+            var badge = new InteractionBadge(kind);
+            badge.Configure(tuning, kind == AbilityInteraction.Resonance ? tuning.resBadgeColor : tuning.revBadgeColor);
+            badge.style.width = badge.style.height = size;
+            badge.style.flexShrink = 0f;
+            badge.SetCapability(kind, AbilityInteraction.None);
+            return badge;
+        }
+
         private sealed class InteractionBadge : VisualElement
         {
             private readonly AbilityInteraction _kind;

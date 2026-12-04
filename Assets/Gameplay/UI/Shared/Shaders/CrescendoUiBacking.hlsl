@@ -1,0 +1,75 @@
+#ifndef CRESCENDO_UI_BACKING_INCLUDED
+#define CRESCENDO_UI_BACKING_INCLUDED
+
+float _CrescendoUiDecorationTime;
+
+float CrescendoBackingHash(float2 cell)
+{
+    float3 p = frac(float3(cell.xyx) * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return frac((p.x + p.y) * p.z);
+}
+
+float CrescendoBackingNoise(float2 samplePosition)
+{
+    float2 cell = floor(samplePosition);
+    float2 fraction = frac(samplePosition);
+    float2 blend = fraction * fraction * (3 - 2 * fraction);
+    return lerp(
+        lerp(CrescendoBackingHash(cell), CrescendoBackingHash(cell + float2(1, 0)), blend.x),
+        lerp(CrescendoBackingHash(cell + float2(0, 1)), CrescendoBackingHash(cell + float2(1, 1)), blend.x),
+        blend.y);
+}
+
+float CrescendoRoundedBoxDistance(float2 p, float2 halfSize, float radius)
+{
+    radius = min(radius, min(halfSize.x, halfSize.y));
+    float2 corner = abs(p) - halfSize + radius;
+    return length(max(corner, 0)) + min(max(corner.x, corner.y), 0) - radius;
+}
+
+void CrescendoUiBacking_float(float2 UV, float4 Tint, float4 Card, float4 Shape, float4 Motion, float Radius, float Phase,
+    out float3 Color, out float Alpha)
+{
+    // UI Toolkit Layout UVs cover the padded backing element independently of atlasing.
+    float2 halfSize = Card.xy * 0.5;
+    float2 padding = float2(Card.z, Card.w);
+    float2 p = (float2(UV.x, 1 - UV.y) * 2 - 1) * (halfSize + padding);
+    float panelDistance = CrescendoRoundedBoxDistance(p, halfSize, Radius);
+    Color = Tint.rgb;
+    // Skip the card interior, well beyond the antialiased cutout edge.
+    if (panelDistance < -max(4, Motion.w + 3))
+    {
+        Alpha = 0;
+        return;
+    }
+
+    float2 normalized = p / max(halfSize, 1);
+    float2 direction = normalize(normalized + float2(0.0001, 0.0001));
+    float angle = Shape.w * 0.30;
+    float2 axis = float2(cos(angle), sin(angle));
+    float first = dot(direction, float2(-axis.x + axis.y, -axis.y - axis.x) * 0.70710678);
+    float second = dot(direction, float2(axis.x - axis.y, axis.y + axis.x) * 0.70710678);
+    float lobes = max(smoothstep(0.20, 0.98, first) * 0.90, smoothstep(0.24, 0.98, second));
+
+    float time = _CrescendoUiDecorationTime * Motion.z + Phase;
+    float2 noisePoint = normalized * Motion.y + float2(4.17, 9.83);
+    float noise = CrescendoBackingNoise(noisePoint + time * float2(0.41, -0.28));
+    float detail = CrescendoBackingNoise(noisePoint * 1.87 + time * float2(-0.29, 0.37));
+    float distortion = ((noise * 0.76 + detail * 0.24) * 2 - 1) * Motion.x;
+
+    // Reserve horizontal clearance before warping so the outer contour stays inside its card's column.
+    float softness = Motion.w;
+    float reservedX = abs(Shape.x) + Motion.x * 0.75 + softness + 1;
+    float growX = min(Shape.z, max(0, padding.x - reservedX));
+    float2 grow = float2(growX, Shape.z) * lobes;
+    float outer = CrescendoRoundedBoxDistance(p - Shape.xy * lobes, halfSize + grow,
+        Radius + 0.26 * Shape.z * lobes) - distortion * lobes;
+    // This cutout keeps the backing off the translucent card interior.
+    float inner = -panelDistance - 0.65 + (1 - lobes) * 2.1;
+    float distance = max(outer, inner);
+    float aa = max(0.45, fwidth(distance) * 0.65) + softness * 0.5;
+    Alpha = Tint.a * (1 - smoothstep(-aa, aa, distance));
+}
+
+#endif

@@ -28,6 +28,7 @@ MonoBehaviour:
   - name: Command Zone
     icon: {fileID: 2800000, guid: 7dfb78595e52edfedba8f48fde031a6e, type: 3}
     interactions: 1
+    revType: 16
     conditionalInteractions: 0
     description: Place a zone that helps maintain Pressure. Leaving it or consuming it with Special creates a Sustain REV.
   - name: Guard
@@ -37,5 +38,6 @@ MonoBehaviour:
   - name: Pressure Blast
     icon: {fileID: 2800000, guid: 9e2507e4fc7af905387d304d673bacb3, type: 3}
     interactions: 1
+    revType: 1
     conditionalInteractions: 0
     description: Fire a powerful shot that leaves a Reprise REV. Higher Pressure increases damage. Consumes your Command Zone.

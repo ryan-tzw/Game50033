@@ -1,0 +1,137 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43667bc9507fef797ade003a118871af, type: 3}
+  m_Name: CrescendoUiPlayground
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.CrescendoUiPlaygroundTuning
+  panel:
+    opacity: 0.92
+    radius: 32
+    horizontalPadding: 18
+    verticalPadding: 12
+    borderWidth: 2
+  backingMaterial: {fileID: 2100000, guid: 55ff262433b225440a531e783fab8c31, type: 2}
+  backing:
+    shapeVariation: 0
+    offset: {x: 0, y: 5}
+    protrusion: 25
+    distortionStrength: 5
+    noiseScale: 2.1
+    distortionSpeed: 0.5
+    edgeSoftness: 1.05
+  ditherMaterial: {fileID: 2100000, guid: 22acaa31ac70d4fc3b3a75c62e75eac2, type: 2}
+  dither:
+    spacing: 8
+    dotDiameter: 4
+    minimumDotDiameter: 3
+    opacity: 0.969
+    opacityFalloff: 1
+    cornerSize: {x: 190, y: 190}
+    sizeFalloff: 1
+    animationEnabled: 1
+    evolutionSpeed: 0.4
+    spatialFrequency: 1
+    sizeVariation: 0.8
+  highlight:
+    slant: 10
+    softness: 7
+    horizontalPadding: 13
+    verticalPadding: 2
+  headerStaff:
+    position: {x: 169, y: 6}
+    rotation: 0
+    scale: 1
+    opacity: 0.85
+    tintMultiplier: {r: 1, g: 1, b: 1, a: 1}
+    waveHeight: 14
+    waveCycles: 1
+    wavePhase: 0.14
+    lineCount: 5
+    lineSpacing: 7.75
+    thickness: 1.35
+    endFade: 0.1
+    noteSize: 52
+    clefSize: 94
+    clefOverprintOffset: {x: 3, y: 2}
+    glyphs: d7e10000d7e1000050e00000
+  footerStaff:
+    position: {x: -18, y: 0}
+    rotation: 0
+    scale: 1
+    opacity: 0.55
+    tintMultiplier: {r: 1, g: 1, b: 1, a: 1}
+    waveHeight: 15
+    waveCycles: 1
+    wavePhase: 0.61
+    lineCount: 4
+    lineSpacing: 5
+    thickness: 1.35
+    endFade: 0.1
+    noteSize: 37
+    clefSize: 56
+    clefOverprintOffset: {x: 3, y: 2}
+    glyphs: d7e10000000000000000000000000000d7e10000
+  overrideGuitarAccent: 1
+  guitarAccent: {r: 1, g: 0.7529412, b: 0.36078432, a: 1}
+  typeScale: 1
+  typography:
+    classTitle:
+      size: 28
+      fontOverride: {fileID: 0}
+    abilitiesSubheading:
+      size: 14
+      fontOverride: {fileID: 0}
+    abilityName:
+      size: 18
+      fontOverride: {fileID: 0}
+    abilityCategory:
+      size: 12
+      fontOverride: {fileID: 0}
+    abilityDescription:
+      size: 16
+      fontOverride: {fileID: 0}
+    inputPrompt:
+      size: 15
+      fontOverride: {fileID: 0}
+    mechanicTagLabel:
+      size: 15
+      fontOverride: {fileID: 0}
+    mechanicTagEffect:
+      size: 15
+      fontOverride: {fileID: 0}
+    mechanicName:
+      size: 16
+      fontOverride: {fileID: 0}
+    mechanicDescription:
+      size: 14
+      fontOverride: {fileID: 0}
+    menuTitle:
+      size: 55.8
+      fontOverride: {fileID: 0}
+    selectedMenuOption:
+      size: 27.6
+      fontOverride: {fileID: 0}
+    menuOption:
+      size: 24.8
+      fontOverride: {fileID: 0}
+    previewButton:
+      size: 15
+      fontOverride: {fileID: 0}
+    sampleTitle:
+      size: 36
+      fontOverride: {fileID: 0}
+    sampleDescription:
+      size: 17
+      fontOverride: {fileID: 0}
+  rowSpacing: 8
+  rowIconSize: 62
+  abilityPanelWidth: 412
+  menuWidth: 375

@@ -26,11 +26,13 @@ MonoBehaviour:
   - name: Cymbal Throw
     icon: {fileID: 2800000, guid: 53bd0df99ade0873e9d9ecf77bb90049, type: 3}
     interactions: 1
+    revType: 4
     conditionalInteractions: 1
     description: Throw a returning cymbal. Recast in flight to leave a Burst REV. Recast near its apex to dash after it.
   - name: Frontal Parry
     icon: {fileID: 2800000, guid: 82f76e31741fce039875864052e8bd77, type: 3}
     interactions: 1
+    revType: 8
     conditionalInteractions: 0
     description: Parry a frontal hit to restore a Crash charge and leave an Amp REV.
   - name: Crash

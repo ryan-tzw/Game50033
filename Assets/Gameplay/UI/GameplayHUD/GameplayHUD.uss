@@ -23,22 +23,8 @@
 .hud-prompt { position: absolute; align-items: center; justify-content: center; flex-shrink: 0; }
 .hud-prompt Label { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; padding: 0; color: white; -unity-text-align: middle-center; }
 .join-hint { position: absolute; color: rgb(225, 228, 235); -unity-text-align: middle-center; }
-.selection-body { flex-shrink: 0; }
-.preview-row { flex-direction: row; align-items: flex-start; flex-shrink: 0; background-color: rgba(9, 8, 17, 0.5); border-radius: 8px; }
-.preview-copy { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; padding-left: 14px; padding-right: 12px; }
-.preview-title, .preview-type, .preview-description { margin: 0; padding: 0; white-space: normal; }
-.preview-type { color: rgb(202, 193, 213); margin-bottom: 5px; }
-.preview-description { color: rgb(236, 231, 240); }
-.highlight-name { -unity-text-align: middle-center; padding: 0; margin: 5px 0; }
-.character-roster { flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; }
+.selection-body { flex-shrink: 0; align-items: center; }
 .hud-portrait { border-radius: 50%; overflow: hidden; }
-.roster-portrait {
-    position: absolute;
-    left: 0; right: 0; top: 0; bottom: 0;
-    border-width: 1.5px;
-    transition-property: scale;
-    transition-timing-function: ease-out-back;
-}
 .selection-status { -unity-text-align: middle-center; color: rgb(206, 198, 214); padding: 0; margin: 0; }
 .ability-inspect-hint { position: absolute; left: 0; top: 0; align-items: center; color: rgb(211, 202, 221); }
 .inspect-key-badge { position: relative; border-width: 1px; border-color: rgb(230, 225, 216); border-radius: 5px; }

@@ -1,0 +1,114 @@
+.ui-playground,
+.ui-playground-backdrop {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.ui-playground {
+    background-color: #242030;
+    justify-content: center;
+}
+
+.ui-playground-backdrop {
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.ui-playground-specimens {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    margin-left: 80px;
+    margin-right: 80px;
+}
+
+.ui-playground-guitar {
+    flex-shrink: 0;
+    margin-right: 102px;
+}
+
+.ui-playground-menu {
+    padding-top: 26px;
+    padding-bottom: 12px;
+}
+
+.ui-playground-menu-title {
+    margin-bottom: 12px;
+}
+
+.ui-playground-menu-option {
+    margin-top: 14px;
+    margin-left: 12px;
+}
+
+.ui-playground-menu-ornament {
+    height: 60px;
+    margin-top: 6px;
+}
+
+.ui-playground-controls {
+    position: absolute;
+    flex-direction: row;
+    right: 22px;
+    bottom: 20px;
+}
+
+.ui-playground-backdrop-button {
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: #73667e;
+    margin: 0 6px 0 0;
+    padding: 7px 13px;
+}
+
+.ui-playground-four-player {
+    align-items: center;
+    margin-bottom: 56px;
+}
+
+.ui-playground-four-player-row {
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-end;
+}
+
+.ui-playground-column {
+    align-items: center;
+    flex-shrink: 0;
+}
+
+#specimens-view {
+    margin-left: 12px;
+}
+
+.ui-playground-component-grid {
+    align-self: center;
+    width: 980px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+.ui-playground-component {
+    flex-shrink: 0;
+    width: 448px;
+    min-height: 214px;
+    margin-top: 15px;
+    margin-bottom: 15px;
+    justify-content: center;
+}
+
+.ui-playground-component > .ui-playground-component {
+    width: auto;
+    margin: 0;
+}
+
+.ui-playground-component .crescendo-highlight {
+    margin-top: 4px;
+}
+
+.ui-playground-staff-sample {
+    height: 110px;
+}

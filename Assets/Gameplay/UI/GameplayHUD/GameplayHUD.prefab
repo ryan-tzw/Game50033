@@ -72,3 +72,7 @@ MonoBehaviour:
   tuning: {fileID: 11400000, guid: b90e28e2a18ad3ae090dec8fdcfb1f0e, type: 2}
   playerPanel: {fileID: 9197481963319205126, guid: 52b17caf39ff80787bc694a21aff4f94, type: 3}
   styleSheet: {fileID: 7433441132597879392, guid: 962534138bf685d0bb52f42d960d2bec, type: 3}
+  instrumentTheme: {fileID: 11400000, guid: a393f42fde2a81db4890e71160de48cd, type: 2}
+  instrumentTuning: {fileID: 11400000, guid: 907316164b2e4cfa28ceaf6b44649308, type: 2}
+  instrumentStyles: {fileID: 7433441132597879392, guid: 3853d4bb2a9231567b80b6847d9ffcb7, type: 3}
+  musicFont: {fileID: 12800000, guid: 40c8c8cbeeec3a9a2b754c823e616fd2, type: 3}
