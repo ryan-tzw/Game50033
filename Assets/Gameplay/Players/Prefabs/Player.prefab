@@ -137,6 +137,7 @@ GameObject:
   - component: {fileID: 4604652734385103609}
   - component: {fileID: 6686744381718891129}
   - component: {fileID: 8974550189978776009}
+  - component: {fileID: 5360019622382832642}
   m_Layer: 12
   m_Name: Player
   m_TagString: Untagged
@@ -371,7 +372,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ac044bbe2400c21f9b2acb6fa1fd7338, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.PlayerFacingIndicator
-  tuning: {fileID: 11400000, guid: fde4eafc4187f8ef582763a71028e2bd, type: 2}
+  tuning: {fileID: 11400000, guid: 78a4039c54fa0451facc940146aceaf2, type: 2}
   material: {fileID: 2100000, guid: cefa194dd3809d1ae974f91ca5fba9fb, type: 2}
 --- !u!114 &8974550189978776009
 MonoBehaviour:
@@ -390,3 +391,16 @@ MonoBehaviour:
   beamLeadSeconds: 2
   pillarWidth: 1.63125
   pillarHeight: 1.8
+--- !u!114 &5360019622382832642
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3885672621503035260}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 765b458cc96b6492c89872354bdf8d54, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.PlayerLocator
+  tuning: {fileID: 11400000, guid: 4a011d1b9e2ee46aab68196895319027, type: 2}

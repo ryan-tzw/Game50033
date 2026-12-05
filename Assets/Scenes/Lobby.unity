@@ -5343,6 +5343,7 @@ MonoBehaviour:
   specialKey: 30
   defensiveKey: 29
   dashKey: 52
+  locateTuning: {fileID: 11400000, guid: 4a011d1b9e2ee46aab68196895319027, type: 2}
 --- !u!1001 &783129767
 PrefabInstance:
   m_ObjectHideFlags: 0

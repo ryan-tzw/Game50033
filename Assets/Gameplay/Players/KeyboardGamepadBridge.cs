@@ -32,6 +32,9 @@ namespace Game50033
         [SerializeField] private Key defensiveKey = Key.O;
         [SerializeField] private Key dashKey = Key.RightShift;
 
+        [Header("Locate Player (keyboard 2)")]
+        [SerializeField] private PlayerLocateTuning locateTuning;
+
         private PlayerInputManager _manager;
         private Gamepad _gamepad;
         private PlayerInput _keyboardPlayer;
@@ -200,7 +203,8 @@ namespace Game50033
                     state = state.WithButton(GamepadButton.West, ButtonPressed(keyboard, primaryKey))
                         .WithButton(GamepadButton.North, ButtonPressed(keyboard, secondaryKey))
                         .WithButton(GamepadButton.South, ButtonPressed(keyboard, specialKey))
-                        .WithButton(GamepadButton.East, ButtonPressed(keyboard, defensiveKey));
+                        .WithButton(GamepadButton.East, ButtonPressed(keyboard, defensiveKey))
+                        .WithButton(GamepadButton.RightStick, ButtonPressed(keyboard, LocateKey));
                     state.rightTrigger = ButtonPressed(keyboard, dashKey) ? 1f : 0f;
                 }
             }
@@ -313,6 +317,8 @@ namespace Game50033
             }
         }
 
+        private Key LocateKey => locateTuning != null ? locateTuning.keyboardPlayer2Key : Key.None;
+
         private static bool Matches(string path, Keyboard keyboard, Key key)
         {
             return key != Key.None
@@ -345,7 +351,7 @@ namespace Game50033
                 || Pressed(keyboard, moveLeft) || Pressed(keyboard, moveRight)
                 || Pressed(keyboard, aimUp) || Pressed(keyboard, aimDown)
                 || Pressed(keyboard, aimLeft) || Pressed(keyboard, aimRight)
-                || Pressed(keyboard, primaryKey) || Pressed(keyboard, secondaryKey)
+                || Pressed(keyboard, LocateKey) || Pressed(keyboard, primaryKey) || Pressed(keyboard, secondaryKey)
                 || Pressed(keyboard, specialKey) || Pressed(keyboard, defensiveKey)
                 || Pressed(keyboard, dashKey);
         }
