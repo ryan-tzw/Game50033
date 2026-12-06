@@ -1,5 +1,6 @@
 namespace Game50033
 {
+    using UnityEngine;
     using UnityEngine.UIElements;
 
     internal static class ResultAwardBadge
@@ -10,6 +11,12 @@ namespace Game50033
             var resonance = player == mostResonances;
             var health = !resonance && player == mostHealth;
             var accent = player.Character != null ? player.Character.Tint : player.PlayerColor;
+            return Create(accent, health, resonance, theme, decorations);
+        }
+
+        internal static VisualElement Create(Color accent, bool health, bool resonance,
+            CrescendoUiTheme theme, CrescendoUiPlaygroundTuning decorations)
+        {
             var badge = new VisualElement { pickingMode = PickingMode.Ignore };
             badge.AddToClassList("result-award-badge");
             var tune = decorations.victoryBanner;

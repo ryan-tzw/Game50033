@@ -72,16 +72,7 @@ namespace Game50033
             var controls = _controls = new CrescendoMenuControls(tuning);
             RefreshLogo();
             _logo.parent.RegisterCallback<GeometryChangedEvent>(ResizeLogo);
-            controls.DecorateCard(_mainPanel, root.Q("main-options"));
-            controls.DecorateCard(root.Q("settings-panel"), root.Q("settings-options"));
-            controls.StyleHeading(root.Q<Label>("settings-title"));
-            controls.StyleButton(_start, "play", 1.25f);
-            controls.StyleButton(_settings, "settings", 1.25f);
-            controls.StyleButton(_quit, "log-out", 1.25f);
-            controls.StyleButton(_back, "arrow-left");
-            controls.StyleText(_hintMovement, tuning.theme.Body, tuning.theme.Cream, 20f);
-            controls.StyleText(_hintAction, tuning.theme.Body, tuning.theme.Cream, 20f);
-            _focusNote = controls.AddFloatingNote(root.Q("menu-root"));
+            _focusNote = StyleScreen(root, controls, tuning);
 
             _start.clicked += StartGame;
             _settings.clicked += OpenSettings;
@@ -95,6 +86,46 @@ namespace Game50033
             BindSlider(_sfx, root.Q<Label>("sfx-value"), VolumeSettings.Channel.Sfx, controls);
 
             ShowPanel(settings: false, _start);
+        }
+
+        private static CrescendoMenuControls.FloatingNote StyleScreen(VisualElement root, CrescendoMenuControls controls, MainMenuTuning tuning)
+        {
+            controls.DecorateCard(root.Q("main-panel"), root.Q("main-options"));
+            controls.DecorateCard(root.Q("settings-panel"), root.Q("settings-options"));
+            controls.StyleHeading(root.Q<Label>("settings-title"));
+            controls.StyleButton(root.Q<Button>("start"), "play", 1.25f);
+            controls.StyleButton(root.Q<Button>("settings"), "settings", 1.25f);
+            controls.StyleButton(root.Q<Button>("quit"), "log-out", 1.25f);
+            controls.StyleButton(root.Q<Button>("back"), "arrow-left");
+            controls.StyleText(root.Q<Label>("hint-movement"), tuning.theme.Body, tuning.theme.Cream, 20f);
+            controls.StyleText(root.Q<Label>("hint-action"), tuning.theme.Body, tuning.theme.Cream, 20f);
+            return controls.AddFloatingNote(root.Q("menu-root"));
+        }
+
+        internal static System.Action PreviewScreen(VisualElement root, MainMenuTuning tuning, bool settings)
+        {
+            var controls = new CrescendoMenuControls(tuning);
+            var logo = root.Q("logo");
+            controls.RefreshLogo(logo);
+            logo.parent.RegisterCallback<GeometryChangedEvent>(evt => controls.FitLogo(logo, evt.newRect.width));
+            var note = StyleScreen(root, controls, tuning);
+            root.Q("main-panel").style.display = settings ? DisplayStyle.None : DisplayStyle.Flex;
+            root.Q("settings-overlay").style.display = settings ? DisplayStyle.Flex : DisplayStyle.None;
+            root.Q<Label>("hint-movement").text = settings ? "Up / Down to move  ·  Left / Right to adjust  ·" : "Up / Down to move  ·";
+            root.Q<Label>("hint-action").text = settings ? "to go back" : "to select";
+            InputPromptGlyphs.RefreshAlternatives(root.Q("menu-buttons"), settings ? "Esc" : "Enter", settings ? "B" : "A", tuning.theme);
+            foreach (var (channel, volume) in new[] { ("master", 0.8f), ("music", 0.65f), ("sfx", 0.9f) })
+            {
+                var slider = root.Q<Slider>(channel + "-volume");
+                var label = root.Q<Label>(channel + "-value");
+                controls.StyleSlider(slider, label);
+                slider.SetValueWithoutNotify(volume);
+                label.text = $"{Mathf.RoundToInt(volume * 100f)}%";
+                slider.RegisterValueChangedCallback(evt => label.text = $"{Mathf.RoundToInt(evt.newValue * 100f)}%");
+            }
+            var focus = root.Q(settings ? "master-volume" : "start");
+            focus.schedule.Execute(focus.Focus);
+            return () => note.Update(Time.unscaledTime);
         }
 
         private void OnDisable()

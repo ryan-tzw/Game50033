@@ -26,16 +26,7 @@ namespace Game50033
             var restart = root.Q<Button>("restart");
             var quit = root.Q<Button>("quit");
 
-            var controls = new CrescendoMenuControls(tuning);
-            var options = root.Q("pause-options");
-            var card = root.Q("pause-card");
-            controls.DecorateCard(card, options);
-            controls.AddPauseMotif(card);
-            controls.StyleHeading(root.Q<Label>("pause-title"));
-            controls.StyleButton(_resume, "play");
-            controls.StyleButton(restart, "rotate-ccw");
-            controls.StyleButton(quit, "house");
-            _focusNote = controls.AddFloatingNote(_overlay);
+            _focusNote = StyleScreen(root, tuning);
             _resume.clicked += gameManager.TogglePauseMenu;
             restart.clicked += gameManager.ReturnToLobby;
             quit.clicked += gameManager.ReturnToMainMenu;
@@ -49,6 +40,20 @@ namespace Game50033
             {
                 _resume.schedule.Execute(_resume.Focus);
             }
+        }
+
+        internal static CrescendoMenuControls.FloatingNote StyleScreen(VisualElement root, MainMenuTuning tuning)
+        {
+            var controls = new CrescendoMenuControls(tuning);
+            var options = root.Q("pause-options");
+            var card = root.Q("pause-card");
+            controls.DecorateCard(card, options);
+            controls.AddPauseMotif(card);
+            controls.StyleHeading(root.Q<Label>("pause-title"));
+            controls.StyleButton(root.Q<Button>("resume"), "play");
+            controls.StyleButton(root.Q<Button>("restart"), "rotate-ccw");
+            controls.StyleButton(root.Q<Button>("quit"), "house");
+            return controls.AddFloatingNote(root.Q("pause-overlay"));
         }
 
         private void Update()

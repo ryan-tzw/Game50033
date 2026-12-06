@@ -91,6 +91,10 @@ namespace Game50033
         public ActorSettings actors = new();
         public SpeakerStyle[] speakers = Array.Empty<SpeakerStyle>();
 
+        internal int PresentationRevision { get; private set; }
+
+        private void OnValidate() => PresentationRevision++;
+
         public SpeakerStyle GetSpeaker(CutsceneSpeaker speaker)
         {
             foreach (var style in speakers)

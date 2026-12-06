@@ -82,6 +82,19 @@ namespace Game50033
                 ResetPresentation();
             }
 
+            RefreshGeometry(accent);
+        }
+
+        internal void ShowSample(int current, int capacity, Color accent)
+        {
+            SetHeartCount(capacity);
+            _targetFill = _displayedFill = _fillFrom = (float)current / capacity;
+            RegisterCallback<GeometryChangedEvent>(_ => RefreshGeometry(accent));
+            RefreshGeometry(accent);
+        }
+
+        private void RefreshGeometry(Color accent)
+        {
             if (_accent != accent) { _accent = accent; _dirty = true; }
 
             var now = Time.unscaledTime;

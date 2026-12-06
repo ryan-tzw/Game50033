@@ -48,8 +48,35 @@ namespace Game50033
             }
 
             if (!root.styleSheets.Contains(styleSheet)) root.styleSheets.Add(styleSheet);
+            _discordance = boss.GetComponent<BossDiscordance>();
+            BindView(root, boss.DisplayName, _discordance != null);
+
+            _health = boss.Health;
+            _health.HealthChanged += UpdateHealth;
+            boss.PhaseChanged += UpdatePhase;
+            UpdateHealth(_health.CurrentHealth, _health.MaxHealth);
+            UpdatePhase(boss.Phase);
+
+            if (_discordance != null)
+            {
+                BuildMarkers(root, _discordance.Thresholds, _discordance.Maximum);
+                _discordance.ValueChanged += UpdateDiscordance;
+                _discordance.LevelChanged += UpdateStatuses;
+                UpdateDiscordance(_discordance.Value);
+                UpdateStatuses(_discordance.Level, _discordance.Level);
+            }
+
+            if (gameManager != null)
+            {
+                gameManager.StateChanged += UpdateVisibility;
+                UpdateVisibility(gameManager.State, gameManager.State);
+            }
+        }
+
+        private void BindView(VisualElement root, string displayName, bool hasDiscordance)
+        {
             var bossName = root.Q<Label>("boss-name");
-            bossName.text = boss.DisplayName;
+            bossName.text = displayName;
             ApplyTypography();
 
             _healthFill = root.Q("health-fill");
@@ -57,8 +84,7 @@ namespace Game50033
             _healthValue = root.Q<Label>("health-value");
             _discordanceBar = root.Q("discordance");
             _discordanceFill = root.Q("discordance-fill");
-            _discordance = boss.GetComponent<BossDiscordance>();
-            var discordanceDisplay = _discordance != null ? DisplayStyle.Flex : DisplayStyle.None;
+            var discordanceDisplay = hasDiscordance ? DisplayStyle.Flex : DisplayStyle.None;
             _discordanceBar.style.display = discordanceDisplay;
             if (_styledPanel != _panel)
             {
@@ -72,46 +98,40 @@ namespace Game50033
                 root.Q("haste-status"),
                 root.Q("overcharge-status")
             };
+        }
 
-            _health = boss.Health;
-            _health.HealthChanged += UpdateHealth;
-            boss.PhaseChanged += UpdatePhase;
-            UpdateHealth(_health.CurrentHealth, _health.MaxHealth);
-            UpdatePhase(boss.Phase);
-
-            if (_discordance != null)
+        private void BuildMarkers(VisualElement root, System.Collections.Generic.IReadOnlyList<float> thresholds, float maximum)
+        {
+            var markerContainer = root.Q("discordance-markers");
+            markerContainer.Clear();
+            _markers = new VisualElement[thresholds.Count];
+            _markerPulses = new IVisualElementScheduledItem[thresholds.Count];
+            for (var i = 0; i < thresholds.Count; i++)
             {
-                var markerContainer = root.Q("discordance-markers");
-                markerContainer.Clear();
-                var thresholds = _discordance.Thresholds;
-                _markers = new VisualElement[thresholds.Count];
-                _markerPulses = new IVisualElementScheduledItem[thresholds.Count];
-                for (var i = 0; i < thresholds.Count; i++)
-                {
-                    var fraction = Mathf.Clamp01(thresholds[i] / _discordance.Maximum);
-                    if (fraction >= 1f) continue;
+                var fraction = Mathf.Clamp01(thresholds[i] / maximum);
+                if (fraction >= 1f) continue;
 
-                    var marker = new VisualElement { pickingMode = PickingMode.Ignore };
-                    marker.AddToClassList("boss-meter__marker");
-                    marker.AddToClassList("boss-discordance__marker");
-                    marker.style.left = Length.Percent(100f * fraction);
-                    markerContainer.Add(marker);
-                    _markers[i] = marker;
-                    _markerPulses[i] = marker.schedule.Execute(() => marker.RemoveFromClassList("boss-marker--pulse"));
-                    _markerPulses[i].Pause();
-                }
-
-                _discordance.ValueChanged += UpdateDiscordance;
-                _discordance.LevelChanged += UpdateStatuses;
-                UpdateDiscordance(_discordance.Value);
-                UpdateStatuses(_discordance.Level, _discordance.Level);
+                var marker = new VisualElement { pickingMode = PickingMode.Ignore };
+                marker.AddToClassList("boss-meter__marker");
+                marker.AddToClassList("boss-discordance__marker");
+                marker.style.left = Length.Percent(100f * fraction);
+                markerContainer.Add(marker);
+                _markers[i] = marker;
+                _markerPulses[i] = marker.schedule.Execute(() => marker.RemoveFromClassList("boss-marker--pulse"));
+                _markerPulses[i].Pause();
             }
+        }
 
-            if (gameManager != null)
-            {
-                gameManager.StateChanged += UpdateVisibility;
-                UpdateVisibility(gameManager.State, gameManager.State);
-            }
+        internal void ShowPreview(VisualElement root, GameplayHudTuning tuning)
+        {
+            typography = tuning;
+            _panel = root.Q("boss-hud");
+            BindView(root, "DJ Bot", true);
+            BuildMarkers(root, new[] { 33f, 66f, 100f }, 100f);
+            UpdateHealth(18650f, 30000f);
+            UpdatePhaseMarker(15000f, 30000f, 1);
+            SetDiscordance(76f, 100f);
+            UpdateStatuses(2, 2);
         }
 
         private void OnDisable()
@@ -240,18 +260,21 @@ namespace Game50033
             _healthValue.text = $"{Mathf.CeilToInt(current):N0} / {Mathf.CeilToInt(maximum):N0}";
         }
 
-        private void UpdatePhase(int phase)
+        private void UpdatePhase(int phase) => UpdatePhaseMarker(_health.FirstPhaseBreak, _health.MaxHealth, phase);
+
+        private void UpdatePhaseMarker(float? threshold, float maximum, int phase)
         {
-            var threshold = _health.FirstPhaseBreak;
             _phaseBreak.style.display = threshold.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
             if (threshold.HasValue)
-                _phaseBreak.style.left = Length.Percent(100f * Mathf.Clamp01(threshold.Value / _health.MaxHealth));
+                _phaseBreak.style.left = Length.Percent(100f * Mathf.Clamp01(threshold.Value / maximum));
             _phaseBreak.EnableInClassList("boss-marker--reached", phase >= 2);
         }
 
-        private void UpdateDiscordance(float value)
+        private void UpdateDiscordance(float value) => SetDiscordance(value, _discordance.Maximum);
+
+        private void SetDiscordance(float value, float maximum)
         {
-            var fraction = Mathf.Clamp01(value / _discordance.Maximum);
+            var fraction = Mathf.Clamp01(value / maximum);
             _discordanceFill.style.width = Length.Percent(100f * fraction);
             _discordanceValue.text = $"{Mathf.FloorToInt(100f * fraction)}%";
         }

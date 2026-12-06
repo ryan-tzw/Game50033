@@ -21,6 +21,7 @@ namespace Game50033
         private Label _continueText;
         private VisualElement _defeatButtons;
         private bool _victory;
+        private string _grade;
         private VisualElement _results;
         private VisualElement _banner;
         private VisualElement _victoryPrompt;
@@ -35,22 +36,14 @@ namespace Game50033
             if (!TryGetComponent<UIDocument>(out var document) || encounterManager == null || theme == null || decorations == null)
                 return;
 
-            var root = document.rootVisualElement;
-            root.pickingMode = PickingMode.Ignore;
-            var results = root.Q("results");
-            if (results == null) return;
-
-            _results = results;
-            _banner = results.Q("victory-banner");
-            _victory = encounterManager.BattleOutcome == "VICTORY";
-            results.EnableInClassList("results--victory", _victory);
-            results.EnableInClassList("results--defeat", !_victory);
-
-            if (_victory) ShowVictory(results);
-            else ShowDefeat(results);
-
-            SetDuration(_banner.Q<Label>("victory-time"));
-            RefreshBanner();
+            BindView(document.rootVisualElement, encounterManager.BattleOutcome == "VICTORY",
+                encounterManager.GetBattleScoreGrade(), encounterManager.FightTime);
+            if (_results == null) return;
+            if (_victory)
+            {
+                _victoryZone = FindFirstObjectByType<VictoryReadyZone>();
+                if (_victoryZone != null) _victoryZone.SetToolkitPromptVisible(true);
+            }
 
             _awardHud = FindFirstObjectByType<GameplayHUD>();
             if (_awardHud != null)
@@ -59,7 +52,60 @@ namespace Game50033
                 if (_victory)
                     _awardHud.ShowResultAwards(encounterManager.HealthAwardRecipient, encounterManager.ResonanceAwardRecipient);
             }
-            if (!_victory) ShowDefeatAwards(results.Q("defeat-awards"));
+            if (!_victory) ShowDefeatAwards(_results.Q("defeat-awards"));
+        }
+
+        private void BindView(VisualElement root, bool victory, string grade, float fightTime)
+        {
+            root.pickingMode = PickingMode.Ignore;
+            var results = root.Q("results");
+            if (results == null) return;
+
+            _results = results;
+            _banner = results.Q("victory-banner");
+            _victory = victory;
+            _grade = grade;
+            results.EnableInClassList("results--victory", _victory);
+            results.EnableInClassList("results--defeat", !_victory);
+
+            if (_victory) ShowVictory(results);
+            else ShowDefeat(results);
+
+            SetDuration(_banner.Q<Label>("victory-time"), fightTime);
+            RefreshBanner();
+        }
+
+        internal void ShowPreview(VisualElement root, CrescendoUiTheme uiTheme, CrescendoUiPlaygroundTuning uiTuning,
+            Font notationFont, Sprite seatedPose, GameObject[] instruments, CharacterDefinition[] roster, bool victory)
+        {
+            theme = uiTheme;
+            decorations = uiTuning;
+            musicFont = notationFont;
+            playerImage = new[] { (Sprite)null, seatedPose };
+            playerPrefab = instruments;
+            BindView(root, victory, victory ? "A" : "F", 128f);
+            if (victory)
+            {
+                SetContinueText("Everyone stand in the glowing circle to continue.");
+                _victoryStatus.text = "2/4 ready";
+                _victoryPrompt.style.left = new Length(66f, LengthUnit.Percent);
+                _victoryPrompt.style.top = new Length(64f, LengthUnit.Percent);
+                _victoryPrompt.style.visibility = Visibility.Visible;
+                return;
+            }
+
+            var awards = _results.Q("defeat-awards");
+            for (var i = 0; i < roster.Length; i++)
+            {
+                var character = roster[i];
+                if (character == null) continue;
+                var entry = new VisualElement { pickingMode = PickingMode.Ignore };
+                entry.AddToClassList("defeat-award-player");
+                entry.Add(BuildDefeatedPlayerArt(character, character.Tint));
+                entry.Add(ResultAwardBadge.Create(character.Tint, i == 0, i == 1, theme, decorations));
+                awards.Add(entry);
+            }
+            SetDefeatReadyCount(2, roster.Length);
         }
 
         private Color DefeatAccent => Color.Lerp(theme.Coral, theme.MutedText, 0.35f);
@@ -102,21 +148,20 @@ namespace Game50033
                 var entry = new VisualElement { pickingMode = PickingMode.Ignore, name = $"defeat-award-player-{player.PlayerIndex}" };
                 entry.AddToClassList("defeat-award-player");
 
-                entry.Add(BuildDefeatedPlayerArt(player));
+                entry.Add(BuildDefeatedPlayerArt(player.Character, player.PlayerColor));
                 entry.Add(ResultAwardBadge.Create(player, encounterManager.HealthAwardRecipient,
                     encounterManager.ResonanceAwardRecipient, theme, decorations));
                 awards.Add(entry);
             }
         }
 
-        private VisualElement BuildDefeatedPlayerArt(Player player)
+        private VisualElement BuildDefeatedPlayerArt(CharacterDefinition character, Color fallbackTint)
         {
             var art = new VisualElement { pickingMode = PickingMode.Ignore };
             art.AddToClassList("defeat-award-art");
-            var character = player.Character;
             var seatedPose = playerImage != null && playerImage.Length > SeatedPoseIndex ? playerImage[SeatedPoseIndex] : null;
             var body = seatedPose != null ? seatedPose : character?.Sprite;
-            art.Add(SpriteImage(body, character != null ? character.Tint : player.PlayerColor, "defeat-player-sprite"));
+            art.Add(SpriteImage(body, character != null ? character.Tint : fallbackTint, "defeat-player-sprite"));
 
             // The original results prefabs are serialized in instrument order.
             var index = character?.DisplayName switch { "Cymbals" => 0, "Guitar" => 1, "Flute" => 2, "Trombone" => 3, _ => -1 };
@@ -179,8 +224,6 @@ namespace Game50033
             CrescendoDecorations.StyleText(_continueText, theme.Body, theme.Cream);
             CrescendoDecorations.StyleText(_victoryStatus, theme.Label, theme.Coral);
 
-            _victoryZone = FindFirstObjectByType<VictoryReadyZone>();
-            if (_victoryZone != null) _victoryZone.SetToolkitPromptVisible(true);
         }
 
         private void RefreshBanner()
@@ -202,7 +245,7 @@ namespace Game50033
                 tune.splotch, tune.splotchRadius, _victory ? theme.Coral : DefeatAccent, tune.edgeDitherWidth);
 
             StyleOutcomeInk("victory-title", _victory ? "Victory" : "Defeat", tune.titleSize, tune.titleOutline);
-            StyleOutcomeInk("victory-grade", encounterManager.GetBattleScoreGrade(), tune.gradeSize, tune.gradeOutline);
+            StyleOutcomeInk("victory-grade", _grade, tune.gradeSize, tune.gradeOutline);
             var duration = _banner.Q("victory-duration");
             duration.Q("victory-duration-ink")?.RemoveFromHierarchy();
             var ink = CrescendoDecorations.BrushStroke(tune.durationInk, decorations.backingMaterial,
@@ -261,9 +304,9 @@ namespace Game50033
             }
         }
 
-        private void SetDuration(Label label)
+        private void SetDuration(Label label, float fightTime)
         {
-            var seconds = Mathf.Max(0f, encounterManager.FightTime);
+            var seconds = Mathf.Max(0f, fightTime);
             label.text = $"Battle duration  {(int)(seconds / 60f)}:{(int)(seconds % 60f):00}";
             CrescendoDecorations.StyleText(label, theme.Numbers, _victory ? theme.Cream : theme.BasePlum);
         }

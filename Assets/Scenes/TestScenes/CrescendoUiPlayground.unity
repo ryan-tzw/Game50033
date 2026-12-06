@@ -165,6 +165,21 @@ MonoBehaviour:
   outdoor: {fileID: 2800000, guid: 4c6702a903ef3dc18af1f8328e399316, type: 3}
   dark: {fileID: 2800000, guid: b900845e848df8e4eb38ef9307b431b2, type: 3}
   nightclub: {fileID: 2800000, guid: 15adafe8e5e178eb38999a37d841052c, type: 3}
+  mainMenuTree: {fileID: 9197481963319205126, guid: 3842f042c693fc8418f58dc8a2b1c896, type: 3}
+  pauseMenuTree: {fileID: 9197481963319205126, guid: 8ea7814069617cc36b2fe3a873b6bce6, type: 3}
+  playerHudTree: {fileID: 9197481963319205126, guid: 52b17caf39ff80787bc694a21aff4f94, type: 3}
+  bossHudTree: {fileID: 9197481963319205126, guid: 21beefc6446dce98aac1ccdd2c11cf08, type: 3}
+  resultsTree: {fileID: 9197481963319205126, guid: b50e1fd74838d76408e84831959cc393, type: 3}
+  dialogueTree: {fileID: 9197481963319205126, guid: 4ff864ea72e39e74a92384a5daff61a8, type: 3}
+  bossHudStyles: {fileID: 7433441132597879392, guid: bcde207be07bf489cbf4d0e3aeb223cc, type: 3}
+  menuTuning: {fileID: 11400000, guid: 1b0be99f29b6c0543977b544c8a4f376, type: 2}
+  cutsceneTuning: {fileID: 11400000, guid: 474c3b846c4c79b4aa4ed3e324beff1a, type: 2}
+  seatedPlayer: {fileID: 1796826102, guid: f4aa2dc303f9da7669b91fe830b83084, type: 3}
+  resultInstruments:
+  - {fileID: 3415011858904383609, guid: e3eda3e60e87c634fb4dcf4cc30a286a, type: 3}
+  - {fileID: 6265215426336429840, guid: 929b5d6c3bd33644d82d2db774554d09, type: 3}
+  - {fileID: 395319430528100029, guid: 9d77e620ea43d444e92a49f3637a7b27, type: 3}
+  - {fileID: 925730913670938282, guid: a826ccc19399963439cd0a319ef47e42, type: 3}
 --- !u!114 &282363739
 MonoBehaviour:
   m_ObjectHideFlags: 0

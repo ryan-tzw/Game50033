@@ -19,6 +19,22 @@ namespace Game50033
         [SerializeField] private Texture2D dark;
         [SerializeField] private Texture2D nightclub;
 
+        [Header("Screen previews")]
+        [SerializeField] private VisualTreeAsset mainMenuTree, pauseMenuTree, playerHudTree, bossHudTree, resultsTree, dialogueTree;
+        [SerializeField] private StyleSheet bossHudStyles;
+        [SerializeField] private MainMenuTuning menuTuning;
+        [SerializeField] private CutsceneTuning cutsceneTuning;
+        [SerializeField] private Sprite seatedPlayer;
+        [SerializeField] private GameObject[] resultInstruments;
+
+        private enum ScreenPreview { MainMenu, Settings, Pause, Abilities, PlayerHud, Inspection, BossHud, Victory, Defeat, Dialogue }
+        private static readonly string[] ScreenLabels =
+            { "Main Menu", "Settings", "Pause", "Abilities", "Player HUD", "Inspection", "Boss HUD", "Victory", "Defeat", "Dialogue" };
+        private ScreenPreview _selectedScreen;
+        private VisualElement _screens, _screenViewport, _screenContent;
+        private GameObject _previewHost;
+        private System.Action _tickScreen;
+
         private VisualElement _host;
         private VisualElement _stage;
         private VisualElement _backdrop;
@@ -27,8 +43,11 @@ namespace Game50033
         private VisualElement _fourPlayers;
         private int _revision = -1;
         private int _themeRevision = -1;
+        private int _hudRevision = -1;
+        private int _menuRevision = -1;
+        private int _dialogueRevision = -1;
         private int _activeBackdrop;
-        private enum PreviewView { Specimens, FourPlayers, Components }
+        private enum PreviewView { Specimens, FourPlayers, Components, Screens }
         private PreviewView _view;
         private bool _refresh = true;
         private UIDocument _document;
@@ -45,6 +64,7 @@ namespace Game50033
 
         private void OnDisable()
         {
+            ClearPreview();
             _stage?.RemoveFromHierarchy();
             _stage = null;
             _host = null;
@@ -57,16 +77,26 @@ namespace Game50033
             if (root == null || root.panel == null) return;
             CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
             if (!_refresh && _host == root && _stage?.parent == root && _revision == tuning.Revision
-                && _themeRevision == theme.Revision) return;
+                && _themeRevision == theme.Revision && _hudRevision == hud.Revision
+                && _menuRevision == (menuTuning?.Revision ?? -1)
+                && _dialogueRevision == (cutsceneTuning?.PresentationRevision ?? -1))
+            {
+                _tickScreen?.Invoke();
+                return;
+            }
             Rebuild(root);
         }
 
         private void Rebuild(VisualElement root)
         {
+            ClearPreview();
             _stage?.RemoveFromHierarchy();
             _host = root;
             _revision = tuning.Revision;
             _themeRevision = theme.Revision;
+            _hudRevision = hud.Revision;
+            _menuRevision = menuTuning?.Revision ?? -1;
+            _dialogueRevision = cutsceneTuning?.PresentationRevision ?? -1;
             _refresh = false;
 
             _abilitiesView = new InstrumentAbilitiesView(theme, tuning, hud, musicFont);
@@ -93,6 +123,9 @@ namespace Game50033
             _fourPlayers = BuildFourPlayerView();
             _stage.Add(_fourPlayers);
 
+            _screens = BuildScreenGallery();
+            _stage.Add(_screens);
+
             var controls = Element("backgrounds", "ui-playground-controls");
             _stage.Add(controls);
             AddBackdropButton(controls, "Outdoor", 0);
@@ -101,7 +134,191 @@ namespace Game50033
             AddViewButton(controls, "Specimens", "specimens-view", PreviewView.Specimens);
             AddViewButton(controls, "Four Players", "four-player-view", PreviewView.FourPlayers);
             AddViewButton(controls, "Components", "component-view", PreviewView.Components);
+            AddViewButton(controls, "Screens", "screens-view", PreviewView.Screens);
             SetView(_view);
+        }
+
+        private VisualElement BuildScreenGallery()
+        {
+            var gallery = Element("screen-gallery", "ui-playground-screens");
+            _screenViewport = Element("screen-viewport", "ui-playground-screen-viewport", PickingMode.Ignore);
+            gallery.Add(_screenViewport);
+            var choices = Element("screen-choices", "ui-playground-screen-tabs");
+            gallery.Add(choices);
+            for (var i = 0; i < ScreenLabels.Length; i++)
+            {
+                var screen = (ScreenPreview)i;
+                var button = new Button { name = $"screen-{screen}", text = ScreenLabels[i] };
+                // Mount after the click dispatch finishes and keep the tab strip outside the preview tree.
+                button.clicked += () => button.schedule.Execute(() =>
+                {
+                    if (_view == PreviewView.Screens && _screens.Contains(button)) SelectScreen(screen);
+                });
+                StyleControl(button);
+                choices.Add(button);
+            }
+            return gallery;
+        }
+
+        private void SelectScreen(ScreenPreview screen)
+        {
+#if UNITY_EDITOR
+            ResolveMissingScreenAssets();
+#endif
+            _selectedScreen = screen;
+            ClearPreview();
+            for (var i = 0; i < ScreenLabels.Length; i++)
+            {
+                var choice = (ScreenPreview)i;
+                StyleBackdropSelection(_screens.Q<Button>($"screen-{choice}"), choice == screen);
+            }
+
+            _screenContent = Element("screen-preview", "ui-playground-screen-preview", PickingMode.Ignore);
+            _screenViewport.Add(_screenContent);
+            var missingAsset = screen switch
+            {
+                ScreenPreview.MainMenu or ScreenPreview.Settings => mainMenuTree == null || menuTuning == null,
+                ScreenPreview.Pause => pauseMenuTree == null || menuTuning == null,
+                ScreenPreview.PlayerHud or ScreenPreview.Inspection => playerHudTree == null,
+                ScreenPreview.BossHud => bossHudTree == null || bossHudStyles == null,
+                ScreenPreview.Victory or ScreenPreview.Defeat => resultsTree == null || playerHudTree == null,
+                ScreenPreview.Dialogue => dialogueTree == null || cutsceneTuning == null,
+                _ => false
+            };
+            if (missingAsset)
+            {
+                _screenContent.Add(SamplePanel($"{ScreenLabels[(int)screen]} preview assets could not be loaded."));
+                Debug.LogError($"Crescendo UI Playground could not load the production assets for the {screen} preview.", this);
+                return;
+            }
+
+            switch (screen)
+            {
+                case ScreenPreview.MainMenu:
+                case ScreenPreview.Settings:
+                    mainMenuTree.CloneTree(_screenContent);
+                    _tickScreen = MainMenu.PreviewScreen(_screenContent, menuTuning, screen == ScreenPreview.Settings);
+                    break;
+                case ScreenPreview.Pause:
+                    pauseMenuTree.CloneTree(_screenContent);
+                    var note = PauseMenu.StyleScreen(_screenContent, menuTuning);
+                    var resume = _screenContent.Q<Button>("resume");
+                    resume.schedule.Execute(resume.Focus);
+                    _tickScreen = () => note.Update(Time.unscaledTime);
+                    break;
+                case ScreenPreview.Abilities:
+                    var card = BuildAbilities(guitar, guitar.Tint, true);
+                    card.AddToClassList("ui-playground-single-panel");
+                    _screenContent.Add(card);
+                    break;
+                case ScreenPreview.PlayerHud:
+                case ScreenPreview.Inspection:
+                    _screenContent.Add(BuildHudRow(screen == ScreenPreview.Inspection, false));
+                    break;
+                case ScreenPreview.BossHud:
+                    bossHudTree.CloneTree(_screenContent);
+                    var bossPanel = _screenContent.Q("boss-hud");
+                    bossPanel.styleSheets.Add(bossHudStyles);
+                    PreviewComponent<BossEncounterHUD>().ShowPreview(_screenContent, hud);
+                    break;
+                case ScreenPreview.Victory:
+                case ScreenPreview.Defeat:
+                    var victory = screen == ScreenPreview.Victory;
+                    _screenContent.Add(BuildHudRow(false, victory));
+                    resultsTree.CloneTree(_screenContent);
+                    PreviewComponent<ResultMenu>().ShowPreview(_screenContent, theme, tuning, musicFont,
+                        seatedPlayer, resultInstruments, roster, victory);
+                    break;
+                case ScreenPreview.Dialogue:
+                    dialogueTree.CloneTree(_screenContent);
+                    var dialogue = PreviewComponent<CutsceneDialogueView>();
+                    dialogue.ShowPreview(_screenContent, theme, tuning, cutsceneTuning);
+                    _tickScreen = dialogue.UpdatePreview;
+                    break;
+            }
+        }
+
+#if UNITY_EDITOR
+        private void ResolveMissingScreenAssets()
+        {
+            // An already open scene can retain empty fields after the gallery adds new serialized references.
+            // Resolve them for this editor session without dirtying the user's scene.
+            const string ui = "Assets/Gameplay/UI/";
+            const string cutscenes = "Assets/Gameplay/Cutscenes/";
+            LoadIfMissing(ref mainMenuTree, ui + "MainMenu/MainMenu.uxml");
+            LoadIfMissing(ref pauseMenuTree, ui + "PauseMenu/PauseMenu.uxml");
+            LoadIfMissing(ref playerHudTree, ui + "GameplayHUD/PlayerHudPanel.uxml");
+            LoadIfMissing(ref bossHudTree, ui + "BossEncounterHUD/BossEncounterHUD.uxml");
+            LoadIfMissing(ref bossHudStyles, ui + "BossEncounterHUD/BossEncounterHUD.uss");
+            LoadIfMissing(ref resultsTree, ui + "ResultMenu/ResultMenu.uxml");
+            LoadIfMissing(ref dialogueTree, cutscenes + "UI/Cutscene.uxml");
+            LoadIfMissing(ref menuTuning, "Assets/Tuning/UI/MainMenuTuning.asset");
+            LoadIfMissing(ref cutsceneTuning, "Assets/Tuning/Cutscenes/CutsceneTuning.asset");
+
+            if (seatedPlayer == null)
+            {
+                foreach (var asset in UnityEditor.AssetDatabase.LoadAllAssetsAtPath("Assets/AnimationSheet.png"))
+                {
+                    if (asset is not Sprite sprite || sprite.name != "AnimationSheet_41") continue;
+                    seatedPlayer = sprite;
+                    break;
+                }
+            }
+
+            if (resultInstruments == null || resultInstruments.Length != 4)
+                resultInstruments = new GameObject[4];
+            const string instruments = ui + "ResultMenu/Prefabs/";
+            LoadIfMissing(ref resultInstruments[0], instruments + "PlayerCymbal.prefab");
+            LoadIfMissing(ref resultInstruments[1], instruments + "PlayerGuitar.prefab");
+            LoadIfMissing(ref resultInstruments[2], instruments + "PlayerFlute.prefab");
+            LoadIfMissing(ref resultInstruments[3], instruments + "PlayerTrombone.prefab");
+        }
+
+        private static void LoadIfMissing<T>(ref T asset, string path) where T : Object
+        {
+            if (asset == null) asset = UnityEditor.AssetDatabase.LoadAssetAtPath<T>(path);
+        }
+#endif
+
+        private VisualElement BuildHudRow(bool inspection, bool victory)
+        {
+            var row = Element("preview-hud-row", "hud-root", PickingMode.Ignore);
+            row.style.bottom = hud.bottomMargin;
+            for (var i = 0; i < roster.Length; i++)
+            {
+                var character = roster[i];
+                if (character == null) continue;
+                var panel = new PlayerHudPanel(null, hud, playerHudTree, _abilitiesView) { name = $"preview-player-{i}" };
+                row.Add(panel);
+                panel.ShowSample(character, i == 0, i == 2, inspection && i == 0, i);
+                if (victory)
+                    panel.AddVictoryAward(ResultAwardBadge.Create(character.Tint, i == 0, i == 1, theme, tuning));
+            }
+            row.RegisterCallback<GeometryChangedEvent>(evt =>
+            {
+                var columns = row.childCount * (hud.columnWidth + hud.playerGap);
+                if (columns > 0f) row.style.scale = new Scale(Vector2.one * Mathf.Clamp01((evt.newRect.width - 16f) / columns));
+            });
+            return row;
+        }
+
+        private T PreviewComponent<T>() where T : Component
+        {
+            // Keep scene controllers inactive. Only their presentation methods bind to the cloned view.
+            _previewHost = new GameObject("Playground screen preview") { hideFlags = HideFlags.HideAndDontSave };
+            _previewHost.SetActive(false);
+            return _previewHost.AddComponent<T>();
+        }
+
+        private void ClearPreview()
+        {
+            _screenContent?.RemoveFromHierarchy();
+            _screenContent = null;
+            _tickScreen = null;
+            if (_previewHost == null) return;
+            if (Application.isPlaying) Destroy(_previewHost);
+            else DestroyImmediate(_previewHost);
+            _previewHost = null;
         }
 
         private float CardWidth => _abilitiesView.CardWidth;
@@ -178,6 +395,10 @@ namespace Game50033
             StyleBackdropSelection(_stage.Q<Button>("specimens-view"), view == PreviewView.Specimens);
             StyleBackdropSelection(_stage.Q<Button>("four-player-view"), view == PreviewView.FourPlayers);
             StyleBackdropSelection(_stage.Q<Button>("component-view"), view == PreviewView.Components);
+            _screens.style.display = view == PreviewView.Screens ? DisplayStyle.Flex : DisplayStyle.None;
+            StyleBackdropSelection(_stage.Q<Button>("screens-view"), view == PreviewView.Screens);
+            if (view == PreviewView.Screens) SelectScreen(_selectedScreen);
+            else ClearPreview();
         }
 
         private VisualElement BuildAbilities(CharacterDefinition character, Color accent, bool keyboard, int playerSlot = 0)

@@ -112,3 +112,42 @@
 .ui-playground-staff-sample {
     height: 110px;
 }
+
+.ui-playground-screens {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 60px;
+}
+.ui-playground-screen-viewport {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 55px;
+    bottom: 0;
+    overflow: hidden;
+}
+.ui-playground-screen-preview {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+.ui-playground-screen-preview > .menu-root {
+    align-self: stretch;
+}
+.ui-playground-screen-tabs {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 8px;
+    flex-direction: row;
+    justify-content: center;
+}
+.ui-playground-single-panel {
+    flex-shrink: 0;
+}

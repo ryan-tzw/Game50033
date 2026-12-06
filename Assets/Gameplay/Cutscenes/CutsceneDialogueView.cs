@@ -30,9 +30,10 @@ namespace Game50033
         private VisualElement _fade;
         private string _text = string.Empty;
 
-        private void OnEnable()
+        private void OnEnable() => Bind(GetComponent<UIDocument>().rootVisualElement);
+
+        private void Bind(VisualElement root)
         {
-            var root = GetComponent<UIDocument>().rootVisualElement;
             _dialogue = root.Q("dialogue");
             _speaker = root.Q<Label>("speaker");
             _line = root.Q<Label>("line");
@@ -121,6 +122,22 @@ namespace Game50033
                 _note.style.translate = new Translate(0f, y);
             }
         }
+
+        internal void ShowPreview(VisualElement root, CrescendoUiTheme uiTheme,
+            CrescendoUiPlaygroundTuning uiDecorations, CutsceneTuning cutsceneTuning)
+        {
+            theme = uiTheme;
+            decorations = uiDecorations;
+            tuning = cutsceneTuning;
+            Bind(root);
+            var speaker = tuning.GetSpeaker(CutsceneSpeaker.Mom);
+            ShowLine(speaker.Name, speaker.Color, "I've had it with you kids hugging your instruments all day!");
+            SetVisibleCharacters(LineLength);
+            SetSkipProgress(0.42f);
+            SetFade(0f);
+        }
+
+        internal void UpdatePreview() => LateUpdate();
 
         public void ShowLine(string speaker, Color color, string text)
         {

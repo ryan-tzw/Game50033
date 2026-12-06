@@ -91,7 +91,7 @@ namespace Game50033
             }
 
             ApplyTuning();
-            BindPlayer(player);
+            if (player != null) BindPlayer(player);
         }
 
         public void BindPlayer(Player player)
@@ -256,23 +256,7 @@ namespace Game50033
                 _accent = accent;
                 _shownCharacter = null;
                 _shownHighlight = -1;
-                SetPortrait(_portrait, chosen);
-                _portrait.style.display = chosen != null && chosen.Portrait != null ? DisplayStyle.Flex : DisplayStyle.None;
-                var keyboard = scheme == "Keyboard&Mouse";
-                _slots[0] = PlayerAbility.Primary;
-                _slots[1] = PlayerAbility.Secondary;
-                _slots[2] = keyboard ? PlayerAbility.Defensive : PlayerAbility.Special;
-                _slots[3] = keyboard ? PlayerAbility.Special : PlayerAbility.Defensive;
-                for (var i = 0; i < 5; i++)
-                {
-                    var text = keyboard ? i == 2 ? "Q" : i == 3 ? "E" : string.Empty
-                        : i == 0 ? "X" : i == 1 ? "Y" : i == 2 ? "A" : i == 3 ? "B" : playStation ? "R2" : "RT";
-                    var svg = keyboard ? i == 0 ? _tuning.leftMouse : i == 1 ? _tuning.rightMouse : i == 4 ? _tuning.space : null : null;
-                    var preview = i < 4 && chosen != null ? chosen.GetAbilityPreview(_slots[i]) : default;
-                    var artwork = i == 4 ? _tuning.dodgeIcon : preview.icon;
-                    _icons[i].SetAppearance(accent, artwork, chosen != null ? chosen.AbilityPalette : null, i == 4, text, svg, !keyboard && i < 4, playStation);
-                    _icons[i].SetInteractionBadges(preview.interactions, preview.conditionalInteractions);
-                }
+                ApplyCharacterAppearance(chosen, accent, scheme == "Keyboard&Mouse", playStation);
                 MarkDirtyRepaint();
                 _hearts.MarkDirtyRepaint();
             }
@@ -398,6 +382,43 @@ namespace Game50033
             portrait.Add(medallion);
         }
 
+        private void ApplyCharacterAppearance(CharacterDefinition chosen, Color accent, bool keyboard, bool playStation)
+        {
+            SetPortrait(_portrait, chosen);
+            _portrait.style.display = chosen != null && chosen.Portrait != null ? DisplayStyle.Flex : DisplayStyle.None;
+            _slots[0] = PlayerAbility.Primary;
+            _slots[1] = PlayerAbility.Secondary;
+            _slots[2] = keyboard ? PlayerAbility.Defensive : PlayerAbility.Special;
+            _slots[3] = keyboard ? PlayerAbility.Special : PlayerAbility.Defensive;
+            for (var i = 0; i < 5; i++)
+            {
+                var text = keyboard ? i == 2 ? "Q" : i == 3 ? "E" : string.Empty
+                    : i == 0 ? "X" : i == 1 ? "Y" : i == 2 ? "A" : i == 3 ? "B" : playStation ? "R2" : "RT";
+                var svg = keyboard ? i == 0 ? _tuning.leftMouse : i == 1 ? _tuning.rightMouse : i == 4 ? _tuning.space : null : null;
+                var preview = i < 4 && chosen != null ? chosen.GetAbilityPreview(_slots[i]) : default;
+                var artwork = i == 4 ? _tuning.dodgeIcon : preview.icon;
+                _icons[i].SetAppearance(accent, artwork, chosen != null ? chosen.AbilityPalette : null, i == 4, text, svg, !keyboard && i < 4, playStation);
+                _icons[i].SetInteractionBadges(preview.interactions, preview.conditionalInteractions);
+            }
+        }
+
+        internal void ShowSample(CharacterDefinition character, bool keyboard, bool playStation, bool inspection, int slot)
+        {
+            _selection.style.display = DisplayStyle.None;
+            _gameplay.style.display = DisplayStyle.Flex;
+            _inspectHint.style.display = DisplayStyle.Flex;
+            _inspectKey.text = keyboard ? "Tab" : playStation ? "L2" : "LT";
+            _inspectKey.parent.style.width = _tuning.promptHeight * (keyboard ? 1.5f : 1f);
+            ApplyCharacterAppearance(character, character.Tint, keyboard, playStation);
+            _hearts.ShowSample(4, 5, character.Tint);
+            _inspector.style.display = inspection ? DisplayStyle.Flex : DisplayStyle.None;
+            if (inspection)
+            {
+                _inspectSlot = keyboard ? 3 : 2;
+                RenderInspection(character, slot, new PlayerAbilityStats(("DMG", "166–332"), ("CD", "12 s")));
+            }
+        }
+
         private void RefreshInspector(PanelMode mode, string scheme)
         {
             // use the paired action asset again after a player rebinds.
@@ -441,13 +462,17 @@ namespace Game50033
                 if (_inspectNext?.WasPressedThisFrame() == true) _inspectSlot = (_inspectSlot + 1) % 4;
             }
 
-            var character = _player.Character;
+            RenderInspection(_player.Character, _player.PlayerIndex);
+        }
+
+        private void RenderInspection(CharacterDefinition character, int playerIndex, PlayerAbilityStats? sampleStats = null)
+        {
             if (_inspectDecoratedCharacter != character || _inspectThemeRevision != _abilitiesView.ThemeRevision
                 || _inspectDecorationRevision != _abilitiesView.TuningRevision)
             {
                 _inspectBacking?.RemoveFromHierarchy();
                 _inspectDither?.RemoveFromHierarchy();
-                (_inspectBacking, _inspectDither) = _abilitiesView.BuildInspectionDecoration(character.Tint, _player.PlayerIndex);
+                (_inspectBacking, _inspectDither) = _abilitiesView.BuildInspectionDecoration(character.Tint, playerIndex);
                 _inspector.Insert(0, _inspectBacking);
                 _inspectSurface.Insert(0, _inspectDither);
                 _inspectDecoratedCharacter = character;
@@ -459,7 +484,7 @@ namespace Game50033
             _renderedInspectSlot = _inspectSlot;
             var ability = _slots[_inspectSlot];
             var preview = character.GetAbilityPreview(ability);
-            var stats = _player.Abilities != null ? _player.Abilities.GetAbilityStats(ability) : default;
+            var stats = sampleStats ?? _player?.Abilities?.GetAbilityStats(ability) ?? default;
             var accent = Color.Lerp(character.Tint, Color.white, 0.25f);
 
             _inspectName.text = string.IsNullOrEmpty(preview.name) ? ability.ToString() : preview.name;
