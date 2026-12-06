@@ -41,6 +41,7 @@ namespace Game50033
         private float _pulseDamage;
         private float _damageRemaining;
         private float _pulseResonanceDamage;
+        private ResonanceHitKind _pulseResonanceKind;
         private float _resonanceDamageRemaining;
         private float _nextPulseAt;
         private float _presentationScale = 1f;
@@ -211,6 +212,7 @@ namespace Game50033
             _replayPrefab = replayPrefab;
             Initialize(source, direction, damage, canResonate);
             _reverberationPrefab = reverberationPrefab;
+            _resonatingAttack.GeneratesReverberation = reverberationPrefab != null;
             _revStrength = reverberationStrength;
         }
 
@@ -231,6 +233,7 @@ namespace Game50033
             if (_replay != null) collisionMask = _replay.Mask;
             _resonatingAttack.Initialize(source, collisionMask);
             _resonatingAttack.enabled = canResonate;
+            if (canResonate && _replay == null) _resonatingAttack.EnableSustainDelivery();
             if (canResonate && _replayPrefab != null) _resonatingAttack.CaptureProjectileReplay = CaptureReplay;
             _visualStartedAt = Time.time;
             var flow = source.GetComponent<FluteFlow>();
@@ -313,6 +316,9 @@ namespace Game50033
             var radius = _hitVolume.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
             var distance = Mathf.Min(Speed * Time.fixedDeltaTime, Range - _travelled);
             _source.Session?.Debug.BeginSphereSweep(this, ref _debugTrace, start, radius, _direction * distance);
+            // contact stays in world space, resolver projects both through the camera
+            // encore needs the elevated contact to launch its copy above the floor
+            SweepResonance(start, start, radius);
             foreach (var overlap in Physics.OverlapSphere(start, radius, collisionMask, QueryTriggerInteraction.Collide))
             {
                 HandleContact(overlap);
@@ -332,7 +338,8 @@ namespace Game50033
                 {
                     continue;
                 }
-                _resonatingAttack.ActivateAlongSweep(start + _direction * sweptDistance, start + _direction * hit.distance, radius);
+                SweepResonance(start + _direction * sweptDistance,
+                    start + _direction * hit.distance, radius);
                 sweptDistance = hit.distance;
                 _debugTrace?.CompleteFrame(distance > 0f ? hit.distance / distance : 0f);
                 SetPosition(start + _direction * Mathf.Min(distance, hit.distance + 0.005f));
@@ -342,7 +349,8 @@ namespace Game50033
                     return;
                 }
             }
-            _resonatingAttack.ActivateAlongSweep(start + _direction * sweptDistance, start + _direction * distance, radius);
+            SweepResonance(start + _direction * sweptDistance,
+                start + _direction * distance, radius);
             _debugTrace?.CompleteFrame(1f);
             SetPosition(start + _direction * distance);
             _travelled += distance;
@@ -350,6 +358,11 @@ namespace Game50033
             {
                 Finish(true);
             }
+        }
+
+        private void SweepResonance(Vector3 start, Vector3 end, float radius)
+        {
+            _resonatingAttack.ActivateAlongSweep(start, end, radius);
         }
 
         private void UpdateHoming()
@@ -418,7 +431,10 @@ namespace Game50033
                 _pulseDamage = damage / _pulsesRemaining;
                 _damageRemaining = damage;
                 _pulseResonanceDamage = hit.ResonanceDamage / _pulsesRemaining;
+                _pulseResonanceKind = hit.ResonanceKind;
                 _resonanceDamageRemaining = hit.ResonanceDamage;
+                _resonatingAttack.ResolveSustain(other.ClosestPoint(transform.position), true);
+                if (_finished || _source == null) return;
                 StopCollisions();
                 HideHead();
                 ApplyPulse();
@@ -426,6 +442,7 @@ namespace Game50033
             }
 
             var point = other.ClosestPoint(transform.position);
+            if (target != null) _resonatingAttack.ResolveSustain(point, true);
             // Finish before callbacks so additional colliders cannot apply the same hit twice.
             Finish(true);
             if (target != null)
@@ -458,7 +475,7 @@ namespace Game50033
             _resonanceDamageRemaining -= resonanceDamage;
             _pulsesRemaining--;
             _nextPulseAt = Time.time + (_replay?.PulseSpacing ?? tuning.secondary.pulseSpacing);
-            var landed = _pulseTarget.TakeHit(new HitInfo(_source.gameObject, damage, _direction, resonanceDamage));
+            var landed = _pulseTarget.TakeHit(new HitInfo(_source.gameObject, damage, _direction, resonanceDamage, _pulseResonanceKind));
             if (landed > 0f) PlayHit(transform.position, landed);
             if (_pulsesRemaining == 0)
             {
@@ -577,6 +594,8 @@ namespace Game50033
                 return;
             }
             _finished = true;
+            if (createReverberation) _resonatingAttack.ResolveSustain(transform.position, false);
+            else _resonatingAttack.DiscardSustain();
             StopCollisions();
             HideHead();
             Destroy(gameObject, tuning.visuals.trailDuration);

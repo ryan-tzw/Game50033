@@ -41,6 +41,26 @@ namespace Game50033
         // unsupported slots default to a disabled icon; concrete instruments expose their own live state.
         public virtual PlayerAbilityState GetAbilityState(PlayerAbility ability) => default;
         public virtual PlayerAbilityStats GetAbilityStats(PlayerAbility ability) => default;
+        // read only, used by the HUD and attack visuals
+        public virtual ResonatingAttack GetResonanceAttack(PlayerAbility ability) => null;
+        protected virtual bool ResonanceInputAvailable(PlayerAbility ability) =>
+            ability == PlayerAbility.Defensive ? Player.CanUseDefensive : Player.CanUseAbilities;
+        public bool IsResonanceReady(PlayerAbility ability)
+        {
+            var state = GetAbilityState(ability);
+            return GetResonanceAttack(ability) != null && (GetReadyInteractions(ability) & AbilityInteraction.Resonance) != 0
+                && state.Supported && (state.MaxCharges > 0 ? state.Charges > 0 : state.Remaining <= 0f)
+                && ResonanceInputAvailable(ability);
+        }
+        public bool HasCompatibleReverberation(PlayerAbility ability)
+        {
+            if (!IsResonanceReady(ability)) return false;
+            var attack = GetResonanceAttack(ability);
+            foreach (var field in Reverberation.Active)
+                if (field.IsAvailable && field.Creator != Player && attack.Accepts(field.Effect)) return true;
+            return false;
+        }
+
         public virtual AbilityInteraction GetReadyInteractions(PlayerAbility ability) => AbilityInteraction.None;
 
         // encounter boundary: stop whatever is running and start the fight with everything ready.

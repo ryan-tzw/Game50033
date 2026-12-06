@@ -1,0 +1,13 @@
+SOURCE PROVENANCE (verified)
+
+Both sheets come from pvfx-foundry (Pixel VFX Studio) v1.3.0, "lit/grid" variant:
+  combo-flash-sheet.png   = effects/ui/combo-flash/lit/grid/sprite-sheet.png    (48x48 cells, 8 columns)
+  hit-spark-sheet.png     = effects/impacts/hit-spark/lit/grid/sprite-sheet.png (64x64 cells, 8 columns)
+The *-manifest.json files are the pack's own manifests for those sheets.
+
+SHA-256 of each PNG was compared with the pack's CHECKSUMS.sha256 and matches:
+  combo-flash  90fe3279016e689989e3b9865569d46c099e17f323cc3321cac3c218c0d031fe
+  hit-spark    2e1a553871691a0f47b26b97857900bf2a13ef999f1279a18b8bedb976017b2a
+
+Licence: CC0 1.0 for effects/**/sprite-sheet.png and manifest.json (see
+../../ThirdParty/PVFX/LICENSE.txt, THIRD_PARTY_NOTICES.txt and PROVENANCE.json, exact copies of the pack's).

@@ -2,6 +2,7 @@ namespace Game50033
 {
     using System;
     using UnityEngine;
+    using UnityEngine.SceneManagement;
 
     [DisallowMultipleComponent]
     [RequireComponent(typeof(SphereCollider), typeof(Rigidbody), typeof(ResonatingAttack))]
@@ -55,6 +56,16 @@ namespace Game50033
             _resonatingAttack = GetComponent<ResonatingAttack>();
         }
 
+        private void OnEnable() => SceneManager.activeSceneChanged += HandleSceneChanged;
+        private void HandleSceneChanged(Scene previous, Scene current) => Finish(false);
+        private void OnDisable()
+        {
+            SceneManager.activeSceneChanged -= HandleSceneChanged;
+            _finished = true;
+            _debugTrace?.Finish();
+            if (_resonatingAttack != null) _resonatingAttack.DiscardSustain();
+        }
+
         private void Initialize(Player source, Vector3 direction, float damage, bool canResonate, float pressure = 0f)
         {
             _sourcePlayer = source;
@@ -66,6 +77,7 @@ namespace Game50033
             _expiresAt = Time.time + lifetime;
             _resonatingAttack.Initialize(source, collisionMask);
             _resonatingAttack.enabled = canResonate;
+            if (canResonate && !_isReplay) _resonatingAttack.EnableSustainDelivery();
         }
 
         public void InitializePrimary(Player source, Vector3 direction, float damage, bool canResonate,
@@ -82,6 +94,7 @@ namespace Game50033
             Initialize(source, direction, damage, false, pressure);
             _reverberationPrefab = reverberationPrefab;
             _reverberationStrength = reverberationStrength;
+            _resonatingAttack.GeneratesReverberation = reverberationPrefab != null;
             if (replayPrefab != null)
                 _specialReplay = new ProjectileReplay(replayPrefab, source, transform.position, _flightDirection, _damage,
                     ShotPressureNormalized);
@@ -94,7 +107,7 @@ namespace Game50033
                 return;
             }
 
-            if (_sourcePlayer == null)
+            if (_sourcePlayer == null || !_sourcePlayer.isActiveAndEnabled || !_sourcePlayer.HasActiveInput)
             {
                 Finish(createReverberation: false);
                 return;
@@ -189,7 +202,7 @@ namespace Game50033
                 return;
             }
 
-            if (_sourcePlayer == null)
+            if (_sourcePlayer == null || !_sourcePlayer.isActiveAndEnabled || !_sourcePlayer.HasActiveInput)
             {
                 Finish(createReverberation: false);
                 return;
@@ -201,8 +214,11 @@ namespace Game50033
             }
 
             var target = other.GetComponentInParent<IHittable>();
+            if (target is Behaviour receiver && !receiver.isActiveAndEnabled) return;
             if (target != null)
             {
+                _resonatingAttack.ResolveSustain(other.ClosestPoint(transform.position), true);
+                if (_finished || _sourcePlayer == null) return;
                 var damage = _damage * _resonatingAttack.DamageMultiplier;
                 var landed = target.TakeHit(HitInfo.FromResonatingAttack(_sourcePlayer.gameObject, damage, _flightDirection,
                     _damage, _isReplay));
@@ -239,6 +255,8 @@ namespace Game50033
             }
 
             _finished = true;
+            if (createReverberation) _resonatingAttack.ResolveSustain(transform.position, false);
+            else _resonatingAttack.DiscardSustain();
             _debugTrace?.Finish();
             _hitVolume.enabled = false;
             _resonatingAttack.enabled = false;
@@ -289,7 +307,7 @@ namespace Game50033
 
             public void Replay(float damageMultiplier)
             {
-                if (_owner == null) return;
+                if (_owner == null || _prefab == null) return;
                 if (_owner.Abilities is TromboneAbilities voice) voice.PlayReplayEcho(_prefab.kind);
 
                 var shot = Instantiate(_prefab, _origin, Quaternion.LookRotation(_direction));

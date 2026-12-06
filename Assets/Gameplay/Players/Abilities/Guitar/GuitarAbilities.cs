@@ -104,6 +104,14 @@ namespace Game50033
         public int ComboStep { get; private set; }
         public float PrimaryCooldownRemaining => Mathf.Max(0f, _readyAt - Time.time);
 
+        public override ResonatingAttack GetResonanceAttack(PlayerAbility ability) =>
+            ability == PlayerAbility.Special ? smashResonance : null;
+        // smash is RES and leaves a reprise REV when one is set
+        public override AbilityInteraction GetReadyInteractions(PlayerAbility ability) =>
+            ability != PlayerAbility.Special ? AbilityInteraction.None
+                : (smashResonance != null ? AbilityInteraction.Resonance : AbilityInteraction.None)
+                | (tuning != null && tuning.special.repriseReverberation != null ? AbilityInteraction.Reverberation : AbilityInteraction.None);
+
         public override PlayerAbilityStats GetAbilityStats(PlayerAbility ability)
         {
             if (tuning == null || !GetAbilityState(ability).Supported) return default;
@@ -527,6 +535,7 @@ namespace Game50033
                 var resonanceDamage = 1f;
                 if (smashResonance != null)
                 {
+                    smashResonance.GeneratesReverberation = special.repriseReverberation != null;
                     smashResonance.BeginArea(Player, special.hitMask);
                     smashResonance.AreaReplay = smash;
                     try

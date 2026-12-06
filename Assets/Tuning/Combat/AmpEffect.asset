@@ -13,3 +13,4 @@ MonoBehaviour:
   m_Name: AmpEffect
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.AmpEffect
   damageMultiplier: 1.5
+  visuals: {fileID: 11400000, guid: 7147cf5166904610a3ddabed4efe87eb, type: 2}

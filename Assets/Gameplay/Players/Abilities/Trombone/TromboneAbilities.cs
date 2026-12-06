@@ -360,6 +360,9 @@ namespace Game50033
             }
         }
 
+        public override ResonatingAttack GetResonanceAttack(PlayerAbility ability) =>
+            ability == PlayerAbility.Primary && primaryProjectilePrefab != null ? primaryProjectilePrefab.ResonatingAttack : null;
+
         public override AbilityInteraction GetReadyInteractions(PlayerAbility ability) =>
             ability == PlayerAbility.Primary && PrimaryResonates ? AbilityInteraction.Resonance : AbilityInteraction.None;
 

@@ -26,6 +26,19 @@ namespace Game50033
             Position = reverberation.Volume.transform.TransformPoint(reverberation.Volume.center);
             AttackContact = attackContact;
         }
+
+        // keep creator and strength after the consumed REV is destroyed
+        internal ResonanceActivation(in ResonanceActivation original, Vector3 position)
+        {
+            Reverberation = original.Reverberation;
+            Effect = original.Effect;
+            Creator = original.Creator;
+            Resonator = original.Resonator;
+            Attack = original.Attack;
+            Strength = original.Strength;
+            Position = position;
+            AttackContact = original.AttackContact;
+        }
     }
 
     public static class ResonanceResolver
@@ -108,6 +121,16 @@ namespace Game50033
 
         internal static void ActivateInGroundCircle(ResonatingAttack attack, Vector3 centre, float radius)
         {
+            if (attack.IsReady)
+            {
+                var outline = new Vector3[48];
+                for (var i = 0; i < outline.Length; i++)
+                {
+                    var angle = i * 2f * Mathf.PI / outline.Length;
+                    outline[i] = centre + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+                }
+                attack.ShowAreaAccent(outline);
+            }
             var activeFields = Reverberation.Active;
             if (!attack.IsReady || activeFields.Count == 0) return;
 

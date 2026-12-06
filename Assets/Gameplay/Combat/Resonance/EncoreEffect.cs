@@ -7,6 +7,8 @@ namespace Game50033
     {
         [SerializeField, Range(0f, 1f)] private float damageMultiplier = 0.5f;
 
+        internal override ReverberationGlyph Glyph => ReverberationGlyph.Encore;
+
         internal override void Execute(in ResonanceActivation activation)
         {
             if (damageMultiplier > 0f)

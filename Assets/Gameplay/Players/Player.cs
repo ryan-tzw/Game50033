@@ -65,6 +65,7 @@ namespace Game50033
         public Behaviour AutoTarget { get; private set; }
         public bool ControlsLocked { get; private set; }
         public event Action<Player, Behaviour> AutoTargetChanged;
+        public event Action<PlayerAbility> AbilityStarted;
         public bool HasActiveInput =>
             !GameManager.IsSceneLoading && !ControlsLocked && _playerInput != null && _playerInput.isActiveAndEnabled && _playerInput.inputIsActive
             && _playerInput.currentActionMap?.name == "Player";
@@ -131,6 +132,20 @@ namespace Game50033
             Health.Initialize();
             Health.Downed += HandleDowned;
             _initialized = true;
+            ResonanceAttackAccent.AttachPlayer(this);
+        }
+
+        private void ExecuteAbility(PlayerAbility ability)
+        {
+            var executed = ability switch
+            {
+                PlayerAbility.Primary => Abilities.TryUsePrimary(),
+                PlayerAbility.Secondary => Abilities.TryUseSecondary(),
+                PlayerAbility.Defensive => Abilities.TryUseDefensive(),
+                PlayerAbility.Special => Abilities.TryUseSpecial(),
+                _ => false
+            };
+            if (executed) AbilityStarted?.Invoke(ability);
         }
 
         private void Update()
@@ -180,19 +195,19 @@ namespace Game50033
                 var blockMouseCombat = Session != null && Session.Debug.BlocksMouseCombat;
 
                 // defensive gets priority over held attacks, including instrument-defined cancellation windows.
-                if (CanUseDefensive && ButtonReady(SuppressedButtons.Defensive) && _defensiveAction.IsPressed()) Abilities.TryUseDefensive();
+                if (CanUseDefensive && ButtonReady(SuppressedButtons.Defensive) && _defensiveAction.IsPressed()) ExecuteAbility(PlayerAbility.Defensive);
 
                 // each activation may change the restrictions for subsequent actions this frame.
                 if (CanUseAbilities && ButtonReady(SuppressedButtons.Primary) && _primaryAction.IsPressed()
-                    && (!blockMouseCombat || !(_primaryAction.activeControl?.device is Mouse))) Abilities.TryUsePrimary();
+                    && (!blockMouseCombat || !(_primaryAction.activeControl?.device is Mouse))) ExecuteAbility(PlayerAbility.Primary);
                 if (CanUseAbilities && ButtonReady(SuppressedButtons.Secondary) && _secondaryAction.IsPressed()
-                    && (!blockMouseCombat || !(_secondaryAction.activeControl?.device is Mouse))) Abilities.TryUseSecondary();
+                    && (!blockMouseCombat || !(_secondaryAction.activeControl?.device is Mouse))) ExecuteAbility(PlayerAbility.Secondary);
 
                 // Keep the press edge so a quick Special tap can still start charging.
                 if (CanUseAbilities && ButtonReady(SuppressedButtons.Special)
                     && (_specialAction.IsPressed() || _specialAction.WasPressedThisFrame()))
                 {
-                    Abilities.TryUseSpecial();
+                    ExecuteAbility(PlayerAbility.Special);
                 }
             }
 

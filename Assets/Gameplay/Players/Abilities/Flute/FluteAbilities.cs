@@ -315,21 +315,9 @@ namespace Game50033
             }
 
             var position = ProjectilePosition;
-            var target = FluteTargeting.FindTarget(Player, position, secondaryProjectilePrefab.MaximumTravelDistance,
-                secondaryProjectilePrefab.CollisionMask, secondaryProjectilePrefab.HitVolume,
-                secondaryProjectilePrefab.ResonatingAttack);
             var direction = Player.GetAttackDirection(position, secondaryProjectilePrefab.MaximumTravelDistance,
                 secondaryProjectilePrefab.CollisionMask, secondaryProjectilePrefab.HitVolume,
                 secondaryProjectilePrefab.ResonatingAttack);
-            if (target != null && target.TryGetComponent<Reverberation>(out _))
-            {
-                // Keep compatible teammate REV priority local to Flute's Secondary.
-                var offset = FluteTargeting.GetAimPoint(target, position) - position;
-                if (offset.sqrMagnitude > 0.0001f)
-                {
-                    direction = offset.normalized;
-                }
-            }
             Spawn(secondaryProjectilePrefab, position, direction).InitializeSecondary(Player, direction, tuning.secondary.damage,
                 secondaryProjectilePrefab);
             _secondaryReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.secondary.cooldown;
@@ -524,10 +512,24 @@ namespace Game50033
             _rapidHitVoice?.Suspend();
         }
 
+        protected override bool ResonanceInputAvailable(PlayerAbility ability) =>
+            ability == PlayerAbility.Special && IsCharging
+                ? Player.HasActiveInput && !Player.Health.IsDowned && !Player.IsHitStunned && !Player.Hitstop.IsStopped
+                : base.ResonanceInputAvailable(ability);
+
+        public override ResonatingAttack GetResonanceAttack(PlayerAbility ability) => ability switch
+        {
+            PlayerAbility.Secondary => secondaryProjectilePrefab != null ? secondaryProjectilePrefab.ResonatingAttack : null,
+            PlayerAbility.Special => chargedProjectilePrefab != null ? chargedProjectilePrefab.ResonatingAttack : null,
+            _ => null
+        };
+
         public override AbilityInteraction GetReadyInteractions(PlayerAbility ability) =>
-            ability == PlayerAbility.Special && IsSpecialConfigured
+            ability == PlayerAbility.Secondary && secondaryProjectilePrefab != null && secondaryProjectilePrefab.IsConfigured
+                ? AbilityInteraction.Resonance : ability == PlayerAbility.Special && IsSpecialConfigured
                 && ChargeNormalized >= 1f && flow.CanConsume(tuning.special.flowCost)
-                ? AbilityInteraction.Resonance : AbilityInteraction.None;
+                // charged release is RES and also leaves a burst REV
+                ? AbilityInteraction.Resonance | AbilityInteraction.Reverberation : AbilityInteraction.None;
 
         public override PlayerAbilityStats GetAbilityStats(PlayerAbility ability)
         {

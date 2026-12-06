@@ -10,6 +10,8 @@ namespace Game50033
         [SerializeField, Min(0f)] private float damage = 1f;
         [SerializeField] private LayerMask hitMask = ~0;
 
+        internal override ReverberationGlyph Glyph => ReverberationGlyph.Burst;
+
         internal override void Execute(in ResonanceActivation activation)
         {
             if (radius <= 0f || damage <= 0f)
@@ -47,7 +49,8 @@ namespace Game50033
                 direction.y = 0f;
                 direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
                 var dealt = damage * activation.Strength;
-                target.TakeHit(new HitInfo(attacker, dealt, direction, resonanceDamage: dealt));
+                var landed = target.TakeHit(new HitInfo(attacker, dealt, direction, resonanceDamage: dealt, resonanceKind: ResonanceHitKind.Burst));
+                Visuals?.PlayDamage(hit.bounds.center, direction, landed);
             }
         }
     }

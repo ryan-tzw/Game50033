@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ENCOREEnergy
+  m_Shader: {fileID: 4800000, guid: 2960c7d87fda343518176ae39c8d7fa6, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses:
+  - FieldBoundaryMask
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _BackgroundLayerOpacity: 0.38
+    - _BackgroundVariation: 0.5
+    - _BrightnessBands: 3
+    - _Charge: 0
+    - _Density: 1
+    - _EdgeDistortionSpeed: 0.3
+    - _EdgeDistortionStrength: 0
+    - _EdgeFalloff: 0.01
+    - _Emission: 1.15
+    - _FieldShapeKind: 1
+    - _FlowSpeed: 0.13
+    - _InwardEdgeDistortion: 0
+    - _Layer: 0
+    - _LayerOpacity: 0.65
+    - _MidgroundLayerOpacity: 0.35
+    - _MidgroundWidth: 0.4
+    - _NoiseScale: 4
+    - _Turbulence: 0.8
+    m_Colors:
+    - _BackgroundColor: {r: 0.11, g: 0.325, b: 0.49, a: 0.5}
+    - _EnergyColor: {r: 0.22, g: 0.65, b: 0.98, a: 1}
+    - _FillBounds: {r: -1.1500001, g: 1.1300001, b: 0, a: 0}
+    - _GoldColor: {r: 1, g: 0.87, b: 0.56999993, a: 1}
+    - _ShapeGeometry: {r: 0, g: 100, b: 3.1415927, a: 0}
+    - _ShapeOriginDirection: {r: 0, g: 0, b: 0, a: 1}
+    - _ShapeStretch: {r: 0, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
