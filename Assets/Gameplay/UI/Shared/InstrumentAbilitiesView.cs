@@ -137,10 +137,7 @@ namespace Game50033
             var info = Element(null, "instrument-card-ability-text");
             var heading = Element(null, "instrument-card-ability-heading");
             heading.Add(Type(string.IsNullOrWhiteSpace(preview.name) ? ability.ToString() : preview.name, theme.Heading, theme.Cream, tuning.typography.abilityName));
-            var category = Highlight(ability.ToString().ToUpperInvariant(), accent, tuning.typography.abilityCategory);
-            category.style.paddingLeft = category.style.paddingRight =
-                tuning.highlight.horizontalPadding * 0.65f + tuning.highlight.slant * 0.5f;
-            heading.Add(category);
+            heading.Add(AbilityCategory(ability, accent));
             info.Add(heading);
             var description = Type(string.IsNullOrWhiteSpace(preview.description) ? "Details coming soon." : preview.description, theme.Body, theme.Cream, tuning.typography.abilityDescription);
             description.AddToClassList("instrument-card-description");
@@ -148,15 +145,37 @@ namespace Game50033
             if (preview.interactions != AbilityInteraction.None)
             {
                 var tags = Element(null, "instrument-card-effects");
-                if ((preview.interactions & AbilityInteraction.Reverberation) != 0)
-                    tags.Add(BuildMechanicTag(AbilityInteraction.Reverberation, preview.conditionalInteractions,
-                        preview.revType == RevPreviewType.None ? null : preview.revType.ToString()));
-                if ((preview.interactions & AbilityInteraction.Resonance) != 0)
-                    tags.Add(BuildMechanicTag(AbilityInteraction.Resonance, preview.conditionalInteractions));
+                AddMechanicTags(tags, preview);
                 info.Add(tags);
             }
             row.Add(info);
             return row;
+        }
+
+        internal void AddMechanicTags(VisualElement tags, CharacterDefinition.AbilityPreview preview)
+        {
+            if ((preview.interactions & AbilityInteraction.Reverberation) != 0)
+                tags.Add(BuildMechanicTag(AbilityInteraction.Reverberation, preview.conditionalInteractions,
+                    preview.revType == RevPreviewType.None ? null : preview.revType.ToString()));
+            if ((preview.interactions & AbilityInteraction.Resonance) != 0)
+                tags.Add(BuildMechanicTag(AbilityInteraction.Resonance, preview.conditionalInteractions));
+        }
+
+        internal (VisualElement Backing, VisualElement Dither) BuildInspectionDecoration(Color accent, int playerSlot)
+        {
+            var backing = CrescendoDecorations.Backing(tuning.panel, tuning.backing, tuning.backingMaterial, accent,
+                hud.playerGap * 0.5f, playerSlot, hud.inspectBackingScale, hud.panelCornerRadius);
+            backing.name = "inspect-backing";
+            var dither = CrescendoDecorations.CornerInk(tuning.dither, tuning.ditherMaterial, accent, hud.inspectDitherStrength);
+            return (backing, dither);
+        }
+
+        internal VisualElement AbilityCategory(PlayerAbility ability, Color accent)
+        {
+            var category = Highlight(ability.ToString().ToUpperInvariant(), accent, tuning.typography.abilityCategory);
+            category.style.paddingLeft = category.style.paddingRight =
+                tuning.highlight.horizontalPadding * 0.65f + tuning.highlight.slant * 0.5f;
+            return category;
         }
 
         private VisualElement BuildMechanicTag(AbilityInteraction kind, AbilityInteraction conditionalInteractions, string effect = null)

@@ -3,32 +3,30 @@
         <ui:VisualElement name="roster" class="instrument-card-roster" picking-mode="Ignore" />
         <ui:Label name="selection-status" class="selection-status" picking-mode="Ignore" />
     </ui:VisualElement>
-    <ui:VisualElement name="ability-inspector" class="ability-inspector player-surface" picking-mode="Ignore" style="display: none;">
-        <ui:VisualElement class="inspect-header" picking-mode="Ignore">
-            <game:HudAbilityIcon name="inspect-icon" />
-            <ui:VisualElement class="inspect-copy" picking-mode="Ignore">
-                <ui:VisualElement class="inspect-title-row" picking-mode="Ignore">
-                    <ui:VisualElement class="inspect-title-copy" picking-mode="Ignore">
-                        <ui:Label name="inspect-name" class="ability-inspect-name" picking-mode="Ignore" />
-                        <ui:Label name="inspect-type" class="ability-inspect-type" picking-mode="Ignore" />
+    <ui:VisualElement name="ability-inspector" class="ability-inspector crescendo-panel" picking-mode="Ignore" style="display: none;">
+        <ui:VisualElement name="inspect-surface" class="inspect-surface crescendo-panel-surface" picking-mode="Ignore">
+            <ui:VisualElement class="inspect-header" picking-mode="Ignore">
+                <ui:VisualElement class="inspect-title" picking-mode="Ignore">
+                    <ui:Label name="inspect-name" class="ability-inspect-name" picking-mode="Ignore" />
+                    <ui:VisualElement name="inspect-type" class="inspect-category" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="ability-inspect-stats" picking-mode="Ignore">
+                    <ui:VisualElement name="inspect-stat-0" class="ability-inspect-stat" picking-mode="Ignore">
+                        <ui:Label name="inspect-stat-name-0" class="ability-inspect-stat-name" picking-mode="Ignore" />
+                        <ui:Label name="inspect-stat-value-0" class="ability-inspect-stat-value" picking-mode="Ignore" />
                     </ui:VisualElement>
-                    <ui:VisualElement class="ability-inspect-stats" picking-mode="Ignore">
-                        <ui:VisualElement name="inspect-stat-0" class="ability-inspect-stat" picking-mode="Ignore">
-                            <ui:Label name="inspect-stat-name-0" class="ability-inspect-stat-name" picking-mode="Ignore" />
-                            <ui:Label name="inspect-stat-value-0" class="ability-inspect-stat-value" picking-mode="Ignore" />
-                        </ui:VisualElement>
-                        <ui:VisualElement name="inspect-stat-1" class="ability-inspect-stat" picking-mode="Ignore">
-                            <ui:Label name="inspect-stat-name-1" class="ability-inspect-stat-name" picking-mode="Ignore" />
-                            <ui:Label name="inspect-stat-value-1" class="ability-inspect-stat-value" picking-mode="Ignore" />
-                        </ui:VisualElement>
-                        <ui:VisualElement name="inspect-stat-2" class="ability-inspect-stat" picking-mode="Ignore">
-                            <ui:Label name="inspect-stat-name-2" class="ability-inspect-stat-name" picking-mode="Ignore" />
-                            <ui:Label name="inspect-stat-value-2" class="ability-inspect-stat-value" picking-mode="Ignore" />
-                        </ui:VisualElement>
+                    <ui:VisualElement name="inspect-stat-1" class="ability-inspect-stat" picking-mode="Ignore">
+                        <ui:Label name="inspect-stat-name-1" class="ability-inspect-stat-name" picking-mode="Ignore" />
+                        <ui:Label name="inspect-stat-value-1" class="ability-inspect-stat-value" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="inspect-stat-2" class="ability-inspect-stat" picking-mode="Ignore">
+                        <ui:Label name="inspect-stat-name-2" class="ability-inspect-stat-name" picking-mode="Ignore" />
+                        <ui:Label name="inspect-stat-value-2" class="ability-inspect-stat-value" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:Label name="inspect-description" class="ability-inspect-description" picking-mode="Ignore" />
             </ui:VisualElement>
+            <ui:VisualElement name="inspect-effects" class="instrument-card-effects inspect-effects" picking-mode="Ignore" />
+            <ui:Label name="inspect-description" class="ability-inspect-description" picking-mode="Ignore" />
         </ui:VisualElement>
     </ui:VisualElement>
     <ui:VisualElement name="gameplay" class="gameplay-body" picking-mode="Ignore">
@@ -39,7 +37,7 @@
                 </ui:VisualElement>
                 <ui:Label name="inspect-caption" text="Abilities" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:VisualElement name="active-portrait" class="hud-portrait active-portrait" picking-mode="Ignore" />
+            <ui:VisualElement name="active-portrait" class="active-portrait" picking-mode="Ignore" />
             <ui:VisualElement name="gameplay-controls" class="gameplay-controls" picking-mode="Ignore">
                 <ui:VisualElement name="abilities" class="ability-row" picking-mode="Ignore">
                     <game:HudAbilityIcon name="slot-0" />

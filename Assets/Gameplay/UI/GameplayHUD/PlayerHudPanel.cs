@@ -21,7 +21,6 @@ namespace Game50033
         private readonly HudHealthBar _hearts;
         private readonly Label _selectionStatus;
         private readonly VisualElement _portrait;
-        private readonly HudAbilityIcon _inspectArtwork;
         private VisualElement[] _portraits = System.Array.Empty<VisualElement>();
         private CharacterRoster _shownRoster;
         private CharacterDefinition _shownCharacter;
@@ -30,9 +29,13 @@ namespace Game50033
         private Color _accent;
         private PanelMode? _mode;
 
-        private readonly VisualElement _inspector;
+        private readonly VisualElement _inspector, _inspectSurface;
+        private VisualElement _inspectBacking, _inspectDither;
+        private CharacterDefinition _inspectDecoratedCharacter;
+        private int _inspectThemeRevision = -1, _inspectDecorationRevision = -1;
         private readonly VisualElement _inspectHint;
-        private readonly Label _inspectKey, _inspectCaption, _inspectName, _inspectType, _inspectDescription;
+        private readonly Label _inspectKey, _inspectCaption, _inspectName, _inspectDescription;
+        private readonly VisualElement _inspectCategory, _inspectEffects;
         private readonly VisualElement[] _inspectMarkers = new VisualElement[4];
         private readonly (VisualElement Row, Label Name, Label Value)[] _inspectStats = new (VisualElement, Label, Label)[3];
         private InputActionAsset _inspectInputAsset;
@@ -43,7 +46,7 @@ namespace Game50033
 
         public Player BoundPlayer => _player;
 
-        internal bool HasOpenPicker => _mode == PanelMode.Selecting && _selectionCard != null;
+        internal bool HasAnimatedDecoration => _inspecting || (_mode == PanelMode.Selecting && _selectionCard != null);
 
         internal PlayerHudPanel(Player player, GameplayHudTuning tuning, VisualTreeAsset template, InstrumentAbilitiesView abilitiesView)
         {
@@ -60,12 +63,13 @@ namespace Game50033
             _selectionStatus = this.Q<Label>("selection-status");
             _inspector = this.Q("ability-inspector");
             _portrait = this.Q("active-portrait");
-            _inspectArtwork = this.Q<HudAbilityIcon>("inspect-icon");
+            _inspectSurface = this.Q("inspect-surface");
             _inspectHint = this.Q("inspect-hint");
             _inspectKey = this.Q<Label>("inspect-key");
             _inspectCaption = this.Q<Label>("inspect-caption");
             _inspectName = this.Q<Label>("inspect-name");
-            _inspectType = this.Q<Label>("inspect-type");
+            _inspectCategory = this.Q("inspect-type");
+            _inspectEffects = this.Q("inspect-effects");
             _inspectDescription = this.Q<Label>("inspect-description");
             for (var i = 0; i < _inspectStats.Length; i++)
                 _inspectStats[i] = (this.Q("inspect-stat-" + i), this.Q<Label>("inspect-stat-name-" + i),
@@ -112,9 +116,15 @@ namespace Game50033
         public void ApplyTuning()
         {
             // theme text elements can override the inherited font definition, so apply the authored font to each label.
+            var theme = _tuning.Theme;
+            var foreground = _tuning.Foreground;
             var defaultFont = FontDefinition.FromFont(_tuning.font);
             _gameplay.Query<TextElement>().ForEach(text => text.style.unityFontDefinition = defaultFont);
-            _inspector.Query<TextElement>().ForEach(text => text.style.unityFontDefinition = defaultFont);
+            foreach (var label in new[] { _inspectName, _inspectDescription, _inspectKey, _inspectCaption })
+            {
+                label.style.unityFontDefinition = defaultFont;
+                label.style.color = foreground;
+            }
             _selectionStatus.style.unityFontDefinition = defaultFont;
             var headingFont = FontDefinition.FromFont(_tuning.headingFont != null ? _tuning.headingFont : _tuning.font);
             var labelFont = FontDefinition.FromFont(_tuning.promptFont != null ? _tuning.promptFont : _tuning.font);
@@ -127,10 +137,10 @@ namespace Game50033
             style.width = _tuning.columnWidth;
             style.height = StyleKeyword.Auto;
             style.marginLeft = style.marginRight = _tuning.playerGap * 0.5f;
-            _inspector.style.borderTopWidth = _inspector.style.borderBottomWidth = _tuning.panelBorderWidth;
-            _inspector.style.borderLeftWidth = _inspector.style.borderRightWidth = _tuning.panelBorderWidth;
-            _inspector.style.borderTopLeftRadius = _inspector.style.borderTopRightRadius = _tuning.panelCornerRadius;
-            _inspector.style.borderBottomLeftRadius = _inspector.style.borderBottomRightRadius = _tuning.panelCornerRadius;
+            _inspectSurface.style.borderTopWidth = _inspectSurface.style.borderBottomWidth = _tuning.panelBorderWidth;
+            _inspectSurface.style.borderLeftWidth = _inspectSurface.style.borderRightWidth = _tuning.panelBorderWidth;
+            _inspectSurface.style.borderTopLeftRadius = _inspectSurface.style.borderTopRightRadius = _tuning.panelCornerRadius;
+            _inspectSurface.style.borderBottomLeftRadius = _inspectSurface.style.borderBottomRightRadius = _tuning.panelCornerRadius;
             _gameplay.style.height = controlsHeight;
             var group = this.Q("gameplay-group");
             group.style.width = groupWidth;
@@ -151,33 +161,41 @@ namespace Game50033
             _inspectKey.style.fontSize = _tuning.promptFontSize;
             _inspectKey.parent.style.height = _tuning.promptHeight;
             _inspectKey.parent.style.backgroundColor = _tuning.promptBackground;
+            _inspectKey.parent.style.borderTopColor = _inspectKey.parent.style.borderBottomColor =
+                _inspectKey.parent.style.borderLeftColor = _inspectKey.parent.style.borderRightColor = foreground;
             _inspectKey.parent.style.borderTopWidth = _inspectKey.parent.style.borderBottomWidth = _tuning.promptBorderWidth;
             _inspectKey.parent.style.borderLeftWidth = _inspectKey.parent.style.borderRightWidth = _tuning.promptBorderWidth;
             _inspector.style.marginBottom = _tuning.inspectGap;
             for (var i = 0; i < 5; i++)
             {
-                _icons[i].Configure(_tuning, i == 4);
+                _icons[i].Configure(_tuning, i == 4, compactFrame: true);
                 if (i < 4) _icons[i].style.marginRight = _tuning.iconGap;
             }
             var inspectPadding = _tuning.inspectPadding;
-            _inspector.style.paddingLeft = _inspector.style.paddingRight = inspectPadding;
-            _inspector.style.paddingTop = _inspector.style.paddingBottom = inspectPadding;
-            _inspector.style.backgroundColor = _tuning.inspectBackground;
-            _inspectCaption.style.fontSize = _inspectType.style.fontSize = _tuning.previewFontSize * 0.85f;
-            _inspectArtwork.Configure(_tuning, false, _tuning.inspectIconSize, false);
-            _inspectArtwork.style.alignSelf = Align.FlexStart;
-            _inspectArtwork.SetState(new PlayerAbilityState(0f, 1f));
+            _inspectSurface.style.paddingLeft = _inspectSurface.style.paddingRight = inspectPadding;
+            _inspectSurface.style.paddingTop = _inspectSurface.style.paddingBottom = inspectPadding;
+            _inspectSurface.style.backgroundColor = _tuning.inspectBackground;
+            _inspectSurface.style.borderTopColor = _inspectSurface.style.borderBottomColor =
+                _inspectSurface.style.borderLeftColor = _inspectSurface.style.borderRightColor = foreground;
+            _inspectCaption.style.unityTextOutlineColor = _tuning.Ink;
+            _inspectCaption.style.unityTextOutlineWidth = 0.75f;
+            _inspectCaption.style.unityFontStyleAndWeight = FontStyle.Bold;
+            _inspectCaption.style.fontSize = _tuning.previewFontSize * 0.85f;
             _inspectName.style.unityFontDefinition = headingFont;
             _inspectName.style.unityFontStyleAndWeight = FontStyle.Normal;
-            _inspectType.style.unityFontDefinition = labelFont;
             _inspectName.style.fontSize = _tuning.previewFontSize * 1.35f;
             _inspectDescription.style.fontSize = _tuning.previewFontSize;
             foreach (var stat in _inspectStats)
             {
-                stat.Name.style.fontSize = _tuning.previewFontSize;
+                stat.Name.style.unityFontDefinition = labelFont;
+                stat.Name.style.color = theme != null ? theme.MutedText : foreground;
+                stat.Value.style.unityFontDefinition = FontDefinition.FromFont(_tuning.abilityNumberFont ?? _tuning.font);
+                stat.Row.style.backgroundColor = theme != null ? theme.SecondarySurface : _tuning.promptBackground;
+                stat.Name.style.fontSize = _tuning.inspectStatFontSize;
                 stat.Value.style.fontSize = _tuning.inspectStatFontSize;
             }
             _renderedInspectSlot = -1;
+            _inspectDecoratedCharacter = null;
             _selectionStatus.style.height = 22f;
             _selectionStatus.style.fontSize = _tuning.previewFontSize * 0.85f;
             _shownRoster = null;
@@ -352,18 +370,15 @@ namespace Game50033
 
         private void SetPortrait(VisualElement portrait, CharacterDefinition character)
         {
-            if (portrait.childCount == 0)
-            {
-                portrait.Add(new HudAccentGradient());
-                var image = new Image { pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.ScaleToFit };
-                image.AddToClassList("hud-symbol");
-                portrait.Add(image);
-            }
-
-            portrait.Q<HudAccentGradient>().SetAppearance(_tuning, character != null ? character.Tint : Color.white);
-            var artwork = portrait.Q<Image>();
-            artwork.image = character != null ? character.Portrait : null;
-            artwork.style.unityMaterial = new StyleMaterialDefinition(character != null ? character.AbilityPalette : null);
+            portrait.Clear();
+            if (character == null || character.Portrait == null) return;
+            var medallion = _abilitiesView.BuildMedallion(character);
+            medallion.style.width = medallion.style.height = Length.Percent(100f);
+            medallion.style.marginLeft = medallion.style.marginRight = 0f;
+            _abilitiesView.StyleMedallion(medallion, character.Tint, false, false);
+            medallion.style.borderTopColor = medallion.style.borderBottomColor =
+                medallion.style.borderLeftColor = medallion.style.borderRightColor = _tuning.Foreground;
+            portrait.Add(medallion);
         }
 
         private void RefreshInspector(PanelMode mode, string scheme)
@@ -409,22 +424,34 @@ namespace Game50033
                 if (_inspectNext?.WasPressedThisFrame() == true) _inspectSlot = (_inspectSlot + 1) % 4;
             }
 
+            var character = _player.Character;
+            if (_inspectDecoratedCharacter != character || _inspectThemeRevision != _abilitiesView.ThemeRevision
+                || _inspectDecorationRevision != _abilitiesView.TuningRevision)
+            {
+                _inspectBacking?.RemoveFromHierarchy();
+                _inspectDither?.RemoveFromHierarchy();
+                (_inspectBacking, _inspectDither) = _abilitiesView.BuildInspectionDecoration(character.Tint, _player.PlayerIndex);
+                _inspector.Insert(0, _inspectBacking);
+                _inspectSurface.Insert(0, _inspectDither);
+                _inspectDecoratedCharacter = character;
+                _inspectThemeRevision = _abilitiesView.ThemeRevision;
+                _inspectDecorationRevision = _abilitiesView.TuningRevision;
+                _renderedInspectSlot = -1;
+            }
             if (_renderedInspectSlot == _inspectSlot) return;
             _renderedInspectSlot = _inspectSlot;
             var ability = _slots[_inspectSlot];
-            var character = _player.Character;
             var preview = character.GetAbilityPreview(ability);
             var stats = _player.Abilities != null ? _player.Abilities.GetAbilityStats(ability) : default;
             var accent = Color.Lerp(character.Tint, Color.white, 0.25f);
 
-            _inspectArtwork.SetAppearance(character.Tint, preview.icon, character.AbilityPalette, false, string.Empty, null, false);
-            _inspectArtwork.SetInteractionBadges(preview.interactions);
             _inspectName.text = string.IsNullOrEmpty(preview.name) ? ability.ToString() : preview.name;
-            _inspectName.style.color = accent;
-            _inspectType.text = ability.ToString();
+            _inspectCategory.Clear();
+            _inspectCategory.Add(_abilitiesView.AbilityCategory(ability, accent));
+            _inspectEffects.Clear();
+            _abilitiesView.AddMechanicTags(_inspectEffects, preview);
+            _inspectEffects.style.display = _inspectEffects.childCount == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             _inspectDescription.text = preview.description;
-            _inspector.style.borderTopColor = _inspector.style.borderBottomColor = accent;
-            _inspector.style.borderLeftColor = _inspector.style.borderRightColor = accent;
 
             for (var i = 0; i < _inspectMarkers.Length; i++)
             {

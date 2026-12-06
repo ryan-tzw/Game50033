@@ -7,6 +7,32 @@ namespace Game50033
     [CreateAssetMenu(menuName = "Crescendo/UI/Gameplay HUD")]
     public sealed class GameplayHudTuning : ScriptableObject
     {
+        [SerializeField] private CrescendoUiTheme theme;
+        [SerializeField] private CrescendoUiPlaygroundTuning bossDecorations;
+        internal CrescendoUiPlaygroundTuning BossDecorations => bossDecorations;
+
+        internal CrescendoUiTheme Theme => theme;
+        internal Color Ink => theme != null ? theme.BasePlum : Color.black;
+        internal Color Foreground => theme != null ? theme.Cream : Color.white;
+
+        [Header("Boss meters (1920 x 1080 reference)")]
+        [Min(20f)] public float bossHealthHeight = 26f;
+        [Min(14f)] public float bossDiscordanceHeight = 26f;
+        [Min(0f)] public float bossMeterInset = 2f;
+
+        [Header("Boss Nameplate")]
+        [Tooltip("Visual vertical offset of the lettering in UI pixels. Negative values move it up.")]
+        public float bossNameVerticalOffset = -5f;
+        public Vector2 bossNameplateOverprintOffset = new(2f, 3f);
+        [Range(0f, 1f)] public float bossNameplateDitherOpacity = 0.63f;
+        [Tooltip("Horizontal opacity fade away from the ends of the nameplate. Use 0 for no opacity falloff.")]
+        [Min(0f)] public float bossNameplateDitherFalloff = 0.95f;
+
+        [Header("Boss Buff Chips")]
+        [Min(0f)] public float bossBuffChipSlant = 8f;
+        [Range(0f, 3f)] public float bossBuffChipOutlineWidth = 2f;
+        public Color bossBuffIconTint = new Color32(179, 124, 217, 255);
+
         [Header("Layout (1920 x 1080 reference)")]
         [Min(320f)] public float columnWidth = 440f;
         [Min(32f)] public float iconSize = 56f;
@@ -23,6 +49,7 @@ namespace Game50033
         [Header("Borders")]
         [Min(0f)] public float healthBorderWidth = 3f;
         [Min(0f)] public float promptBorderWidth = 1.5f;
+        [Min(0f)] public float compactIconOutlineWidth = 2f;
         [Header("Health strip")]
         [Tooltip("Zero fits the health strip to the ability and dodge row.")]
         [Min(0f)] public float healthBarWidth;
@@ -31,7 +58,7 @@ namespace Game50033
         [Min(8f)] public float heartHeight = 20f;
         [Header("Heart shape")]
         [Min(0f)] public float heartOutlineWidth = 2.5f;
-        public Color heartOutlineColor = Color.black;
+        public Color heartOutlineColor = new Color32(28, 23, 34, 255);
         [Min(0f)] public float heartNotchDepth = 3f;
         [Range(0.05f, 0.4f)] public float heartBottomTaper = 0.18f;
         [Header("Health animation")]
@@ -39,9 +66,6 @@ namespace Game50033
         public AnimationCurve healthMeterEase = new(new Keyframe(0f, 0f, 3f, 3f), new Keyframe(1f, 1f, 0f, 0f));
         [Min(0f)] public float healthDamageFadeDuration = 0.4f;
         public AnimationCurve healthDamageFadeEase = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
-        [FormerlySerializedAs("brokenHeartHighlight")]
-        [FormerlySerializedAs("brokenHeartColor")]
-        public Color missingHeartColor = Color.black;
         [Min(0f)] public float healthShakeDuration = 0.2f;
         [Min(0f)] public float healthShakeAmplitude = 3f;
         [Min(0f)] public float healthShakeFrequency = 24f;
@@ -76,7 +100,8 @@ namespace Game50033
         [Min(0f)] public float portraitHighlightDuration = 0.22f;
         [Header("Ability Inspection")]
         public bool toggleAbilityInspection = true;
-        [Min(32f)] public float inspectIconSize = 72f;
+        [Range(0f, 1f)] public float inspectBackingScale = 0.42f;
+        [Range(0f, 1f)] public float inspectDitherStrength = 0.38f;
         [Min(0f)] public float inspectGap = 12f;
         [Min(0f)] public float inspectPadding = 16f;
         [Min(12f)] public float inspectStatFontSize = 16f;

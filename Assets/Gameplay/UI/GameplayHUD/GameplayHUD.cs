@@ -119,14 +119,14 @@ namespace Game50033
             _joinHint.style.left = _row.childCount == 0 ? new StyleLength(0f) : new StyleLength(StyleKeyword.Auto);
             _joinHint.style.right = _row.childCount == 0 ? 0 : 20;
             if (_hidden) return;
-            var pickerOpen = false;
+            var hasAnimatedDecoration = false;
             foreach (var panel in _panels)
             {
                 if (panel == null) continue;
                 panel.Refresh(_lobby);
-                pickerOpen |= panel.HasOpenPicker;
+                hasAnimatedDecoration |= panel.HasAnimatedDecoration;
             }
-            if (pickerOpen) CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
+            if (hasAnimatedDecoration) CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
         }
 
         private void OnDisable()

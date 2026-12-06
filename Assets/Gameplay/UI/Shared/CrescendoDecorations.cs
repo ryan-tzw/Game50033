@@ -120,13 +120,17 @@ namespace Game50033
         internal static void UpdateDecorationTime(float seconds) => Shader.SetGlobalFloat(DecorationTime, seconds);
 
         internal static VisualElement Backing(SurfaceStyle surface, BackingStyle backing, Material material, Color tint,
-            float horizontalAllowance = float.PositiveInfinity, int playerSlot = 0)
+            float horizontalAllowance = float.PositiveInfinity, int playerSlot = 0, float edgeScale = 1f, float? cornerRadius = null)
         {
             var element = new VisualElement { pickingMode = PickingMode.Ignore };
             element.AddToClassList("crescendo-panel-backing");
-            if (material == null || backing.protrusion <= 0f) return element;
+            if (material == null || backing.protrusion * edgeScale <= 0f) return element;
 
-            var verticalPadding = backing.protrusion + backing.offset.magnitude + backing.distortionStrength + backing.edgeSoftness + 2f;
+            var offset = backing.offset * edgeScale;
+            var protrusion = backing.protrusion * edgeScale;
+            var distortion = backing.distortionStrength * edgeScale;
+            var softness = backing.edgeSoftness * edgeScale;
+            var verticalPadding = protrusion + offset.magnitude + distortion + softness + 2f;
             var horizontalPadding = Mathf.Min(verticalPadding, horizontalAllowance);
             element.style.left = element.style.right = -horizontalPadding;
             element.style.top = element.style.bottom = -verticalPadding;
@@ -140,10 +144,10 @@ namespace Game50033
                 if (cardWidth <= 0f || cardHeight <= 0f) return;
                 var definition = MaterialDefinition.FromMaterial(material);
                 definition.SetVector("_Card", new Vector4(cardWidth, cardHeight, horizontalPadding, verticalPadding));
-                definition.SetVector("_Shape", new Vector4(backing.offset.x, backing.offset.y, backing.protrusion, backing.shapeVariation));
-                definition.SetVector("_Motion", new Vector4(backing.distortionStrength, backing.noiseScale, speed, backing.edgeSoftness));
+                definition.SetVector("_Shape", new Vector4(offset.x, offset.y, protrusion, backing.shapeVariation));
+                definition.SetVector("_Motion", new Vector4(distortion, backing.noiseScale, speed, softness));
                 definition.SetFloat("_Phase", phase);
-                definition.SetFloat("_Radius", surface.radius);
+                definition.SetFloat("_Radius", cornerRadius ?? surface.radius);
                 definition.SetColor("_Tint", Alpha(tint, 1f));
                 element.style.unityMaterial = new StyleMaterialDefinition(definition);
                 element.style.backgroundColor = Color.white;
@@ -151,13 +155,16 @@ namespace Game50033
             return element;
         }
 
-        internal static VisualElement CornerInk(DitherStyle dither, Material material, Color tint, float opacityMultiplier = 1f)
+        internal static VisualElement CornerInk(DitherStyle dither, Material material, Color tint,
+            float opacityMultiplier = 1f, bool animate = true, float? opacityOverride = null, float? falloffOverride = null,
+            Vector2 ribbonFrame = default)
         {
             var element = new VisualElement { pickingMode = PickingMode.Ignore, name = "corner-dither" };
             element.AddToClassList("crescendo-panel-motif");
-            if (material == null || dither.opacity <= 0f || dither.cornerSize.x <= 0f || dither.cornerSize.y <= 0f)
+            var opacity = opacityOverride ?? dither.opacity * opacityMultiplier;
+            if (material == null || opacity <= 0f || dither.cornerSize.x <= 0f || (ribbonFrame.x <= 0f && dither.cornerSize.y <= 0f))
                 return element;
-            var animated = dither.animationEnabled && dither.evolutionSpeed > 0f
+            var animated = animate && dither.animationEnabled && dither.evolutionSpeed > 0f
                 && dither.spatialFrequency > 0f && dither.sizeVariation > 0f;
             var support = animated ? Mathf.Pow(1f + 2f * dither.sizeVariation / dither.dotDiameter, 1f / dither.sizeFalloff) : 1f;
             element.RegisterCallback<GeometryChangedEvent>(evt =>
@@ -169,8 +176,9 @@ namespace Game50033
                 definition.SetVector("_Pattern", new Vector4(dither.spacing, dither.dotDiameter, dither.sizeFalloff, support));
                 definition.SetVector("_Motion", new Vector4(dither.sizeVariation, dither.spatialFrequency, dither.evolutionSpeed,
                     animated ? 1f : 0f));
-                definition.SetVector("_Coverage", new Vector4(dither.opacityFalloff, dither.minimumDotDiameter, 0f, 0f));
-                definition.SetColor("_Tint", Alpha(tint, dither.opacity * opacityMultiplier));
+                definition.SetVector("_Coverage", new Vector4(falloffOverride ?? dither.opacityFalloff,
+                    dither.minimumDotDiameter, ribbonFrame.x, ribbonFrame.y));
+                definition.SetColor("_Tint", Alpha(tint, opacity));
                 element.style.unityMaterial = new StyleMaterialDefinition(definition);
                 element.style.backgroundColor = Color.white;
             });
@@ -209,19 +217,65 @@ namespace Game50033
 
         private static void PaintStrip(Painter2D painter, float left, float width, float height, float slant, float softness)
         {
-            var topLeft = new Vector2(left + slant, 0f);
-            var topRight = new Vector2(left + width, 0f);
-            var bottomRight = new Vector2(left + width - slant, height);
-            var bottomLeft = new Vector2(left, height);
-            var round = Mathf.Min(softness, height * 0.48f, width * 0.16f, (width - slant) * 0.45f);
             painter.BeginPath();
+            TraceStrip(painter, new Rect(left, 0f, width, height), slant, softness);
+            painter.Fill();
+        }
+
+        internal static void TraceHeart(Painter2D painter, float w, float h, float notchDepth, float taper)
+        {
+            var center = w * 0.5f;
+            var notch = Mathf.Min(notchDepth, h * 0.35f);
+            painter.BeginPath();
+            painter.MoveTo(new Vector2(center, notch));
+            painter.BezierCurveTo(new Vector2(center - w * 0.16f, -notch * 0.5f), new Vector2(0f, -notch * 0.5f), new Vector2(0f, h * 0.32f));
+            painter.BezierCurveTo(new Vector2(0f, h * 0.53f), new Vector2(center - w * 0.32f, h * 0.7f), new Vector2(center - w * taper, h * 0.8f));
+            painter.LineTo(new Vector2(center, h));
+            painter.LineTo(new Vector2(center + w * taper, h * 0.8f));
+            painter.BezierCurveTo(new Vector2(center + w * 0.32f, h * 0.7f), new Vector2(w, h * 0.53f), new Vector2(w, h * 0.32f));
+            painter.BezierCurveTo(new Vector2(w, -notch * 0.5f), new Vector2(center + w * 0.16f, -notch * 0.5f), new Vector2(center, notch));
+            painter.ClosePath();
+        }
+
+        internal static void PaintRibbon(VisualElement element, Color fill, Color outline, float border, float slant)
+        {
+            element.generateVisualContent += context =>
+            {
+                var rect = context.visualElement.contentRect;
+                var inner = new Rect(rect.x + border, rect.y + border, rect.width - 2f * border, rect.height - 2f * border);
+                if (inner.width <= 0f || inner.height <= 0f) return;
+
+                var painter = context.painter2D;
+                var boundedSlant = Mathf.Min(slant, inner.width * 0.4f);
+                painter.fillColor = fill;
+                painter.BeginPath();
+                TraceStrip(painter, inner, boundedSlant, inner.height * 0.65f);
+                painter.Fill();
+                if (border <= 0f) return;
+
+                // A filled ring avoids the seam artefact from stroking a closed rounded path.
+                painter.fillColor = outline;
+                painter.BeginPath();
+                TraceStrip(painter, rect, boundedSlant, rect.height * 0.65f);
+                TraceStrip(painter, inner, boundedSlant, inner.height * 0.65f);
+                painter.Fill(FillRule.OddEven);
+
+            };
+        }
+
+        private static void TraceStrip(Painter2D painter, Rect rect, float slant, float softness)
+        {
+            var topLeft = new Vector2(rect.xMin + slant, rect.yMin);
+            var topRight = new Vector2(rect.xMax, rect.yMin);
+            var bottomRight = new Vector2(rect.xMax - slant, rect.yMax);
+            var bottomLeft = new Vector2(rect.xMin, rect.yMax);
+            var round = Mathf.Min(softness, rect.height * 0.48f, rect.width * 0.16f, (rect.width - slant) * 0.45f);
             painter.MoveTo(topLeft + (bottomLeft - topLeft).normalized * round);
             RoundedCorner(painter, topLeft, topRight, round);
             RoundedCorner(painter, topRight, bottomRight, round);
             RoundedCorner(painter, bottomRight, bottomLeft, round);
             RoundedCorner(painter, bottomLeft, topLeft, round);
             painter.ClosePath();
-            painter.Fill();
         }
 
         internal static VisualElement Staff(StaffStyle settings, Font font, Color tint, float width, float height,

@@ -13,6 +13,7 @@ namespace Game50033
         private readonly Image _border;
         private readonly VisualElement _wipe;
         private readonly VisualElement _interactionOutline;
+        private readonly VisualElement _compactFrame;
         private readonly Label _countdown;
         private readonly Label _charges;
         private readonly VisualElement _prompt;
@@ -47,6 +48,9 @@ namespace Game50033
             _interactionOutline.style.visibility = Visibility.Hidden;
             _interactionOutline.generateVisualContent += PaintInteractionOutline;
             Add(_interactionOutline);
+            _compactFrame = new VisualElement { pickingMode = PickingMode.Ignore };
+            _compactFrame.AddToClassList("hud-wipe");
+            Add(_compactFrame);
             _charges = new Label { pickingMode = PickingMode.Ignore }; _charges.AddToClassList("hud-charges"); Add(_charges);
             var badges = new VisualElement { pickingMode = PickingMode.Ignore };
             badges.AddToClassList("hud-interaction-badges");
@@ -61,7 +65,7 @@ namespace Game50033
                 if (!_spacePrompt) return;
                 var rect = _prompt.contentRect;
                 var painter = context.painter2D;
-                painter.strokeColor = Color.white;
+                painter.strokeColor = _tuning.Foreground;
                 painter.lineWidth = 1.5f;
                 painter.BeginPath();
                 painter.MoveTo(new Vector2(rect.x + rect.width * 0.22f, rect.y + rect.height * 0.35f));
@@ -74,7 +78,7 @@ namespace Game50033
             _promptImage = new Image { pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.ScaleToFit }; _prompt.Add(_promptImage);
         }
 
-        public void Configure(GameplayHudTuning tuning, bool dodge, float sizeOverride = 0f, bool showPrompt = true)
+        public void Configure(GameplayHudTuning tuning, bool dodge, float sizeOverride = 0f, bool showPrompt = true, bool compactFrame = false)
         {
             _tuning = tuning;
             _revBadge.Configure(tuning, tuning.revBadgeColor);
@@ -89,8 +93,22 @@ namespace Game50033
             style.alignSelf = Align.FlexEnd;
             // the artwork supplies its own frame; only the cooldown overlay needs rounded clipping.
             var radius = dodge ? _size * 0.5f : 0f;
+            _compactFrame.style.display = compactFrame ? DisplayStyle.Flex : DisplayStyle.None;
+            var frameRadius = dodge ? radius : 7f;
+            var frame = _compactFrame.style;
+            frame.borderTopLeftRadius = frame.borderTopRightRadius = frame.borderBottomLeftRadius = frame.borderBottomRightRadius = frameRadius;
+            frame.borderTopWidth = frame.borderBottomWidth = frame.borderLeftWidth = frame.borderRightWidth = tuning.compactIconOutlineWidth;
+            frame.borderTopColor = frame.borderBottomColor = frame.borderLeftColor = frame.borderRightColor = tuning.Foreground;
+            if (compactFrame)
+            {
+                radius = frameRadius;
+                _face.style.backgroundColor = tuning.Ink;
+            }
             _face.style.borderTopLeftRadius = _face.style.borderTopRightRadius = radius;
             _face.style.borderBottomLeftRadius = _face.style.borderBottomRightRadius = radius;
+            _countdown.style.color = _promptText.style.color = tuning.Foreground;
+            _countdown.style.unityTextOutlineColor = _charges.style.unityTextOutlineColor = tuning.Ink;
+            _promptImage.tintColor = tuning.Foreground;
             _countdown.style.fontSize = _charges.style.fontSize = tuning.abilityNumberFontSize;
             _countdown.style.translate = new Translate(tuning.countdownOffset.x, tuning.countdownOffset.y);
             // keep the label unclipped vertically, while anchoring its right edge using the authored inset.
@@ -129,8 +147,10 @@ namespace Game50033
             {
                 _border.style.unityMaterial = new StyleMaterialDefinition((Material)null);
             }
-            _prompt.style.borderTopColor = _prompt.style.borderBottomColor = Color.Lerp(accent, Color.white, 0.75f);
-            _prompt.style.borderLeftColor = _prompt.style.borderRightColor = Color.Lerp(accent, Color.white, 0.75f);
+            var promptOutline = _compactFrame.style.display == DisplayStyle.Flex
+                ? _tuning.Foreground : Color.Lerp(accent, _tuning.Foreground, 0.75f);
+            _prompt.style.borderTopColor = _prompt.style.borderBottomColor =
+                _prompt.style.borderLeftColor = _prompt.style.borderRightColor = promptOutline;
             var height = _tuning.promptHeight;
             var width = height;
             _prompt.style.width = width; _prompt.style.height = height;
@@ -183,6 +203,7 @@ namespace Game50033
             if (_supported != state.Supported)
             {
                 _supported = state.Supported;
+                _compactFrame.style.opacity = _supported ? 1f : 0.45f;
                 _symbol.style.opacity = _border.style.opacity = _background.style.opacity = _supported ? 1f : 0.2f;
             }
             var timer = state.Supported && state.Remaining > 0f ? Mathf.FloorToInt(state.Remaining) : -1;
@@ -197,7 +218,7 @@ namespace Game50033
             {
                 _chargeCount = state.Charges; _maxCharges = state.MaxCharges;
                 _charges.text = state.MaxCharges > 1 ? state.Charges.ToString() : string.Empty;
-                _charges.style.color = state.Charges == 0 ? new Color(0.4f, 0.4f, 0.45f) : Color.white;
+                _charges.style.color = state.Charges == 0 ? (_tuning.Theme != null ? _tuning.Theme.MutedText : new Color(0.4f, 0.4f, 0.45f)) : _tuning.Foreground;
             }
         }
 
