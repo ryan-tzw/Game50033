@@ -113,7 +113,7 @@ namespace Game50033
         [SerializeField] internal VictoryBannerStyle victoryBanner = new();
 
         [Header("Defeat panel")]
-        [Tooltip("Animation speed multiplier for the defeat paint and panel backing.")]
+        [Tooltip("Animation speed multiplier for the outer Defeat panel backing.")]
         [SerializeField, Range(0f, 1f)] internal float defeatMotionScale = 0.32f;
 
         [Header("Specimens")]

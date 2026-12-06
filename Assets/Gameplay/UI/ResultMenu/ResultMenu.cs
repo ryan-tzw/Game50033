@@ -279,8 +279,7 @@ namespace Game50033
             patch.style.width = size.x;
             patch.style.height = size.y;
             patch.Add(CrescendoDecorations.Backing(decorations.panel, style, decorations.backingMaterial,
-                color, cornerRadius: radius, fillInterior: true, edgeDitherWidth: edgeDitherWidth,
-                motionScale: _victory ? 1f : decorations.defeatMotionScale));
+                color, cornerRadius: radius, fillInterior: true, edgeDitherWidth: edgeDitherWidth));
             target.Add(patch);
         }
 
