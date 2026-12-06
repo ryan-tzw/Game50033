@@ -195,20 +195,20 @@
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    padding: 2px 15px;
+    padding: 3px 19px;
     margin: 0 4px 3px;
-    min-height: 30px;
+    min-height: 38px;
 }
 .result-award-label {
-    font-size: 16px;
+    font-size: 20px;
     margin: 0;
     padding: 0;
     -unity-text-align: middle-left;
 }
 .result-award-icon {
-    width: 16px;
-    height: 16px;
-    margin-right: 6px;
+    width: 20px;
+    height: 20px;
+    margin-right: 8px;
     flex-shrink: 0;
 }
 .result-award-icon--resonance { background-image: url("Art/Lucide/audio-waveform.svg"); }

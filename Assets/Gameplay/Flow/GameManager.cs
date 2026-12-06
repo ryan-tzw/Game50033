@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System;
+    using System.Collections;
     using System.Collections.Generic;
     using UnityEngine;
     using UnityEngine.InputSystem;
@@ -39,11 +40,13 @@ namespace Game50033
         private float _cinematicTimeScale = 1f;
         internal static bool IsSceneLoading { get; private set; }
         private static float _timeScaleBeforeLoad;
+        private static bool _wipeActive;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetSceneLoad()
         {
             IsSceneLoading = false;
+            _wipeActive = false;
             SceneManager.sceneLoaded -= FinishSceneLoad;
         }
 
@@ -52,7 +55,17 @@ namespace Game50033
             if (mode != LoadSceneMode.Single) return;
             SceneManager.sceneLoaded -= FinishSceneLoad;
             Time.timeScale = _timeScaleBeforeLoad;
+            if (!_wipeActive) IsSceneLoading = false;
+        }
+
+        private static void FinishWipe(bool loaded)
+        {
+            _wipeActive = false;
             IsSceneLoading = false;
+            if (loaded) return;
+            SceneManager.sceneLoaded -= FinishSceneLoad;
+            Time.timeScale = _timeScaleBeforeLoad;
+            SoundCue.CancelSceneTransition();
         }
 
         public GameState State { get; private set; }
@@ -127,11 +140,24 @@ namespace Game50033
             // back in the lobby: everyone stands up fresh and new players may join again.
             _session?.Debug.ResetModifiers();
             ResetPlayers();
-            if (PlayerInputManager.instance != null) PlayerInputManager.instance.EnableJoining();
+            if (IsSceneLoading)
+            {
+                PlayerInputManager.instance?.DisableJoining();
+                StartCoroutine(EnableLobbyJoiningAfterLoad());
+            }
+            else if (PlayerInputManager.instance != null) PlayerInputManager.instance.EnableJoining();
+        }
+
+        private IEnumerator EnableLobbyJoiningAfterLoad()
+        {
+            while (IsSceneLoading) yield return null;
+            if (State == GameState.Lobby && PlayerInputManager.instance != null)
+                PlayerInputManager.instance.EnableJoining();
         }
 
         private void Update()
         {
+            if (IsSceneLoading) return;
             if ((Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
             {
                 TogglePauseMenu();
@@ -234,7 +260,13 @@ namespace Game50033
         {
             if (!pauseMenu || _loading || IsSceneLoading) return;
             IsGamePaused = !IsGamePaused;
-            pauseMenu.SetActive(IsGamePaused);
+            if (pauseMenu.TryGetComponent(out PauseMenu presentation))
+            {
+                if (!IsGamePaused) presentation.Close();
+                else if (pauseMenu.activeSelf) presentation.Open();
+                else pauseMenu.SetActive(true);
+            }
+            else pauseMenu.SetActive(IsGamePaused);
             Time.timeScale = IsGamePaused ? 0f : _cinematicTimeScale;
             AudioListener.pause = IsGamePaused;
             var inputType = IsGamePaused ? "UI" : "Player";
@@ -254,10 +286,10 @@ namespace Game50033
             if (_loading || IsSceneLoading || string.IsNullOrEmpty(sceneName)) return;
             if (IsGamePaused) TogglePauseMenu();
             if (_cinematicTimeScale != 1f) SetCinematicTimeScale(1f);
-            _loading = LoadSceneAsync(sceneName);
+            _loading = LoadSceneAsync(sceneName, flow != null ? flow.transitions : null);
         }
 
-        internal static bool LoadSceneAsync(string sceneName)
+        internal static bool LoadSceneAsync(string sceneName, CrescendoTransitionTuning transitions = null)
         {
             if (IsSceneLoading || string.IsNullOrEmpty(sceneName)) return false;
             if (!Application.CanStreamedLevelBeLoaded(sceneName))
@@ -267,6 +299,7 @@ namespace Game50033
             }
 
             IsSceneLoading = true;
+            _wipeActive = SceneHalftoneWipe.CanPlay(transitions);
             _timeScaleBeforeLoad = Time.timeScale;
             Time.timeScale = 0f;
             SoundCue.BeginSceneTransition();
@@ -287,12 +320,12 @@ namespace Game50033
             SceneManager.sceneLoaded += FinishSceneLoad;
             try
             {
-                SceneManager.LoadSceneAsync(sceneName);
+                if (_wipeActive) SceneHalftoneWipe.Play(sceneName, transitions, FinishWipe);
+                else SceneManager.LoadSceneAsync(sceneName);
             }
             catch
             {
-                FinishSceneLoad(default, LoadSceneMode.Single);
-                SoundCue.CancelSceneTransition();
+                FinishWipe(false);
                 throw;
             }
             return true;

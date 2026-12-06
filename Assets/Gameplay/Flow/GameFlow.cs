@@ -12,6 +12,8 @@ namespace Game50033
     [CreateAssetMenu(menuName = "Game50033/Tuning/Game Flow", fileName = "GameFlow")]
     public sealed class GameFlow : ScriptableObject
     {
+        [SerializeField] internal CrescendoTransitionTuning transitions;
+
         [Tooltip("Scene where players join and pick characters. Runs start here and return here.")]
         public string lobbyScene = SceneNames.Lobby;
         public string homeScene = SceneNames.MainMenu;

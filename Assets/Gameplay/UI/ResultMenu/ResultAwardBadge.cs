@@ -6,16 +6,16 @@ namespace Game50033
     internal static class ResultAwardBadge
     {
         internal static VisualElement Create(Player player, Player mostHealth, Player mostResonances,
-            CrescendoUiTheme theme, CrescendoUiPlaygroundTuning decorations)
+            CrescendoUiTheme theme, CrescendoUiPlaygroundTuning decorations, bool defeat = false)
         {
             var resonance = player == mostResonances;
             var health = !resonance && player == mostHealth;
             var accent = player.Character != null ? player.Character.Tint : player.PlayerColor;
-            return Create(accent, health, resonance, theme, decorations);
+            return Create(accent, health, resonance, theme, decorations, defeat);
         }
 
         internal static VisualElement Create(Color accent, bool health, bool resonance,
-            CrescendoUiTheme theme, CrescendoUiPlaygroundTuning decorations)
+            CrescendoUiTheme theme, CrescendoUiPlaygroundTuning decorations, bool defeat = false)
         {
             var badge = new VisualElement { pickingMode = PickingMode.Ignore };
             badge.AddToClassList("result-award-badge");
@@ -48,7 +48,17 @@ namespace Game50033
             label.AddToClassList("result-award-label");
             CrescendoDecorations.StyleText(label, theme.Label, theme.Cream);
             badge.Add(label);
+            var transitions = decorations.transitions;
+            if (transitions != null) badge.RegisterCallback<AttachToPanelEvent>(Reveal);
             return badge;
+
+            void Reveal(AttachToPanelEvent evt)
+            {
+                badge.UnregisterCallback<AttachToPanelEvent>(Reveal);
+                // Let the badge continue to reveal after the enclosing defeat modal settles.
+                var duration = transitions.opening + (defeat ? transitions.resultDuration : 0f);
+                new CrescendoPanelTransition(badge, transitions, animateBacking: false).SetVisible(true, duration);
+            }
         }
     }
 }

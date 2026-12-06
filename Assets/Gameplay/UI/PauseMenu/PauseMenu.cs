@@ -16,6 +16,8 @@ namespace Game50033
         private CrescendoMenuControls.FloatingNote _focusNote;
         private Coroutine _capture;
         private RenderTexture _blurredFrame;
+        private CrescendoPanelTransition _transition;
+        private VisualElement _card;
 
         private void OnEnable()
         {
@@ -27,6 +29,9 @@ namespace Game50033
             var quit = root.Q<Button>("quit");
 
             _focusNote = StyleScreen(root, tuning);
+            _card = root.Q("pause-card");
+            _transition = new CrescendoPanelTransition(_card, tuning.decorations.transitions);
+            _transition.Reset(false);
             _resume.clicked += gameManager.TogglePauseMenu;
             restart.clicked += gameManager.ReturnToLobby;
             quit.clicked += gameManager.ReturnToMainMenu;
@@ -38,8 +43,22 @@ namespace Game50033
             }
             else
             {
-                _resume.schedule.Execute(_resume.Focus);
+                Open();
             }
+        }
+
+        internal void Open()
+        {
+            _card.SetEnabled(true);
+            if (_capture != null) return;
+            _transition.SetVisible(true);
+            _resume.schedule.Execute(_resume.Focus);
+        }
+
+        internal void Close()
+        {
+            _card.SetEnabled(false);
+            _transition.SetVisible(false, afterClose: () => gameObject.SetActive(false));
         }
 
         internal static CrescendoMenuControls.FloatingNote StyleScreen(VisualElement root, MainMenuTuning tuning)
@@ -53,14 +72,14 @@ namespace Game50033
             controls.StyleButton(root.Q<Button>("resume"), "play");
             controls.StyleButton(root.Q<Button>("restart"), "rotate-ccw");
             controls.StyleButton(root.Q<Button>("quit"), "house");
-            return controls.AddFloatingNote(root.Q("pause-overlay"));
+            return controls.AddFloatingNote(card);
         }
 
         private void Update()
         {
             var time = Time.unscaledTime;
             CrescendoDecorations.UpdateDecorationTime(time);
-            if (_overlay.style.visibility.value != Visibility.Hidden && _resume.focusController?.focusedElement == null)
+            if (_transition.IsOpen && _overlay.style.visibility.value != Visibility.Hidden && _resume.focusController?.focusedElement == null)
                 _resume.Focus();
             _focusNote.Update(time);
         }
@@ -97,7 +116,7 @@ namespace Game50033
                 RenderTexture.ReleaseTemporary(capture);
                 _capture = null;
                 _overlay.style.visibility = Visibility.Visible;
-                _resume.schedule.Execute(_resume.Focus);
+                Open();
             }
         }
 

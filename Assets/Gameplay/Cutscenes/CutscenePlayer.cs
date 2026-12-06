@@ -6,7 +6,6 @@ namespace Game50033
     using UnityEngine;
     using UnityEngine.InputSystem;
     using UnityEngine.Playables;
-    using UnityEngine.SceneManagement;
     using UnityEngine.Timeline;
 
     /// <summary>
@@ -119,8 +118,9 @@ namespace Game50033
         {
             if (_finishing || !_started) return;
 
-            var pressed = AdvancePressed();
-            if (UpdateSkip(pressed)) return;
+            var blocked = GameManager.IsSceneLoading;
+            var pressed = !blocked && AdvancePressed();
+            if (!blocked && UpdateSkip(pressed)) return;
 
             var time = director.time;
             if (_currentCue < 0 && _nextCue < _cues.Count && time >= _cues[_nextCue].start) ShowCue(_nextCue++);
@@ -247,7 +247,7 @@ namespace Game50033
         }
 
         /// <summary>
-        /// Starts the ending fade now while the Timeline keeps playing underneath, then loads the next scene.
+        /// Starts the outgoing scene transition while the Timeline keeps playing underneath.
         /// Hook a Timeline Signal to this to end before the Timeline's last frame; otherwise the end of the
         /// Timeline (or a skip) ends it.
         /// </summary>
@@ -266,9 +266,11 @@ namespace Game50033
 
         private IEnumerator FinishRoutine()
         {
-            yield return Fade(0f, 1f, tuning.fades.fadeOutSeconds);
+            var transitions = gameManager != null ? gameManager.Flow?.transitions : flow?.transitions;
+            if (!SceneHalftoneWipe.CanPlay(transitions))
+                yield return Fade(0f, 1f, tuning.fades.fadeOutSeconds);
             if (gameManager != null) gameManager.LoadNext();
-            else SceneManager.LoadScene(flow != null ? flow.lobbyScene : SceneNames.Lobby);
+            else GameManager.LoadSceneAsync(flow != null ? flow.lobbyScene : SceneNames.Lobby, transitions);
         }
 
         private IEnumerator Fade(float from, float to, float seconds)

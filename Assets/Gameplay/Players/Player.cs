@@ -66,7 +66,7 @@ namespace Game50033
         public bool ControlsLocked { get; private set; }
         public event Action<Player, Behaviour> AutoTargetChanged;
         public bool HasActiveInput =>
-            !ControlsLocked && _playerInput != null && _playerInput.isActiveAndEnabled && _playerInput.inputIsActive
+            !GameManager.IsSceneLoading && !ControlsLocked && _playerInput != null && _playerInput.isActiveAndEnabled && _playerInput.inputIsActive
             && _playerInput.currentActionMap?.name == "Player";
         // Defeat readiness still reads Special while Player is disabled
         public bool SpecialInputEnabled => HasActiveInput && _specialAction != null && _specialAction.enabled;

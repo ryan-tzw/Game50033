@@ -7,6 +7,8 @@ namespace Game50033
     [CreateAssetMenu(menuName = "Game50033/Tuning/Crescendo UI Playground", fileName = "CrescendoUiPlayground")]
     public sealed class CrescendoUiPlaygroundTuning : ScriptableObject
     {
+        [SerializeField] internal CrescendoTransitionTuning transitions;
+
         [Serializable]
         internal struct TextStyle
         {

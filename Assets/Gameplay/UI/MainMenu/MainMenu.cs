@@ -42,6 +42,8 @@ namespace Game50033
         private int _logoRevision;
         private int _logoThemeRevision;
 
+        private CrescendoPanelTransition _settingsTransition;
+
         private void OnEnable()
         {
             _audio = GetComponent<UIAudio>();
@@ -73,6 +75,8 @@ namespace Game50033
             RefreshLogo();
             _logo.parent.RegisterCallback<GeometryChangedEvent>(ResizeLogo);
             _focusNote = StyleScreen(root, controls, tuning);
+            _settingsTransition = new CrescendoPanelTransition(root.Q("settings-panel"), tuning.decorations.transitions);
+            _settingsTransition.Reset(false);
 
             _start.clicked += StartGame;
             _settings.clicked += OpenSettings;
@@ -189,7 +193,16 @@ namespace Game50033
         private void ShowPanel(bool settings, Focusable focus)
         {
             _mainPanel.style.display = settings ? DisplayStyle.None : DisplayStyle.Flex;
-            _settingsPanel.style.display = settings ? DisplayStyle.Flex : DisplayStyle.None;
+            if (settings)
+            {
+                _settingsPanel.style.display = DisplayStyle.Flex;
+                _settingsTransition.SetVisible(true);
+            }
+            else
+            {
+                _settingsTransition.SetVisible(false,
+                    afterClose: () => _settingsPanel.style.display = DisplayStyle.None);
+            }
             _showingSettings = settings;
             _hintMovement.text = settings ? "Up / Down to move  ·  Left / Right to adjust  ·" : "Up / Down to move  ·";
             _hintAction.text = settings ? "to go back" : "to select";
@@ -205,6 +218,7 @@ namespace Game50033
 
         private void OpenSettings()
         {
+            if (GameManager.IsSceneLoading) return;
             if (_audio != null) _audio.PlaySettingsOpen();
             ShowPanel(settings: true, _master);
         }
@@ -218,7 +232,7 @@ namespace Game50033
 
         private void HandleCancel(NavigationCancelEvent evt)
         {
-            if (_settingsPanel.resolvedStyle.display == DisplayStyle.None) return;
+            if (!_showingSettings) return;
             CloseSettings();
             evt.StopPropagation();
         }
@@ -230,12 +244,13 @@ namespace Game50033
             // the story intro plays first when the flow names one; it loads the lobby when it ends.
             var next = flow == null ? SceneNames.Lobby
                 : string.IsNullOrEmpty(flow.introScene) ? flow.lobbyScene : flow.introScene;
-            _loading = GameManager.LoadSceneAsync(next);
+            _loading = GameManager.LoadSceneAsync(next, flow != null ? flow.transitions : null);
             _start.SetEnabled(!_loading);
         }
 
         private void Quit()
         {
+            if (GameManager.IsSceneLoading) return;
             if (_audio != null) _audio.PlayConfirm();
             VolumeSettings.Save();
 #if UNITY_EDITOR

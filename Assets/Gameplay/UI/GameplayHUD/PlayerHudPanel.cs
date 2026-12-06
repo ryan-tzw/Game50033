@@ -31,6 +31,7 @@ namespace Game50033
         private PanelMode? _mode;
 
         private readonly VisualElement _inspector, _inspectSurface;
+        private readonly CrescendoPanelTransition _selectionTransition, _inspectionTransition;
         private VisualElement _inspectBacking, _inspectDither;
         private CharacterDefinition _inspectDecoratedCharacter;
         private int _inspectThemeRevision = -1, _inspectDecorationRevision = -1;
@@ -47,7 +48,8 @@ namespace Game50033
 
         public Player BoundPlayer => _player;
 
-        internal bool HasAnimatedDecoration => _inspecting || (_mode == PanelMode.Selecting && _selectionCard != null);
+        internal bool HasAnimatedDecoration => _inspector.style.display != DisplayStyle.None
+            || (_selection.style.display != DisplayStyle.None && _selectionCard != null);
 
         internal PlayerHudPanel(Player player, GameplayHudTuning tuning, VisualTreeAsset template, InstrumentAbilitiesView abilitiesView)
         {
@@ -66,6 +68,10 @@ namespace Game50033
             _inspector = this.Q("ability-inspector");
             _portrait = this.Q("active-portrait");
             _inspectSurface = this.Q("inspect-surface");
+            _selectionTransition = new CrescendoPanelTransition(_selection, abilitiesView.Transitions);
+            _inspectionTransition = new CrescendoPanelTransition(_inspector, abilitiesView.Transitions);
+            _selectionTransition.Reset(false);
+            _inspectionTransition.Reset(false);
             _inspectHint = this.Q("inspect-hint");
             _inspectKey = this.Q<Label>("inspect-key");
             _inspectCaption = this.Q<Label>("inspect-caption");
@@ -105,7 +111,8 @@ namespace Game50033
             _shownHighlight = _shownTaken = -1;
             _mode = null;
             _inspecting = false;
-            _inspector.style.display = DisplayStyle.None;
+            _inspectionTransition.Reset(false);
+            _selectionTransition.Reset(false);
             for (var i = 0; i < _inspectMarkers.Length; i++)
             {
                 _icons[i].SetInteractionBadges(AbilityInteraction.None);
@@ -230,7 +237,8 @@ namespace Game50033
                 _mode = mode;
                 _renderedInspectSlot = -1;
                 _shownCharacter = null;
-                _selection.style.display = mode == PanelMode.Selecting ? DisplayStyle.Flex : DisplayStyle.None;
+                _selectionTransition.SetVisible(mode == PanelMode.Selecting);
+                _selection.SetEnabled(mode == PanelMode.Selecting);
                 _gameplay.style.display = mode != PanelMode.Selecting ? DisplayStyle.Flex : DisplayStyle.None;
                 MarkDirtyRepaint();
             }
@@ -445,7 +453,7 @@ namespace Game50033
             if (open != _inspecting || open && _renderedInspectSlot < 0)
             {
                 _inspecting = open;
-                _inspector.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+                _inspectionTransition.SetVisible(open);
                 _renderedInspectSlot = -1;
                 for (var i = 0; i < _inspectMarkers.Length; i++)
                 {

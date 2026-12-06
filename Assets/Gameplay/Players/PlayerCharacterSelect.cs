@@ -95,7 +95,7 @@ namespace Game50033
 
         private void Update()
         {
-            if (State != SelectState.Selecting || _lobby == null) return;
+            if (GameManager.IsSceneLoading || State != SelectState.Selecting || _lobby == null) return;
 
             CacheComponents();
 

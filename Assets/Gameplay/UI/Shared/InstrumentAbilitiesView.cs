@@ -21,6 +21,8 @@ namespace Game50033
             this.musicFont = musicFont;
         }
 
+        internal CrescendoTransitionTuning Transitions => tuning.transitions;
+
         internal int ThemeRevision => theme.Revision;
         internal int TuningRevision => tuning.Revision;
         internal float CardWidth => Mathf.Min(tuning.abilityPanelWidth, hud.columnWidth);

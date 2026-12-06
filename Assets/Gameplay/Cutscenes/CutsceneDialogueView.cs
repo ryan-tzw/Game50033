@@ -28,6 +28,7 @@ namespace Game50033
         private VisualElement _skipFill;
         private VisualElement _skipButtons;
         private VisualElement _fade;
+        private CrescendoPanelTransition _transition;
         private string _text = string.Empty;
 
         private void OnEnable() => Bind(GetComponent<UIDocument>().rootVisualElement);
@@ -55,7 +56,8 @@ namespace Game50033
                 ApplyPresentation(root);
             else
                 _continue.Add(new Label("Continue") { pickingMode = PickingMode.Ignore });
-            HideLine();
+            _transition = new CrescendoPanelTransition(_dialogue, decorations?.transitions);
+            _transition.Reset(false);
         }
 
         private void ApplyPresentation(VisualElement root)
@@ -145,7 +147,7 @@ namespace Game50033
             _text = text ?? string.Empty;
             _speaker.text = speaker;
             ApplySpeakerAccent(color);
-            _dialogue.style.display = DisplayStyle.Flex;
+            _transition.SetVisible(true, decorations?.transitions?.dialogueOpening);
             SetVisibleCharacters(0);
         }
 
@@ -161,7 +163,7 @@ namespace Game50033
 
         public void HideLine()
         {
-            if (_dialogue != null) _dialogue.style.display = DisplayStyle.None;
+            _transition?.SetVisible(false);
         }
 
         public void SetSkipProgress(float progress)
