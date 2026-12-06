@@ -80,7 +80,7 @@ namespace Game50033
             [Min(1f)] public float durationSize = 22f;
             [Min(0f)] public float titleOutline = 4f;
             [Min(0f)] public float gradeOutline = 5f;
-            public Vector2 overprintOffset = new(4f, 5f);
+            public Vector2 overprintOffset = new(6f, 7f);
             public Vector2 splotchSize = new(180f, 116f);
             public Vector2 splotchOffset = new(-4f, 22f);
             [Min(0f)] public float splotchRadius = 53f;
@@ -96,6 +96,7 @@ namespace Game50033
                 shapeVariation = 0.85f, offset = Vector2.zero, protrusion = 3f,
                 distortionStrength = 5f, noiseScale = 5.5f, distortionSpeed = 0f
             };
+            [Min(0f)] public float awardOutlineWidth = 1.5f;
             [Min(1f)] public float staffWidth = 510f;
             public CrescendoDecorations.StaffStyle staff = new()
             {
@@ -110,6 +111,10 @@ namespace Game50033
 
         [Header("Victory banner")]
         [SerializeField] internal VictoryBannerStyle victoryBanner = new();
+
+        [Header("Defeat panel")]
+        [Tooltip("Animation speed multiplier for the defeat paint and panel backing.")]
+        [SerializeField, Range(0f, 1f)] internal float defeatMotionScale = 0.32f;
 
         [Header("Specimens")]
         [SerializeField] internal bool overrideGuitarAccent = true;

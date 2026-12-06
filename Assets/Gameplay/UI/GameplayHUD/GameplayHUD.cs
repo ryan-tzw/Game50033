@@ -24,6 +24,7 @@ namespace Game50033
         private bool _started;
         private bool _rosterDirty;
         private bool _hidden;
+        private bool _resultsLayout;
         private int _appliedRevision = -1;
         private InstrumentAbilitiesView _abilitiesView;
 
@@ -61,7 +62,7 @@ namespace Game50033
 
         private void SceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            ClearVictoryAwards();
+            ClearResultAwards();
             _lobby = scene.name == SceneNames.Lobby ? FindFirstObjectByType<LobbyManager>() : null;
             _hidden = scene.name == SceneNames.Cutscene1;
             _row.style.display = _hidden ? DisplayStyle.None : DisplayStyle.Flex;
@@ -69,7 +70,9 @@ namespace Game50033
             if (_hidden) _joinHint.style.display = DisplayStyle.None;
         }
 
-        internal void ShowVictoryAwards(Player mostHealth, Player mostResonances)
+        internal void EnableResultsLayout() => _resultsLayout = true;
+
+        internal void ShowResultAwards(Player mostHealth, Player mostResonances)
         {
             foreach (var panel in _panels)
             {
@@ -77,47 +80,16 @@ namespace Game50033
                 if (player == null) continue;
 
                 panel.ClearVictoryAwards();
-                var accent = player.Character != null ? player.Character.Tint : player.PlayerColor;
-                var award = player == mostResonances ? "Most Resonances"
-                    : player == mostHealth ? "Most HP left"
-                    : "Bandmate";
-                panel.AddVictoryAward(BuildVictoryAward(award, accent, player == mostResonances, player == mostHealth));
+                panel.AddVictoryAward(ResultAwardBadge.Create(player, mostHealth, mostResonances,
+                    instrumentTheme, instrumentTuning));
             }
         }
 
-        internal void ClearVictoryAwards()
+        internal void ClearResultAwards()
         {
+            _resultsLayout = false;
+            if (_row != null) _row.style.scale = StyleKeyword.Null;
             foreach (var panel in _panels) panel?.ClearVictoryAwards();
-        }
-
-        private VisualElement BuildVictoryAward(string title, Color accent, bool resonance, bool health)
-        {
-            var label = new Label(title) { pickingMode = PickingMode.Ignore };
-            label.AddToClassList("victory-award-label");
-            CrescendoDecorations.StyleText(label, instrumentTheme.Label, instrumentTheme.Cream);
-            var badge = CrescendoDecorations.Strip(label, instrumentTuning.highlight,
-                CrescendoDecorations.Alpha(instrumentTheme.BasePlum, 0.96f));
-            badge.AddToClassList("victory-award");
-            var icon = new VisualElement { pickingMode = PickingMode.Ignore };
-            icon.AddToClassList("victory-award-icon");
-            if (resonance || !health)
-            {
-                icon.AddToClassList(resonance ? "victory-award-icon--resonance" : "victory-award-icon--bandmate");
-                icon.style.unityBackgroundImageTintColor = accent;
-            }
-            else
-            {
-                icon.generateVisualContent += context =>
-                {
-                    var rect = context.visualElement.contentRect;
-                    var painter = context.painter2D;
-                    painter.fillColor = accent;
-                    CrescendoDecorations.TraceHeart(painter, rect.width, rect.height, tuning.heartNotchDepth, tuning.heartBottomTaper);
-                    painter.Fill();
-                };
-            }
-            badge.Insert(0, icon);
-            return badge;
         }
 
         private void RosterChanged(Player changed) => _rosterDirty = true;
@@ -171,6 +143,7 @@ namespace Game50033
             _joinHint.style.left = _row.childCount == 0 ? new StyleLength(0f) : new StyleLength(StyleKeyword.Auto);
             _joinHint.style.right = _row.childCount == 0 ? 0 : 20;
             if (_hidden) return;
+            if (_resultsLayout) FitResultHudRow();
             var hasAnimatedDecoration = false;
             foreach (var panel in _panels)
             {
@@ -181,8 +154,20 @@ namespace Game50033
             if (hasAnimatedDecoration) CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
         }
 
+        private void FitResultHudRow()
+        {
+            var width = _row.contentRect.width;
+            var columns = _row.childCount * (tuning.columnWidth + tuning.playerGap);
+            if (!(width > 0f && columns > 0f)) return;
+
+            const float sideMargin = 12f;
+            var scale = Mathf.Clamp01((width - 2f * sideMargin) / columns);
+            _row.style.scale = new Scale(new Vector3(scale, scale, 1f));
+        }
+
         private void OnDisable()
         {
+            ClearResultAwards();
             if (session != null)
             {
                 session.PlayerRegistered -= RosterChanged;

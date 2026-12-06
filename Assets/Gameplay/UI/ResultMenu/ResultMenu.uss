@@ -10,97 +10,50 @@
 .results--victory .result-frame { display: none; }
 .results--defeat { background-color: rgba(17, 12, 23, 0.36); }
 .result-frame {
-    width: 80%;
-    max-width: 940px;
+    width: 576px;
+    max-width: 94%;
     flex-shrink: 0;
 }
-.result-surface { padding: 20px 24px 18px; }
+.result-surface { padding: 20px 23px 19px; }
 .result-content { align-items: center; }
-.result-content Label {
-    margin: 0;
-    padding: 0;
-    -unity-text-align: middle-center;
-}
-.result-title { font-size: 52px; }
-.result-grade-group {
-    align-items: center;
-    justify-content: center;
-    width: 408px;
-    height: 142px;
-    margin-top: -7px;
-}
-.result-grade {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    font-size: 112px;
-    -unity-text-outline-width: 2px;
-    -unity-text-outline-color: #1c1722;
-}
-.results--defeat .result-title { font-size: 57px; }
-.results--defeat .result-grade-group { height: 92px; }
-.results--defeat .result-grade { font-size: 64px; }
-.result-time { font-size: 20px; }
-.result-players {
-    align-self: stretch;
+.defeat-awards {
+    width: 100%;
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: center;
-    margin: 17px 0;
+    margin-top: 12px;
 }
-.result-player {
-    width: 205px;
-    min-width: 0;
-    margin: 0 5px;
-    padding: 7px 8px;
+.defeat-award-player {
+    width: 50%;
     align-items: center;
-    border-width: 1px;
-    border-radius: 14px;
+    margin-top: 7px;
+    margin-bottom: 4px;
 }
-.result-player-art {
-    position: relative;
-    width: 105px;
-    height: 82px;
+.defeat-award-art {
+    width: 112px;
+    height: 65px;
 }
-.result-player-sprite {
+.defeat-player-sprite {
     position: absolute;
-    left: 10px;
+    left: 2px;
     top: 0;
-    width: 80px;
-    height: 77px;
+    width: 83px;
+    height: 64px;
 }
-.result-player-instrument {
+.defeat-instrument-sprite {
     position: absolute;
     right: 0;
     bottom: 4px;
-    width: 46px;
-    height: 37px;
+    width: 49px;
+    height: 41px;
 }
-.result-player-name { font-size: 25px; }
-.result-player-damage { font-size: 19px; }
-.result-award {
-    min-height: 29px;
-    border-radius: 9px;
-    margin-top: 7px;
-    padding: 2px 7px;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-}
-.result-award-icon {
-    flex-shrink: 0;
-    width: 17px;
-    height: 17px;
-    margin-right: 5px;
-}
-.result-award-icon--damage { background-image: url("../Shared/Art/Lucide/zap.svg"); }
-.result-award-label { font-size: 14px; }
 .result-continue {
     flex-direction: row;
     align-items: center;
+    justify-content: center;
     max-width: 100%;
-    padding: 7px 20px;
+    margin-top: 20px;
+    padding: 8px 20px;
 }
 .result-continue-highlight {
     position: absolute;
@@ -110,16 +63,36 @@
     bottom: 0;
 }
 .result-continue-icon {
-    background-image: url("../Shared/Art/Lucide/play.svg");
+    background-image: url("../Shared/Art/Lucide/arrow-left.svg");
     width: 17px;
     height: 17px;
     margin-right: 8px;
+    flex-shrink: 0;
 }
-.results--defeat .result-continue-icon { background-image: url("../Shared/Art/Lucide/arrow-left.svg"); }
-.result-continue-text { font-size: 19px; white-space: normal; }
+.result-continue-key {
+    flex-shrink: 0;
+    min-width: 23px;
+    height: 23px;
+    margin: 0 4px 0 0;
+    padding: 0 4px;
+    border-width: 1px;
+    border-radius: 5px;
+    font-size: 16px;
+    -unity-text-align: middle-center;
+}
+.result-continue-text {
+    font-size: 19px;
+    margin: 0;
+    padding: 0;
+    flex-shrink: 1;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+.victory-prompt { display: none; }
+.results--victory .victory-prompt { display: flex; }
+.results--defeat .victory-banner { position: relative; }
+.results--defeat .victory-title { rotate: 0deg; }
 
-.victory-banner, .victory-prompt { display: none; }
-.results--victory .victory-banner, .results--victory .victory-prompt { display: flex; }
 .victory-banner {
     position: absolute;
     width: 528px;

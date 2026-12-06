@@ -563,7 +563,10 @@ namespace Game50033
                 text = "Everyone stand in the glowing circle to continue.";
             else return;
             if (resultMenu != null && resultMenu.TryGetComponent<ResultMenu>(out var view))
-                view.SetContinueText(text);
+            {
+                if (gameManager.State == GameState.Defeat) view.SetDefeatReadyCount(gameManager.ReadyCount, gameManager.PlayerCount);
+                else view.SetContinueText(text);
+            }
             foreach (var label in readyLabels) if (label) label.text = text;
         }
     }

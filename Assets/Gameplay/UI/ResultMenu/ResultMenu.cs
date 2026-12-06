@@ -1,10 +1,9 @@
 namespace Game50033
 {
-    using System.Globalization;
+    using System.Linq;
     using UnityEngine;
     using UnityEngine.UIElements;
     using LegacyImage = UnityEngine.UI.Image;
-    using LegacyText = UnityEngine.UI.Text;
 
     [DisallowMultipleComponent]
     [RequireComponent(typeof(UIDocument))]
@@ -14,15 +13,15 @@ namespace Game50033
         [SerializeField] private CrescendoUiTheme theme;
         [SerializeField] private CrescendoUiPlaygroundTuning decorations;
         [SerializeField] private Font musicFont;
+        private const int SeatedPoseIndex = 1;
+
         [SerializeField] private Sprite[] playerImage;
-        // The original results prefabs still supply the instrument and achievement artwork.
         [SerializeField] private GameObject[] playerPrefab;
-        [SerializeField] private GameObject[] achievementPrefab;
 
         private Label _continueText;
-        private bool _decorated;
+        private bool _victory;
         private VisualElement _results;
-        private VisualElement _victoryBanner;
+        private VisualElement _banner;
         private VisualElement _victoryPrompt;
         private Label _victoryStatus;
         private VictoryReadyZone _victoryZone;
@@ -40,73 +39,125 @@ namespace Game50033
             var results = root.Q("results");
             if (results == null) return;
 
-            var victory = encounterManager.BattleOutcome == "VICTORY";
-            results.EnableInClassList("results--victory", victory);
-            results.EnableInClassList("results--defeat", !victory);
-            if (victory)
-            {
-                ShowVictory(results);
-                return;
-            }
+            _results = results;
+            _banner = results.Q("victory-banner");
+            _victory = encounterManager.BattleOutcome == "VICTORY";
+            results.EnableInClassList("results--victory", _victory);
+            results.EnableInClassList("results--defeat", !_victory);
 
-            var content = root.Q("result-content");
-            var frame = root.Q("result-frame");
-            var accent = theme.MutedText;
+            if (_victory) ShowVictory(results);
+            else ShowDefeat(results);
+
+            SetDuration(_banner.Q<Label>("victory-time"));
+            RefreshBanner();
+
+            _awardHud = FindFirstObjectByType<GameplayHUD>();
+            if (_awardHud != null)
+            {
+                _awardHud.EnableResultsLayout();
+                if (_victory)
+                    _awardHud.ShowResultAwards(encounterManager.HealthAwardRecipient, encounterManager.ResonanceAwardRecipient);
+            }
+            if (!_victory) ShowDefeatAwards(results.Q("defeat-awards"));
+        }
+
+        private Color DefeatAccent => Color.Lerp(theme.Coral, theme.MutedText, 0.35f);
+
+        private void ShowDefeat(VisualElement results)
+        {
+            var frame = results.Q("result-frame");
+            var content = results.Q("result-content");
+            var accent = DefeatAccent;
             frame.Insert(0, CrescendoDecorations.Backing(decorations.panel, decorations.backing,
-                decorations.backingMaterial, accent, edgeScale: 0.42f));
-            var surface = CrescendoDecorations.Surface(decorations.panel, theme.BasePlum, theme.MutedText);
+                decorations.backingMaterial, accent, edgeScale: 0.65f, motionScale: decorations.defeatMotionScale));
+            var surface = CrescendoDecorations.Surface(decorations.panel, theme.BasePlum, theme.Cream);
             surface.AddToClassList("result-surface");
             surface.pickingMode = PickingMode.Ignore;
             surface.Add(CrescendoDecorations.CornerInk(decorations.dither, decorations.ditherMaterial, accent,
-                0.28f, animate: false));
+                0.34f, animate: false));
             frame.Add(surface);
             surface.Add(content);
-            _decorated = true;
+            content.Insert(0, _banner);
 
-            var title = root.Q<Label>("outcome");
-            title.text = "Defeat";
-            CrescendoDecorations.StyleText(title, theme.Heading, theme.Cream);
-            var grade = encounterManager.GetBattleScoreGrade();
-            var gradeFace = root.Q<Label>("grade");
-            gradeFace.text = grade;
-            CrescendoDecorations.StyleText(gradeFace, theme.Heading, theme.Cream);
-            SetDuration(root.Q<Label>("time"));
-            AddDefeatMotif(root.Q("grade-group"));
-
-            var prompt = root.Q("result-continue");
+            var prompt = content.Q("result-continue");
             var highlight = CrescendoDecorations.Strip(new Label { pickingMode = PickingMode.Ignore },
-                decorations.highlight, CrescendoDecorations.Alpha(theme.SecondarySurface, 0.6f));
+                decorations.highlight, CrescendoDecorations.Alpha(Color.Lerp(theme.SecondarySurface, accent, 0.24f), 0.95f));
             highlight.AddToClassList("result-continue-highlight");
             prompt.Insert(0, highlight);
-            _continueText = root.Q<Label>("continue");
+            prompt.Query<Label>(className: "result-continue-key").ForEach(key =>
+            {
+                CrescendoDecorations.StyleText(key, theme.Label, theme.Cream);
+                key.style.backgroundColor = theme.BasePlum;
+                key.style.borderTopColor = key.style.borderRightColor =
+                    key.style.borderBottomColor = key.style.borderLeftColor = theme.Cream;
+            });
+            _continueText = content.Q<Label>("continue");
             CrescendoDecorations.StyleText(_continueText, theme.Label, theme.Cream);
-            root.Q("continue-icon").style.unityBackgroundImageTintColor = theme.Cream;
+            content.Q("continue-icon").style.unityBackgroundImageTintColor = theme.Cream;
+        }
+
+        private void ShowDefeatAwards(VisualElement awards)
+        {
             var session = FindFirstObjectByType<GameSession>();
-            var players = root.Q("result-players");
             if (session == null) return;
-            foreach (var player in session.Players)
-                if (player != null && player.Character != null)
-                    players.Add(BuildPlayerCard(player));
+
+            foreach (var player in session.Players.Where(player => player != null).OrderBy(player => player.PlayerIndex))
+            {
+                var entry = new VisualElement { pickingMode = PickingMode.Ignore, name = $"defeat-award-player-{player.PlayerIndex}" };
+                entry.AddToClassList("defeat-award-player");
+
+                entry.Add(BuildDefeatedPlayerArt(player));
+                entry.Add(ResultAwardBadge.Create(player, encounterManager.HealthAwardRecipient,
+                    encounterManager.ResonanceAwardRecipient, theme, decorations));
+                awards.Add(entry);
+            }
+        }
+
+        private VisualElement BuildDefeatedPlayerArt(Player player)
+        {
+            var art = new VisualElement { pickingMode = PickingMode.Ignore };
+            art.AddToClassList("defeat-award-art");
+            var character = player.Character;
+            var seatedPose = playerImage != null && playerImage.Length > SeatedPoseIndex ? playerImage[SeatedPoseIndex] : null;
+            var body = seatedPose != null ? seatedPose : character?.Sprite;
+            art.Add(SpriteImage(body, character != null ? character.Tint : player.PlayerColor, "defeat-player-sprite"));
+
+            // The original results prefabs are serialized in instrument order.
+            var index = character?.DisplayName switch { "Cymbals" => 0, "Guitar" => 1, "Flute" => 2, "Trombone" => 3, _ => -1 };
+            if (index < 0 || playerPrefab == null || index >= playerPrefab.Length || playerPrefab[index] == null) return art;
+
+            var images = playerPrefab[index].GetComponentsInChildren<LegacyImage>(true);
+            if (images.Length > 1)
+                art.Add(SpriteImage(images[1].sprite, images[1].color, "defeat-instrument-sprite"));
+            return art;
+        }
+
+        private static Image SpriteImage(Sprite sprite, Color tint, string className)
+        {
+            var image = new Image { sprite = sprite, tintColor = tint, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+            image.AddToClassList(className);
+            return image;
         }
 
         private void OnDisable()
         {
             if (_victoryZone != null) _victoryZone.SetToolkitPromptVisible(false);
-            if (_awardHud != null) _awardHud.ClearVictoryAwards();
-            _results?.UnregisterCallback<GeometryChangedEvent>(ResizeVictoryBanner);
-            _results = _victoryBanner = _victoryPrompt = null;
+            if (_awardHud != null) _awardHud.ClearResultAwards();
+            _results?.UnregisterCallback<GeometryChangedEvent>(ResizeBanner);
+            _results = _banner = _victoryPrompt = null;
             _continueText = _victoryStatus = null;
             _victoryZone = null;
             _awardHud = null;
             _camera = null;
-            _decorated = false;
+            _victory = false;
             _bannerRevision = -1;
         }
 
         private void LateUpdate()
         {
-            if (_decorated) CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
-            if (_victoryBanner != null && _bannerRevision != decorations.Revision) RefreshVictoryBanner();
+            if (_banner == null) return;
+            CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
+            if (_bannerRevision != decorations.Revision) RefreshBanner();
             if (_victoryZone != null) UpdateVictoryPrompt();
         }
 
@@ -115,18 +166,14 @@ namespace Game50033
             if (_continueText != null) _continueText.text = text;
         }
 
+        internal void SetDefeatReadyCount(int ready, int total) =>
+            SetContinueText($"Return to the lobby  ({ready}/{total} ready)");
+
         private void ShowVictory(VisualElement results)
         {
-            _results = results;
-            _victoryBanner = results.Q("victory-banner");
             _victoryPrompt = results.Q("victory-prompt");
             _victoryStatus = results.Q<Label>("victory-status");
             _continueText = results.Q<Label>("victory-continue");
-            _decorated = true;
-
-            RefreshVictoryBanner();
-            SetDuration(results.Q<Label>("victory-time"));
-
             _victoryPrompt.style.backgroundColor = CrescendoDecorations.Alpha(theme.BasePlum, 0.94f);
             _victoryPrompt.style.borderTopColor = _victoryPrompt.style.borderRightColor =
                 _victoryPrompt.style.borderBottomColor = _victoryPrompt.style.borderLeftColor =
@@ -136,49 +183,49 @@ namespace Game50033
 
             _victoryZone = FindFirstObjectByType<VictoryReadyZone>();
             if (_victoryZone != null) _victoryZone.SetToolkitPromptVisible(true);
-
-            _awardHud = FindFirstObjectByType<GameplayHUD>();
-            if (_awardHud == null) return;
-            _awardHud.ShowVictoryAwards(encounterManager.HealthAwardRecipient, encounterManager.ResonanceAwardRecipient);
         }
 
-        private void RefreshVictoryBanner()
+        private void RefreshBanner()
         {
             _bannerRevision = decorations.Revision;
             var tune = decorations.victoryBanner;
-            _victoryBanner.style.top = tune.top;
-            ScaleVictoryBanner(_results.contentRect.width);
-            _results.UnregisterCallback<GeometryChangedEvent>(ResizeVictoryBanner);
-            _results.RegisterCallback<GeometryChangedEvent>(ResizeVictoryBanner);
+            if (_victory) _banner.style.top = tune.top;
+            ScaleBanner(_results.contentRect.width);
+            _results.UnregisterCallback<GeometryChangedEvent>(ResizeBanner);
+            _results.RegisterCallback<GeometryChangedEvent>(ResizeBanner);
 
-            var art = _victoryBanner.Q("victory-decoration");
+            var art = _banner.Q("victory-decoration");
             art.Clear();
+            var staff = CrescendoDecorations.Staff(tune.staff, musicFont, theme.Cream,
+                tune.staffWidth, 68f, theme.BasePlum, theme.BasePlum, 2.8f, theme.BasePlum);
+            if (!_victory) staff.style.opacity = tune.staff.opacity * 0.72f;
+            art.Add(staff);
             AddVictoryInk(art, new Vector2(264f, 143f) + tune.splotchOffset, tune.splotchSize,
-                tune.splotch, tune.splotchRadius, theme.Coral, tune.edgeDitherWidth);
-            art.Add(CrescendoDecorations.Staff(tune.staff, musicFont, theme.Cream,
-                tune.staffWidth, 68f, theme.BasePlum, theme.BasePlum, 2.8f, theme.BasePlum));
+                tune.splotch, tune.splotchRadius, _victory ? theme.Coral : DefeatAccent, tune.edgeDitherWidth);
 
-            StyleVictoryInk("victory-title", "Victory", tune.titleSize, tune.titleOutline);
-            StyleVictoryInk("victory-grade", encounterManager.GetBattleScoreGrade(), tune.gradeSize, tune.gradeOutline);
-            var duration = _victoryBanner.Q("victory-duration");
+            StyleOutcomeInk("victory-title", _victory ? "Victory" : "Defeat", tune.titleSize, tune.titleOutline);
+            StyleOutcomeInk("victory-grade", encounterManager.GetBattleScoreGrade(), tune.gradeSize, tune.gradeOutline);
+            var duration = _banner.Q("victory-duration");
             duration.Q("victory-duration-ink")?.RemoveFromHierarchy();
-            var ink = CrescendoDecorations.Backing(decorations.panel, tune.durationInk,
-                decorations.backingMaterial, theme.BasePlum, cornerRadius: 10f, fillInterior: true);
+            var ink = CrescendoDecorations.BrushStroke(tune.durationInk, decorations.backingMaterial,
+                _victory ? theme.BasePlum : theme.Cream);
             ink.name = "victory-duration-ink";
             duration.Insert(0, ink);
             duration.Q<Label>("victory-time").style.fontSize = tune.durationSize;
         }
 
-        private void ResizeVictoryBanner(GeometryChangedEvent evt) => ScaleVictoryBanner(evt.newRect.width);
+        private void ResizeBanner(GeometryChangedEvent evt) => ScaleBanner(evt.newRect.width);
 
-        private void ScaleVictoryBanner(float viewportWidth)
+        private void ScaleBanner(float viewportWidth)
         {
             var tune = decorations.victoryBanner;
-            var width = _victoryBanner.resolvedStyle.width;
-            var scale = viewportWidth > 0f && width > 0f
-                ? Mathf.Min(tune.scale, viewportWidth * 0.96f / width)
-                : tune.scale;
-            _victoryBanner.style.scale = new Scale(Vector2.one * scale);
+            var width = _banner.resolvedStyle.width;
+            var availableWidth = _victory ? viewportWidth * 0.96f : viewportWidth * 0.94f - 48f;
+            var preferredScale = _victory ? tune.scale : Mathf.Min(1f, tune.scale);
+            var scale = availableWidth > 0f && width > 0f
+                ? Mathf.Min(preferredScale, availableWidth / width)
+                : preferredScale;
+            _banner.style.scale = new Scale(Vector2.one * scale);
         }
 
         private void AddVictoryInk(VisualElement target, Vector2 center, Vector2 size,
@@ -191,11 +238,12 @@ namespace Game50033
             patch.style.width = size.x;
             patch.style.height = size.y;
             patch.Add(CrescendoDecorations.Backing(decorations.panel, style, decorations.backingMaterial,
-                color, cornerRadius: radius, fillInterior: true, edgeDitherWidth: edgeDitherWidth));
+                color, cornerRadius: radius, fillInterior: true, edgeDitherWidth: edgeDitherWidth,
+                motionScale: _victory ? 1f : decorations.defeatMotionScale));
             target.Add(patch);
         }
 
-        private void StyleVictoryInk(string name, string text, float size, float outline)
+        private void StyleOutcomeInk(string name, string text, float size, float outline)
         {
             var offset = decorations.victoryBanner.overprintOffset;
             SetLayer("-cream-silhouette", theme.BasePlum, Vector2.zero, outline);
@@ -205,7 +253,7 @@ namespace Game50033
 
             void SetLayer(string suffix, Color tint, Vector2 position, float outlineWidth)
             {
-                var layer = _victoryBanner.Q<Label>(name + suffix);
+                var layer = _banner.Q<Label>(name + suffix);
                 layer.text = text;
                 CrescendoDecorations.StyleText(layer, theme.Heading, tint);
                 layer.style.fontSize = size;
@@ -219,7 +267,7 @@ namespace Game50033
         {
             var seconds = Mathf.Max(0f, encounterManager.FightTime);
             label.text = $"Battle duration  {(int)(seconds / 60f)}:{(int)(seconds % 60f):00}";
-            CrescendoDecorations.StyleText(label, theme.Numbers, theme.Cream);
+            CrescendoDecorations.StyleText(label, theme.Numbers, _victory ? theme.Cream : theme.BasePlum);
         }
 
         private void UpdateVictoryPrompt()
@@ -264,103 +312,7 @@ namespace Game50033
 
             bool Fits(Rect candidate) => candidate.xMin >= margin && candidate.xMax <= size.x - margin
                 && candidate.yMin >= margin && candidate.yMax <= size.y - margin
-                && !candidate.Overlaps(_results.WorldToLocal(_victoryBanner.worldBound));
-        }
-
-        private void AddDefeatMotif(VisualElement gradeGroup)
-        {
-            var staff = new CrescendoDecorations.StaffStyle
-            {
-                position = new Vector2(83f, 26f),
-                waveHeight = 4f,
-                lineSpacing = 5f,
-                lineCount = 3,
-                noteSize = 27f,
-                clefSize = 64f,
-                opacity = 0.28f,
-                endFade = 0.26f,
-                glyphs = new[] { CrescendoDecorations.MusicalGlyph.EighthNote },
-                glyphPositions = new[] { 0.09f, 0.5f, 0.87f }
-            };
-            gradeGroup.Insert(0, CrescendoDecorations.Staff(staff, musicFont, theme.Cream, 242f, 80f, theme.Coral));
-        }
-
-        private VisualElement BuildPlayerCard(Player player)
-        {
-            var character = player.Character;
-            var accent = character.Tint;
-            var card = new VisualElement { pickingMode = PickingMode.Ignore };
-            card.AddToClassList("result-player");
-            card.style.backgroundColor = CrescendoDecorations.Alpha(theme.SecondarySurface, 0.8f);
-            var edge = CrescendoDecorations.Alpha(accent, 0.65f);
-            card.style.borderTopColor = card.style.borderBottomColor =
-                card.style.borderLeftColor = card.style.borderRightColor = edge;
-
-            var illustration = new VisualElement { pickingMode = PickingMode.Ignore };
-            illustration.AddToClassList("result-player-art");
-            card.Add(illustration);
-            var instrumentIndex = character.DisplayName switch
-            {
-                "Cymbals" => 0,
-                "Guitar" => 1,
-                "Flute" => 2,
-                "Trombone" => 3,
-                _ => -1
-            };
-            var images = instrumentIndex >= 0 && instrumentIndex < playerPrefab.Length && playerPrefab[instrumentIndex] != null
-                ? playerPrefab[instrumentIndex].GetComponentsInChildren<LegacyImage>(true) : null;
-            var playerArt = playerImage.Length > 0 && playerImage[0] != null ? playerImage[0] : character.Sprite;
-            illustration.Add(SpriteImage(playerArt, accent, "result-player-sprite"));
-            if (images != null && images.Length > 1)
-                illustration.Add(SpriteImage(images[1].sprite, images[1].color, "result-player-instrument"));
-
-            card.Add(Text(character.DisplayName, theme.Heading, accent, "result-player-name"));
-            var damage = encounterManager.GetPlayerTotalDMG(player).ToString("N0", CultureInfo.CurrentCulture);
-            card.Add(Text($"{damage} dmg", theme.Numbers, theme.Cream, "result-player-damage"));
-
-            var award = new VisualElement { pickingMode = PickingMode.Ignore };
-            award.AddToClassList("result-award");
-            card.Add(award);
-            var index = encounterManager.GetPlayerAchievements(player);
-            if (index < 0 || index >= achievementPrefab.Length || achievementPrefab[index] == null)
-                return card;
-
-            var prefab = achievementPrefab[index];
-            var awardName = prefab.GetComponentInChildren<LegacyText>(true);
-            if (awardName == null) return card;
-            award.style.backgroundColor = CrescendoDecorations.Alpha(Color.Lerp(theme.SecondarySurface, accent, 0.27f), 0.95f);
-            if (index == 0)
-            {
-                // Give the damage award the same weight as the other awards.
-                var icon = new VisualElement { pickingMode = PickingMode.Ignore };
-                icon.AddToClassList("result-award-icon");
-                icon.AddToClassList("result-award-icon--damage");
-                icon.style.unityBackgroundImageTintColor = theme.Cream;
-                award.Add(icon);
-            }
-            else
-            {
-                var awardArt = prefab.GetComponentInChildren<LegacyImage>(true);
-                if (awardArt != null && awardArt.sprite != null)
-                    award.Add(SpriteImage(awardArt.sprite, awardArt.color, "result-award-icon"));
-            }
-            award.Add(Text(awardName.text, theme.Label, theme.Cream, "result-award-label"));
-            return card;
-        }
-
-        private static Image SpriteImage(Sprite sprite, Color tint, string style)
-        {
-            var image = new Image { sprite = sprite, tintColor = tint, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
-            image.AddToClassList(style);
-            return image;
-        }
-
-        private static Label Text(string value, CrescendoUiTheme.Typography role, Color color, string style)
-        {
-            var label = new Label(value) { pickingMode = PickingMode.Ignore };
-            label.AddToClassList(style);
-            CrescendoDecorations.StyleText(label, role, color);
-            return label;
+                && !candidate.Overlaps(_results.WorldToLocal(_banner.worldBound));
         }
     }
 }

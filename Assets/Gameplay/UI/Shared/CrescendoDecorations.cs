@@ -127,7 +127,14 @@ namespace Game50033
         internal static void UpdateDecorationTime(float seconds) => Shader.SetGlobalFloat(DecorationTime, seconds);
 
         internal static VisualElement Backing(SurfaceStyle surface, BackingStyle backing, Material material, Color tint,
-            float horizontalAllowance = float.PositiveInfinity, int playerSlot = 0, float edgeScale = 1f, float? cornerRadius = null, bool fillInterior = false, float edgeDitherWidth = 0f)
+            float horizontalAllowance = float.PositiveInfinity, int playerSlot = 0, float edgeScale = 1f, float? cornerRadius = null, bool fillInterior = false,
+            float edgeDitherWidth = 0f, float motionScale = 1f) =>
+            CreateBacking(backing, material, tint, horizontalAllowance, playerSlot, edgeScale,
+                cornerRadius ?? surface.radius, fillInterior, edgeDitherWidth, motionScale);
+
+        private static VisualElement CreateBacking(BackingStyle backing, Material material, Color tint,
+            float horizontalAllowance, int playerSlot, float edgeScale, float radius, bool fillInterior,
+            float edgeDitherWidth, float motionScale, float brushExpansion = 0f)
         {
             var element = new VisualElement { pickingMode = PickingMode.Ignore };
             element.AddToClassList("crescendo-panel-backing");
@@ -139,13 +146,13 @@ namespace Game50033
             var softness = backing.edgeSoftness * edgeScale;
             var ditherWidth = fillInterior ? Mathf.Max(0f, edgeDitherWidth) : 0f;
             var verticalPadding = protrusion + offset.magnitude + distortion
-                + Mathf.Max(softness, ditherWidth * 0.5f) + 2f;
+                + Mathf.Max(softness, ditherWidth * 0.5f) + brushExpansion + 2f;
             var horizontalPadding = Mathf.Min(verticalPadding, horizontalAllowance);
             element.style.left = element.style.right = -horizontalPadding;
             element.style.top = element.style.bottom = -verticalPadding;
             // stable slot offsets keep the motion from restarting when a card is rebuilt.
             var phase = playerSlot * 6.7f;
-            var speed = backing.distortionSpeed * (1f + playerSlot * 0.04f);
+            var speed = backing.distortionSpeed * (1f + playerSlot * 0.04f) * motionScale;
             element.RegisterCallback<GeometryChangedEvent>(evt =>
             {
                 var cardWidth = evt.newRect.width - horizontalPadding * 2f;
@@ -159,8 +166,9 @@ namespace Game50033
                 // Negative edge softness selects opaque halftone coverage with this width on solid ink.
                 definition.SetVector("_Motion", new Vector4(distortion, backing.noiseScale, speed,
                     ditherWidth > 0f ? -ditherWidth : softness));
-                definition.SetFloat("_Phase", phase);
-                definition.SetFloat("_Radius", cornerRadius ?? surface.radius);
+                // Brush strips use a signed radius and repurpose the slot phase for contour expansion.
+                definition.SetFloat("_Phase", radius < 0f ? brushExpansion : phase);
+                definition.SetFloat("_Radius", radius);
                 definition.SetColor("_Tint", Alpha(tint, 1f));
                 element.style.unityMaterial = new StyleMaterialDefinition(definition);
                 element.style.backgroundColor = Color.white;
@@ -233,6 +241,20 @@ namespace Game50033
             painter.BeginPath();
             TraceStrip(painter, new Rect(left, 0f, width, height), slant, softness);
             painter.Fill();
+        }
+
+        internal static VisualElement BrushStroke(BackingStyle style, Material material, Color fill,
+            Color? outline = null, float outlineWidth = 0f)
+        {
+            var ink = new VisualElement { pickingMode = PickingMode.Ignore };
+            ink.AddToClassList("crescendo-panel-backing");
+            if (outline.HasValue && outlineWidth > 0f) ink.Add(Layer(outline.Value, outlineWidth));
+            ink.Add(Layer(fill, 0f));
+            return ink;
+
+            VisualElement Layer(Color color, float expansion) =>
+                CreateBacking(style, material, color, float.PositiveInfinity, 0, 1f,
+                    -10f, true, 0f, 1f, expansion);
         }
 
         internal static void TraceHeart(Painter2D painter, float w, float h, float notchDepth, float taper)

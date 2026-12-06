@@ -91,7 +91,7 @@ MonoBehaviour:
     durationSize: 22
     titleOutline: 4
     gradeOutline: 5
-    overprintOffset: {x: 4, y: 5}
+    overprintOffset: {x: 6, y: 7}
     splotchSize: {x: 180, y: 116}
     splotchOffset: {x: -4, y: 22}
     splotchRadius: 53
@@ -112,6 +112,7 @@ MonoBehaviour:
       noiseScale: 5.5
       distortionSpeed: 0
       edgeSoftness: 1.05
+    awardOutlineWidth: 1.5
     staff:
       position: {x: 9, y: 106}
       rotation: 0
@@ -138,6 +139,7 @@ MonoBehaviour:
       - 0.82
       glyphStaffLines: 020000000100000000000000
     staffWidth: 510
+  defeatMotionScale: 0.32
   overrideGuitarAccent: 1
   guitarAccent: {r: 1, g: 0.7529412, b: 0.36078432, a: 1}
   typeScale: 1

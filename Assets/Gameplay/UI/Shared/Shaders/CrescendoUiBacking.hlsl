@@ -58,7 +58,8 @@ void CrescendoUiBacking_float(float2 UV, float4 Tint, float4 Card, float4 Shape,
     float second = dot(direction, float2(axis.x - axis.y, axis.y + axis.x) * 0.70710678);
     float lobes = max(smoothstep(0.20, 0.98, first) * 0.90, smoothstep(0.24, 0.98, second));
 
-    float time = _CrescendoUiDecorationTime * Motion.z + Phase;
+    bool brushStroke = solidInk && Radius < 0;
+    float time = _CrescendoUiDecorationTime * Motion.z + (brushStroke ? 0 : Phase);
     float2 noisePoint = normalized * Motion.y + float2(4.17, 9.83);
     float noise = CrescendoBackingNoise(noisePoint + time * float2(0.41, -0.28));
     float detail = CrescendoBackingNoise(noisePoint * 1.87 + time * float2(-0.29, 0.37));
@@ -68,8 +69,16 @@ void CrescendoUiBacking_float(float2 UV, float4 Tint, float4 Card, float4 Shape,
     {
         float reach = -Shape.z;
         float lobe = (0.5 + 0.5 * cos(atan2(direction.y, direction.x) * 4 + Shape.w * 2.4));
-        float distance = CrescendoRoundedBoxDistance(samplePosition - Shape.xy, halfSize, Radius)
-            - reach * lobe - distortion;
+        float expansion = 0;
+        if (brushStroke)
+        {
+            // Preserve the original noise at the ends and reduce its amplitude along the long edges.
+            float endWeight = smoothstep(0.68, 0.98, abs(normalized.x));
+            distortion *= lerp(0.18, 1, endWeight);
+            expansion = Phase;
+        }
+        float distance = CrescendoRoundedBoxDistance(samplePosition - Shape.xy, halfSize, abs(Radius))
+            - reach * lobe - distortion - expansion;
         if (ditherInk)
         {
             float coverage = saturate(0.5 + distance / Motion.w);

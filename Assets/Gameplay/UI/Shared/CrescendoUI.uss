@@ -190,3 +190,26 @@
     transition-property: scale;
     transition-timing-function: ease-out-back;
 }
+
+.result-award-badge {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 15px;
+    margin: 0 4px 3px;
+    min-height: 30px;
+}
+.result-award-label {
+    font-size: 16px;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+}
+.result-award-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    flex-shrink: 0;
+}
+.result-award-icon--resonance { background-image: url("Art/Lucide/audio-waveform.svg"); }
+.result-award-icon--bandmate { background-image: url("Art/Lucide/zap.svg"); }

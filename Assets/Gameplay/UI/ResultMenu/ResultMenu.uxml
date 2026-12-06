@@ -28,14 +28,11 @@
         </ui:VisualElement>
         <ui:VisualElement name="result-frame" class="result-frame crescendo-panel" picking-mode="Ignore">
             <ui:VisualElement name="result-content" class="result-content" picking-mode="Ignore">
-                <ui:Label name="outcome" class="result-title" picking-mode="Ignore" />
-                <ui:VisualElement name="grade-group" class="result-grade-group" picking-mode="Ignore">
-                    <ui:Label name="grade" class="result-grade" picking-mode="Ignore" />
-                </ui:VisualElement>
-                <ui:Label name="time" class="result-time" picking-mode="Ignore" />
-                <ui:VisualElement name="result-players" class="result-players" picking-mode="Ignore" />
+                <ui:VisualElement name="defeat-awards" class="defeat-awards" picking-mode="Ignore" />
                 <ui:VisualElement name="result-continue" class="result-continue" picking-mode="Ignore">
                     <ui:VisualElement name="continue-icon" class="result-continue-icon" picking-mode="Ignore" />
+                    <ui:Label text="A" class="result-continue-key" picking-mode="Ignore" />
+                    <ui:Label text="E" class="result-continue-key" picking-mode="Ignore" />
                     <ui:Label name="continue" class="result-continue-text" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
