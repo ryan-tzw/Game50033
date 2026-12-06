@@ -32,7 +32,7 @@ namespace Game50033
         private bool _finished;
         private DebugProjectileTrace _debugTrace;
         private bool _pulsing;
-        private bool _bigHit;
+        private HitEffectRequest.Type _bigHit;
         private bool _hitSoundPlayed;
         private IHittable _pulseTarget;
         private Component _pulseReceiver;
@@ -244,7 +244,7 @@ namespace Game50033
         public void SetChargePresentation(float charge)
         {
             _visualCharge = charge;
-            _bigHit = charge >= 1f;
+            _bigHit = charge >= 1f ? HitEffectRequest.Type.Big : HitEffectRequest.Type.Normal;
             _presentationScale = Mathf.Lerp(1f, tuning.visuals.chargedScale, Mathf.SmoothStep(0f, 1f, charge));
             _flightColor = Color.Lerp(tuning.visuals.color, tuning.visuals.fullChargeColor, charge);
             if (_trail != null)
@@ -493,7 +493,8 @@ namespace Game50033
                 ? tuning.melody.resonanceEffect : tuning.visuals.accentEffect;
             if (effect != null)
             {
-                effect.Play(new HitEffectRequest(activation.Position, _direction, 0f, true));
+                Debug.Log("Res effect");
+                effect.Play(new HitEffectRequest(activation.Position, _direction, 0f, HitEffectRequest.Type.Resonance));
             }
         }
 

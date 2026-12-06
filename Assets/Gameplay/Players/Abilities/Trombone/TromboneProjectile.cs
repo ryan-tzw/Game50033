@@ -209,7 +209,7 @@ namespace Game50033
 
                 if (tuning.hitEffect != null && landed > 0f)
                     tuning.hitEffect.Play(new HitEffectRequest(other.ClosestPoint(transform.position), _flightDirection,
-                        landed, kind == ProjectileKind.Special));
+                        landed, kind == ProjectileKind.Special ? HitEffectRequest.Type.Big : HitEffectRequest.Type.Normal));
             }
 
             Finish(createReverberation: true);

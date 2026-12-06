@@ -111,7 +111,7 @@ namespace Game50033
                 hitTargets.Add(target);
                 var landed = target.TakeHit(HitInfo.FromResonatingAttack(_owner.gameObject, dealt, direction,
                     _damage * sweetMultiplier, isReplay: !liveImpact));
-                if (_hitEffect != null && landed > 0f) _hitEffect.Play(new HitEffectRequest(contact, direction, landed, true));
+                if (_hitEffect != null && landed > 0f) _hitEffect.Play(new HitEffectRequest(contact, direction, landed, HitEffectRequest.Type.Big));
                 if (liveImpact && (live == null || !live.IsResolvingSmash)) return false;
 
                 if (liveImpact) hitstop = Mathf.Max(hitstop, sweet ? _sweetSpotHitstopDuration : _hitstopDuration);

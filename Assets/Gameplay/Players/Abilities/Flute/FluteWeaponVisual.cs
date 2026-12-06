@@ -638,16 +638,16 @@ namespace Game50033
             }
             _successAt = _player.Hitstop.ActionTime;
             ScatterNotes(tuning.melody.scatterCount, true);
-            PlayAccent(transform.position + Vector3.up * 0.15f, _abilities.ActionDirection, true);
+            PlayAccent(transform.position + Vector3.up * 0.15f, _abilities.ActionDirection, HitEffectRequest.Type.Big);
         }
 
-        private void PlayAccent(Vector3 position, Vector3 direction, bool success = false)
+        private void PlayAccent(Vector3 position, Vector3 direction, HitEffectRequest.Type type = HitEffectRequest.Type.Normal)
         {
-            var effect = success && tuning.melody.resonanceEffect != null
-                ? tuning.melody.resonanceEffect : tuning.visuals.accentEffect;
+            var effect = type == HitEffectRequest.Type.Big && tuning.melody.resonanceEffect != null
+        ? tuning.melody.resonanceEffect : tuning.visuals.accentEffect;
             if (effect != null)
             {
-                effect.Play(new HitEffectRequest(position, direction, 0f, success));
+                effect.Play(new HitEffectRequest(position, direction, 0f, type));
             }
         }
 

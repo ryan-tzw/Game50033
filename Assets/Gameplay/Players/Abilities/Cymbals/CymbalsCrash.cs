@@ -111,7 +111,7 @@ namespace Game50033
                 {
                     var point = _tip + _direction * (_length * 0.4f);
                     var contact = nonConvex ? candidate.bounds.ClosestPoint(point) : candidate.ClosestPoint(point);
-                    _hitEffect.Play(new HitEffectRequest(contact, _direction, landed, true));
+                    _hitEffect.Play(new HitEffectRequest(contact, _direction, landed, HitEffectRequest.Type.Big));
                 }
             }
         }
