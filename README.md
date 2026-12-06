@@ -4,7 +4,7 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
 
 - **Unity:** 6000.3.24f1 (URP)
 - **Scene flow:** `MainMenu` → `Intro` (story cutscene) → `Lobby` → `Cutscene1` → `BossOneScene` (dog boss) → `Cutscene2` → `MafiaTest` (Mafia boss) → `Boss3` → back to `Lobby`. All of these are in Build Profiles, with `MainMenu` first. Open `MainMenu` (or `Lobby` to skip it) and press Play to go through the whole flow. `Game.unity` is no longer part of the run.
-  - **Main menu (placeholder):** Start, Settings, Quit. Start is selected when the menu opens, so a controller only needs up/down and A; the keyboard uses the arrows and Enter, and the mouse can click. Start plays the story intro, then loads the Lobby, where everyone (including whoever used the menu) presses A / E to join.
+  - **Main menu (placeholder):** Start, Settings, Quit. Start is selected when the menu opens, so a controller only needs up/down and A; the keyboard uses W / S or the arrows and E to select, and the mouse can click. Start plays the story intro, then loads the Lobby, where everyone (including whoever used the menu) presses A / E to join.
   - **Intro cutscene (greybox):** any player presses A / E (keyboard: E, Space, Enter or left click) to finish a typing line or go to the next one; holding the button for about 1 s skips to the Lobby. Edit the lines in `Assets/Tuning/Cutscenes/IntroDialogue.asset` (each line of text in a box is its own page; press Enter there to split a line); each speaker's talking sound (pitch, rate, volume) is under Speakers in `Assets/Tuning/Cutscenes/CutsceneTuning.asset`; timing and acting are in `Assets/Gameplay/Cutscenes/Intro/IntroTimeline.playable` (open the Intro scene, select **Cutscene**, then Window → Sequencing → Timeline); drag the **EndCutscene** marker at the top of the Timeline to change when the ending fade starts. Settings has Master, Music and SFX volume sliders (left/right in 10% steps, B / Esc to go back), saved between sessions. Quit closes the game in a build and does nothing in the Editor. There's no way back to the menu yet.
   - The order lives in `Assets/Tuning/Flow/GameFlow.asset`. Each scene has a `GameManager` that loads the next one.
   - `Cutscene1` and `Cutscene2` are the same placeholder: each fades the word "Placeholder" in and out, then loads the next scene.
@@ -119,9 +119,9 @@ The layered-art redesign was checked in isolated Unity Play mode at 1920×1080 a
 
 | Do this | Keyboard & mouse | Gamepad |
 |---|---|---|
-| Move between options | ↑ / ↓ (or hover with the mouse) | D-pad / left stick up and down |
-| Select | Enter or click | Bottom face button (A / ✕) |
-| Change a volume slider | ← / → | D-pad / left stick left and right |
+| Move between options | W / S, ↑ / ↓ or mouse hover | D-pad / left stick up and down |
+| Select | E, Enter or click | Bottom face button (A / ✕) |
+| Change a volume slider | A / D or ← / → | D-pad / left stick left and right |
 | Back from Settings | Esc | Right face button (B / ○) |
 
 ### Lobby

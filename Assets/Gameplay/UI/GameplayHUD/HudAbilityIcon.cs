@@ -130,6 +130,8 @@ namespace Game50033
             _prompt.style.backgroundColor = tuning.promptBackground;
             _prompt.style.borderTopWidth = _prompt.style.borderBottomWidth = tuning.promptBorderWidth;
             _prompt.style.borderLeftWidth = _prompt.style.borderRightWidth = tuning.promptBorderWidth;
+            if (_prompt.ClassListContains("kenney-trigger"))
+                InputPromptGlyphs.StyleTrigger(_promptText, tuning, true, right: true);
         }
 
         public void SetAppearance(Color accent, Texture2D artwork, Material palette, bool dodge, string prompt, VectorImage image, bool circularPrompt, bool playStation = false)
@@ -164,6 +166,14 @@ namespace Game50033
             if (_controllerGlyph != null) _prompt.Add(_controllerGlyph);
             _promptText.style.color = circularPrompt ? InputPromptGlyphs.FaceColor(prompt, false) : _tuning.Foreground;
             _promptText.text = prompt;
+            var trigger = dodge && image == null && !string.IsNullOrEmpty(prompt);
+            InputPromptGlyphs.StyleTrigger(_promptText, _tuning, trigger, right: true);
+            if (!trigger)
+            {
+                _prompt.style.backgroundColor = _tuning.promptBackground;
+                _promptText.style.unityFontDefinition = FontDefinition.FromFont(_tuning.promptFont != null ? _tuning.promptFont : _tuning.font);
+                _promptText.style.unityFontStyleAndWeight = FontStyle.Normal;
+            }
             _spacePrompt = dodge && image != null;
             _promptText.style.display = image == null && !_spacePrompt && _controllerGlyph == null ? DisplayStyle.Flex : DisplayStyle.None;
             _promptImage.vectorImage = image;

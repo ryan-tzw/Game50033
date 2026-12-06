@@ -31,7 +31,7 @@ namespace Game50033
         private Slider _music;
         private Slider _sfx;
         private VisualElement _hint, _menuButtons;
-        private Label _hintMovement, _hintAction;
+        private Label _hintAction;
         private bool _showingSettings;
         private Focusable _defaultFocus;
         private bool _loading;
@@ -58,7 +58,6 @@ namespace Game50033
             _music = root.Q<Slider>("music-volume");
             _sfx = root.Q<Slider>("sfx-volume");
             _hint = root.Q("hint");
-            _hintMovement = _hint.Q<Label>("hint-movement");
             _hintAction = _hint.Q<Label>("hint-action");
             _menuButtons = _hint.Q("menu-buttons");
             _logo = root.Q("logo");
@@ -101,8 +100,12 @@ namespace Game50033
             controls.StyleButton(root.Q<Button>("settings"), "settings", 1.25f);
             controls.StyleButton(root.Q<Button>("quit"), "log-out", 1.25f);
             controls.StyleButton(root.Q<Button>("back"), "arrow-left");
-            controls.StyleText(root.Q<Label>("hint-movement"), tuning.theme.Body, tuning.theme.Cream, 20f);
-            controls.StyleText(root.Q<Label>("hint-action"), tuning.theme.Body, tuning.theme.Cream, 20f);
+            var hint = root.Q("hint");
+            hint.Insert(0, InputPromptGlyphs.Navigation(tuning.theme, false, "Move"));
+            var adjust = InputPromptGlyphs.Navigation(tuning.theme, true, "Adjust");
+            adjust.name = "hint-adjust";
+            hint.Insert(1, adjust);
+            controls.StyleText(root.Q<Label>("hint-action"), tuning.theme.Body, tuning.theme.Cream, 17f);
             return controls.AddFloatingNote(root.Q("menu-root"));
         }
 
@@ -115,9 +118,7 @@ namespace Game50033
             var note = StyleScreen(root, controls, tuning);
             root.Q("main-panel").style.display = settings ? DisplayStyle.None : DisplayStyle.Flex;
             root.Q("settings-overlay").style.display = settings ? DisplayStyle.Flex : DisplayStyle.None;
-            root.Q<Label>("hint-movement").text = settings ? "Up / Down to move  ·  Left / Right to adjust  ·" : "Up / Down to move  ·";
-            root.Q<Label>("hint-action").text = settings ? "to go back" : "to select";
-            InputPromptGlyphs.RefreshAlternatives(root.Q("menu-buttons"), settings ? "Esc" : "Enter", settings ? "B" : "A", tuning.theme);
+            UpdateHints(root.Q("hint"), root.Q("menu-buttons"), root.Q<Label>("hint-action"), tuning.theme, settings);
             foreach (var (channel, volume) in new[] { ("master", 0.8f), ("music", 0.65f), ("sfx", 0.9f) })
             {
                 var slider = root.Q<Slider>(channel + "-volume");
@@ -204,17 +205,22 @@ namespace Game50033
                     afterClose: () => _settingsPanel.style.display = DisplayStyle.None);
             }
             _showingSettings = settings;
-            _hintMovement.text = settings ? "Up / Down to move  ·  Left / Right to adjust  ·" : "Up / Down to move  ·";
-            _hintAction.text = settings ? "to go back" : "to select";
             _menuButtons.userData = null;
-            RefreshHintButtons();
+            UpdateHints(_hint, _menuButtons, _hintAction, tuning.theme, settings);
             _defaultFocus = focus;
             // focus after layout so the newly shown panel can take it.
             _hint.schedule.Execute(() => focus.Focus());
         }
 
         private void RefreshHintButtons() => InputPromptGlyphs.RefreshAlternatives(_menuButtons,
-            _showingSettings ? "Esc" : "Enter", _showingSettings ? "B" : "A", tuning.theme);
+            _showingSettings ? "Esc" : "E", _showingSettings ? "B" : "A", tuning.theme);
+
+        private static void UpdateHints(VisualElement hint, VisualElement buttons, Label action, CrescendoUiTheme theme, bool settings)
+        {
+            hint.Q("hint-adjust").style.display = settings ? DisplayStyle.Flex : DisplayStyle.None;
+            action.text = settings ? "Back" : "Select";
+            InputPromptGlyphs.RefreshAlternatives(buttons, settings ? "Esc" : "E", settings ? "B" : "A", theme);
+        }
 
         private void OpenSettings()
         {

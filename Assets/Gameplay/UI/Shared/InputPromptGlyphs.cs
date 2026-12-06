@@ -11,6 +11,67 @@ namespace Game50033
 
     internal static class InputPromptGlyphs
     {
+        internal static VisualElement Navigation(CrescendoUiTheme theme, bool horizontal, string caption)
+        {
+            var hint = new VisualElement { pickingMode = PickingMode.Ignore };
+            hint.AddToClassList("kenney-navigation");
+            var stick = new VisualElement { pickingMode = PickingMode.Ignore };
+            stick.AddToClassList("kenney-navigation-icon");
+            stick.AddToClassList(horizontal ? "kenney-stick-horizontal" : "kenney-stick-vertical");
+            stick.style.unityBackgroundImageTintColor = theme.Cream;
+            var letter = new Label("L") { pickingMode = PickingMode.Ignore };
+            letter.AddToClassList("kenney-stick-letter");
+            CrescendoDecorations.StyleText(letter, theme.Label, theme.BasePlum);
+            stick.Add(letter);
+            hint.Add(stick);
+
+            var keys = new VisualElement { pickingMode = PickingMode.Ignore };
+            keys.AddToClassList("kenney-navigation-icon");
+            keys.AddToClassList("kenney-keys-side");
+            keys.style.unityBackgroundImageTintColor = horizontal ? theme.Coral : theme.Cream;
+            var centreKeys = new VisualElement { pickingMode = PickingMode.Ignore };
+            centreKeys.AddToClassList("kenney-keys-centre");
+            centreKeys.style.unityBackgroundImageTintColor = horizontal ? theme.Cream : theme.Coral;
+            keys.Add(centreKeys);
+            hint.Add(keys);
+
+            var text = new Label(caption) { pickingMode = PickingMode.Ignore };
+            text.AddToClassList("kenney-navigation-caption");
+            CrescendoDecorations.StyleText(text, theme.Body, theme.Cream);
+            hint.Add(text);
+            return hint;
+        }
+
+        internal static void StyleTrigger(Label label, GameplayHudTuning tuning, bool trigger, bool right = false)
+        {
+            var host = label.parent;
+            host.EnableInClassList("kenney-trigger", trigger);
+            var art = host.Q("kenney-trigger-art");
+            if (!trigger)
+            {
+                art?.RemoveFromHierarchy();
+                return;
+            }
+            if (art == null)
+            {
+                art = new VisualElement { name = "kenney-trigger-art", pickingMode = PickingMode.Ignore };
+                art.AddToClassList("kenney-trigger-art");
+                var outline = new VisualElement { name = "kenney-trigger-outline", pickingMode = PickingMode.Ignore };
+                outline.AddToClassList("kenney-trigger-outline");
+                art.Add(outline);
+                host.hierarchy.Insert(0, art);
+            }
+            art.EnableInClassList("kenney-trigger-right", right);
+            art.style.unityBackgroundImageTintColor = tuning.promptBackground;
+            art.Q("kenney-trigger-outline").style.unityBackgroundImageTintColor = tuning.Foreground;
+            label.style.color = tuning.Foreground;
+            label.style.unityFontDefinition = FontDefinition.FromFont(tuning.promptFont != null ? tuning.promptFont : tuning.font);
+            label.style.unityFontStyleAndWeight = FontStyle.Normal;
+            host.style.backgroundColor = StyleKeyword.Null;
+            host.style.borderTopColor = host.style.borderBottomColor =
+                host.style.borderLeftColor = host.style.borderRightColor = StyleKeyword.Null;
+        }
+
         internal static bool IsPlayStation(PlayerInput input)
         {
             if (input == null) return false;

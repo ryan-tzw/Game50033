@@ -35,7 +35,6 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="hint" class="menu-hint" picking-mode="Ignore">
-            <ui:Label name="hint-movement" picking-mode="Ignore" />
             <ui:VisualElement name="menu-buttons" class="input-prompt-options" picking-mode="Ignore" />
             <ui:Label name="hint-action" picking-mode="Ignore" />
         </ui:VisualElement>

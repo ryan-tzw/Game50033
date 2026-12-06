@@ -187,6 +187,8 @@ namespace Game50033
                 _inspectKey.parent.style.borderLeftColor = _inspectKey.parent.style.borderRightColor = foreground;
             _inspectKey.parent.style.borderTopWidth = _inspectKey.parent.style.borderBottomWidth = _tuning.promptBorderWidth;
             _inspectKey.parent.style.borderLeftWidth = _inspectKey.parent.style.borderRightWidth = _tuning.promptBorderWidth;
+            if (_inspectKey.parent.ClassListContains("kenney-trigger"))
+                InputPromptGlyphs.StyleTrigger(_inspectKey, _tuning, true);
             _inspector.style.marginBottom = _tuning.inspectGap;
             for (var i = 0; i < 5; i++)
             {
@@ -417,8 +419,7 @@ namespace Game50033
             _selection.style.display = DisplayStyle.None;
             _gameplay.style.display = DisplayStyle.Flex;
             _inspectHint.style.display = DisplayStyle.Flex;
-            _inspectKey.text = keyboard ? "Tab" : playStation ? "L2" : "LT";
-            _inspectKey.parent.style.width = _tuning.promptHeight * (keyboard ? 1.5f : 1f);
+            SetInspectionPrompt(keyboard, playStation);
             ApplyCharacterAppearance(character, character.Tint, keyboard, playStation);
             _hearts.ShowSample(4, 5, character.Tint);
             _inspector.style.display = inspection ? DisplayStyle.Flex : DisplayStyle.None;
@@ -427,6 +428,24 @@ namespace Game50033
                 _inspectSlot = keyboard ? 3 : 2;
                 RenderInspection(character, slot, new PlayerAbilityStats(("DMG", "166–332"), ("CD", "12 s")));
             }
+        }
+
+        private void SetInspectionPrompt(bool keyboard, bool playStation)
+        {
+            var text = keyboard ? "Tab" : playStation ? "L2" : "LT";
+            if (_inspectKey.text == text) return;
+            _inspectKey.text = text;
+            _inspectKey.parent.style.width = _tuning.promptHeight * (keyboard ? 1.5f : 1f);
+            if (keyboard)
+            {
+                _inspectKey.style.unityFontDefinition = FontDefinition.FromFont(_tuning.font);
+                _inspectKey.style.unityFontStyleAndWeight = FontStyle.Normal;
+                _inspectKey.style.color = _tuning.Foreground;
+                _inspectKey.parent.style.backgroundColor = _tuning.promptBackground;
+                _inspectKey.parent.style.borderTopColor = _inspectKey.parent.style.borderBottomColor =
+                    _inspectKey.parent.style.borderLeftColor = _inspectKey.parent.style.borderRightColor = _tuning.Foreground;
+            }
+            InputPromptGlyphs.StyleTrigger(_inspectKey, _tuning, !keyboard);
         }
 
         private void RefreshInspector(PanelMode mode, string scheme)
@@ -446,8 +465,7 @@ namespace Game50033
                 && _player.HasActiveInput && _inspectHold != null && _inspectHold.enabled;
             _inspectHint.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
             var gesture = _tuning.toggleAbilityInspection ? "Press" : "Hold";
-            _inspectKey.text = keyboard ? "Tab" : _playStation ? "L2" : "LT";
-            _inspectKey.parent.style.width = _tuning.promptHeight * (keyboard ? 1.5f : 1f);
+            SetInspectionPrompt(keyboard, _playStation);
             _inspectHint.tooltip = gesture + " " + _inspectKey.text + " to inspect abilities";
             var open = available && (_tuning.toggleAbilityInspection
                 ? _inspecting ^ _inspectHold.WasPressedThisFrame()

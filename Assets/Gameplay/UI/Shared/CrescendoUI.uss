@@ -247,3 +247,62 @@
 }
 
 .instrument-card-prompt--face { border-radius: 100px; }
+
+.kenney-navigation {
+    flex-direction: row;
+    align-items: center;
+    align-self: center;
+    margin: 0 8px 0 0;
+}
+.kenney-navigation-icon {
+    position: relative;
+    width: 31px;
+    height: 31px;
+}
+.kenney-stick-vertical {
+    background-image: url("../../../Art/kenney_input-prompts_1.5/Generic/Vector/generic_stick_vertical.svg");
+}
+.kenney-stick-horizontal {
+    background-image: url("../../../Art/kenney_input-prompts_1.5/Generic/Vector/generic_stick_horizontal.svg");
+}
+.kenney-stick-letter {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 6px;
+    padding: 0;
+    margin: 0;
+    font-size: 12px;
+    -unity-text-align: middle-center;
+}
+.kenney-keys-side {
+    width: 39px;
+    height: 39px;
+    background-image: url("Art/kenney-keys-side.svg");
+}
+.kenney-keys-centre {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    background-image: url("Art/kenney-keys-centre.svg");
+}
+.kenney-navigation-caption {
+    font-size: 17px;
+    margin: 0 0 0 3px;
+    padding: 0;
+}
+.hud-prompt.kenney-trigger {
+    border-color: rgba(0, 0, 0, 0);
+    background-color: rgba(0, 0, 0, 0);
+}
+.kenney-trigger-art {
+    position: absolute;
+    left: -4px; right: -4px; top: -4px; bottom: -4px;
+    background-image: url("../../../Art/kenney_input-prompts_1.5/Generic/Vector/generic_button_trigger_a.svg");
+}
+.kenney-trigger-outline {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    background-image: url("../../../Art/kenney_input-prompts_1.5/Generic/Vector/generic_button_trigger_a_outline.svg");
+}
+.kenney-trigger-right { scale: -1 1; }

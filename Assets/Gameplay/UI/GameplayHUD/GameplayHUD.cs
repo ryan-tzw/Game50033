@@ -56,6 +56,7 @@ namespace Game50033
             }
             if (!root.styleSheets.Contains(styleSheet)) root.styleSheets.Add(styleSheet);
             if (!root.styleSheets.Contains(instrumentStyles)) root.styleSheets.Add(instrumentStyles);
+            _lobbyControls.Insert(0, InputPromptGlyphs.Navigation(instrumentTheme, true, "Browse"));
             _abilitiesView = new InstrumentAbilitiesView(instrumentTheme, instrumentTuning, tuning, musicFont);
             session.PlayerRegistered += RosterChanged;
             session.PlayerUnregistered += RosterChanged;

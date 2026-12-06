@@ -72,6 +72,7 @@ namespace Game50033
             controls.StyleButton(root.Q<Button>("resume"), "play");
             controls.StyleButton(root.Q<Button>("restart"), "rotate-ccw");
             controls.StyleButton(root.Q<Button>("quit"), "house");
+            options.Add(InputPromptGlyphs.Navigation(tuning.theme, false, "Move"));
             return controls.AddFloatingNote(card);
         }
 
