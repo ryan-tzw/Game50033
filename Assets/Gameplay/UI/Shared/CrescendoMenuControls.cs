@@ -46,10 +46,7 @@ namespace Game50033
             var caption = button.text;
             button.text = string.Empty;
             button.tooltip = caption;
-            var highlight = CrescendoDecorations.Strip(new Label { pickingMode = PickingMode.Ignore },
-                _decorations.highlight, CrescendoDecorations.Alpha(_theme.Coral, 0.36f));
-            highlight.AddToClassList("crescendo-menu-highlight");
-            button.Add(highlight);
+            AddHighlight(button);
 
             var glyph = new VisualElement { pickingMode = PickingMode.Ignore };
             glyph.AddToClassList("crescendo-menu-icon");
@@ -63,6 +60,14 @@ namespace Game50033
             label.AddToClassList("crescendo-menu-button-text");
             StyleText(label, _theme.Body, _theme.Cream, _decorations.typography.menuOption.size * contentScale);
             button.Add(label);
+        }
+
+        private void AddHighlight(VisualElement control)
+        {
+            var highlight = CrescendoDecorations.Strip(new Label { pickingMode = PickingMode.Ignore },
+                _decorations.highlight, CrescendoDecorations.Alpha(_theme.Coral, 0.36f));
+            highlight.AddToClassList("crescendo-menu-highlight");
+            control.hierarchy.Insert(0, highlight);
         }
 
         internal void RefreshLogo(VisualElement logo)
@@ -156,6 +161,7 @@ namespace Game50033
 
         internal void StyleSlider(Slider slider, Label value)
         {
+            AddHighlight(slider);
             StyleText(slider, _theme.Body, _theme.Cream, _decorations.typography.menuOption.size);
             StyleText(value, _theme.Numbers, _theme.Coral, _decorations.typography.selectedMenuOption.size);
             slider.Q(className: "unity-base-slider__tracker").style.backgroundColor = _theme.SecondarySurface;
@@ -194,8 +200,7 @@ namespace Game50033
                 _mousePosition = evt.position;
                 for (var element = evt.target as VisualElement; element != null && element != _host; element = element.parent)
                 {
-                    if (!element.ClassListContains("crescendo-menu-button") && !element.ClassListContains("crescendo-volume-slider"))
-                        continue;
+                    if (!IsMenuControl(element)) continue;
                     if (element.enabledInHierarchy && element.focusController?.focusedElement != element)
                         element.Focus();
                     break;
@@ -204,8 +209,8 @@ namespace Game50033
 
             internal void Update(float time)
             {
-                var target = _host.focusController?.focusedElement as Button;
-                var visible = target != null && target.enabledInHierarchy && _host.Contains(target);
+                var target = _host.focusController?.focusedElement as VisualElement;
+                var visible = target != null && IsMenuControl(target) && target.enabledInHierarchy && _host.Contains(target);
                 _note.style.visibility = visible ? Visibility.Visible : Visibility.Hidden;
                 if (!visible) return;
 
@@ -215,6 +220,9 @@ namespace Game50033
                 _note.style.translate = new Translate(anchor.x - _tuning.noteSize - 5f,
                     anchor.y - _tuning.noteSize * 0.5f + bob);
             }
+
+            private static bool IsMenuControl(VisualElement element) =>
+                element.ClassListContains("crescendo-menu-button") || element.ClassListContains("crescendo-volume-slider");
         }
     }
 }
