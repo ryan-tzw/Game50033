@@ -244,6 +244,14 @@ namespace Game50033
                 _gameplay.style.display = mode != PanelMode.Selecting ? DisplayStyle.Flex : DisplayStyle.None;
                 MarkDirtyRepaint();
             }
+            var selectingTurn = mode == PanelMode.Selecting && lobby.ActiveSelector == _selector;
+            _selection.style.opacity = mode == PanelMode.Selecting && !selectingTurn ? 0.45f : 1f;
+            if (selectingTurn)
+            {
+                var turnColor = Color.Lerp(_player.PlayerColor, Color.white, 0.65f);
+                _selection.style.borderTopColor = _selection.style.borderBottomColor = turnColor;
+                _selection.style.borderLeftColor = _selection.style.borderRightColor = turnColor;
+            }
             var scheme = _input != null ? _input.currentControlScheme : string.Empty;
             var playStation = InputPromptGlyphs.IsPlayStation(_input);
             var chosen = _player.Character;
@@ -277,6 +285,7 @@ namespace Game50033
 
             if (mode == PanelMode.Selecting)
             {
+                _selectionStatus.text = selectingTurn ? $"P{_player.PlayerIndex + 1} — Your turn" : "Waiting for your turn";
                 var roster = lobby.Roster;
                 if (_shownRoster != roster || _portraits.Length != roster.Count)
                 {
@@ -324,6 +333,8 @@ namespace Game50033
                 var taken = 0;
                 for (var i = 0; i < roster.Count; i++)
                     if (lobby.IsClaimedByOther(roster[i], _selector)) taken |= 1 << i;
+                _selectionStatus.text = !selectingTurn ? "Waiting for your turn"
+                    : (taken & (1 << highlight)) != 0 ? "Taken by another player" : $"P{_player.PlayerIndex + 1} — Your turn";
                 if (_shownHighlight != highlight || _shownTaken != taken)
                 {
                     _shownHighlight = highlight;
@@ -333,7 +344,8 @@ namespace Game50033
                         var classColor = roster[i] != null ? roster[i].Tint : accent;
                         _abilitiesView.StyleMedallion(_portraits[i], classColor, i == highlight, (taken & (1 << i)) != 0);
                     }
-                    _selectionStatus.text = (taken & (1 << highlight)) != 0 ? "Taken by another player" : string.Empty;
+                    _selectionStatus.text = !selectingTurn ? "Waiting for your turn"
+                        : (taken & (1 << highlight)) != 0 ? "Taken by another player" : $"P{_player.PlayerIndex + 1} — Your turn";
                 }
                 if (_shownCharacter != character || character != null && _shownPreviewRevision != character.PreviewRevision
                     || _cardThemeRevision != _abilitiesView.ThemeRevision || _cardTuningRevision != _abilitiesView.TuningRevision)
@@ -365,7 +377,8 @@ namespace Game50033
                 var ready = abilities != null && abilities.isActiveAndEnabled && _player.isActiveAndEnabled
                     && _player.HasActiveInput && !_player.Health.IsDowned
                     ? abilities.GetReadyInteractions(_slots[i]) : AbilityInteraction.None;
-                _icons[i].RefreshReadyInteractions(ready);
+                if (abilities == null || !abilities.IsResonanceReady(_slots[i])) ready &= ~AbilityInteraction.Resonance;
+                _icons[i].RefreshReadyInteractions(ready, abilities != null && abilities.HasCompatibleReverberation(_slots[i]));
             }
             var movement = _player.Movement;
             _icons[4].SetState(movement != null ? new PlayerAbilityState(movement.DodgeRechargeRemaining,

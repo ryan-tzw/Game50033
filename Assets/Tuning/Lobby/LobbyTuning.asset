@@ -12,6 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 494159aec02f52c469f4c90f9d432bc4, type: 3}
   m_Name: LobbyTuning
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.LobbyTuning
+  selectionRumbleSeconds: 0.22
+  selectionRumbleStrength: 0.22
   unready:
     countdownSeconds: 2
     reselectCooldownSeconds: 2

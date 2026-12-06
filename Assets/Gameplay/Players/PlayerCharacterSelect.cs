@@ -40,6 +40,7 @@ namespace Game50033
         private int _highlightIndex;
         private bool _navigateHeld;
         private int _selectionStartFrame;
+        private bool _hasSelectionTurn;
 
         public SelectState State { get; private set; } = SelectState.NotInLobby;
         public PlayerInput PlayerInput => _playerInput;
@@ -80,6 +81,7 @@ namespace Game50033
             CacheComponents();
             _lobby = lobby;
             State = SelectState.Selecting;
+            _hasSelectionTurn = false;
             _selectionStartFrame = Time.frameCount;
             _navigateHeld = true; // require the stick to return to centre before the first step
             SetAvatarActive(false);
@@ -96,6 +98,18 @@ namespace Game50033
         private void Update()
         {
             if (GameManager.IsSceneLoading || State != SelectState.Selecting || _lobby == null) return;
+            if (_lobby.ActiveSelector != this)
+            {
+                _hasSelectionTurn = false;
+                return;
+            }
+            if (!_hasSelectionTurn)
+            {
+                _hasSelectionTurn = true;
+                _selectionStartFrame = Time.frameCount;
+                _navigateHeld = true;
+                return; // show whose turn it is before taking input
+            }
 
             CacheComponents();
 
@@ -145,7 +159,8 @@ namespace Game50033
 
         internal void PreviewCharacter(int rosterIndex)
         {
-            if (State != SelectState.Selecting || _lobby == null || !_playerInput.inputIsActive
+            if (State != SelectState.Selecting || _lobby == null || _lobby.ActiveSelector != this
+                || !_hasSelectionTurn || Time.frameCount <= _selectionStartFrame || !_playerInput.inputIsActive
                 || rosterIndex < 0 || rosterIndex >= _lobby.Roster.Count) return;
             if (_highlightIndex == rosterIndex) return;
             _highlightIndex = rosterIndex;
@@ -154,7 +169,8 @@ namespace Game50033
 
         internal void TryConfirm()
         {
-            if (State != SelectState.Selecting || _lobby == null || !_playerInput.inputIsActive || _lobby.Roster.Count == 0) return;
+            if (State != SelectState.Selecting || _lobby == null || _lobby.ActiveSelector != this
+                || !_hasSelectionTurn || Time.frameCount <= _selectionStartFrame || !_playerInput.inputIsActive || _lobby.Roster.Count == 0) return;
 
             var character = _lobby.Roster[_highlightIndex];
             if (!_lobby.TryClaim(character, this))
@@ -191,6 +207,7 @@ namespace Game50033
 
             _controller.ApplyCharacter(character);
             SetAvatarActive(true);
+            GetComponent<PlayerLocator>()?.LocateForSelection();
         }
 
         /// <summary>

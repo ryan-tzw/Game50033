@@ -86,6 +86,8 @@ namespace Game50033
             if (!_requireRelease && _locate.WasPressedThisFrame()) TryLocate();
         }
 
+        internal void LocateForSelection() => TryLocate();
+
         private bool TryLocate()
         {
             if (!Allowed || Time.time < _readyAt || _active || tuning.beamMaterial == null || tuning.coneMesh == null) return false;
