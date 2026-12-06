@@ -20,6 +20,9 @@
         },
         {
             "m_Id": "20385d24a8b24bc6ba91995610155b35"
+        },
+        {
+            "m_Id": "67402cb46d2a4384aad05fe765213bc9"
         }
     ],
     "m_Keywords": [],
@@ -59,6 +62,9 @@
         },
         {
             "m_Id": "85bde94697ad4587894b93885c9ee839"
+        },
+        {
+            "m_Id": "773174a311f646578484dd2c5e31dcf4"
         }
     ],
     "m_GroupDatas": [],
@@ -188,6 +194,20 @@
                     "m_Id": "f7efeccfcf5944b3bb993b7e11002ef8"
                 },
                 "m_SlotId": 8
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "773174a311f646578484dd2c5e31dcf4"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "f7efeccfcf5944b3bb993b7e11002ef8"
+                },
+                "m_SlotId": 9
             }
         }
     ],
@@ -429,6 +449,9 @@
         },
         {
             "m_Id": "d307d966be724b7e805b88b691809037"
+        },
+        {
+            "m_Id": "3c10375b71e64232b1aa4c6ff01f033f"
         },
         {
             "m_Id": "93535fc89ffa470987c73106e8a21c66"
@@ -1144,6 +1167,9 @@
         },
         {
             "m_Id": "20385d24a8b24bc6ba91995610155b35"
+        },
+        {
+            "m_Id": "67402cb46d2a4384aad05fe765213bc9"
         }
     ]
 }
@@ -1285,6 +1311,107 @@
     "m_StageCapability": 3,
     "m_Value": 0.0,
     "m_DefaultValue": 0.0,
+    "m_Labels": [],
+    "m_DefaultLabel": "Default"
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "67402cb46d2a4384aad05fe765213bc9",
+    "m_Guid": {
+        "m_GuidSerialized": "a87b0c52-5947-4b67-9e09-b08056115740"
+    },
+    "promotedFromAssetID": "",
+    "promotedFromCategoryName": "",
+    "promotedOrdering": -1,
+    "m_Name": "CutoutScale",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "CutoutScale",
+    "m_DefaultReferenceName": "_CutoutScale",
+    "m_OverrideReferenceName": "_CutoutScale",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": true,
+    "m_PerRendererData": false,
+    "m_customAttributes": [],
+    "m_Value": 1.0,
+    "m_FloatType": 0,
+    "m_RangeValues": {
+        "x": 0,
+        "y": 2
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "773174a311f646578484dd2c5e31dcf4",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -620,
+            "y": 532,
+            "width": 140.0,
+            "height": 33.99995040893555
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "5fe4b07689d64a0f945910c180942f6d"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": true,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "67402cb46d2a4384aad05fe765213bc9"
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "5fe4b07689d64a0f945910c180942f6d",
+    "m_Id": 0,
+    "m_DisplayName": "CutoutScale",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "CutoutScale",
+    "m_StageCapability": 3,
+    "m_Value": 1.0,
+    "m_DefaultValue": 1.0,
+    "m_Labels": [],
+    "m_DefaultLabel": "Default"
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "3c10375b71e64232b1aa4c6ff01f033f",
+    "m_Id": 9,
+    "m_DisplayName": "CutoutScale",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "CutoutScale",
+    "m_StageCapability": 3,
+    "m_Value": 1.0,
+    "m_DefaultValue": 1.0,
     "m_Labels": [],
     "m_DefaultLabel": "Default"
 }

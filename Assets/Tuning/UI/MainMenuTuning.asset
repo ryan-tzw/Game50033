@@ -29,7 +29,7 @@ MonoBehaviour:
   logoClefSize: 134
   logoClefOverprint: {x: 5, y: 7}
   logoStaff:
-    position: {x: 141.9, y: 171.5}
+    position: {x: 126.8, y: 171.5}
     rotation: -3.91
     scale: 1
     opacity: 1
@@ -42,7 +42,7 @@ MonoBehaviour:
     lineCount: 5
     lineSpacing: 9.46
     thickness: 2.45
-    endFade: 0.223
+    endFade: 0.194
     noteSize: 63
     clefSize: 94
     clefOverprintOffset: {x: 3, y: 2}
@@ -52,7 +52,7 @@ MonoBehaviour:
     - 0.18
     - 0.47
     - 0.82
-    glyphStaffLines: 000000000000000000000000
+    glyphStaffLines: 000000000100000001000000
   noteSize: 25
   noteAmplitude: 4
   noteFrequency: 0.65
@@ -77,5 +77,6 @@ MonoBehaviour:
     noteOverprintOffset: {x: 2, y: 3}
     glyphs: d7e10000d7e1000050e00000
     glyphPositions: []
+    glyphStaffLines: 
   pauseBlurShader: {fileID: 4800000, guid: 0841aab567b3c39d49c092eff916d1f0, type: 3}
   pauseBlurRadius: 16

@@ -76,54 +76,12 @@ namespace Game50033
             var transitions = decorations.transitions;
             if (transitions == null) return;
             if (victory)
-                new CrescendoPanelTransition(_banner, transitions).SetVisible(true, transitions.resultDuration);
+                new CrescendoPanelTransition(_banner, transitions, theme.Coral).SetVisible(true, transitions.resultDuration);
             else
             {
                 var frame = results.Q("result-frame");
-                new CrescendoPanelTransition(frame, transitions).SetVisible(true, transitions.resultDuration);
-                PlayDefeatBannerEntrance(transitions);
+                new CrescendoPanelTransition(frame, transitions, DefeatAccent).SetVisible(true, transitions.resultDuration);
             }
-        }
-
-        private void PlayDefeatBannerEntrance(CrescendoTransitionTuning tuning)
-        {
-            if (tuning.resultDuration <= 0f) return;
-            var decoration = _banner.Q("victory-decoration");
-            var layers = new[]
-            {
-                decoration[1], decoration[0], _banner.Q(className: "victory-title-group"),
-                _banner.Q(className: "victory-grade-group"), _banner.Q("victory-duration")
-            };
-            var restOpacity = new StyleFloat[layers.Length];
-            var restScale = new StyleScale[layers.Length];
-            for (var i = 0; i < layers.Length; i++)
-            {
-                restOpacity[i] = layers[i].style.opacity;
-                restScale[i] = layers[i].style.scale;
-            }
-            var impact = tuning.defeatImpact;
-            var start = Time.unscaledTime;
-            IVisualElementScheduledItem animation = null;
-            void Animate()
-            {
-                var elapsed = (Time.unscaledTime - start) / tuning.resultDuration;
-                for (var i = 0; i < layers.Length; i++)
-                {
-                    var layer = layers[i];
-                    var delay = tuning.resultStagger * i * 0.5f;
-                    var progress = Mathf.InverseLerp(delay, 1f, elapsed);
-                    var opacity = restOpacity[i].keyword == StyleKeyword.Undefined ? restOpacity[i].value : 1f;
-                    layer.style.opacity = progress < 1f ? opacity * Mathf.Clamp01(progress * 3f) : restOpacity[i];
-                    if (i == 4) continue;
-                    var overshoot = i is 2 or 3 ? tuning.resultOvershoot : tuning.resultOvershoot * 0.4f;
-                    var scale = Mathf.Lerp(1f - impact * 0.18f, 1f, Mathf.SmoothStep(0f, 1f, progress))
-                        + Mathf.Sin(Mathf.PI * progress) * overshoot * impact;
-                    layer.style.scale = progress < 1f ? new Scale(Vector3.one * scale) : restScale[i];
-                }
-                if (elapsed >= 1f) animation?.Pause();
-            }
-            Animate();
-            animation = _banner.schedule.Execute(Animate).Every(0);
         }
 
         internal void ShowPreview(VisualElement root, CrescendoUiTheme uiTheme, CrescendoUiPlaygroundTuning uiTuning,

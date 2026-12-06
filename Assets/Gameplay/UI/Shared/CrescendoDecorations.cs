@@ -7,6 +7,7 @@ namespace Game50033
 
     internal static class CrescendoDecorations
     {
+        private const string CutoutScale = "_CutoutScale";
         private static readonly int DecorationTime = Shader.PropertyToID("_CrescendoUiDecorationTime");
 
         [Serializable]
@@ -25,9 +26,10 @@ namespace Game50033
             [Range(-1f, 1f)] public float shapeVariation;
             public Vector2 offset = new(0f, 5f);
             [Min(0f)] public float protrusion = 25f;
-            [Min(0f)] public float distortionStrength = 5f;
+            [Min(0f)] public float distortionStrength = 14f;
             [Min(0.1f)] public float noiseScale = 2.1f;
-            [Min(0f)] public float distortionSpeed = 0.50f;
+            [Tooltip("Speed of the backing's animated noise. Zero freezes the morphing shape.")]
+            [Min(0f)] public float distortionSpeed = 1.2f;
             [Min(0f)] public float edgeSoftness = 1.05f;
         }
 
@@ -138,42 +140,86 @@ namespace Game50033
         {
             var element = new VisualElement { pickingMode = PickingMode.Ignore };
             element.AddToClassList("crescendo-panel-backing");
-            if (material == null || backing.protrusion * edgeScale <= 0f) return element;
+            if (material == null) return element;
 
-            var offset = backing.offset * edgeScale;
-            var protrusion = backing.protrusion * edgeScale;
-            var distortion = backing.distortionStrength * edgeScale;
-            var softness = backing.edgeSoftness * edgeScale;
             var ditherWidth = fillInterior ? Mathf.Max(0f, edgeDitherWidth) : 0f;
-            var verticalPadding = protrusion + offset.magnitude + distortion
-                + Mathf.Max(softness, ditherWidth * 0.5f) + brushExpansion + 2f;
-            var horizontalPadding = Mathf.Min(verticalPadding, horizontalAllowance);
-            element.style.left = element.style.right = -horizontalPadding;
-            element.style.top = element.style.bottom = -verticalPadding;
-            // stable slot offsets keep the motion from restarting when a card is rebuilt.
-            var phase = playerSlot * 6.7f;
-            var speed = backing.distortionSpeed * (1f + playerSlot * 0.04f) * motionScale;
-            element.RegisterCallback<GeometryChangedEvent>(evt =>
+            var phase = radius < 0f ? brushExpansion : playerSlot * 6.7f;
+            var speedMultiplier = (1f + playerSlot * 0.04f) * motionScale;
+            var padding = Vector2.zero;
+            var settings = ReadSettings();
+            ApplyPadding();
+            element.RegisterCallback<GeometryChangedEvent>(evt => ApplyMaterial(evt.newRect.size));
+
+#if UNITY_EDITOR
+            // Keep the original element and reveal state intact during in-play Inspector edits.
+            element.schedule.Execute(() =>
             {
-                var cardWidth = evt.newRect.width - horizontalPadding * 2f;
-                var cardHeight = evt.newRect.height - verticalPadding * 2f;
-                if (cardWidth <= 0f || cardHeight <= 0f) return;
-                var definition = MaterialDefinition.FromMaterial(material);
-                definition.SetVector("_Card", new Vector4(cardWidth, cardHeight, horizontalPadding, verticalPadding));
-                // The shader uses the sign of protrusion to distinguish solid ink from a masked panel backing.
-                definition.SetVector("_Shape", new Vector4(offset.x, offset.y,
-                    fillInterior ? -protrusion : protrusion, backing.shapeVariation));
-                // Negative edge softness selects opaque halftone coverage with this width on solid ink.
-                definition.SetVector("_Motion", new Vector4(distortion, backing.noiseScale, speed,
-                    ditherWidth > 0f ? -ditherWidth : softness));
-                // Brush strips use a signed radius and repurpose the slot phase for contour expansion.
-                definition.SetFloat("_Phase", radius < 0f ? brushExpansion : phase);
-                definition.SetFloat("_Radius", radius);
-                definition.SetColor("_Tint", Alpha(tint, 1f));
-                element.style.unityMaterial = new StyleMaterialDefinition(definition);
-                element.style.backgroundColor = Color.white;
-            });
+                var edited = ReadSettings();
+                if (edited.Equals(settings)) return;
+                settings = edited;
+                if (!ApplyPadding()) ApplyMaterial(element.layout.size);
+            }).Every(50);
+#endif
+
             return element;
+
+            (Vector4 shape, Vector4 motion, float softness) ReadSettings()
+            {
+                var offset = backing.offset * edgeScale;
+                var protrusion = backing.protrusion * edgeScale;
+                var softness = backing.edgeSoftness * edgeScale;
+                // Negative protrusion selects solid ink. Negative softness selects halftone coverage.
+                return (new Vector4(offset.x, offset.y, fillInterior ? -protrusion : protrusion, backing.shapeVariation),
+                    new Vector4(backing.distortionStrength * edgeScale, backing.noiseScale,
+                        backing.distortionSpeed * speedMultiplier, ditherWidth > 0f ? -ditherWidth : softness),
+                    softness);
+            }
+
+            bool ApplyPadding()
+            {
+                var shape = settings.shape;
+                var protrusion = Mathf.Abs(shape.z);
+                element.style.visibility = protrusion > 0f ? Visibility.Visible : Visibility.Hidden;
+                var vertical = protrusion + new Vector2(shape.x, shape.y).magnitude + settings.motion.x
+                    + Mathf.Max(settings.softness, ditherWidth * 0.5f) + brushExpansion + 2f;
+                var next = new Vector2(Mathf.Min(vertical, horizontalAllowance), vertical);
+                if (next.Equals(padding)) return false;
+
+                padding = next;
+                element.style.left = element.style.right = -padding.x;
+                element.style.top = element.style.bottom = -padding.y;
+                // GeometryChangedEvent updates the material after UI Toolkit has applied the new margins.
+                return true;
+            }
+
+            void ApplyMaterial(Vector2 elementSize)
+            {
+                var card = elementSize - 2f * padding;
+                if (!(card.x > 0f && card.y > 0f)) return;
+                var definition = element.style.unityMaterial.value;
+                if (definition.material == null)
+                {
+                    definition = MaterialDefinition.FromMaterial(material);
+                    if (!fillInterior) definition.SetFloat(CutoutScale, 1f);
+                    definition.SetFloat("_Phase", phase);
+                    definition.SetFloat("_Radius", radius);
+                    definition.SetColor("_Tint", Alpha(tint, 1f));
+                    element.style.backgroundColor = Color.white;
+                }
+                definition.SetVector("_Card", new Vector4(card.x, card.y, padding.x, padding.y));
+                definition.SetVector("_Shape", settings.shape);
+                definition.SetVector("_Motion", settings.motion);
+                element.style.unityMaterial = new StyleMaterialDefinition(definition);
+            }
+        }
+
+        internal static void SetBackingCutoutScale(VisualElement backing, float scale)
+        {
+            var definition = backing.style.unityMaterial.value;
+            if (definition.material == null || definition.GetVector("_Shape").z <= 0f ||
+                Mathf.Approximately(definition.GetFloat(CutoutScale), scale)) return;
+            definition.SetFloat(CutoutScale, scale);
+            backing.style.unityMaterial = new StyleMaterialDefinition(definition);
         }
 
         internal static VisualElement CornerInk(DitherStyle dither, Material material, Color tint,

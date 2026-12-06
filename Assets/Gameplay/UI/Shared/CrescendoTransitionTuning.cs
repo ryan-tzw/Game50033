@@ -16,24 +16,21 @@ namespace Game50033
         public AnimationCurve panelEase = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
         [Tooltip("Reveal centre in normalized panel coordinates, starting at the top left.")]
         public Vector2 origin = new(0.46f, 0.56f);
-        [Min(1)] public int noiseScale = 4;
-        [Range(0f, 0.45f)] public float noiseAmplitude = 0.14f;
-        [Min(2f)] public float edgeDotSpacing = 9f;
-        [Range(0.1f, 0.75f)] public float edgeDotRadius = 0.55f;
-        [Min(0f)] public float edgeWidth = 27f;
-        [Tooltip("Peak scale above rest for the amorphous backing. The panel itself stays at its resting size.")]
-        [Range(0f, 0.16f)] public float overshoot = 0.02f;
-        [Tooltip("Backing scale offset over the opening, multiplied by Overshoot. Zero is resting size.")]
-        public AnimationCurve settle = new(new Keyframe(0f, -2f, 0f, 6f),
-            new Keyframe(0.67f, 1f), new Keyframe(1f, 0f));
-        [Tooltip("Fraction of the reveal by which the coloured backing leads the foreground.")]
-        [Range(0f, 0.3f)] public float backingLead = 0.1f;
+        [Min(1)] public int noiseScale = 3;
+        [Range(0f, 0.45f)] public float noiseAmplitude = 0.23f;
+        [Min(2f)] public float edgeDotSpacing = 12f;
+        [Range(0.1f, 0.75f)] public float edgeDotRadius = 0.72f;
+        [Min(0f)] public float edgeWidth = 52f;
+        [Tooltip("Peak scale above rest for the backing. A value of 0.12 is 12%.")]
+        [Range(0f, 0.16f)] public float overshoot = 0.12f;
+        [Tooltip("Backing scale offset over reveal progress, multiplied by Overshoot. Closing reverses the curve.")]
+        public AnimationCurve settle = new(new Keyframe(0f, 0f), new Keyframe(0.45f, 0f, 0f, 5.71f),
+            new Keyframe(0.725f, 1f), new Keyframe(1f, 0f, -5.71f, 0f));
+        [Tooltip("Width of the accent outline around the reveal dots in UI units. Zero disables the outline.")]
+        [Min(0f)] public float edgeOutlineWidth = 2f;
 
         [Header("Result entrance")]
         [Min(0f)] public float resultDuration = 0.5f;
-        [Range(0f, 0.25f)] public float resultOvershoot = 0.075f;
-        [Range(0f, 0.35f)] public float resultStagger = 0.12f;
-        [Range(0f, 1f)] public float defeatImpact = 0.55f;
 
         [Header("Scene wipe")]
         [Min(0f)] public float cover = 0.65f;

@@ -24,9 +24,9 @@ MonoBehaviour:
     shapeVariation: 0
     offset: {x: 0, y: 5}
     protrusion: 25
-    distortionStrength: 5
+    distortionStrength: 14
     noiseScale: 2.1
-    distortionSpeed: 0.5
+    distortionSpeed: 1.2
     edgeSoftness: 1.05
   ditherMaterial: {fileID: 2100000, guid: 22acaa31ac70d4fc3b3a75c62e75eac2, type: 2}
   dither:
@@ -55,6 +55,8 @@ MonoBehaviour:
     waveHeight: 14
     waveCycles: 1
     wavePhase: 0.14
+    tailDrop: 0
+    tailDropStart: 0.73
     lineCount: 5
     lineSpacing: 7.75
     thickness: 1.35
@@ -65,6 +67,7 @@ MonoBehaviour:
     noteOverprintOffset: {x: 2, y: 3}
     glyphs: d7e10000d7e1000050e00000
     glyphPositions: []
+    glyphStaffLines: 
   footerStaff:
     position: {x: -18, y: 0}
     rotation: 0
@@ -74,6 +77,8 @@ MonoBehaviour:
     waveHeight: 15
     waveCycles: 1
     wavePhase: 0.61
+    tailDrop: 0
+    tailDropStart: 0.73
     lineCount: 4
     lineSpacing: 5
     thickness: 1.35
@@ -84,6 +89,7 @@ MonoBehaviour:
     noteOverprintOffset: {x: 2, y: 3}
     glyphs: d7e10000000000000000000000000000d7e10000
     glyphPositions: []
+    glyphStaffLines: 
   victoryBanner:
     top: 23
     scale: 1
@@ -111,9 +117,10 @@ MonoBehaviour:
       protrusion: 3
       distortionStrength: 5
       noiseScale: 5.5
-      distortionSpeed: 0
+      distortionSpeed: 0.45
       edgeSoftness: 1.05
     awardOutlineWidth: 1.5
+    staffWidth: 510
     staff:
       position: {x: 9, y: 106}
       rotation: 0
@@ -139,8 +146,7 @@ MonoBehaviour:
       - 0.72
       - 0.82
       glyphStaffLines: 020000000100000000000000
-    staffWidth: 510
-  defeatMotionScale: 0.32
+  defeatMotionScale: 0.65
   overrideGuitarAccent: 1
   guitarAccent: {r: 1, g: 0.7529412, b: 0.36078432, a: 1}
   typeScale: 1

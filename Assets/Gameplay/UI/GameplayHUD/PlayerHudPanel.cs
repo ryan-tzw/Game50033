@@ -68,8 +68,8 @@ namespace Game50033
             _inspector = this.Q("ability-inspector");
             _portrait = this.Q("active-portrait");
             _inspectSurface = this.Q("inspect-surface");
-            _selectionTransition = new CrescendoPanelTransition(_selection, abilitiesView.Transitions);
-            _inspectionTransition = new CrescendoPanelTransition(_inspector, abilitiesView.Transitions);
+            _selectionTransition = new CrescendoPanelTransition(_selection, abilitiesView.Transitions, Color.clear);
+            _inspectionTransition = new CrescendoPanelTransition(_inspector, abilitiesView.Transitions, Color.clear);
             _selectionTransition.Reset(false);
             _inspectionTransition.Reset(false);
             _inspectHint = this.Q("inspect-hint");
@@ -248,6 +248,8 @@ namespace Game50033
             var previewed = mode == PanelMode.Selecting && lobby.Roster != null && lobby.Roster.Count > 0
                 ? lobby.Roster[Mathf.Clamp(_selector.HighlightIndex, 0, lobby.Roster.Count - 1)] : chosen;
             var accent = previewed != null ? previewed.Tint : _player.PlayerColor;
+            _selectionTransition.FringeTint = accent;
+            _inspectionTransition.FringeTint = accent;
             _hearts.Refresh(_player.Health, accent);
 
             var downed = mode == PanelMode.Gameplay && _player.Health.IsDowned;

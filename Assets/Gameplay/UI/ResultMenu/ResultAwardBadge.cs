@@ -57,7 +57,7 @@ namespace Game50033
                 badge.UnregisterCallback<AttachToPanelEvent>(Reveal);
                 // Let the badge continue to reveal after the enclosing defeat modal settles.
                 var duration = transitions.opening + (defeat ? transitions.resultDuration : 0f);
-                new CrescendoPanelTransition(badge, transitions, animateBacking: false).SetVisible(true, duration);
+                new CrescendoPanelTransition(badge, transitions, accent, animateBacking: false).SetVisible(true, duration);
             }
         }
     }

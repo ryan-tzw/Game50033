@@ -75,7 +75,7 @@ namespace Game50033
             RefreshLogo();
             _logo.parent.RegisterCallback<GeometryChangedEvent>(ResizeLogo);
             _focusNote = StyleScreen(root, controls, tuning);
-            _settingsTransition = new CrescendoPanelTransition(root.Q("settings-panel"), tuning.decorations.transitions);
+            _settingsTransition = new CrescendoPanelTransition(root.Q("settings-panel"), tuning.decorations.transitions, tuning.theme.Coral);
             _settingsTransition.Reset(false);
 
             _start.clicked += StartGame;

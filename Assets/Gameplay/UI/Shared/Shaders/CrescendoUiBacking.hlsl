@@ -29,13 +29,14 @@ float CrescendoRoundedBoxDistance(float2 p, float2 halfSize, float radius)
 }
 
 void CrescendoUiBacking_float(float2 UV, float4 Tint, float4 Card, float4 Shape, float4 Motion, float Radius, float Phase,
-    out float3 Color, out float Alpha)
+    float CutoutScale, out float3 Color, out float Alpha)
 {
     // UI Toolkit Layout UVs cover the padded backing element independently of atlasing.
     float2 halfSize = Card.xy * 0.5;
     float2 padding = float2(Card.z, Card.w);
     float2 p = (float2(UV.x, 1 - UV.y) * 2 - 1) * (halfSize + padding);
-    float panelDistance = CrescendoRoundedBoxDistance(p, halfSize, Radius);
+    // The element scales around its centre. Measure the cutout in stationary panel coordinates.
+    float panelDistance = CrescendoRoundedBoxDistance(p * CutoutScale, halfSize, Radius);
     Color = Tint.rgb;
     // Skip the card interior, well beyond the antialiased cutout edge.
     bool solidInk = Shape.z < 0;
@@ -100,8 +101,11 @@ void CrescendoUiBacking_float(float2 UV, float4 Tint, float4 Card, float4 Shape,
     float reservedX = abs(Shape.x) + Motion.x * 0.75 + softness + 1;
     float growX = min(Shape.z, max(0, padding.x - reservedX));
     float2 grow = float2(growX, Shape.z) * lobes;
+    float bearing = atan2(direction.y, direction.x);
+    float waves = sin(3.0 * bearing + time) * 0.58 + cos(5.0 * bearing - time * 0.7) * 0.42;
+    float edgeMotion = (distortion * 0.4 + waves * Motion.x * 0.6) * lerp(0.5, 1.0, lobes);
     float outer = CrescendoRoundedBoxDistance(p - Shape.xy * lobes, halfSize + grow,
-        Radius + 0.26 * Shape.z * lobes) - distortion * lobes;
+        Radius + 0.26 * Shape.z * lobes) - edgeMotion;
     // Tuck the cutout under the border, independently of the outer lobes.
     // Its fade stays within the two-unit border used by the shared panel style.
     float cutout = smoothstep(-2.0, -1.0, panelDistance);

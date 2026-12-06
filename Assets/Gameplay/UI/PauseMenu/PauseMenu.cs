@@ -30,7 +30,7 @@ namespace Game50033
 
             _focusNote = StyleScreen(root, tuning);
             _card = root.Q("pause-card");
-            _transition = new CrescendoPanelTransition(_card, tuning.decorations.transitions);
+            _transition = new CrescendoPanelTransition(_card, tuning.decorations.transitions, tuning.theme.Coral);
             _transition.Reset(false);
             _resume.clicked += gameManager.TogglePauseMenu;
             restart.clicked += gameManager.ReturnToLobby;

@@ -19,6 +19,7 @@ Shader "Hidden/Crescendo/TransitionInk"
             float4 _Shape; // origin, noise frequency, noise amplitude
             float4 _Dots;  // spacing, maximum radius ratio, edge width, scene spatial delay
             float4 _Wipe;  // direction, scene mode, progress
+            float4 _Fringe; // accent colour and outline width in UI units
             float _PixelsPerPoint;
 
             struct Varyings
@@ -53,7 +54,19 @@ Shader "Hidden/Crescendo/TransitionInk"
                 return smoothstep(-aa, aa, radius - length(offset)) * saturate(radius / aa);
             }
 
-            float PanelMask(float2 pixelPosition, float2 size, float progress)
+            float2 PanelDot(float2 position, float2 centre, float2 origin, float front)
+            {
+                float2 offset = position - centre;
+                // Beyond the antialiased edge of the largest possible dot.
+                if (length(offset) >= _Dots.x * _Dots.y + 0.65 / _PixelsPerPoint) return 0.0;
+                float delta = InkDistance(centre - origin) - front;
+                float ratio = saturate((_Dots.z - delta) / (_Dots.z + _Dots.x * 0.65));
+                float radius = _Dots.x * _Dots.y * pow(ratio, 0.85);
+                float innerRadius = radius - min(_Fringe.w, radius * 0.42);
+                return float2(Disc(offset, radius), Disc(offset, innerRadius));
+            }
+
+            float2 PanelMask(float2 pixelPosition, float2 size, float progress)
             {
                 float2 origin = _Shape.xy * size;
                 float reach = length(max(origin, size - origin)) / (1.0 - _Shape.w);
@@ -61,12 +74,17 @@ Shader "Hidden/Crescendo/TransitionInk"
                 float edge = InkDistance(pixelPosition - origin) - front;
                 float aa = 0.65 / _PixelsPerPoint;
                 float solid = smoothstep(-aa, aa, -edge);
-                if (_Dots.z <= 0.0) return solid;
+                if (_Dots.z <= 0.0 || solid >= 1.0) return float2(solid, 0.0);
 
                 float2 centre = (floor(pixelPosition / _Dots.x) + 0.5) * _Dots.x;
-                float delta = InkDistance(centre - origin) - front;
-                float ratio = saturate((_Dots.z - delta) / (_Dots.z + _Dots.x * 0.65));
-                return max(solid, Disc(pixelPosition - centre, _Dots.x * _Dots.y * pow(ratio, 0.85)));
+                float2 stepToNeighbour = lerp(-_Dots.x, _Dots.x, step(centre, pixelPosition));
+                float2 coverage = PanelDot(pixelPosition, centre, origin, front);
+                coverage = max(coverage, PanelDot(pixelPosition, centre + float2(stepToNeighbour.x, 0), origin, front));
+                coverage = max(coverage, PanelDot(pixelPosition, centre + float2(0, stepToNeighbour.y), origin, front));
+                coverage = max(coverage, PanelDot(pixelPosition, centre + stepToNeighbour, origin, front));
+                // Clip the ring where it meets the solid reveal and keep the dot's centre in the source colour.
+                float outline = max(0.0, coverage.x - max(solid, coverage.y));
+                return float2(max(solid, coverage.x) - outline, outline);
             }
 
             float SceneMask(float2 pixelPosition, float2 size, float progress)
@@ -103,8 +121,12 @@ Shader "Hidden/Crescendo/TransitionInk"
                 float2 uv = (input.uv - rect.xy) / rect.zw;
                 uv.y = 1.0 - uv.y;
                 float2 pixelPosition = uv * size;
-                float mask = _Wipe.z > 0.5 ? SceneMask(pixelPosition, size, progress) : PanelMask(pixelPosition, size, progress);
-                return source * mask;
+                if (_Wipe.z > 0.5) return source * SceneMask(pixelPosition, size, progress);
+
+                float2 mask = PanelMask(pixelPosition, size, progress);
+                // Keep the outline inside the subtree silhouette, with solid ink over the translucent panel.
+                half outlineAlpha = mask.y * saturate(source.a * 1.25);
+                return source * mask.x + half4(_Fringe.rgb * outlineAlpha, outlineAlpha);
             }
             ENDCG
         }

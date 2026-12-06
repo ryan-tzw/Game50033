@@ -96,7 +96,7 @@ namespace Game50033
             public CrescendoDecorations.BackingStyle durationInk = new()
             {
                 shapeVariation = 0.85f, offset = Vector2.zero, protrusion = 3f,
-                distortionStrength = 5f, noiseScale = 5.5f, distortionSpeed = 0f
+                distortionStrength = 5f, noiseScale = 5.5f, distortionSpeed = 0.45f
             };
             [Min(0f)] public float awardOutlineWidth = 1.5f;
             [Min(1f)] public float staffWidth = 510f;
@@ -116,7 +116,7 @@ namespace Game50033
 
         [Header("Defeat panel")]
         [Tooltip("Animation speed multiplier for the outer Defeat panel backing.")]
-        [SerializeField, Range(0f, 1f)] internal float defeatMotionScale = 0.32f;
+        [SerializeField, Range(0f, 1f)] internal float defeatMotionScale = 0.65f;
 
         [Header("Specimens")]
         [SerializeField] internal bool overrideGuitarAccent = true;

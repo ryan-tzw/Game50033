@@ -214,8 +214,13 @@ namespace Game50033
                 _note.style.visibility = visible ? Visibility.Visible : Visibility.Hidden;
                 if (!visible) return;
 
+                // Keep the note in the focused card so its reveal also masks the note.
+                var card = target.parent;
+                while (card != _host && !card.ClassListContains("crescendo-panel")) card = card.parent;
+                if (_note.parent != card) card.Add(_note);
+
                 var bounds = target.worldBound;
-                var anchor = _host.WorldToLocal(new Vector2(bounds.xMin, bounds.center.y));
+                var anchor = card.WorldToLocal(new Vector2(bounds.xMin, bounds.center.y));
                 var bob = Mathf.Sin(time * _tuning.noteFrequency * Mathf.PI * 2f) * _tuning.noteAmplitude;
                 _note.style.translate = new Translate(anchor.x - _tuning.noteSize - 5f,
                     anchor.y - _tuning.noteSize * 0.5f + bob);

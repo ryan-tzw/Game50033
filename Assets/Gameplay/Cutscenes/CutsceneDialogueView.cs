@@ -56,7 +56,7 @@ namespace Game50033
                 ApplyPresentation(root);
             else
                 _continue.Add(new Label("Continue") { pickingMode = PickingMode.Ignore });
-            _transition = new CrescendoPanelTransition(_dialogue, decorations?.transitions);
+            _transition = new CrescendoPanelTransition(_dialogue, decorations?.transitions, theme != null ? theme.Coral : Color.clear);
             _transition.Reset(false);
         }
 
