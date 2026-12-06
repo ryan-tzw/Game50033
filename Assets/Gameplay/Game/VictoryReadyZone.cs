@@ -34,6 +34,14 @@ namespace Game50033
         private int _lastTick;
         private EncounterAudio _audio;
 
+        internal string PromptStatus { get; private set; }
+        internal Bounds FloorBounds => ring ? ring.bounds : new Bounds(transform.position, new Vector3(radius * 2f, 0f, radius * 2f));
+
+        internal void SetToolkitPromptVisible(bool visible)
+        {
+            if (label) label.enabled = !visible;
+        }
+
         private void Awake()
         {
             BuildRing();
@@ -80,7 +88,7 @@ namespace Game50033
                 _counting = false;
                 _lastTick = 0;
                 SetRingLit(false);
-                SetLabel($"Stand here to continue  ({inside}/{total})");
+                SetLabel($"Stand here to continue  ({inside}/{total})", $"{inside}/{total} ready");
                 return;
             }
 
@@ -111,7 +119,7 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            if (!_active || label == null) return;
+            if (!_active || label == null || !label.enabled) return;
             if (_camera == null) _camera = Camera.main;
             if (_camera == null) return;
             label.transform.position = _camera.WorldToScreenPoint(transform.position + Vector3.up * labelHeight);
@@ -139,8 +147,9 @@ namespace Game50033
             ring.widthMultiplier = lit ? _ringWidth * countingWidthScale : _ringWidth;
         }
 
-        private void SetLabel(string text)
+        private void SetLabel(string text, string promptStatus = null)
         {
+            PromptStatus = promptStatus ?? text;
             if (label && label.text != text) label.text = text;
         }
 

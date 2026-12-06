@@ -29,6 +29,7 @@
             <ui:Label name="inspect-description" class="ability-inspect-description" picking-mode="Ignore" />
         </ui:VisualElement>
     </ui:VisualElement>
+    <ui:VisualElement name="victory-awards" class="victory-awards" picking-mode="Ignore" style="display: none;" />
     <ui:VisualElement name="gameplay" class="gameplay-body" picking-mode="Ignore">
         <ui:VisualElement name="gameplay-group" class="gameplay-group" picking-mode="Ignore">
             <ui:VisualElement name="inspect-hint" class="ability-inspect-hint" picking-mode="Ignore">

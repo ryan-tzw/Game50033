@@ -49,3 +49,31 @@
 .ability-inspector .instrument-card-effect > .instrument-card-label { margin-left: 6px; }
 .ability-inspector .ability-inspect-description { margin-top: 8px; }
 .ability-inspect-marker { position: absolute; left: -3px; top: -3px; right: -3px; bottom: -3px; border-width: 1.5px; border-radius: 7px; }
+
+.victory-awards {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 8px;
+    margin-top: 5px;
+}
+.victory-award {
+    flex-direction: row;
+    align-items: center;
+    margin: 0 4px 3px;
+    min-height: 29px;
+}
+.victory-award-label {
+    font-size: 16px;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+}
+.victory-award-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    flex-shrink: 0;
+}
+.victory-award-icon--resonance { background-image: url("../Shared/Art/Lucide/audio-waveform.svg"); }
+.victory-award-icon--bandmate { background-image: url("../Shared/Art/Lucide/zap.svg"); }

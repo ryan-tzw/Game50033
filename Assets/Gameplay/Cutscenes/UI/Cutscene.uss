@@ -1,13 +1,9 @@
-/* Cutscene overlay: letterbox bars, a dialogue box styled like the gameplay HUD and main menu
-   (dark plum panel, 14px corners, thin lavender border, Alegreya fonts), a name tag in the speaker's
-   colour, a hold-to-skip meter and a full-screen fade. Reference resolution 1920x1080. */
 .cutscene-root {
     position: absolute;
     left: 0;
     top: 0;
     right: 0;
     bottom: 0;
-    -unity-font-definition: url("/Assets/Fonts/Alegreya_Sans/AlegreyaSans-Regular.ttf");
 }
 
 .letterbox {
@@ -28,44 +24,38 @@
 
 .dialogue {
     position: absolute;
-    left: 260px;
-    right: 260px;
-    bottom: 124px;
-    min-height: 190px;
-    padding: 46px 48px 30px 48px;
-    border-width: 1.4px;
-    border-color: rgb(167, 150, 186);
-    border-radius: 14px;
-    background-color: rgba(11, 9, 17, 0.94);
+    left: 16%;
+    right: 16%;
+    bottom: 125px;
 }
-
+.dialogue__surface { min-height: 185px; }
+.dialogue__content { align-items: flex-start; flex-grow: 1; }
 .dialogue__speaker {
-    position: absolute;
-    left: 32px;
-    top: -26px;
-    padding: 6px 22px;
-    border-radius: 10px;
-    border-width: 1.4px;
-    border-color: rgb(11, 9, 17);
-    -unity-font-definition: url("/Assets/Fonts/Alegreya/Alegreya-SemiBold.ttf");
-    font-size: 32px;
-    color: rgb(11, 9, 17);
+    font-size: 30px;
+    align-self: flex-start;
+    padding: 2px 16px 4px;
+    margin: 0 0 9px 0;
+    border-radius: 11px;
 }
-
 .dialogue__line {
-    font-size: 36px;
-    color: rgb(236, 231, 240);
+    align-self: stretch;
+    margin: 0;
+    padding: 0 0 6px 0;
+    font-size: 31px;
     white-space: normal;
 }
-
 .dialogue__continue {
-    position: absolute;
-    right: 34px;
-    bottom: 24px;
-    width: 16px;
-    height: 16px;
-    rotate: 45deg;
-    background-color: rgb(255, 194, 84);
+    align-self: flex-end;
+    flex-direction: row;
+    align-items: center;
+    margin-top: auto;
+}
+.dialogue__continue Label { font-size: 17px; }
+.dialogue__continue-icon {
+    width: 17px;
+    height: 17px;
+    margin-left: 4px;
+    background-image: url("../../UI/Shared/Art/Lucide/play.svg");
 }
 
 .skip {
@@ -83,7 +73,6 @@
 
 .skip__label {
     font-size: 22px;
-    color: rgb(236, 231, 240);
     margin-bottom: 6px;
 }
 

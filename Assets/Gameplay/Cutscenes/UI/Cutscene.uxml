@@ -1,12 +1,18 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="../../UI/Shared/CrescendoUI.uss" />
     <Style src="Cutscene.uss" />
     <ui:VisualElement name="cutscene-root" class="cutscene-root" picking-mode="Ignore">
         <ui:VisualElement name="bar-top" class="letterbox letterbox--top" picking-mode="Ignore" />
         <ui:VisualElement name="bar-bottom" class="letterbox letterbox--bottom" picking-mode="Ignore" />
-        <ui:VisualElement name="dialogue" class="dialogue" picking-mode="Ignore">
-            <ui:Label name="speaker" class="dialogue__speaker" text="Speaker" picking-mode="Ignore" />
-            <ui:Label name="line" class="dialogue__line" text="Line" picking-mode="Ignore" />
-            <ui:VisualElement name="continue" class="dialogue__continue" picking-mode="Ignore" />
+        <ui:VisualElement name="dialogue" class="dialogue crescendo-panel" picking-mode="Ignore">
+            <ui:VisualElement name="dialogue-content" class="dialogue__content" picking-mode="Ignore">
+                <ui:Label name="speaker" class="dialogue__speaker" picking-mode="Ignore" />
+                <ui:Label name="line" class="dialogue__line" picking-mode="Ignore" />
+                <ui:VisualElement name="continue" class="dialogue__continue" picking-mode="Ignore">
+                    <ui:Label text="Continue" picking-mode="Ignore" />
+                    <ui:VisualElement class="dialogue__continue-icon" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="skip" class="skip" picking-mode="Ignore">
             <ui:Label class="skip__label" text="Hold A / E to skip" picking-mode="Ignore" />

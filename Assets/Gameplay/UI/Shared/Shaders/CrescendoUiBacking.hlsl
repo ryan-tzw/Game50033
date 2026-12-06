@@ -38,13 +38,19 @@ void CrescendoUiBacking_float(float2 UV, float4 Tint, float4 Card, float4 Shape,
     float panelDistance = CrescendoRoundedBoxDistance(p, halfSize, Radius);
     Color = Tint.rgb;
     // Skip the card interior, well beyond the antialiased cutout edge.
-    if (panelDistance < -max(4, Motion.w + 3))
+    bool solidInk = Shape.z < 0;
+    if (!solidInk && panelDistance < -max(4, Motion.w + 3))
     {
         Alpha = 0;
         return;
     }
 
-    float2 normalized = p / max(halfSize, 1);
+    // Sample the moving contour once at each dot centre so the circles grow without warping.
+    const float dotSpacing = 4.5;
+    bool ditherInk = solidInk && Motion.w < 0;
+    float2 dotCenter = (floor(p / dotSpacing) + 0.5) * dotSpacing;
+    float2 samplePosition = ditherInk ? dotCenter : p;
+    float2 normalized = samplePosition / max(halfSize, 1);
     float2 direction = normalize(normalized + float2(0.0001, 0.0001));
     float angle = Shape.w * 0.30;
     float2 axis = float2(cos(angle), sin(angle));
@@ -57,6 +63,28 @@ void CrescendoUiBacking_float(float2 UV, float4 Tint, float4 Card, float4 Shape,
     float noise = CrescendoBackingNoise(noisePoint + time * float2(0.41, -0.28));
     float detail = CrescendoBackingNoise(noisePoint * 1.87 + time * float2(-0.29, 0.37));
     float distortion = ((noise * 0.76 + detail * 0.24) * 2 - 1) * Motion.x;
+
+    if (solidInk)
+    {
+        float reach = -Shape.z;
+        float lobe = (0.5 + 0.5 * cos(atan2(direction.y, direction.x) * 4 + Shape.w * 2.4));
+        float distance = CrescendoRoundedBoxDistance(samplePosition - Shape.xy, halfSize, Radius)
+            - reach * lobe - distortion;
+        if (ditherInk)
+        {
+            float coverage = saturate(0.5 + distance / Motion.w);
+            float radius = sqrt(coverage) * dotSpacing * 0.70710678;
+            float pixelHalfWidth = 0.5 * max(length(ddx(p)), length(ddy(p)));
+            float dotDistance = length(p - dotCenter);
+            float ink = 1 - smoothstep(radius - pixelHalfWidth, radius + pixelHalfWidth, dotDistance);
+            // Solid cells join seamlessly. Near-empty cells fade instead of flickering at subpixel sizes.
+            Alpha = Tint.a * (coverage >= 1 ? 1 : ink * smoothstep(0, pixelHalfWidth, radius));
+            return;
+        }
+        float aa = max(0.45, fwidth(distance) * 0.65) + Motion.w * 0.5;
+        Alpha = Tint.a * (1 - smoothstep(-aa, aa, distance));
+        return;
+    }
 
     // Reserve horizontal clearance before warping so the outer contour stays inside its card's column.
     float softness = Motion.w;

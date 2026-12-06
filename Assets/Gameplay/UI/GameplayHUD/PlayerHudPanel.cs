@@ -17,7 +17,7 @@ namespace Game50033
         private int _cardThemeRevision = -1;
         private int _cardTuningRevision = -1;
         private readonly PlayerAbility[] _slots = new PlayerAbility[4];
-        private readonly VisualElement _selection, _gameplay, _rosterRow;
+        private readonly VisualElement _selection, _gameplay, _rosterRow, _victoryAwards;
         private readonly HudHealthBar _hearts;
         private readonly Label _selectionStatus;
         private readonly VisualElement _portrait;
@@ -59,6 +59,7 @@ namespace Game50033
             _hearts = this.Q<HudHealthBar>("hearts");
             _selection = this.Q("selection");
             _gameplay = this.Q("gameplay");
+            _victoryAwards = this.Q("victory-awards");
             _rosterRow = this.Q("roster");
             _selectionStatus = this.Q<Label>("selection-status");
             _inspector = this.Q("ability-inspector");
@@ -94,6 +95,7 @@ namespace Game50033
 
         public void BindPlayer(Player player)
         {
+            ClearVictoryAwards();
             _player = player;
             _input = player.GetComponent<PlayerInput>();
             _selector = player.GetComponent<PlayerCharacterSelect>();
@@ -111,6 +113,18 @@ namespace Game50033
             }
             _inspectSlot = 0;
             _renderedInspectSlot = -1;
+        }
+
+        internal void AddVictoryAward(VisualElement award)
+        {
+            _victoryAwards.Add(award);
+            _victoryAwards.style.display = DisplayStyle.Flex;
+        }
+
+        internal void ClearVictoryAwards()
+        {
+            _victoryAwards.Clear();
+            _victoryAwards.style.display = DisplayStyle.None;
         }
 
         public void ApplyTuning()

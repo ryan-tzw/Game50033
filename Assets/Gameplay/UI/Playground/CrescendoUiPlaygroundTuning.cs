@@ -70,6 +70,47 @@ namespace Game50033
             }
         };
 
+        [Serializable]
+        internal sealed class VictoryBannerStyle
+        {
+            [Min(0f)] public float top = 23f;
+            [Min(0.1f)] public float scale = 1f;
+            [Min(1f)] public float titleSize = 72f;
+            [Min(1f)] public float gradeSize = 186f;
+            [Min(1f)] public float durationSize = 22f;
+            [Min(0f)] public float titleOutline = 4f;
+            [Min(0f)] public float gradeOutline = 5f;
+            public Vector2 overprintOffset = new(4f, 5f);
+            public Vector2 splotchSize = new(180f, 116f);
+            public Vector2 splotchOffset = new(-4f, 22f);
+            [Min(0f)] public float splotchRadius = 53f;
+            [Tooltip("Width of the circular halftone band around the paint edge, in reference UI units. Set to zero for a smooth edge.")]
+            [Min(0f)] public float edgeDitherWidth = 16f;
+            public CrescendoDecorations.BackingStyle splotch = new()
+            {
+                shapeVariation = 0.6f, offset = Vector2.zero, protrusion = 21f,
+                distortionStrength = 19f, noiseScale = 2.7f, distortionSpeed = 0.65f
+            };
+            public CrescendoDecorations.BackingStyle durationInk = new()
+            {
+                shapeVariation = 0.85f, offset = Vector2.zero, protrusion = 3f,
+                distortionStrength = 5f, noiseScale = 5.5f, distortionSpeed = 0f
+            };
+            [Min(1f)] public float staffWidth = 510f;
+            public CrescendoDecorations.StaffStyle staff = new()
+            {
+                position = new Vector2(9f, 106f), waveHeight = 21f, waveCycles = 0.98f,
+                wavePhase = 0.02f, tailDrop = 11f, tailDropStart = 0.82f,
+                lineCount = 4, lineSpacing = 7f, thickness = 2.25f,
+                endFade = 0.15f, opacity = 0.96f, noteSize = 41f, clefSize = 94f,
+                glyphPositions = new[] { 0.17f, 0.72f, 0.82f },
+                glyphStaffLines = new[] { 2, 1, 0 }
+            };
+        }
+
+        [Header("Victory banner")]
+        [SerializeField] internal VictoryBannerStyle victoryBanner = new();
+
         [Header("Specimens")]
         [SerializeField] internal bool overrideGuitarAccent = true;
         [SerializeField] internal Color guitarAccent = new Color32(255, 192, 92, 255);

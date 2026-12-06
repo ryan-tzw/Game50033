@@ -518,6 +518,9 @@ namespace Game50033
             }
             return -1;
         }
+        internal Player HealthAwardRecipient => _achievements.GetValueOrDefault(1);
+        internal Player ResonanceAwardRecipient => _achievements.GetValueOrDefault(3);
+
         private int CalculateBattleScore()
         {
             float timeScore = (100 * Mathf.Min((TargetFightTime / FightTime), 1));
@@ -557,8 +560,10 @@ namespace Game50033
             if (gameManager.State == GameState.Defeat)
                 text = $"Press A / E to return to the lobby  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
             else if (gameManager.State == GameState.Victory)
-                text = "Everyone stand in the glowing circle to continue";
+                text = "Everyone stand in the glowing circle to continue.";
             else return;
+            if (resultMenu != null && resultMenu.TryGetComponent<ResultMenu>(out var view))
+                view.SetContinueText(text);
             foreach (var label in readyLabels) if (label) label.text = text;
         }
     }

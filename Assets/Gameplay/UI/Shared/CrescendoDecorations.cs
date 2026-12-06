@@ -103,6 +103,13 @@ namespace Game50033
             public int[] glyphStaffLines;
         }
 
+        internal static void StyleText(VisualElement element, CrescendoUiTheme.Typography role, Color color)
+        {
+            if (role.Font != null) element.style.unityFontDefinition = FontDefinition.FromFont(role.Font);
+            element.style.unityFontStyleAndWeight = role.Style;
+            element.style.color = color;
+        }
+
         internal static VisualElement Surface(SurfaceStyle settings, Color plum, Color outline)
         {
             var surface = new VisualElement();
@@ -120,7 +127,7 @@ namespace Game50033
         internal static void UpdateDecorationTime(float seconds) => Shader.SetGlobalFloat(DecorationTime, seconds);
 
         internal static VisualElement Backing(SurfaceStyle surface, BackingStyle backing, Material material, Color tint,
-            float horizontalAllowance = float.PositiveInfinity, int playerSlot = 0, float edgeScale = 1f, float? cornerRadius = null)
+            float horizontalAllowance = float.PositiveInfinity, int playerSlot = 0, float edgeScale = 1f, float? cornerRadius = null, bool fillInterior = false, float edgeDitherWidth = 0f)
         {
             var element = new VisualElement { pickingMode = PickingMode.Ignore };
             element.AddToClassList("crescendo-panel-backing");
@@ -130,7 +137,9 @@ namespace Game50033
             var protrusion = backing.protrusion * edgeScale;
             var distortion = backing.distortionStrength * edgeScale;
             var softness = backing.edgeSoftness * edgeScale;
-            var verticalPadding = protrusion + offset.magnitude + distortion + softness + 2f;
+            var ditherWidth = fillInterior ? Mathf.Max(0f, edgeDitherWidth) : 0f;
+            var verticalPadding = protrusion + offset.magnitude + distortion
+                + Mathf.Max(softness, ditherWidth * 0.5f) + 2f;
             var horizontalPadding = Mathf.Min(verticalPadding, horizontalAllowance);
             element.style.left = element.style.right = -horizontalPadding;
             element.style.top = element.style.bottom = -verticalPadding;
@@ -144,8 +153,12 @@ namespace Game50033
                 if (cardWidth <= 0f || cardHeight <= 0f) return;
                 var definition = MaterialDefinition.FromMaterial(material);
                 definition.SetVector("_Card", new Vector4(cardWidth, cardHeight, horizontalPadding, verticalPadding));
-                definition.SetVector("_Shape", new Vector4(offset.x, offset.y, protrusion, backing.shapeVariation));
-                definition.SetVector("_Motion", new Vector4(distortion, backing.noiseScale, speed, softness));
+                // The shader uses the sign of protrusion to distinguish solid ink from a masked panel backing.
+                definition.SetVector("_Shape", new Vector4(offset.x, offset.y,
+                    fillInterior ? -protrusion : protrusion, backing.shapeVariation));
+                // Negative edge softness selects opaque halftone coverage with this width on solid ink.
+                definition.SetVector("_Motion", new Vector4(distortion, backing.noiseScale, speed,
+                    ditherWidth > 0f ? -ditherWidth : softness));
                 definition.SetFloat("_Phase", phase);
                 definition.SetFloat("_Radius", cornerRadius ?? surface.radius);
                 definition.SetColor("_Tint", Alpha(tint, 1f));

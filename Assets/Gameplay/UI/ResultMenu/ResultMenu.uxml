@@ -1,0 +1,44 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="../Shared/CrescendoUI.uss" />
+    <Style src="ResultMenu.uss" />
+    <ui:VisualElement name="results" class="results" picking-mode="Ignore">
+        <ui:VisualElement name="victory-banner" class="victory-banner" picking-mode="Ignore">
+            <ui:VisualElement name="victory-hero" class="victory-hero" picking-mode="Ignore">
+                <ui:VisualElement name="victory-decoration" class="victory-decoration" picking-mode="Ignore" />
+                <ui:VisualElement class="victory-title-group" picking-mode="Ignore">
+                    <ui:Label name="victory-title-cream-silhouette" class="victory-lettering victory-title" picking-mode="Ignore" />
+                    <ui:Label name="victory-title-ink-silhouette" class="victory-lettering victory-title" picking-mode="Ignore" />
+                    <ui:Label name="victory-title-ink" class="victory-lettering victory-title victory-ink" picking-mode="Ignore" />
+                    <ui:Label name="victory-title" class="victory-lettering victory-title" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="victory-grade-group" picking-mode="Ignore">
+                    <ui:Label name="victory-grade-cream-silhouette" class="victory-lettering victory-grade" picking-mode="Ignore" />
+                    <ui:Label name="victory-grade-ink-silhouette" class="victory-lettering victory-grade" picking-mode="Ignore" />
+                    <ui:Label name="victory-grade-ink" class="victory-lettering victory-grade victory-ink" picking-mode="Ignore" />
+                    <ui:Label name="victory-grade" class="victory-lettering victory-grade" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="victory-duration" class="victory-duration" picking-mode="Ignore">
+                <ui:Label name="victory-time" class="victory-time" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="victory-prompt" class="victory-prompt" picking-mode="Ignore">
+            <ui:Label name="victory-continue" class="victory-continue" picking-mode="Ignore" />
+            <ui:Label name="victory-status" class="victory-status" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="result-frame" class="result-frame crescendo-panel" picking-mode="Ignore">
+            <ui:VisualElement name="result-content" class="result-content" picking-mode="Ignore">
+                <ui:Label name="outcome" class="result-title" picking-mode="Ignore" />
+                <ui:VisualElement name="grade-group" class="result-grade-group" picking-mode="Ignore">
+                    <ui:Label name="grade" class="result-grade" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="time" class="result-time" picking-mode="Ignore" />
+                <ui:VisualElement name="result-players" class="result-players" picking-mode="Ignore" />
+                <ui:VisualElement name="result-continue" class="result-continue" picking-mode="Ignore">
+                    <ui:VisualElement name="continue-icon" class="result-continue-icon" picking-mode="Ignore" />
+                    <ui:Label name="continue" class="result-continue-text" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

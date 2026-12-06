@@ -61,11 +61,63 @@ namespace Game50033
 
         private void SceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            ClearVictoryAwards();
             _lobby = scene.name == SceneNames.Lobby ? FindFirstObjectByType<LobbyManager>() : null;
             _hidden = scene.name == SceneNames.Cutscene1;
             _row.style.display = _hidden ? DisplayStyle.None : DisplayStyle.Flex;
             // hide the document's contents, not its component: panel instances and listeners survive the cutscene.
             if (_hidden) _joinHint.style.display = DisplayStyle.None;
+        }
+
+        internal void ShowVictoryAwards(Player mostHealth, Player mostResonances)
+        {
+            foreach (var panel in _panels)
+            {
+                var player = panel?.BoundPlayer;
+                if (player == null) continue;
+
+                panel.ClearVictoryAwards();
+                var accent = player.Character != null ? player.Character.Tint : player.PlayerColor;
+                var award = player == mostResonances ? "Most Resonances"
+                    : player == mostHealth ? "Most HP left"
+                    : "Bandmate";
+                panel.AddVictoryAward(BuildVictoryAward(award, accent, player == mostResonances, player == mostHealth));
+            }
+        }
+
+        internal void ClearVictoryAwards()
+        {
+            foreach (var panel in _panels) panel?.ClearVictoryAwards();
+        }
+
+        private VisualElement BuildVictoryAward(string title, Color accent, bool resonance, bool health)
+        {
+            var label = new Label(title) { pickingMode = PickingMode.Ignore };
+            label.AddToClassList("victory-award-label");
+            CrescendoDecorations.StyleText(label, instrumentTheme.Label, instrumentTheme.Cream);
+            var badge = CrescendoDecorations.Strip(label, instrumentTuning.highlight,
+                CrescendoDecorations.Alpha(instrumentTheme.BasePlum, 0.96f));
+            badge.AddToClassList("victory-award");
+            var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+            icon.AddToClassList("victory-award-icon");
+            if (resonance || !health)
+            {
+                icon.AddToClassList(resonance ? "victory-award-icon--resonance" : "victory-award-icon--bandmate");
+                icon.style.unityBackgroundImageTintColor = accent;
+            }
+            else
+            {
+                icon.generateVisualContent += context =>
+                {
+                    var rect = context.visualElement.contentRect;
+                    var painter = context.painter2D;
+                    painter.fillColor = accent;
+                    CrescendoDecorations.TraceHeart(painter, rect.width, rect.height, tuning.heartNotchDepth, tuning.heartBottomTaper);
+                    painter.Fill();
+                };
+            }
+            badge.Insert(0, icon);
+            return badge;
         }
 
         private void RosterChanged(Player changed) => _rosterDirty = true;

@@ -83,6 +83,61 @@ MonoBehaviour:
     noteOverprintOffset: {x: 2, y: 3}
     glyphs: d7e10000000000000000000000000000d7e10000
     glyphPositions: []
+  victoryBanner:
+    top: 23
+    scale: 1
+    titleSize: 72
+    gradeSize: 186
+    durationSize: 22
+    titleOutline: 4
+    gradeOutline: 5
+    overprintOffset: {x: 4, y: 5}
+    splotchSize: {x: 180, y: 116}
+    splotchOffset: {x: -4, y: 22}
+    splotchRadius: 53
+    edgeDitherWidth: 16
+    splotch:
+      shapeVariation: 0.6
+      offset: {x: 0, y: 0}
+      protrusion: 21
+      distortionStrength: 19
+      noiseScale: 2.7
+      distortionSpeed: 0.65
+      edgeSoftness: 1.05
+    durationInk:
+      shapeVariation: 0.85
+      offset: {x: 0, y: 0}
+      protrusion: 3
+      distortionStrength: 5
+      noiseScale: 5.5
+      distortionSpeed: 0
+      edgeSoftness: 1.05
+    staff:
+      position: {x: 9, y: 106}
+      rotation: 0
+      scale: 1
+      opacity: 0.96
+      tintMultiplier: {r: 1, g: 1, b: 1, a: 1}
+      waveHeight: 21
+      waveCycles: 0.98
+      wavePhase: 0.02
+      tailDrop: 11
+      tailDropStart: 0.82
+      lineCount: 4
+      lineSpacing: 7
+      thickness: 2.25
+      endFade: 0.15
+      noteSize: 41
+      clefSize: 94
+      clefOverprintOffset: {x: 3, y: 2}
+      noteOverprintOffset: {x: 2, y: 3}
+      glyphs: d7e10000d7e1000050e00000
+      glyphPositions:
+      - 0.17
+      - 0.72
+      - 0.82
+      glyphStaffLines: 020000000100000000000000
+    staffWidth: 510
   overrideGuitarAccent: 1
   guitarAccent: {r: 1, g: 0.7529412, b: 0.36078432, a: 1}
   typeScale: 1

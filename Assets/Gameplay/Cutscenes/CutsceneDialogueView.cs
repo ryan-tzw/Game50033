@@ -14,6 +14,9 @@ namespace Game50033
         // remaining characters stay laid out but invisible, so words don't jump lines as they type out.
         private const string HiddenTag = "<alpha=#00>";
 
+        [SerializeField] private CrescendoUiTheme theme;
+        [SerializeField] private CrescendoUiPlaygroundTuning decorations;
+
         private VisualElement _dialogue;
         private Label _speaker;
         private Label _line;
@@ -41,7 +44,39 @@ namespace Game50033
                 return;
             }
 
+            if (theme != null && decorations != null)
+                ApplyPresentation(root);
             HideLine();
+        }
+
+        private void ApplyPresentation(VisualElement root)
+        {
+            var content = root.Q("dialogue-content");
+            _dialogue.Insert(0, CrescendoDecorations.Backing(decorations.panel, decorations.backing,
+                decorations.backingMaterial, theme.Coral, edgeScale: 0.55f));
+            var surface = CrescendoDecorations.Surface(decorations.panel, theme.BasePlum, theme.Cream);
+            surface.AddToClassList("dialogue__surface");
+            surface.pickingMode = PickingMode.Ignore;
+            surface.style.paddingLeft = surface.style.paddingRight = 32f;
+            surface.style.paddingTop = 15f;
+            surface.style.paddingBottom = 28f;
+            surface.Add(CrescendoDecorations.CornerInk(decorations.dither, decorations.ditherMaterial, theme.Coral, 0.25f));
+            _dialogue.Add(surface);
+            surface.Add(content);
+
+            CrescendoDecorations.StyleText(_speaker, theme.Heading, theme.BasePlum);
+            CrescendoDecorations.StyleText(_line, theme.Body, theme.Cream);
+            CrescendoDecorations.StyleText(_continue.Q<Label>(), theme.Label, theme.Cream);
+            CrescendoDecorations.StyleText(_skip.Q<Label>(), theme.Label, theme.Cream);
+            _continue.Q(className: "dialogue__continue-icon").style.unityBackgroundImageTintColor = theme.Cream;
+            _skipFill.style.backgroundColor = theme.Coral;
+            _skipFill.parent.style.backgroundColor = theme.SecondarySurface;
+        }
+
+        private void LateUpdate()
+        {
+            if (_dialogue != null && _dialogue.style.display != DisplayStyle.None)
+                CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
         }
 
         public void ShowLine(string speaker, Color color, string text)
