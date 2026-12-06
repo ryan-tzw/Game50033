@@ -102,11 +102,11 @@ void CrescendoUiBacking_float(float2 UV, float4 Tint, float4 Card, float4 Shape,
     float2 grow = float2(growX, Shape.z) * lobes;
     float outer = CrescendoRoundedBoxDistance(p - Shape.xy * lobes, halfSize + grow,
         Radius + 0.26 * Shape.z * lobes) - distortion * lobes;
-    // This cutout keeps the backing off the translucent card interior.
-    float inner = -panelDistance - 0.65 + (1 - lobes) * 2.1;
-    float distance = max(outer, inner);
-    float aa = max(0.45, fwidth(distance) * 0.65) + softness * 0.5;
-    Alpha = Tint.a * (1 - smoothstep(-aa, aa, distance));
+    // Tuck the cutout under the border, independently of the outer lobes.
+    // Its fade stays within the two-unit border used by the shared panel style.
+    float cutout = smoothstep(-2.0, -1.0, panelDistance);
+    float aa = max(0.45, fwidth(outer) * 0.65) + softness * 0.5;
+    Alpha = Tint.a * (1 - smoothstep(-aa, aa, outer)) * cutout;
 }
 
 #endif
