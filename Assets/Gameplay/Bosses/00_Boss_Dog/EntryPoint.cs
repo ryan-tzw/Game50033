@@ -14,6 +14,7 @@ namespace Game50033
         [Tooltip("Points just outside and inside the gap")]
         [SerializeField] private Transform entranceApproach;
         [SerializeField] private Transform entranceExit;
+        [SerializeField] private Vector3 cameraLockCoordinates;
 
         private GameSession _session;
         private EncounterManager _encounter;
@@ -56,7 +57,7 @@ namespace Game50033
             _lockedPlayers.Sort((a, b) => a.PlayerIndex.CompareTo(b.PlayerIndex));
 
             // Keep the combat view fixed after the reveal
-            _camera.HoldAt((bossPrefab.transform.position + arenaSpawnPosition.position) * 0.5f);
+            _camera.HoldAt(cameraLockCoordinates);
             _waitingForArenaView = true;
             var reveal = tuning.intros[1];
             bossPrefab.PlayIntro();

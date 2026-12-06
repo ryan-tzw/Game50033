@@ -50,12 +50,12 @@ MonoBehaviour:
   heightAboveGround: 0.02
   pixelsPerUnit: 16
   maxTextureSize: 1024
-  mainColor: {r: 0.86, g: 0.05, b: 0, a: 1}
-  areaOpacity: 1
+  mainColor: {r: 1, g: 0.2, b: 0.33333334, a: 1}
+  areaOpacity: 0.8
   fillOpacity: 0.355
   rimPixels: 1
   glowWidth: 0.5
-  gradientSteps: 5
+  gradientSteps: 0
   easeIn: 0
   flash: 0
   flashStart: 0.85

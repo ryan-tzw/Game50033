@@ -8034,6 +8034,7 @@ MonoBehaviour:
   arenaSpawnPosition: {fileID: 413656340}
   entranceApproach: {fileID: 2139999901}
   entranceExit: {fileID: 2139999903}
+  cameraLockCoordinates: {x: 0, y: 0, z: 0}
 --- !u!65 &452904655
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -32890,7 +32891,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 4.5915e-41, y: 0, z: 0, w: 1.9962485e+14}
+  m_BoundingSphereOverride: {x: 1.10171565e+24, y: 42062240, z: 4.5452035e+30, w: 1.1706632e-19}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0

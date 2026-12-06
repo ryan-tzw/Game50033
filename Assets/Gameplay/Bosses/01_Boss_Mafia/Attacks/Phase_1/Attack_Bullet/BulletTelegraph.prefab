@@ -44,21 +44,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4801f0965b43f454790821ea764f37b3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.LaneTelegraph
-  areaMaterial: {fileID: 2100000, guid: b0404dc241823f04581ae802e5ea42a8, type: 2}
+  areaMaterial: {fileID: 2100000, guid: e573000645967d047b7a71e21fda097c, type: 2}
   fillMaterial: {fileID: 2100000, guid: e573000645967d047b7a71e21fda097c, type: 2}
   showFill: 0
   heightAboveGround: 0.02
-  pixelsPerUnit: 16
+  pixelsPerUnit: 24
   maxTextureSize: 1024
-  mainColor: {r: 0.86, g: 0.05, b: 0, a: 1}
-  areaOpacity: 1
+  mainColor: {r: 0.9098039, g: 0.27058825, b: 0.36862746, a: 1}
+  areaOpacity: 0.8
   fillOpacity: 1
-  rimPixels: 0
+  rimPixels: 1
   glowWidth: 0.08
-  gradientSteps: 5
+  gradientSteps: 0
   easeIn: 0
   flash: 0
   flashStart: 0.85
   flashInterval: 0.08
   width: 0.2
   distance: 12
+  bordersOnSidesOnly: 1

@@ -51,7 +51,7 @@ MonoBehaviour:
   _numberOfProjectiles: 6
   _numberOfTargets: 1
   _numberOfInterval: 1
-  _intervalTime: 0
+  _intervalTime: 0.5
   alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: 7fffcb2f6c8ac4db4bd1cde5d48c1115, type: 2}
   TriggerAttack: 0
@@ -63,7 +63,7 @@ MonoBehaviour:
   blockedByObstacles: 0
   lingeringEffect: 0
   piercing: 0
-  projectileSpeed: 5
+  projectileSpeed: 15
   projectileSpeedMultiplier: 1
   projectileHomingHeight: 0
   spreadAngle: 15

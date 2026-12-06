@@ -27,7 +27,7 @@ namespace Game50033
             //    minion.gameObject.SetActive(false);
             foreach(var minion in minions)
             {
-                minion.gameObject.SetActive(true);
+                minion.gameObject.SetActive(false);
             }
             var ringOfFire = FindFirstObjectByType<TerrainBossBlockage>();
             if (ringOfFire != null)
