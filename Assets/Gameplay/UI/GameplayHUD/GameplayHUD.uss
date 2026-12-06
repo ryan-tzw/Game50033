@@ -22,7 +22,29 @@
 .hud-charges { position: absolute; color: white; margin: 0; padding: 0; -unity-text-align: upper-right; -unity-text-outline-width: 1px; -unity-text-outline-color: black; }
 .hud-prompt { position: absolute; align-items: center; justify-content: center; flex-shrink: 0; }
 .hud-prompt Label { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; padding: 0; color: white; -unity-text-align: middle-center; }
-.join-hint { position: absolute; color: rgb(225, 228, 235); -unity-text-align: middle-center; }
+.join-hint {
+    position: absolute;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+.lobby-controls {
+    display: none;
+    position: absolute;
+    align-self: center;
+    top: 15px;
+    flex-direction: row;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background-color: rgba(28, 23, 34, 0.8);
+}
+.lobby-hint-label {
+    color: #f3e4cf;
+    font-size: 17px;
+    margin: 0 7px 0 2px;
+    padding: 0;
+}
 .selection-body { flex-shrink: 0; align-items: center; }
 .selection-status { -unity-text-align: middle-center; color: rgb(206, 198, 214); padding: 0; margin: 0; }
 .ability-inspect-hint { position: absolute; left: 0; top: 0; align-items: center; color: rgb(211, 202, 221); }

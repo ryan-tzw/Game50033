@@ -51,7 +51,7 @@ namespace Game50033
             return panel;
         }
 
-        internal VisualElement BuildPicker(CharacterDefinition character, Color accent, bool keyboard, VisualElement rosterRow, int playerSlot)
+        internal VisualElement BuildPicker(CharacterDefinition character, Color accent, bool keyboard, VisualElement rosterRow, int playerSlot, bool playStation = false)
         {
             var picker = new VisualElement { pickingMode = PickingMode.Ignore };
             picker.style.width = CardWidth;
@@ -60,11 +60,11 @@ namespace Game50033
             CollectMechanics(character, ref effects, ref resonance);
             if (effects != RevPreviewType.None || resonance)
                 picker.Add(BuildExplainer(effects));
-            picker.Add(BuildCard(character, accent, keyboard, rosterRow, playerSlot));
+            picker.Add(BuildCard(character, accent, keyboard, rosterRow, playerSlot, playStation));
             return picker;
         }
 
-        private VisualElement BuildCard(CharacterDefinition character, Color accent, bool keyboard, VisualElement rosterRow, int playerSlot)
+        private VisualElement BuildCard(CharacterDefinition character, Color accent, bool keyboard, VisualElement rosterRow, int playerSlot, bool playStation = false)
         {
             var panelName = $"{character.DisplayName.ToLowerInvariant()}-panel";
             var container = Element(panelName, "crescendo-panel");
@@ -87,7 +87,7 @@ namespace Game50033
             for (var index = 0; index < AbilityOrder.Length; index++)
             {
                 var ability = AbilityOrder[index];
-                panel.Add(BuildAbilityRow(character, ability, accent, index == 0, keyboard));
+                panel.Add(BuildAbilityRow(character, ability, accent, index == 0, keyboard, playStation));
             }
 
             var medallions = Element("medallions", "instrument-card-medallions");
@@ -113,7 +113,7 @@ namespace Game50033
             return CrescendoDecorations.Staff(tuning.footerStaff, musicFont, color, width, height, clefOverprint);
         }
 
-        private VisualElement BuildAbilityRow(CharacterDefinition character, PlayerAbility ability, Color accent, bool first, bool keyboard)
+        private VisualElement BuildAbilityRow(CharacterDefinition character, PlayerAbility ability, Color accent, bool first, bool keyboard, bool playStation)
         {
             var preview = character.GetAbilityPreview(ability);
             var row = Element(ability.ToString().ToLowerInvariant(), "instrument-card-ability");
@@ -131,7 +131,7 @@ namespace Game50033
             icon.SetAppearance(accent, preview.icon, character.AbilityPalette, false, string.Empty, null, false);
             icon.SetInteractionBadges(preview.interactions, preview.conditionalInteractions);
             iconSlot.Add(icon);
-            iconSlot.Add(BuildPrompt(ability, keyboard));
+            iconSlot.Add(BuildPrompt(ability, keyboard, playStation));
             row.Add(iconSlot);
 
             var info = Element(null, "instrument-card-ability-text");
@@ -191,7 +191,7 @@ namespace Game50033
             return tag;
         }
 
-        private VisualElement BuildPrompt(PlayerAbility ability, bool keyboard)
+        private VisualElement BuildPrompt(PlayerAbility ability, bool keyboard, bool playStation)
         {
             var prompt = Element(null, "instrument-card-prompt", PickingMode.Ignore);
             prompt.style.backgroundColor = theme.BasePlum;
@@ -214,7 +214,13 @@ namespace Game50033
                 var key = keyboard
                     ? ability switch { PlayerAbility.Special => "E", PlayerAbility.Defensive => "Q", PlayerAbility.Primary => "L", _ => "R" }
                     : ability switch { PlayerAbility.Primary => "X", PlayerAbility.Secondary => "Y", PlayerAbility.Special => "A", _ => "B" };
-                prompt.Add(Type(key, theme.Label, theme.Cream, tuning.typography.inputPrompt));
+                if (keyboard) prompt.Add(Type(key, theme.Label, theme.Cream, tuning.typography.inputPrompt));
+                else
+                {
+                    prompt.AddToClassList("instrument-card-prompt--face");
+                    prompt.Add(playStation ? InputPromptGlyphs.PlayStationFace(key)
+                        : Type(key, theme.Label, InputPromptGlyphs.FaceColor(key, false), tuning.typography.inputPrompt));
+                }
             }
             return prompt;
         }

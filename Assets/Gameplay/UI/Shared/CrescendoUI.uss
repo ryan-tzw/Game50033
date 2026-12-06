@@ -213,3 +213,37 @@
 }
 .result-award-icon--resonance { background-image: url("Art/Lucide/audio-waveform.svg"); }
 .result-award-icon--bandmate { background-image: url("Art/Lucide/zap.svg"); }
+
+.input-prompt-options {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+.input-prompt-face, .input-prompt-key {
+    height: 23px;
+    min-width: 23px;
+    border-width: 1px;
+    margin: 0 3px;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.input-prompt-face {
+    width: 23px;
+    border-radius: 12px;
+}
+.input-prompt-key {
+    padding: 0 4px;
+    border-radius: 5px;
+}
+.input-prompt-letter {
+    margin: 0;
+    padding: 0;
+    font-size: 15px;
+    -unity-text-align: middle-center;
+}
+.input-prompt-symbol {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+}
+
+.instrument-card-prompt--face { border-radius: 100px; }

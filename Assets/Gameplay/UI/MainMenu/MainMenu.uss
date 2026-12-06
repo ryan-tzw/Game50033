@@ -52,6 +52,8 @@
     margin-top: 10px;
 }
 .menu-hint {
+    flex-direction: row;
+    align-items: center;
     position: absolute;
     left: 68px;
     bottom: 32px;

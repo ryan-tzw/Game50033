@@ -26,6 +26,7 @@ namespace Game50033
         private VisualElement _continue;
         private VisualElement _skip;
         private VisualElement _skipFill;
+        private VisualElement _skipButtons;
         private VisualElement _fade;
         private string _text = string.Empty;
 
@@ -38,6 +39,7 @@ namespace Game50033
             _continue = root.Q("continue");
             _skip = root.Q("skip");
             _skipFill = root.Q("skip-fill");
+            _skipButtons = root.Q("skip-buttons");
             _fade = root.Q("fade");
             if (_dialogue == null || _speaker == null || _line == null || _continue == null || _skip == null
                 || _skipFill == null || _fade == null)
@@ -75,13 +77,7 @@ namespace Game50033
             CrescendoDecorations.StyleText(_speaker, theme.Heading, theme.BasePlum);
             CrescendoDecorations.StyleText(_line, theme.Body, theme.Cream);
             root.Query<Label>(className: "skip__label").ForEach(label => CrescendoDecorations.StyleText(label, theme.Label, theme.Cream));
-            root.Query<Label>(className: "skip__key").ForEach(key =>
-            {
-                CrescendoDecorations.StyleText(key, theme.Label, theme.Cream);
-                key.style.backgroundColor = theme.BasePlum;
-                key.style.borderTopColor = key.style.borderRightColor =
-                    key.style.borderBottomColor = key.style.borderLeftColor = theme.Cream;
-            });
+            InputPromptGlyphs.RefreshAlternatives(_skipButtons, "E", "A", theme);
             CrescendoDecorations.PaintRibbon(root.Q("skip-track"), theme.BasePlum, theme.Cream, 1.5f, 7f);
             CrescendoDecorations.PaintRibbon(_skipFill, theme.Coral, Color.clear, 0f, 5f);
         }
@@ -114,6 +110,7 @@ namespace Game50033
 
         private void LateUpdate()
         {
+            if (theme != null) InputPromptGlyphs.RefreshAlternatives(_skipButtons, "E", "A", theme);
             if (_dialogue == null || _dialogue.style.display == DisplayStyle.None) return;
             var time = Time.unscaledTime;
             CrescendoDecorations.UpdateDecorationTime(time);

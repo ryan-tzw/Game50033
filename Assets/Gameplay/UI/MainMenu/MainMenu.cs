@@ -21,9 +21,6 @@ namespace Game50033
         [SerializeField] private AudioMixer mixer;
         [SerializeField] private MainMenuTuning tuning;
 
-        private const string MainHint = "Up / Down to move  ·  A / Enter to select";
-        private const string SettingsHint = "Up / Down to move  ·  Left / Right to adjust  ·  B / Esc to go back";
-
         private VisualElement _mainPanel;
         private VisualElement _settingsPanel;
         private Button _start;
@@ -33,7 +30,9 @@ namespace Game50033
         private Slider _master;
         private Slider _music;
         private Slider _sfx;
-        private Label _hint;
+        private VisualElement _hint, _menuButtons;
+        private Label _hintMovement, _hintAction;
+        private bool _showingSettings;
         private Focusable _defaultFocus;
         private bool _loading;
         private UIAudio _audio;
@@ -56,7 +55,10 @@ namespace Game50033
             _master = root.Q<Slider>("master-volume");
             _music = root.Q<Slider>("music-volume");
             _sfx = root.Q<Slider>("sfx-volume");
-            _hint = root.Q<Label>("hint");
+            _hint = root.Q("hint");
+            _hintMovement = _hint.Q<Label>("hint-movement");
+            _hintAction = _hint.Q<Label>("hint-action");
+            _menuButtons = _hint.Q("menu-buttons");
             _logo = root.Q("logo");
             if (_mainPanel == null || _settingsPanel == null || _start == null || _settings == null || _quit == null
                 || _back == null || _master == null || _music == null || _sfx == null || _logo == null || tuning == null
@@ -77,7 +79,8 @@ namespace Game50033
             controls.StyleButton(_settings, "settings", 1.25f);
             controls.StyleButton(_quit, "log-out", 1.25f);
             controls.StyleButton(_back, "arrow-left");
-            controls.StyleText(_hint, tuning.theme.Body, tuning.theme.Cream, 20f);
+            controls.StyleText(_hintMovement, tuning.theme.Body, tuning.theme.Cream, 20f);
+            controls.StyleText(_hintAction, tuning.theme.Body, tuning.theme.Cream, 20f);
             _focusNote = controls.AddFloatingNote(root.Q("menu-root"));
 
             _start.clicked += StartGame;
@@ -115,6 +118,7 @@ namespace Game50033
             if (focusController != null && focusController.focusedElement == null && _defaultFocus != null)
                 _defaultFocus.Focus();
             _focusNote?.Update(Time.unscaledTime);
+            RefreshHintButtons();
         }
 
         private void RefreshLogo()
@@ -155,11 +159,18 @@ namespace Game50033
         {
             _mainPanel.style.display = settings ? DisplayStyle.None : DisplayStyle.Flex;
             _settingsPanel.style.display = settings ? DisplayStyle.Flex : DisplayStyle.None;
-            if (_hint != null) _hint.text = settings ? SettingsHint : MainHint;
+            _showingSettings = settings;
+            _hintMovement.text = settings ? "Up / Down to move  ·  Left / Right to adjust  ·" : "Up / Down to move  ·";
+            _hintAction.text = settings ? "to go back" : "to select";
+            _menuButtons.userData = null;
+            RefreshHintButtons();
             _defaultFocus = focus;
             // focus after layout so the newly shown panel can take it.
             _hint.schedule.Execute(() => focus.Focus());
         }
+
+        private void RefreshHintButtons() => InputPromptGlyphs.RefreshAlternatives(_menuButtons,
+            _showingSettings ? "Esc" : "Enter", _showingSettings ? "B" : "A", tuning.theme);
 
         private void OpenSettings()
         {

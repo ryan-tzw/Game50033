@@ -14,8 +14,7 @@
         <ui:VisualElement name="skip" class="skip" picking-mode="Ignore">
             <ui:VisualElement class="skip__instruction" picking-mode="Ignore">
                 <ui:Label class="skip__label" text="Hold" picking-mode="Ignore" />
-                <ui:Label class="skip__key" text="A" picking-mode="Ignore" />
-                <ui:Label class="skip__key" text="E" picking-mode="Ignore" />
+                <ui:VisualElement name="skip-buttons" class="input-prompt-options" picking-mode="Ignore" />
                 <ui:Label class="skip__label" text="to skip" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="skip-track" class="skip__track" picking-mode="Ignore">

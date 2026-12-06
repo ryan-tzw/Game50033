@@ -69,17 +69,6 @@
     margin-right: 8px;
     flex-shrink: 0;
 }
-.result-continue-key {
-    flex-shrink: 0;
-    min-width: 23px;
-    height: 23px;
-    margin: 0 4px 0 0;
-    padding: 0 4px;
-    border-width: 1px;
-    border-radius: 5px;
-    font-size: 16px;
-    -unity-text-align: middle-center;
-}
 .result-continue-text {
     font-size: 19px;
     margin: 0;

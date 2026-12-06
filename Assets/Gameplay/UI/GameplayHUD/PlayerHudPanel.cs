@@ -26,6 +26,7 @@ namespace Game50033
         private CharacterDefinition _shownCharacter;
         private int _shownHighlight = -1, _shownTaken = -1, _shownPreviewRevision = -1;
         private string _scheme;
+        private bool _playStation;
         private Color _accent;
         private PanelMode? _mode;
 
@@ -234,6 +235,7 @@ namespace Game50033
                 MarkDirtyRepaint();
             }
             var scheme = _input != null ? _input.currentControlScheme : string.Empty;
+            var playStation = InputPromptGlyphs.IsPlayStation(_input);
             var chosen = _player.Character;
             var previewed = mode == PanelMode.Selecting && lobby.Roster != null && lobby.Roster.Count > 0
                 ? lobby.Roster[Mathf.Clamp(_selector.HighlightIndex, 0, lobby.Roster.Count - 1)] : chosen;
@@ -244,11 +246,12 @@ namespace Game50033
             this.Q("abilities").style.opacity = downed ? _tuning.downedAbilityOpacity : 1f;
             _portrait.style.opacity = downed ? _tuning.downedAbilityOpacity : 1f;
 
-            if (_scheme != scheme || _accent != accent || mode != PanelMode.Selecting
+            if (_scheme != scheme || _playStation != playStation || _accent != accent || mode != PanelMode.Selecting
                 && (_shownCharacter != chosen || chosen != null && _shownPreviewRevision != chosen.PreviewRevision))
             {
                 if (_scheme != scheme) _shownRoster = null;
                 _scheme = scheme;
+                _playStation = playStation;
                 _renderedInspectSlot = -1;
                 _accent = accent;
                 _shownCharacter = null;
@@ -263,11 +266,11 @@ namespace Game50033
                 for (var i = 0; i < 5; i++)
                 {
                     var text = keyboard ? i == 2 ? "Q" : i == 3 ? "E" : string.Empty
-                        : i == 0 ? "X" : i == 1 ? "Y" : i == 2 ? "A" : i == 3 ? "B" : "RT";
+                        : i == 0 ? "X" : i == 1 ? "Y" : i == 2 ? "A" : i == 3 ? "B" : playStation ? "R2" : "RT";
                     var svg = keyboard ? i == 0 ? _tuning.leftMouse : i == 1 ? _tuning.rightMouse : i == 4 ? _tuning.space : null : null;
                     var preview = i < 4 && chosen != null ? chosen.GetAbilityPreview(_slots[i]) : default;
                     var artwork = i == 4 ? _tuning.dodgeIcon : preview.icon;
-                    _icons[i].SetAppearance(accent, artwork, chosen != null ? chosen.AbilityPalette : null, i == 4, text, svg, !keyboard && i < 4);
+                    _icons[i].SetAppearance(accent, artwork, chosen != null ? chosen.AbilityPalette : null, i == 4, text, svg, !keyboard && i < 4, playStation);
                     _icons[i].SetInteractionBadges(preview.interactions, preview.conditionalInteractions);
                 }
                 MarkDirtyRepaint();
@@ -347,7 +350,7 @@ namespace Game50033
                     if (character == null) _selectionStatus.text = "Unavailable";
                     if (character != null)
                     {
-                        _selectionCard = _abilitiesView.BuildPicker(character, character.Tint, scheme == "Keyboard&Mouse", _rosterRow, _player.PlayerIndex);
+                        _selectionCard = _abilitiesView.BuildPicker(character, character.Tint, scheme == "Keyboard&Mouse", _rosterRow, _player.PlayerIndex, playStation);
                         _selection.Insert(0, _selectionCard);
                     }
                 }
@@ -412,9 +415,9 @@ namespace Game50033
                 && _player.HasActiveInput && _inspectHold != null && _inspectHold.enabled;
             _inspectHint.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
             var gesture = _tuning.toggleAbilityInspection ? "Press" : "Hold";
-            _inspectKey.text = keyboard ? "Tab" : "LT";
+            _inspectKey.text = keyboard ? "Tab" : _playStation ? "L2" : "LT";
             _inspectKey.parent.style.width = _tuning.promptHeight * (keyboard ? 1.5f : 1f);
-            _inspectHint.tooltip = gesture + (keyboard ? " Tab" : " LT") + " to inspect abilities";
+            _inspectHint.tooltip = gesture + " " + _inspectKey.text + " to inspect abilities";
             var open = available && (_tuning.toggleAbilityInspection
                 ? _inspecting ^ _inspectHold.WasPressedThisFrame()
                 : _inspectHold.IsPressed());

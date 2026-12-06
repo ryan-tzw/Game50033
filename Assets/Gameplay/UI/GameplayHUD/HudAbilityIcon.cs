@@ -19,6 +19,7 @@ namespace Game50033
         private readonly VisualElement _prompt;
         private readonly Label _promptText;
         private readonly Image _promptImage;
+        private VisualElement _controllerGlyph;
         private readonly InteractionBadge _revBadge;
         private readonly InteractionBadge _resBadge;
         private GameplayHudTuning _tuning;
@@ -131,7 +132,7 @@ namespace Game50033
             _prompt.style.borderLeftWidth = _prompt.style.borderRightWidth = tuning.promptBorderWidth;
         }
 
-        public void SetAppearance(Color accent, Texture2D artwork, Material palette, bool dodge, string prompt, VectorImage image, bool circularPrompt)
+        public void SetAppearance(Color accent, Texture2D artwork, Material palette, bool dodge, string prompt, VectorImage image, bool circularPrompt, bool playStation = false)
         {
             _background.SetAppearance(_tuning, accent);
             _symbol.image = artwork;
@@ -158,9 +159,13 @@ namespace Game50033
             var radius = circularPrompt ? height * 0.5f : 5f;
             _prompt.style.borderTopLeftRadius = _prompt.style.borderTopRightRadius = radius;
             _prompt.style.borderBottomLeftRadius = _prompt.style.borderBottomRightRadius = radius;
+            _controllerGlyph?.RemoveFromHierarchy();
+            _controllerGlyph = circularPrompt && playStation ? InputPromptGlyphs.PlayStationFace(prompt) : null;
+            if (_controllerGlyph != null) _prompt.Add(_controllerGlyph);
+            _promptText.style.color = circularPrompt ? InputPromptGlyphs.FaceColor(prompt, false) : _tuning.Foreground;
             _promptText.text = prompt;
             _spacePrompt = dodge && image != null;
-            _promptText.style.display = image == null && !_spacePrompt ? DisplayStyle.Flex : DisplayStyle.None;
+            _promptText.style.display = image == null && !_spacePrompt && _controllerGlyph == null ? DisplayStyle.Flex : DisplayStyle.None;
             _promptImage.vectorImage = image;
             _promptImage.style.display = image != null && !_spacePrompt ? DisplayStyle.Flex : DisplayStyle.None;
             _prompt.MarkDirtyRepaint();

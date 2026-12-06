@@ -31,8 +31,7 @@
                 <ui:VisualElement name="defeat-awards" class="defeat-awards" picking-mode="Ignore" />
                 <ui:VisualElement name="result-continue" class="result-continue" picking-mode="Ignore">
                     <ui:VisualElement name="continue-icon" class="result-continue-icon" picking-mode="Ignore" />
-                    <ui:Label text="A" class="result-continue-key" picking-mode="Ignore" />
-                    <ui:Label text="E" class="result-continue-key" picking-mode="Ignore" />
+                    <ui:VisualElement name="defeat-buttons" class="input-prompt-options" picking-mode="Ignore" />
                     <ui:Label name="continue" class="result-continue-text" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>

@@ -19,7 +19,8 @@ namespace Game50033
         private readonly PlayerHudPanel[] _panels = new PlayerHudPanel[4];
         private readonly bool[] _present = new bool[4];
         private VisualElement _row;
-        private Label _joinHint;
+        private VisualElement _joinHint, _lobbyControls;
+        private VisualElement _joinButtons, _pickButtons, _backButtons;
         private LobbyManager _lobby;
         private bool _started;
         private bool _rosterDirty;
@@ -42,7 +43,11 @@ namespace Game50033
             var root = GetComponent<UIDocument>().rootVisualElement;
             root.pickingMode = PickingMode.Ignore;
             _row = root.Q("players");
-            _joinHint = root.Q<Label>("join-hint");
+            _joinHint = root.Q("join-hint");
+            _lobbyControls = root.Q("lobby-controls");
+            _joinButtons = root.Q("join-buttons");
+            _pickButtons = root.Q("pick-buttons");
+            _backButtons = root.Q("back-buttons");
             if (tuning == null || playerPanel == null || styleSheet == null || _row == null || _joinHint == null || session == null
                 || instrumentTheme == null || instrumentTuning == null || instrumentStyles == null)
             {
@@ -68,6 +73,7 @@ namespace Game50033
             _row.style.display = _hidden ? DisplayStyle.None : DisplayStyle.Flex;
             // hide the document's contents, not its component: panel instances and listeners survive the cutscene.
             if (_hidden) _joinHint.style.display = DisplayStyle.None;
+            _lobbyControls.style.display = _lobby != null ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         internal void EnableResultsLayout() => _resultsLayout = true;
@@ -143,6 +149,12 @@ namespace Game50033
             _joinHint.style.left = _row.childCount == 0 ? new StyleLength(0f) : new StyleLength(StyleKeyword.Auto);
             _joinHint.style.right = _row.childCount == 0 ? 0 : 20;
             if (_hidden) return;
+            if (_lobby != null)
+            {
+                InputPromptGlyphs.RefreshAlternatives(_joinButtons, "E", "A", instrumentTheme);
+                InputPromptGlyphs.RefreshAlternatives(_pickButtons, "E", "A", instrumentTheme);
+                InputPromptGlyphs.RefreshAlternatives(_backButtons, "Q", "B", instrumentTheme);
+            }
             if (_resultsLayout) FitResultHudRow();
             var hasAnimatedDecoration = false;
             foreach (var panel in _panels)

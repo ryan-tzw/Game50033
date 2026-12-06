@@ -19,6 +19,7 @@ namespace Game50033
         [SerializeField] private GameObject[] playerPrefab;
 
         private Label _continueText;
+        private VisualElement _defeatButtons;
         private bool _victory;
         private VisualElement _results;
         private VisualElement _banner;
@@ -84,13 +85,8 @@ namespace Game50033
                 decorations.highlight, CrescendoDecorations.Alpha(Color.Lerp(theme.SecondarySurface, accent, 0.24f), 0.95f));
             highlight.AddToClassList("result-continue-highlight");
             prompt.Insert(0, highlight);
-            prompt.Query<Label>(className: "result-continue-key").ForEach(key =>
-            {
-                CrescendoDecorations.StyleText(key, theme.Label, theme.Cream);
-                key.style.backgroundColor = theme.BasePlum;
-                key.style.borderTopColor = key.style.borderRightColor =
-                    key.style.borderBottomColor = key.style.borderLeftColor = theme.Cream;
-            });
+            _defeatButtons = prompt.Q("defeat-buttons");
+            InputPromptGlyphs.RefreshAlternatives(_defeatButtons, "E", "A", theme);
             _continueText = content.Q<Label>("continue");
             CrescendoDecorations.StyleText(_continueText, theme.Label, theme.Cream);
             content.Q("continue-icon").style.unityBackgroundImageTintColor = theme.Cream;
@@ -146,6 +142,7 @@ namespace Game50033
             _results?.UnregisterCallback<GeometryChangedEvent>(ResizeBanner);
             _results = _banner = _victoryPrompt = null;
             _continueText = _victoryStatus = null;
+            _defeatButtons = null;
             _victoryZone = null;
             _awardHud = null;
             _camera = null;
@@ -156,6 +153,7 @@ namespace Game50033
         private void LateUpdate()
         {
             if (_banner == null) return;
+            InputPromptGlyphs.RefreshAlternatives(_defeatButtons, "E", "A", theme);
             CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
             if (_bannerRevision != decorations.Revision) RefreshBanner();
             if (_victoryZone != null) UpdateVictoryPrompt();
