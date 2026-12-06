@@ -5519,6 +5519,7 @@ MonoBehaviour:
   playerInputManager: {fileID: 767690900}
   roster: {fileID: 11400000, guid: 6dc9e77abb34cf142a11c535e44d041f, type: 2}
   spawnZone: {fileID: 350140840}
+  tuning: {fileID: 11400000, guid: 3e042fc926cc63d48b4e2136d47bd3be, type: 2}
 --- !u!4 &884010938
 Transform:
   m_ObjectHideFlags: 0

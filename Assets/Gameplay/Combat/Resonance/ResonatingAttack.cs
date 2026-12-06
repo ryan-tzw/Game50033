@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System;
+    using System.Collections.Generic;
     using UnityEngine;
 
     [DisallowMultipleComponent]
@@ -8,11 +9,51 @@ namespace Game50033
     {
         [Tooltip("The attack collider on this GameObject, it's active only during its hit window.")]
         [SerializeField] private Collider hitVolume;
-        [Tooltip("Only Reverberations using one of these effect assets can be activated.")]
+        [Tooltip("Only REVs matching one of these effect glyphs can be activated")]
         [SerializeField] private ReverberationEffect[] compatibleEffects = Array.Empty<ReverberationEffect>();
+        [Tooltip("Accept all five standard REV glyphs regardless of asset reference. Does not make the attack RES-ready")]
+        [SerializeField] private bool acceptsAllStandardEffects;
 
         private int _collisionMask = Physics.AllLayers;
         private bool _areaActive;
+        private bool _carriesSustain;
+        private readonly List<ResonanceActivation> _pendingSustain = new();
+        internal bool HasPendingSustain => _pendingSustain.Count > 0;
+        internal bool CarriesSustain => _carriesSustain;
+        // set by the owner when this attack also leaves a REV, only used for visuals
+        internal bool GeneratesReverberation { get; set; }
+
+        // only live ranged projectiles opt in, replays never copy this
+        internal void EnableSustainDelivery() => _carriesSustain = true;
+
+        internal bool TryCarrySustain(in ResonanceActivation activation)
+        {
+            if (!_carriesSustain || !IsReady) return false;
+            _pendingSustain.Add(activation);
+            GetComponent<ResonanceAttackAccent>()?.PulseCarry();
+            return true;
+        }
+
+        internal void ResolveSustain(Vector3 impact, bool enemyImpact)
+        {
+            if (_pendingSustain.Count == 0) return;
+            // clear first, damage callbacks can disable or destroy this projectile
+            var pending = _pendingSustain.ToArray();
+            _pendingSustain.Clear();
+            impact.y = 0f;
+            foreach (var original in pending)
+            {
+                if (!isActiveAndEnabled || SourcePlayer == null || !SourcePlayer.isActiveAndEnabled
+                    || !SourcePlayer.HasActiveInput) break;
+                if (original.Creator == null) continue;
+                var delivered = new ResonanceActivation(in original, enemyImpact ? impact : original.Position);
+                if (delivered.Effect is SustainEffect sustain)
+                    sustain.Deploy(in delivered, enemyImpact ? "enemy impact" : "natural miss fallback");
+            }
+        }
+
+        internal void DiscardSustain() => _pendingSustain.Clear();
+        private void OnDisable() => DiscardSustain();
 
         public Player SourcePlayer { get; private set; }
         public Collider HitVolume => hitVolume;
@@ -62,6 +103,7 @@ namespace Game50033
 
             SourcePlayer = sourcePlayer;
             _collisionMask = collisionMask;
+            AttachAccent();
         }
 
         internal bool CanHit(Collider other)
@@ -79,6 +121,7 @@ namespace Game50033
             _collisionMask = collisionMask;
             _areaActive = true;
             ResetDamageMultiplier();
+            AttachAccent();
         }
 
         internal void EndArea()
@@ -98,8 +141,42 @@ namespace Game50033
             DamageMultiplier = 1f;
         }
 
+        internal ResonanceVisualTuning PresentationTuning
+        {
+            get
+            {
+                foreach (var effect in compatibleEffects)
+                    if (effect != null && effect.Visuals != null) return effect.Visuals;
+                return null;
+            }
+        }
+
+        private void AttachAccent()
+        {
+            foreach (var effect in compatibleEffects)
+            {
+                if (effect == null || effect.Visuals == null) continue;
+                ResonanceAttackAccent.Attach(this, effect.Visuals);
+                return;
+            }
+        }
+
+        internal void ShowAreaAccent(Vector3[] points)
+        {
+            foreach (var effect in compatibleEffects)
+            {
+                if (effect == null || effect.Visuals == null) continue;
+                ResonanceAttackAccent.PlayArea(this, effect.Visuals, points);
+                return;
+            }
+        }
+
         internal bool Accepts(ReverberationEffect effect)
         {
+            if (effect != null && acceptsAllStandardEffects)
+                return effect.Glyph is ReverberationGlyph.Amp or ReverberationGlyph.Burst
+                    or ReverberationGlyph.Encore or ReverberationGlyph.Reprise or ReverberationGlyph.Sustain;
+
             if (effect == null || compatibleEffects == null)
             {
                 return false;
@@ -107,7 +184,8 @@ namespace Game50033
 
             foreach (var compatibleEffect in compatibleEffects)
             {
-                if (compatibleEffect == effect)
+                // runtime copies of an effect asset should still match by glyph
+                if (compatibleEffect != null && compatibleEffect.Glyph == effect.Glyph)
                 {
                     return true;
                 }

@@ -23,6 +23,7 @@ namespace Game50033
 
         private SphereCollider _volume;
         private ReverberationEnergyField _energyField;
+        private ReverberationReceptor _receptor;
         private ReverberationFieldSpawn _spawn;
         private Vector3 _groundAimOffset;
         private float _expiresAt;
@@ -54,7 +55,9 @@ namespace Game50033
         }
 
         internal SphereCollider Volume => _volume;
+        internal ReverberationReceptor Receptor => _receptor;
         internal IAttackReplay OriginalAttack { get; private set; }
+        internal ReverberationFieldShape FootprintShape { get; private set; }
         internal Vector3 GroundOrigin { get; private set; }
         internal Vector3 GroundAimPoint => GroundOrigin + (_spawn.SweepSign != 0f && _spawn.Progress < 1f
             ? ReverberationOverlap.RevealAimOffset(this) : _groundAimOffset * FootprintScale);
@@ -136,6 +139,7 @@ namespace Game50033
             var ground = _volume.transform.TransformPoint(_volume.center);
             ground.y = 0f;
             GroundOrigin = ground + new Vector3(shape.origin.x, 0f, shape.origin.y);
+            FootprintShape = shape;
             FootprintEdges = ReverberationOverlap.BuildEdges(shape, out var reach, out var aimOffset);
             FootprintRadius = reach;
             _groundAimOffset = aimOffset;
@@ -150,9 +154,12 @@ namespace Game50033
                 _energyField = Instantiate(energyFieldPrefab, ground, Quaternion.identity);
                 _energyField.transform.SetParent(transform, true);
                 _energyField.SetShape(shape);
+                var visuals = effect.Visuals;
                 var color = creator.PlayerColor;
                 _energyField.ConfigureGameplayAppearance(color, Color.Lerp(Color.black, color, 0.35f),
                     Camera.main, _spawn, _expiresAt);
+                _receptor = ReverberationReceptor.Create(transform, visuals, effect.Glyph, GroundOrigin + _groundAimOffset,
+                    ReceptorRadius(shape), _expiresAt, false);
             }
             Creator = creator;
             OriginalAttack = originalAttack;
@@ -160,6 +167,17 @@ namespace Game50033
             if (IsAvailable) _active.Add(this);
             SetVisualActive(IsAvailable);
             Created?.Invoke(this);
+        }
+
+        // the largest circle that sits inside the footprint at its aim point.
+        private static float ReceptorRadius(ReverberationFieldShape shape)
+        {
+            var outer = Mathf.Max(0.01f, shape.outerRadius);
+            if (shape.kind != ReverberationFieldShapeKind.AnnularSector) return outer;
+            var inner = Mathf.Clamp(shape.innerRadius, 0f, outer);
+            var middle = (inner + outer) * 0.5f;
+            var halfAngle = Mathf.Min(shape.sweepAngle, 180f) * 0.5f * Mathf.Deg2Rad;
+            return Mathf.Min((outer - inner) * 0.5f, middle * Mathf.Sin(halfAngle));
         }
 
         private void ConfigurePhysics()
@@ -199,6 +217,8 @@ namespace Game50033
             _volume.enabled = false;
             _active.Remove(this);
             var fadeDuration = _consumed && _energyField != null ? _energyField.BeginConsumptionFadeOut() : 0f;
+            // let the activation finish before the receptor goes with the field
+            if (_consumed && _receptor != null) fadeDuration = Mathf.Max(fadeDuration, _receptor.ConsumedLifetime);
             if (fadeDuration <= 0f) SetVisualActive(false);
             Destroy(gameObject, fadeDuration);
         }
@@ -206,6 +226,7 @@ namespace Game50033
         private void SetVisualActive(bool active)
         {
             if (_energyField != null) _energyField.gameObject.SetActive(active);
+            if (_receptor != null) _receptor.gameObject.SetActive(active);
         }
     }
 }

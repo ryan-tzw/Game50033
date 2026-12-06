@@ -20,3 +20,4 @@ MonoBehaviour:
   lingeringFieldPrefab: {fileID: 8505181581004611551, guid: bb7fa7bbf6ca94d12808344b6da199ce, type: 3}
   explosionVisualPrefab: {fileID: 614000000000000001, guid: c599cbe4c6684c629e8016167482b238, type: 3}
   explosionVisualLifetime: 0.2
+  visuals: {fileID: 11400000, guid: 7147cf5166904610a3ddabed4efe87eb, type: 2}

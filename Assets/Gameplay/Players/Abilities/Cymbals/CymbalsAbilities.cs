@@ -131,8 +131,13 @@ namespace Game50033
                 return PlayerAttackPhase.None;
             }
         }
+
+        public override ResonatingAttack GetResonanceAttack(PlayerAbility ability) =>
+            ability == PlayerAbility.Special ? crashVolume : null;
+
         public override AbilityInteraction GetReadyInteractions(PlayerAbility ability) =>
-            ability == PlayerAbility.Secondary && !_recastUsed
+            ability == PlayerAbility.Special && crashVolume != null ? AbilityInteraction.Resonance
+                : ability == PlayerAbility.Secondary && !_recastUsed
                 && (CurrentThrow == ThrowState.Outbound || CurrentThrow == ThrowState.Returning)
                 && tuning != null && tuning.cymbalThrow.burstReverberation != null
                 ? AbilityInteraction.Reverberation : AbilityInteraction.None;
@@ -862,6 +867,7 @@ namespace Game50033
 
                 // resonance uses the same ground triangle as the crash waves.
                 settings.GetTriangle(_crashTip, _crashDirection, out var left, out var right);
+                crashVolume.ShowAreaAccent(new[] { _crashTip, left, right });
                 if (Player.Session?.Debug is { ShowHitboxes: true, ShowPlayerAttacks: true } debug)
                 {
                     settings.GetTriangle(Vector3.zero, Vector3.forward, out var localLeft, out var localRight);

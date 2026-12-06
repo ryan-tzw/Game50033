@@ -1,0 +1,130 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4af6db7eea4647a1a80965cc1d67011f, type: 3}
+  m_Name: ResonanceVisuals
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.ResonanceVisualTuning
+  colors:
+    rev: {r: 0.1, g: 0.88, b: 1, a: 1}
+    res: {r: 1, g: 0.886, b: 0.482, a: 1}
+    activation: {r: 1, g: 0.97, b: 0.82, a: 1}
+  rendering:
+    material: {fileID: 2100000, guid: 2705fdc5afc3abb4eab950b8bb786d09, type: 2}
+    layer: PixelWorldVFX
+    sortingOrder: 50
+    groundHeight: 0.08
+  receptor:
+    ringOutline: {fileID: 21300000, guid: 7eb7026d67234515b8d068f8756da0db, type: 3}
+    ringFilled: {fileID: 21300000, guid: db0ba47120f8406499808d8db0b42e19, type: 3}
+    amp: {outline: {fileID: 21300000, guid: 753b14b600ea4a3ba840e991201a11c9, type: 3}, filled: {fileID: 21300000, guid: dab2e4afba854a56b4bdec38377c095c, type: 3}}
+    burst: {outline: {fileID: 21300000, guid: b928917eb64a4b9aace5b3691ee00cc3, type: 3}, filled: {fileID: 21300000, guid: fc5054a15eea47de866d8ee471c92d1f, type: 3}}
+    encore: {outline: {fileID: 21300000, guid: 559126cf09e141719f94af06a5c9f4ec, type: 3}, filled: {fileID: 21300000, guid: b440ee55c3214e0c9da4c8986d2ef762, type: 3}}
+    reprise: {outline: {fileID: 21300000, guid: b99b69693a6146c2a917ae49fe95ffe5, type: 3}, filled: {fileID: 21300000, guid: 33399eff01be401c8e4dad44fbc0fb96, type: 3}}
+    sustain: {outline: {fileID: 21300000, guid: f67b23732f184ca7b1a6021f9e6c8702, type: 3}, filled: {fileID: 21300000, guid: 47cd9426318b48db92f27812b51a73ab, type: 3}}
+    showGlyph: 0
+    showGlyphOnActivation: 0
+    showReceptor: 1
+    footprintFraction: 0.6
+    maxDiameter: 1.6
+    glyphScale: 0.55
+    ringAlpha: 0.85
+    glyphAlpha: 0.8
+    pulseSpeed: 2.2
+    pulseAmount: 0.06
+    fadeInDuration: 0.15
+    expiryFadeDuration: 1
+    particleSprite: {fileID: 21300000, guid: df6584618f78428c8e41a24e2d0fa196, type: 3}
+    particleRate: 2
+    particleLifetime: 1.2
+    particleSize: 0.08
+    particleRise: 0.25
+  attackAccent:
+    show: 1
+    token: {fileID: 21300000, guid: db0ba47120f8406499808d8db0b42e19, type: 3}
+    size: 0.18
+    alpha: 0.65
+    coreScale: 0.45
+    pulseSpeed: 8
+    pulseAmount: 0.12
+    trailSprite: {fileID: 21300000, guid: df6584618f78428c8e41a24e2d0fa196, type: 3}
+    trailRate: 6
+    trailLifetime: 0.25
+    trailSize: 0.14
+    carryPulseDuration: 0.18
+    carryPulseScale: 1.5
+    areaDuration: 0.22
+    edgeWidth: 0.035
+  activation:
+    completeDuration: 0.14
+    snapScale: 1.12
+    snapDuration: 0.08
+    holdDuration: 0.12
+    convergeScale: 1.12
+    outlineWidth: 0.018
+    fillAlpha: 0.65
+    releaseDuration: 0.3
+    releaseScale: 1.5
+    deliveryFlashScale: 0.45
+    flashStrip: {fileID: 2800000, guid: d0f8caf3becd416c9545f36939624386, type: 3}
+    flashFrameCount: 11
+    flashFrameDuration: 0.011
+    flashScale: 1.4
+    pixelsPerUnit: 50
+    shockwaveSprite: {fileID: 21300000, guid: cbeb703d99c14b859d22a9308aecee25, type: 3}
+    shockwaveDuration: 0.3
+    shockwaveStartDiameter: 0.4
+    shockwaveEndDiameter: 3
+    shockwaveAlpha: 0.8
+    particleSprite: {fileID: 21300000, guid: 252d77f5cc9f499e90e0513f785c34e0, type: 3}
+    particleCount: 16
+    particleLifetime: 0.35
+    particleSpeed: 2.4
+    particleSize: 0.1
+  sustain:
+    fieldColor: {r: 1, g: 0.88, b: 0.4, a: 1}
+    backgroundColor: {r: 0.3, g: 0.24, b: 0.05, a: 1}
+    ring: {fileID: 21300000, guid: 7eb7026d67234515b8d068f8756da0db, type: 3}
+    ringAlpha: 0.9
+    ringSpin: 60
+    ringFraction: 0.95
+    fadeDuration: 0.5
+  motif:
+    fieldSize: 0.85
+    attackSize: 0.5
+    height: 0.45
+    lineWidth: 0.018
+    hover: 0.07
+    bandAlpha: 0.4
+    bandSpeed: 0.35
+    bandHeight: 0.4
+    bandReach: 0.9
+    fragmentCount: 14
+    streakCount: 9
+    fragmentSpeed: {x: 1.3, y: 3.4}
+    fragmentLifetime: {x: 0.25, y: 0.65}
+    fragmentSize: {x: 0.07, y: 0.2}
+    fragment: {fileID: 21300000, guid: c449dc80e1b54e82836c8fe7ccedc6b4, type: 3}
+    streak: {fileID: 21300000, guid: 481e1d65aba4494ab5f8db52841c0feb, type: 3}
+    musicNotes: {fileID: 2800000, guid: 8c021c01445a4e04a4d99862b75a2ac5, type: 3}
+    noteFrames: 24
+    noteColumns: 8
+    noteCellSize: 48
+    noteFrameDuration: 0.025
+    noteScale: 0.85
+  damageFeedback: {fileID: 11400000, guid: f7c25a3f1c6c472e969cdc429fcfa469, type: 2}
+  useUnifiedPresentation: 1
+  unified: {fileID: 11400000, guid: 5c0f0a4ca8ce04afa975e2e57f10a3fa, type: 2}
+  useCentreArtwork: 1
+  ampCentre: {fileID: 117159031405658666, guid: 7283e807b2cd14970a3dffc9907a98ff, type: 3}
+  burstCentre: {fileID: 6228643888191369529, guid: 5f94b3385d14847a5a9ab8809b8a8b33, type: 3}
+  encoreCentre: {fileID: 6810618542898517130, guid: a1a93c7e06d584603ad0c162ba9d9b10, type: 3}
+  repriseCentre: {fileID: 5544920153745227654, guid: a0a3696995aa544b490bef25bdce3340, type: 3}
+  sustainCentre: {fileID: 8531540261822712571, guid: 9c193a151f6ad4434a4e0d3ee9f928ba, type: 3}

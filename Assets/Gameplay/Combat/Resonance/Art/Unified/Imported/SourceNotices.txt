@@ -1,0 +1,13 @@
+source provenance
+
+the four sheets in this folder were downloaded loose into ~/Downloads:
+pixel-art-hit-effect-sheet.png
+energy-strands-beam-orange-sheet.png
+shockwave-ring-orange-sheet.png
+pixel-art-electric-shock-pink-sheet.png
+
+no licence file or embedded metadata came with them, so redistribution rights are
+unconfirmed. check the original download page before shipping
+
+the cc0 pvfx foundry sheets and notices are in ../../ThirdParty/PVFX/. the cc0
+scope there only covers that pack, not the four sheets above

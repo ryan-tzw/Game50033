@@ -31,7 +31,19 @@ namespace Game50033
             }
         }
 
+        internal override ReverberationGlyph Glyph => ReverberationGlyph.Sustain;
+
         internal override void Execute(in ResonanceActivation activation)
+        {
+            if (IsConfigured && activation.Attack.TryCarrySustain(in activation))
+            {
+                Log(in activation, "attached to projectile");
+                return;
+            }
+            Deploy(in activation, "immediate local activation");
+        }
+
+        internal void Deploy(in ResonanceActivation activation, string reason)
         {
             if (!IsConfigured)
             {
@@ -41,7 +53,11 @@ namespace Game50033
                 return;
             }
 
-            if (explosionVisualPrefab != null)
+            if (activation.Creator == null || activation.Resonator == null) return;
+            Log(in activation, $"deployed ({reason})");
+            if (reason == "enemy impact") Visuals?.PlayDeliveryFlash(activation.Position);
+
+            if (explosionVisualPrefab != null && (Visuals == null || !Visuals.UnifiedEnabled))
             {
                 var visual = Instantiate(explosionVisualPrefab, activation.Position, Quaternion.identity);
                 Destroy(visual, Mathf.Max(0.01f, explosionVisualLifetime));
@@ -51,7 +67,13 @@ namespace Game50033
 
             // Keep the field separate so consuming the REV does not remove it.
             var field = Instantiate(lingeringFieldPrefab, activation.Position, Quaternion.identity);
-            field.Initialize(activation.Creator, activation.Resonator, activation.Strength);
+            field.Initialize(activation.Creator, activation.Resonator, activation.Strength, Visuals);
+        }
+
+        private void Log(in ResonanceActivation activation, string message)
+        {
+            if (activation.Resonator != null && activation.Resonator.Session?.Debug is { ShowReverberationAreas: true })
+                Debug.Log($"RES {name}: Sustain {message} at {activation.Position}", activation.Attack);
         }
 
         private void ApplyExplosionDamage(in ResonanceActivation activation)
@@ -88,7 +110,7 @@ namespace Game50033
                 if (explosionDamage > 0f)
                 {
                     var dealt = explosionDamage * activation.Strength;
-                    target.TakeHit(new HitInfo(attacker, dealt, direction, resonanceDamage: dealt));
+                    target.TakeHit(new HitInfo(attacker, dealt, direction, resonanceDamage: dealt, resonanceKind: ResonanceHitKind.SustainImpact));
                 }
             }
         }

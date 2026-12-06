@@ -8,6 +8,8 @@ namespace Game50033
     {
         public UnreadySettings unready = new();
         public HouseCutawaySettings houseCutaway = new();
+        [Min(0f)] public float selectionRumbleSeconds = 0.22f;
+        [Range(0f, 1f)] public float selectionRumbleStrength = 0.22f;
 
         [Serializable]
         public sealed class UnreadySettings

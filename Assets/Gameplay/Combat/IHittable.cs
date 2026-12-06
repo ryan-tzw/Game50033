@@ -2,14 +2,18 @@ namespace Game50033
 {
     using UnityEngine;
 
+    // for tracking where a hit came from
+    public enum ResonanceHitKind { None, Amplification, Replay, Burst, SustainImpact, SustainField }
+
     public readonly struct HitInfo
     {
         public readonly GameObject Attacker;
         public readonly float Damage;
         public readonly Vector3 Direction;
         public readonly float ResonanceDamage;
+        public readonly ResonanceHitKind ResonanceKind;
 
-        public HitInfo(GameObject attacker, float damage, Vector3 direction, float resonanceDamage = 0f)
+        public HitInfo(GameObject attacker, float damage, Vector3 direction, float resonanceDamage = 0f, ResonanceHitKind resonanceKind = ResonanceHitKind.None)
         {
             Attacker = attacker;
             var player = attacker != null ? attacker.GetComponentInParent<Player>() : null;
@@ -21,11 +25,13 @@ namespace Game50033
             Damage = damage * multiplier;
             Direction = direction;
             ResonanceDamage = resonanceDamage * multiplier;
+            ResonanceKind = resonanceDamage > 0f ? resonanceKind : ResonanceHitKind.None;
         }
 
         internal static HitInfo FromResonatingAttack(GameObject attacker, float damage, Vector3 direction,
             float unboostedDamage, bool isReplay) =>
-            new(attacker, damage, direction, isReplay ? damage : Mathf.Max(0f, damage - unboostedDamage));
+            new(attacker, damage, direction, isReplay ? damage : Mathf.Max(0f, damage - unboostedDamage),
+                isReplay ? ResonanceHitKind.Replay : ResonanceHitKind.Amplification);
     }
 
     /// <summary>

@@ -15,15 +15,28 @@ namespace Game50033
         [SerializeField] private PlayerInputManager playerInputManager;
         [SerializeField] private CharacterRoster roster;
         [SerializeField] private LobbySpawnZone spawnZone;
+        [SerializeField] private LobbyTuning tuning;
 
         private readonly List<PlayerCharacterSelect> _players = new();
         private readonly Dictionary<CharacterDefinition, PlayerCharacterSelect> _claims = new();
         private PlayerCharacterSelect _replacingPlayer;
         private PlayerInputManager _boundInputManager;
+        private PlayerCharacterSelect _identifyingSelector;
+        private readonly List<Gamepad> _rumbling = new();
+        private float _rumbleEnds;
 
         /// <summary>Raised whenever a character is claimed or released.</summary>
         public event Action SelectionChanged;
 
+        public PlayerCharacterSelect ActiveSelector
+        {
+            get
+            {
+                foreach (var player in _players)
+                    if (player != null && player.State == PlayerCharacterSelect.SelectState.Selecting) return player;
+                return null;
+            }
+        }
         public CharacterRoster Roster => roster;
         public IReadOnlyList<PlayerCharacterSelect> Players => _players;
 
@@ -50,7 +63,45 @@ namespace Game50033
 
         private void OnEnable() => BindInputManager();
 
-        private void OnDisable() => UnbindInputManager();
+        private void OnDisable()
+        {
+            StopIdentificationRumble();
+            _identifyingSelector = null;
+            UnbindInputManager();
+        }
+
+        private void Update()
+        {
+            var active = ActiveSelector;
+            if (_identifyingSelector != active)
+            {
+                StopIdentificationRumble();
+                _identifyingSelector = active;
+                if (active != null && tuning != null && Application.isFocused)
+                {
+                    foreach (var device in active.PlayerInput.devices)
+                    {
+                        if (device is not Gamepad pad || !pad.native || !pad.added) continue;
+                        pad.SetMotorSpeeds(tuning.selectionRumbleStrength, tuning.selectionRumbleStrength * 0.5f);
+                        _rumbling.Add(pad);
+                    }
+                    _rumbleEnds = Time.unscaledTime + tuning.selectionRumbleSeconds;
+                }
+            }
+            if (Time.unscaledTime >= _rumbleEnds) StopIdentificationRumble();
+        }
+
+        private void StopIdentificationRumble()
+        {
+            foreach (var pad in _rumbling)
+                if (pad != null && pad.added) pad.SetMotorSpeeds(0f, 0f);
+            _rumbling.Clear();
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) StopIdentificationRumble();
+        }
 
         // on a return to the lobby, the scene's own join manager is a duplicate of the persistent one
         // and destroys itself; use the persistent one that still owns the players and their devices.

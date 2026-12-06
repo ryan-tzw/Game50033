@@ -21,7 +21,8 @@ namespace Game50033
         [SerializeField] private ReverberationEnergyField energyFieldPrefab;
 
         private ReverberationEnergyField _visual;
-
+        private ReverberationReceptor _marker;
+        private ResonanceVisualTuning _visuals;
         private readonly HashSet<IHittable> _hitThisTick = new();
         private float _strength;
         private float _expiresAt;
@@ -38,7 +39,7 @@ namespace Game50033
             SetVisualActive(false);
         }
 
-        public void Initialize(Player creator, Player resonator, float strength = 1f)
+        public void Initialize(Player creator, Player resonator, float strength = 1f, ResonanceVisualTuning visuals = null)
         {
             if (creator == null)
             {
@@ -61,6 +62,7 @@ namespace Game50033
                 throw new InvalidOperationException("A Sustain field can only be initialized once.");
             }
 
+            _visuals = visuals;
             Creator = creator;
             SourcePlayer = resonator;
             _strength = strength;
@@ -78,9 +80,17 @@ namespace Game50033
                     outerRadius = radius * _strength,
                     stretchFactor = 1f
                 });
-                var color = creator.PlayerColor;
-                _visual.ConfigureGameplayAppearance(color, Color.Lerp(Color.black, color, 0.35f), Camera.main,
+                // activated sustain is gold so it does not read as an unused REV
+                var color = visuals != null ? visuals.sustain.fieldColor : creator.PlayerColor;
+                var background = visuals != null ? visuals.sustain.backgroundColor : Color.Lerp(Color.black, color, 0.35f);
+                _visual.ConfigureGameplayAppearance(color, background, Camera.main,
                     _visual.GetSpawnAnimation(Time.time, 0f), _expiresAt);
+                // unified mode: the aura already shows the damaging area
+                if (visuals == null || !visuals.UnifiedEnabled)
+                {
+                    _marker = ReverberationReceptor.Create(transform, visuals, ReverberationGlyph.Sustain, ground,
+                        radius * _strength, _expiresAt, true);
+                }
             }
             SetVisualActive(true);
         }
@@ -162,7 +172,8 @@ namespace Game50033
                 direction.y = 0f;
                 direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
                 var dealt = damagePerTick * _strength;
-                target.TakeHit(new HitInfo(attacker, dealt, direction, resonanceDamage: dealt));
+                var landed = target.TakeHit(new HitInfo(attacker, dealt, direction, resonanceDamage: dealt, resonanceKind: ResonanceHitKind.SustainField));
+                _visuals?.PlayDamage(hit.bounds.center, direction, landed);
             }
         }
 
@@ -171,6 +182,10 @@ namespace Game50033
             if (_visual != null)
             {
                 _visual.gameObject.SetActive(active);
+            }
+            if (_marker != null)
+            {
+                _marker.gameObject.SetActive(active);
             }
         }
 

@@ -17,3 +17,4 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  visuals: {fileID: 11400000, guid: 7147cf5166904610a3ddabed4efe87eb, type: 2}

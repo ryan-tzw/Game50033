@@ -190,12 +190,12 @@ namespace Game50033
             if (wasPulsing) RefreshInteractionOutline();
         }
 
-        internal void RefreshReadyInteractions(AbilityInteraction ready)
+        internal void RefreshReadyInteractions(AbilityInteraction ready, bool opportunity = false)
         {
             var revPulse = _revBadge.Pulse;
             var resPulse = _resBadge.Pulse;
             _revBadge.Refresh(ready);
-            _resBadge.Refresh(ready);
+            _resBadge.Refresh(ready, opportunity);
             if (revPulse != _revBadge.Pulse || resPulse != _resBadge.Pulse)
                 RefreshInteractionOutline();
         }
@@ -311,6 +311,7 @@ namespace Game50033
             private bool _shown;
             private bool _conditional;
             private bool _ready;
+            private bool _opportunity;
             public float Pulse => _pulse;
 
             public InteractionBadge(AbilityInteraction kind)
@@ -344,15 +345,20 @@ namespace Game50033
                 MarkDirtyRepaint();
             }
 
-            public void Refresh(AbilityInteraction ready)
+            public void Refresh(AbilityInteraction ready, bool opportunity = false)
             {
-                if (!_shown || !_conditional) return;
+                if (!_shown) return;
                 var available = (ready & _kind) != 0;
                 var now = Time.unscaledTime;
-                if (available && !_ready) _pulseStartedAt = now;
+                opportunity = available && (_kind == AbilityInteraction.Reverberation ? _conditional : opportunity);
+                if (opportunity && !_opportunity) _pulseStartedAt = now;
                 var pulse = available && _pulseDuration > 0f
                     ? 1f - Mathf.Clamp01((now - _pulseStartedAt) / _pulseDuration) : 0f;
-                if (_ready == available && _pulse == pulse) return;
+                if (_ready == available && _pulse == pulse && _opportunity == opportunity) return;
+                _opportunity = opportunity;
+                if (_kind == AbilityInteraction.Resonance)
+                    tooltip = !available ? "RES unavailable" : opportunity
+                        ? "Compatible teammate REV available · Overlap your attack" : "RES ready";
                 _ready = available;
                 _pulse = pulse;
                 MarkDirtyRepaint();
@@ -375,7 +381,8 @@ namespace Game50033
                 }
 
                 var ink = _color;
-                if (_conditional && !_ready) ink.a *= 0.45f;
+                if (!_ready) ink.a *= 0.3f;
+                else if (!_opportunity && _kind == AbilityInteraction.Resonance) ink.a *= 0.7f;
                 painter.fillColor = new Color(0.035f, 0.04f, 0.065f);
                 painter.strokeColor = ink;
                 painter.lineWidth = 1.2f;
@@ -383,15 +390,6 @@ namespace Game50033
                 painter.Fill();
                 painter.Stroke();
                 painter.fillColor = ink;
-                if (_kind == AbilityInteraction.Reverberation)
-                {
-                    Circle(painter, center, radius * 0.52f);
-                    painter.Stroke();
-                    Circle(painter, center, radius * 0.16f);
-                    painter.Fill();
-                    return;
-                }
-
                 var tip = radius * 0.7f;
                 var notch = radius * 0.18f;
                 painter.BeginPath();
@@ -404,7 +402,8 @@ namespace Game50033
                 painter.LineTo(center + Vector2.left * tip);
                 painter.LineTo(center + new Vector2(-notch, notch));
                 painter.ClosePath();
-                painter.Fill();
+                if (_kind == AbilityInteraction.Reverberation) painter.Stroke();
+                else painter.Fill();
             }
 
             private static void Circle(Painter2D painter, Vector2 center, float radius)

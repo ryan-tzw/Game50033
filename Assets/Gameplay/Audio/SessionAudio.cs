@@ -1,5 +1,6 @@
 namespace Game50033
 {
+    using System.Collections;
     using System.Collections.Generic;
     using UnityEngine;
     using UnityEngine.Audio;
@@ -56,6 +57,7 @@ namespace Game50033
             SceneManager.activeSceneChanged -= HandleSceneChanged;
             foreach (var listener in _listeners.Values) listener.Dispose();
             _listeners.Clear();
+            StopAllCoroutines();
         }
 
         private void Update()
@@ -84,7 +86,11 @@ namespace Game50033
             listener.Dispose();
         }
 
-        private void HandleSceneChanged(Scene previous, Scene current) => _quietUntil = Time.unscaledTime + QuietAfterReset;
+        private void HandleSceneChanged(Scene previous, Scene current)
+        {
+            _quietUntil = Time.unscaledTime + QuietAfterReset;
+            StopAllCoroutines();
+        }
 
         private void Play(SoundCue cue) => cue?.Play(output, 1f, ignoreListenerPause: false);
 
@@ -97,6 +103,15 @@ namespace Game50033
         private void HandleResonance(ResonanceActivation activation)
         {
             if (resonanceAudio == null) return;
+            StartCoroutine(PlayResonanceCompletion(activation));
+        }
+
+        private IEnumerator PlayResonanceCompletion(ResonanceActivation activation)
+        {
+            var visuals = activation.Effect.Visuals;
+            if (visuals != null && visuals.rendering.material != null)
+                yield return new WaitForSeconds(visuals.activation.completeDuration);
+            if (resonanceAudio == null) yield break;
             Play(resonanceAudio.resonance);
             Play(activation.Effect switch
             {
