@@ -128,6 +128,26 @@ namespace Game50033
                 _fillTex.Apply(false);
             }
         }
+        // lighten > 0 = brighter but still the same hue, lighten < 0 = darker; alpha = how see-through
+        private static Color Shade(Color baseColor, float lighten, float alpha)
+        {
+            Color.RGBToHSV(baseColor, out float h, out float s, out float v);
+
+            if (lighten >= 0f)
+            {
+                v = Mathf.Lerp(v, 1f, lighten);          // brighter
+                s *= 1f - lighten * 0.5f;                // only slightly less saturated, so pink stays pink
+            }
+            else
+            {
+                v *= 1f + lighten;                       // darker
+            }
+
+            Color c = Color.HSVToRGB(h, s, v);
+            c.a = alpha;
+            return c;
+        }
+
         // Builds the area and fill textures once per Begin, one texel per screen "pixel".
         private void Build()
         {
@@ -139,18 +159,18 @@ namespace Game50033
             float texelsPerUnit = Mathf.Min(w / bounds.width, h / bounds.height);
             int count = w * h;
 
-            // every shade comes from the main colour: lighter rim, see-through glow and centre
-            Color areaRim = Shade(mainColor, 0.5f, 0.90f * areaOpacity);
-            Color areaGlow = Shade(mainColor, 0f, 0.45f * areaOpacity);
-            Color areaCentre = Shade(mainColor, 0f, 0.08f * areaOpacity);
+            // solid band: lighter pink outline, solid main colour inside
+            Color areaRim = Shade(mainColor, 0.45f, 1.00f * areaOpacity);
+            Color areaGlow = Shade(mainColor, 0.20f, 0.95f * areaOpacity);
+            Color areaCentre = Shade(mainColor, 0f, 0.95f * areaOpacity);
 
-            Color fillRim = Shade(mainColor, 0.7f, 1.00f * fillOpacity);
-            Color fillGlow = Shade(mainColor, 0f, 0.70f * fillOpacity);
-            Color fillCentre = Shade(mainColor, 0f, 0.25f * fillOpacity);
+            Color fillRim = Shade(mainColor, 0.55f, 1.00f * fillOpacity);
+            Color fillGlow = Shade(mainColor, 0.25f, 1.00f * fillOpacity);
+            Color fillCentre = Shade(mainColor, -0.2f, 1.00f * fillOpacity);
 
-            Color flashRim = Shade(mainColor, 0.9f, 1.00f * fillOpacity);
-            Color flashGlow = Shade(mainColor, 0.8f, 0.70f * fillOpacity);
-            Color flashCentre = Shade(mainColor, 0.8f, 0.25f * fillOpacity);
+            Color flashRim = Shade(mainColor, 0.90f, 1.00f * fillOpacity);
+            Color flashGlow = Shade(mainColor, 0.85f, 1.00f * fillOpacity);
+            Color flashCentre = Shade(mainColor, 0.80f, 1.00f * fillOpacity);
 
             var areaPixels = new Color32[count];   // default is fully transparent
             _fillColors = new Color32[count];
@@ -195,14 +215,6 @@ namespace Game50033
             _fill.localScale = scale;
             _area.localPosition = new Vector3(bounds.center.x, heightAboveGround, bounds.center.y);
             _fill.localPosition = new Vector3(bounds.center.x, heightAboveGround + 0.01f, bounds.center.y);
-        }
-
-        // lighten = how far towards white (0 = main colour, 1 = white), alpha = how see-through
-        private static Color Shade(Color baseColor, float lighten, float alpha)
-        {
-            Color c = Color.Lerp(baseColor, Color.white, lighten);
-            c.a = alpha;
-            return c;
         }
 
         // bright rim on the edge, then a glow that fades into a faint centre

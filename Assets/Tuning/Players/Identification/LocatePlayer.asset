@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca1c9ddf3a1ea4b6596ba3a65e33ffd2, type: 3}
+  m_Name: LocatePlayer
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.PlayerLocateTuning
+  duration: 1.2
+  cooldown: 1.5
+  opacity: 0.4
+  numberFont: {fileID: 12800000, guid: c8e3304f3d6e57b42ae6398f9c26be49, type: 3}
+  keyboardPlayer2Key: 6
+  beamMaterial: {fileID: 2100000, guid: e50d066f144d744379d46b2703784ae1, type: 2}
+  coneMesh: {fileID: 4300000, guid: 0386ba741e062468d93f04e14929cfd1, type: 2}
+  pixelRenderer: {fileID: 2735157961076751394, guid: f288ae1f4751b564a96ac7587541f7a2, type: 2}

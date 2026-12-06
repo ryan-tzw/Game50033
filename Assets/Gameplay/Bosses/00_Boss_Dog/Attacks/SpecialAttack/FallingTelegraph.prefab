@@ -44,17 +44,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 200355ddea68d164a97a61ab1a4dce7f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.CircleTelegraph
-  areaMaterial: {fileID: 2100000, guid: b0404dc241823f04581ae802e5ea42a8, type: 2}
+  areaMaterial: {fileID: 2100000, guid: e573000645967d047b7a71e21fda097c, type: 2}
   fillMaterial: {fileID: 2100000, guid: e573000645967d047b7a71e21fda097c, type: 2}
   showFill: 1
-  heightAboveGround: 0.02
+  heightAboveGround: -0.4
   pixelsPerUnit: 16
   maxTextureSize: 1024
-  mainColor: {r: 0.85882354, g: 0.047058824, b: 0, a: 1}
-  areaOpacity: 1
+  mainColor: {r: 0.9098039, g: 0.27058825, b: 0.36862746, a: 1}
+  areaOpacity: 0.75
   fillOpacity: 1
   rimPixels: 1
-  glowWidth: 1.2
+  glowWidth: 0.3
   gradientSteps: 5
   easeIn: 1
   flash: 1

@@ -1875,6 +1875,7 @@ MonoBehaviour:
   arenaSpawnPosition: {fileID: 514015389}
   entranceApproach: {fileID: 0}
   entranceExit: {fileID: 0}
+  cameraLockCoordinates: {x: 16.5, y: 0, z: 0}
 --- !u!4 &168146779 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5ecb4f92af7797a41ba86888b3ac969a, type: 3}
@@ -3241,6 +3242,7 @@ MonoBehaviour:
   specialKey: 2
   defensiveKey: 29
   dashKey: 52
+  locateTuning: {fileID: 0}
 --- !u!1001 &266086573
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11843,7 +11845,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 7.3604004e+22, y: 8.720935e-33, z: 1.4664299e-19, w: 4.3712362e+24}
+  m_BoundingSphereOverride: {x: 4.5916e-41, y: 0, z: 0, w: -3.9222536e+35}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
@@ -11860,13 +11862,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1176107693}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.3420201, y: 0, z: 0, w: 0.9396927}
+  m_LocalRotation: {x: 0.5735764, y: 0, z: 0, w: 0.8191521}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 40, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 70, y: 0, z: 0}
 --- !u!114 &1176107696
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13324,7 +13326,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
   m_PanelSettings: {fileID: 11400000, guid: 5122e8dcb89495f6f92827459219400e, type: 2}
   m_ParentUI: {fileID: 0}
@@ -20672,6 +20674,7 @@ MonoBehaviour:
   bossAudio: {fileID: 11400000, guid: dfbe5664306f4121956a435b7868ce05, type: 2}
   revealCamera: {fileID: 1245476787}
   revealMusic: {fileID: 446077130}
+  stopMusicOnResults: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

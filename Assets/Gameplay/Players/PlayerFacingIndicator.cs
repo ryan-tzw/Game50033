@@ -55,14 +55,14 @@ namespace Game50033
                 return;
             }
             _movementOpacity = tuning.stationaryOpacity;
-            _aimOpacity = tuning.autoAimOpacity;
+            _aimOpacity = 0f;
             _aimRadius = tuning.radius;
             _movementRadius = tuning.radius;
         }
 
         private void LateUpdate()
         {
-            var visible = _player.isActiveAndEnabled && _player.HasActiveInput && !_player.Health.IsDowned
+            var visible = tuning.indicatorsEnabled && _player.isActiveAndEnabled && _player.HasActiveInput && !_player.Health.IsDowned
                 && (_selector == null || _selector.State != PlayerCharacterSelect.SelectState.Selecting);
             var blend = tuning.transitionDuration > 0f ? 1f - Mathf.Exp(-Time.deltaTime * 5f / tuning.transitionDuration) : 1f;
             var moving = _player.Movement.MoveDirection.sqrMagnitude > 0.0001f;
@@ -105,13 +105,15 @@ namespace Game50033
             }
 
             _movementOpacity = Mathf.Lerp(_movementOpacity, moving ? tuning.movementOpacity : tuning.stationaryOpacity, blend);
-            var targetAimOpacity = _player.IsManualAiming ? tuning.manualAimOpacity : tuning.autoAimOpacity;
+            var targetAimOpacity = _player.IsManualAiming ? tuning.manualAimOpacity : 0f;
             _aimOpacity = visible && _wasVisible ? Mathf.Lerp(_aimOpacity, targetAimOpacity, blend) : targetAimOpacity;
             var playerColor = _player.Character != null ? _player.Character.Tint : _player.PlayerColor;
             for (var i = 0; i < 2; i++)
             {
                 var renderer = _renderers[i];
-                renderer.enabled = visible;
+                renderer.enabled = visible && (i == 0
+                    ? moving || _movementOpacity > 0.001f
+                    : _player.IsManualAiming);
                 if (!visible) continue;
                 var direction = i == 0 ? _player.Movement.FacingDirection : _player.AimDirection;
                 direction.y = 0f;
@@ -134,6 +136,13 @@ namespace Game50033
             _wasVisible = visible;
         }
 
+        private void OnEnable()
+        {
+            _player = GetComponent<Player>();
+            _selector = GetComponent<PlayerCharacterSelect>();
+            _properties ??= new MaterialPropertyBlock();
+        }
+
         private void OnDisable()
         {
             _wasVisible = false;
@@ -144,6 +153,9 @@ namespace Game50033
 
         private void OnDestroy()
         {
+            if (_renderers != null)
+                foreach (var renderer in _renderers)
+                    if (renderer != null) Destroy(renderer.gameObject);
             if (_meshes == null) return;
             foreach (var mesh in _meshes)
                 if (mesh != null) Destroy(mesh);
