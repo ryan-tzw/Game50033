@@ -16,6 +16,11 @@ MonoBehaviour:
     charactersPerSecond: 45
     speakerBounceHeight: 0.18
     speakerBounceSeconds: 0.25
+  presentation:
+    continuationNoteSize: 24
+    continuationNoteAmplitude: 3
+    continuationNoteFrequency: 0.85
+    speakerAccentInfluence: 0.45
   skip:
     holdSeconds: 1
   fades:

@@ -257,6 +257,39 @@ namespace Game50033
                     -10f, true, 0f, 1f, expansion);
         }
 
+        internal static VisualElement FloatingNote(float size, Color face, Color overprint)
+        {
+            var note = new VisualElement { pickingMode = PickingMode.Ignore };
+            note.style.width = note.style.height = size;
+            note.generateVisualContent += context =>
+            {
+                var painter = context.painter2D;
+                PaintNote(painter, size, new Vector2(2f, 2f), overprint);
+                PaintNote(painter, size, Vector2.zero, face);
+            };
+            return note;
+        }
+
+        private static void PaintNote(Painter2D painter, float size, Vector2 offset, Color color)
+        {
+            Vector2 Point(float x, float y) => offset + new Vector2(x, y) * size;
+            painter.fillColor = color;
+            painter.BeginPath();
+            painter.MoveTo(Point(0.43f, 0.64f));
+            painter.LineTo(Point(0.55f, 0.12f));
+            painter.BezierCurveTo(Point(0.56f, 0.05f), Point(0.61f, 0.03f), Point(0.67f, 0.06f));
+            painter.LineTo(Point(0.95f, 0.18f));
+            painter.BezierCurveTo(Point(0.98f, 0.20f), Point(0.98f, 0.23f), Point(0.97f, 0.26f));
+            painter.LineTo(Point(0.91f, 0.47f));
+            painter.LineTo(Point(0.65f, 0.36f));
+            painter.LineTo(Point(0.53f, 0.81f));
+            painter.BezierCurveTo(Point(0.49f, 0.94f), Point(0.34f, 1f), Point(0.19f, 0.96f));
+            painter.BezierCurveTo(Point(0.04f, 0.93f), Point(0.01f, 0.82f), Point(0.08f, 0.73f));
+            painter.BezierCurveTo(Point(0.15f, 0.62f), Point(0.31f, 0.60f), Point(0.43f, 0.64f));
+            painter.ClosePath();
+            painter.Fill();
+        }
+
         internal static void TraceHeart(Painter2D painter, float w, float h, float notchDepth, float taper)
         {
             var center = w * 0.5f;

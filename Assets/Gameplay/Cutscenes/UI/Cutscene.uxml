@@ -8,16 +8,20 @@
             <ui:VisualElement name="dialogue-content" class="dialogue__content" picking-mode="Ignore">
                 <ui:Label name="speaker" class="dialogue__speaker" picking-mode="Ignore" />
                 <ui:Label name="line" class="dialogue__line" picking-mode="Ignore" />
-                <ui:VisualElement name="continue" class="dialogue__continue" picking-mode="Ignore">
-                    <ui:Label text="Continue" picking-mode="Ignore" />
-                    <ui:VisualElement class="dialogue__continue-icon" picking-mode="Ignore" />
-                </ui:VisualElement>
+                <ui:VisualElement name="continue" class="dialogue__continue" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="skip" class="skip" picking-mode="Ignore">
-            <ui:Label class="skip__label" text="Hold A / E to skip" picking-mode="Ignore" />
-            <ui:VisualElement class="skip__track" picking-mode="Ignore">
-                <ui:VisualElement name="skip-fill" class="skip__fill" picking-mode="Ignore" />
+            <ui:VisualElement class="skip__instruction" picking-mode="Ignore">
+                <ui:Label class="skip__label" text="Hold" picking-mode="Ignore" />
+                <ui:Label class="skip__key" text="A" picking-mode="Ignore" />
+                <ui:Label class="skip__key" text="E" picking-mode="Ignore" />
+                <ui:Label class="skip__label" text="to skip" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="skip-track" class="skip__track" picking-mode="Ignore">
+                <ui:VisualElement class="skip__inset" picking-mode="Ignore">
+                    <ui:VisualElement name="skip-fill" class="skip__fill" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="fade" class="fade" picking-mode="Ignore" />

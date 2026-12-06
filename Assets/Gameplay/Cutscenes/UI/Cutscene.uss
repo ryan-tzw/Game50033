@@ -28,14 +28,17 @@
     right: 16%;
     bottom: 125px;
 }
-.dialogue__surface { min-height: 185px; }
+.dialogue__surface { min-height: 158px; }
 .dialogue__content { align-items: flex-start; flex-grow: 1; }
+.dialogue__speaker-tag {
+    position: absolute;
+    top: -24px;
+    left: 28px;
+}
 .dialogue__speaker {
     font-size: 30px;
-    align-self: flex-start;
-    padding: 2px 16px 4px;
-    margin: 0 0 9px 0;
-    border-radius: 11px;
+    padding: 0 5px 3px;
+    margin: 0;
 }
 .dialogue__line {
     align-self: stretch;
@@ -43,52 +46,55 @@
     padding: 0 0 6px 0;
     font-size: 31px;
     white-space: normal;
+    -unity-paragraph-spacing: 5px;
 }
 .dialogue__continue {
     align-self: flex-end;
-    flex-direction: row;
-    align-items: center;
+    justify-content: center;
     margin-top: auto;
-}
-.dialogue__continue Label { font-size: 17px; }
-.dialogue__continue-icon {
-    width: 17px;
-    height: 17px;
-    margin-left: 4px;
-    background-image: url("../../UI/Shared/Art/Lucide/play.svg");
+    min-height: 28px;
 }
 
 .skip {
     position: absolute;
     right: 40px;
     bottom: 26px;
-    width: 260px;
+    width: 208px;
     align-items: flex-end;
     opacity: 0.55;
 }
-
-.skip--holding {
-    opacity: 1;
-}
-
-.skip__label {
-    font-size: 22px;
+.skip--holding { opacity: 1; }
+.skip__instruction {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
     margin-bottom: 6px;
 }
-
-.skip__track {
-    width: 100%;
-    height: 6px;
-    border-radius: 3px;
-    background-color: rgba(167, 150, 186, 0.35);
-    overflow: hidden;
+.skip__label {
+    font-size: 18px;
+    margin: 0 5px;
+    padding: 0;
 }
-
-.skip__fill {
-    width: 0;
-    height: 100%;
-    background-color: rgb(255, 194, 84);
+.skip__key {
+    min-width: 23px;
+    height: 23px;
+    margin: 0 2px;
+    padding: 0 4px;
+    font-size: 15px;
+    border-width: 1px;
+    border-radius: 5px;
+    -unity-text-align: middle-center;
 }
+.skip__track { width: 100%; height: 13px; }
+.skip__inset {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: 3px;
+    bottom: 3px;
+}
+.skip__fill { width: 0; height: 100%; }
 
 .fade {
     position: absolute;

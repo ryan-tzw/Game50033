@@ -16,8 +16,11 @@ namespace Game50033
 
         [SerializeField] private CrescendoUiTheme theme;
         [SerializeField] private CrescendoUiPlaygroundTuning decorations;
+        [SerializeField] private CutsceneTuning tuning;
 
         private VisualElement _dialogue;
+        private VisualElement _surface, _backing, _dither, _speakerTag, _note;
+        private Color? _speakerAccent;
         private Label _speaker;
         private Label _line;
         private VisualElement _continue;
@@ -44,39 +47,82 @@ namespace Game50033
                 return;
             }
 
-            if (theme != null && decorations != null)
+            _speakerAccent = null;
+            if (theme != null && decorations != null && tuning != null)
                 ApplyPresentation(root);
+            else
+                _continue.Add(new Label("Continue") { pickingMode = PickingMode.Ignore });
             HideLine();
         }
 
         private void ApplyPresentation(VisualElement root)
         {
             var content = root.Q("dialogue-content");
-            _dialogue.Insert(0, CrescendoDecorations.Backing(decorations.panel, decorations.backing,
-                decorations.backingMaterial, theme.Coral, edgeScale: 0.55f));
-            var surface = CrescendoDecorations.Surface(decorations.panel, theme.BasePlum, theme.Cream);
-            surface.AddToClassList("dialogue__surface");
-            surface.pickingMode = PickingMode.Ignore;
-            surface.style.paddingLeft = surface.style.paddingRight = 32f;
-            surface.style.paddingTop = 15f;
-            surface.style.paddingBottom = 28f;
-            surface.Add(CrescendoDecorations.CornerInk(decorations.dither, decorations.ditherMaterial, theme.Coral, 0.25f));
-            _dialogue.Add(surface);
-            surface.Add(content);
+            _surface = CrescendoDecorations.Surface(decorations.panel, theme.BasePlum, theme.Cream);
+            _surface.AddToClassList("dialogue__surface");
+            _surface.pickingMode = PickingMode.Ignore;
+            _surface.style.paddingLeft = _surface.style.paddingRight = 32f;
+            _surface.style.paddingTop = 36f;
+            _surface.style.paddingBottom = 22f;
+            _dialogue.Add(_surface);
+            _surface.Add(content);
+            _speaker.RemoveFromHierarchy();
+
+            _note = CrescendoDecorations.FloatingNote(tuning.presentation.continuationNoteSize, theme.Cream, theme.Coral);
+            _note.name = "dialogue-next-note";
+            _continue.Add(_note);
 
             CrescendoDecorations.StyleText(_speaker, theme.Heading, theme.BasePlum);
             CrescendoDecorations.StyleText(_line, theme.Body, theme.Cream);
-            CrescendoDecorations.StyleText(_continue.Q<Label>(), theme.Label, theme.Cream);
-            CrescendoDecorations.StyleText(_skip.Q<Label>(), theme.Label, theme.Cream);
-            _continue.Q(className: "dialogue__continue-icon").style.unityBackgroundImageTintColor = theme.Cream;
-            _skipFill.style.backgroundColor = theme.Coral;
-            _skipFill.parent.style.backgroundColor = theme.SecondarySurface;
+            root.Query<Label>(className: "skip__label").ForEach(label => CrescendoDecorations.StyleText(label, theme.Label, theme.Cream));
+            root.Query<Label>(className: "skip__key").ForEach(key =>
+            {
+                CrescendoDecorations.StyleText(key, theme.Label, theme.Cream);
+                key.style.backgroundColor = theme.BasePlum;
+                key.style.borderTopColor = key.style.borderRightColor =
+                    key.style.borderBottomColor = key.style.borderLeftColor = theme.Cream;
+            });
+            CrescendoDecorations.PaintRibbon(root.Q("skip-track"), theme.BasePlum, theme.Cream, 1.5f, 7f);
+            CrescendoDecorations.PaintRibbon(_skipFill, theme.Coral, Color.clear, 0f, 5f);
+        }
+
+        private void ApplySpeakerAccent(Color color)
+        {
+            if (_speakerAccent == color) return;
+            _speakerAccent = color;
+            if (_surface == null)
+            {
+                _speaker.style.backgroundColor = color;
+                return;
+            }
+
+            var accent = Color.Lerp(theme.Coral, color, tuning.presentation.speakerAccentInfluence);
+            _backing?.RemoveFromHierarchy();
+            _backing = CrescendoDecorations.Backing(decorations.panel, decorations.backing,
+                decorations.backingMaterial, accent, edgeScale: 0.55f);
+            _dialogue.Insert(0, _backing);
+            _dither?.RemoveFromHierarchy();
+            _dither = CrescendoDecorations.CornerInk(decorations.dither, decorations.ditherMaterial, accent, 0.25f);
+            _surface.Insert(0, _dither);
+
+            _speaker.RemoveFromHierarchy();
+            _speakerTag?.RemoveFromHierarchy();
+            _speakerTag = CrescendoDecorations.Strip(_speaker, decorations.highlight, color);
+            _speakerTag.AddToClassList("dialogue__speaker-tag");
+            _dialogue.Add(_speakerTag);
         }
 
         private void LateUpdate()
         {
-            if (_dialogue != null && _dialogue.style.display != DisplayStyle.None)
-                CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
+            if (_dialogue == null || _dialogue.style.display == DisplayStyle.None) return;
+            var time = Time.unscaledTime;
+            CrescendoDecorations.UpdateDecorationTime(time);
+            if (_note != null && _continue.style.visibility == Visibility.Visible)
+            {
+                var settings = tuning.presentation;
+                var y = Mathf.Sin(time * settings.continuationNoteFrequency * Mathf.PI * 2f) * settings.continuationNoteAmplitude;
+                _note.style.translate = new Translate(0f, y);
+            }
         }
 
         public void ShowLine(string speaker, Color color, string text)
@@ -84,7 +130,7 @@ namespace Game50033
             if (_dialogue == null) return;
             _text = text ?? string.Empty;
             _speaker.text = speaker;
-            _speaker.style.backgroundColor = color;
+            ApplySpeakerAccent(color);
             _dialogue.style.display = DisplayStyle.Flex;
             SetVisibleCharacters(0);
         }

@@ -1534,6 +1534,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.CutsceneDialogueView
   theme: {fileID: 11400000, guid: a393f42fde2a81db4890e71160de48cd, type: 2}
   decorations: {fileID: 11400000, guid: 907316164b2e4cfa28ceaf6b44649308, type: 2}
+  tuning: {fileID: 11400000, guid: 474c3b846c4c79b4aa4ed3e324beff1a, type: 2}
 --- !u!114 &785080477
 MonoBehaviour:
   m_ObjectHideFlags: 0

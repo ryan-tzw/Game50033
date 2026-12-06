@@ -18,6 +18,15 @@ namespace Game50033
         }
 
         [Serializable]
+        internal sealed class DialoguePresentation
+        {
+            [Min(1f)] public float continuationNoteSize = 24f;
+            [Min(0f)] public float continuationNoteAmplitude = 3f;
+            [Min(0f)] public float continuationNoteFrequency = 0.85f;
+            [Range(0f, 1f)] public float speakerAccentInfluence = 0.45f;
+        }
+
+        [Serializable]
         public sealed class SkipSettings
         {
             [Tooltip("Seconds any player must hold the advance button to skip the whole cutscene.")]
@@ -76,6 +85,7 @@ namespace Game50033
         }
 
         public DialogueSettings dialogue = new();
+        [SerializeField] internal DialoguePresentation presentation = new();
         public SkipSettings skip = new();
         public FadeSettings fades = new();
         public ActorSettings actors = new();

@@ -182,15 +182,9 @@ namespace Game50033
                 _tuning = tuning;
                 _host = host;
                 host.RegisterCallback<PointerMoveEvent>(FocusOnMouseMove, TrickleDown.TrickleDown);
-                _note = new VisualElement { name = "menu-focus-note", pickingMode = PickingMode.Ignore };
+                _note = CrescendoDecorations.FloatingNote(tuning.noteSize, tuning.theme.Cream, tuning.theme.Coral);
+                _note.name = "menu-focus-note";
                 _note.AddToClassList("crescendo-menu-note");
-                _note.style.width = _note.style.height = tuning.noteSize;
-                _note.generateVisualContent += context =>
-                {
-                    var painter = context.painter2D;
-                    PaintNote(painter, tuning.noteSize, new Vector2(2f, 2f), tuning.theme.Coral);
-                    PaintNote(painter, tuning.noteSize, Vector2.zero, tuning.theme.Cream);
-                };
                 host.Add(_note);
             }
 
@@ -206,26 +200,6 @@ namespace Game50033
                         element.Focus();
                     break;
                 }
-            }
-
-            private static void PaintNote(Painter2D painter, float size, Vector2 offset, Color color)
-            {
-                Vector2 Point(float x, float y) => offset + new Vector2(x, y) * size;
-                painter.fillColor = color;
-                painter.BeginPath();
-                painter.MoveTo(Point(0.43f, 0.64f));
-                painter.LineTo(Point(0.55f, 0.12f));
-                painter.BezierCurveTo(Point(0.56f, 0.05f), Point(0.61f, 0.03f), Point(0.67f, 0.06f));
-                painter.LineTo(Point(0.95f, 0.18f));
-                painter.BezierCurveTo(Point(0.98f, 0.20f), Point(0.98f, 0.23f), Point(0.97f, 0.26f));
-                painter.LineTo(Point(0.91f, 0.47f));
-                painter.LineTo(Point(0.65f, 0.36f));
-                painter.LineTo(Point(0.53f, 0.81f));
-                painter.BezierCurveTo(Point(0.49f, 0.94f), Point(0.34f, 1f), Point(0.19f, 0.96f));
-                painter.BezierCurveTo(Point(0.04f, 0.93f), Point(0.01f, 0.82f), Point(0.08f, 0.73f));
-                painter.BezierCurveTo(Point(0.15f, 0.62f), Point(0.31f, 0.60f), Point(0.43f, 0.64f));
-                painter.ClosePath();
-                painter.Fill();
             }
 
             internal void Update(float time)
