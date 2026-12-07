@@ -415,8 +415,7 @@ namespace Game50033
                 }
 
                 var ink = _color;
-                if (!_ready) ink.a *= 0.3f;
-                else if (!_opportunity && _kind == AbilityInteraction.Resonance) ink.a *= 0.7f;
+                if (_conditional && !_ready) ink.a *= 0.45f;
                 painter.fillColor = new Color(0.035f, 0.04f, 0.065f);
                 painter.strokeColor = ink;
                 painter.lineWidth = 1.2f;
@@ -424,6 +423,15 @@ namespace Game50033
                 painter.Fill();
                 painter.Stroke();
                 painter.fillColor = ink;
+                if (_kind == AbilityInteraction.Reverberation)
+                {
+                    Circle(painter, center, radius * 0.52f);
+                    painter.Stroke();
+                    Circle(painter, center, radius * 0.16f);
+                    painter.Fill();
+                    return;
+                }
+
                 var tip = radius * 0.7f;
                 var notch = radius * 0.18f;
                 painter.BeginPath();
@@ -436,8 +444,7 @@ namespace Game50033
                 painter.LineTo(center + Vector2.left * tip);
                 painter.LineTo(center + new Vector2(-notch, notch));
                 painter.ClosePath();
-                if (_kind == AbilityInteraction.Reverberation) painter.Stroke();
-                else painter.Fill();
+                painter.Fill();
             }
 
             private static void Circle(Painter2D painter, Vector2 center, float radius)

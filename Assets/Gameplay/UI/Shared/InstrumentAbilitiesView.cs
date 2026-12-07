@@ -131,7 +131,7 @@ namespace Game50033
             var icon = new HudAbilityIcon();
             icon.Configure(hud, false, tuning.rowIconSize, false);
             icon.SetAppearance(accent, preview.icon, character.AbilityPalette, false, string.Empty, null, false);
-            icon.SetInteractionBadges(preview.interactions, preview.conditionalInteractions);
+            icon.SetInteractionBadges(preview.interactions);
             iconSlot.Add(icon);
             iconSlot.Add(BuildPrompt(ability, keyboard, playStation));
             row.Add(iconSlot);
