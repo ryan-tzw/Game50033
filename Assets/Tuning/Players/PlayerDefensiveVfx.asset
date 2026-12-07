@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fab7793a2612d9fa958d4f56072f329, type: 3}
+  m_Name: PlayerDefensiveVfx
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.PlayerDefensiveVfxTuning
+  material: {fileID: 2100000, guid: 68fe16a38c7a1126fb9ca9ab8a2f5c36, type: 2}
+  stampMaterial: {fileID: 2100000, guid: 073fb8ddec020063aa000f85c9144f8d, type: 2}
+  contour: {r: 0.654902, g: 0.90588236, b: 0.8745098, a: 1}
+  highlight: {r: 0.9411765, g: 1, b: 0.9843137, a: 1}
+  shieldFill: {r: 0.13725491, g: 0.29411766, b: 0.28627452, a: 1}
+  fadeIn: 0.145
+  settle: 0.19
+  startScale: 1.19
+  fadeOut: 0.17
+  fadeOutWindowFraction: 0.4
+  initialOpacity: 0.66
+  finalOpacity: 0.46
+  contourWidth: 1.15
+  contourGlowWidth: 3.2
+  coreFade: 0.19
+  bloomDuration: 0.39
+  bloomScale: 1.38
+  sharpExpansion: 0.3
+  sharpFade: 0.34
+  sharpScale: 1.32
+  bloomWidth: 5.5
+  bloomOpacity: 0.52
+  sharpOpacity: 0.86
+  stampBegin: 0.03
+  stampOvershootAt: 0.13075
+  stampSettleAt: 0.185
+  shieldDrawEnd: 0.145
+  shieldFillStart: 0.12
+  shieldFillEnd: 0.22
+  checkDrawStart: 0.125
+  checkDrawEnd: 0.21
+  stampFadeStart: 0.265
+  stampEnd: 0.5
+  echoStart: 0.13
+  echoEnd: 0.28
+  stampSize: 0.28
+  stampGap: 0.095
+  stampRise: 0.18
+  stampStartScale: 0.27
+  stampOvershootScale: 1.15
+  echoScale: 1.72
+  echoOpacity: 0.65

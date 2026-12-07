@@ -61,6 +61,12 @@ namespace Game50033
             return false;
         }
 
+        // presentation reads the owning ability's actual clock and accepted hits.
+        internal virtual (float Elapsed, float Remaining) DefensiveWindow => default;
+        internal event System.Action DefensiveContact;
+        internal event System.Action DefensivePresentationReset;
+        protected void ReportDefensiveContact() => DefensiveContact?.Invoke();
+
         public virtual AbilityInteraction GetReadyInteractions(PlayerAbility ability) => AbilityInteraction.None;
 
         // encounter boundary: stop whatever is running and start the fight with everything ready.
@@ -69,6 +75,7 @@ namespace Game50033
         {
             Cancel();
             ClearCooldowns();
+            DefensivePresentationReset?.Invoke();
         }
 
         public bool BlocksMovement { get; protected set; }
@@ -85,6 +92,7 @@ namespace Game50033
         protected virtual void OnDisable()
         {
             Cancel();
+            DefensivePresentationReset?.Invoke();
             BlocksMovement = false;
             BlocksDodge = false;
             BlocksAbilities = false;

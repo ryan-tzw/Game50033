@@ -95,6 +95,8 @@ namespace Game50033
         public int CrashCharges => Mathf.Max(0, _crashCharges);
         public int MaxCrashCharges => tuning.crash.maxCharges;
         public bool IsParrying { get; private set; }
+        internal override (float Elapsed, float Remaining) DefensiveWindow => IsParrying
+            ? (Time.time - _parryStartedAt, tuning.parry.duration - (Time.time - _parryStartedAt)) : default;
         public float ParryCooldownRemaining => Mathf.Max(0f, _parryReadyAt - Time.time);
         public override bool BlocksDefensive => IsParrying || ((IsAttacking || IsCrashing || IsThrowing) && !CanInterruptAttack);
         internal override bool CanInterruptAttack =>
@@ -706,6 +708,7 @@ namespace Game50033
             if (incomingFrom.sqrMagnitude < 0.00000001f
                 || Vector3.Angle(_parryDirection, incomingFrom) > settings.coneAngle * 0.5f) return false;
 
+            ReportDefensiveContact();
             _debugParryAt = Time.time;
             if (settings.parryEffect != null)
             {

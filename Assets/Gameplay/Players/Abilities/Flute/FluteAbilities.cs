@@ -73,6 +73,9 @@ namespace Game50033
         public Vector3 ActionDirection { get; private set; } = Vector3.forward;
         public bool IsCharging => CurrentAction == Action.Charge;
         public bool IsEvasive => CurrentAction == Action.Evasive;
+        internal override (float Elapsed, float Remaining) DefensiveWindow => IsEvasive
+            ? (tuning.defensive.invulnerabilityDuration - Player.Health.AbilityInvulnerabilityRemaining,
+                Player.Health.AbilityInvulnerabilityRemaining) : default;
         public bool EvasionSucceeded => IsEvasive && _evasionRewarded;
         public Vector3 ChargePosition => ProjectilePosition;
         public float SpecialFlowCost => tuning.special.flowCost;
@@ -424,10 +427,13 @@ namespace Game50033
 
         private void HandleAvoidedHit()
         {
-            if (!IsEvasive || _evasionRewarded || !HasControl || Player.Health.AbilityInvulnerabilityRemaining <= 0f)
+            if (!IsEvasive || !HasControl || Player.Health.AbilityInvulnerabilityRemaining <= 0f)
             {
                 return;
             }
+
+            ReportDefensiveContact();
+            if (_evasionRewarded) return;
 
             // Reward a real damage attempt rejected during this Evasive State.
             _evasionRewarded = true;

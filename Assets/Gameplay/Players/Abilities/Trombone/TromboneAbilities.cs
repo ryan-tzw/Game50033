@@ -65,6 +65,8 @@ namespace Game50033
 
         public bool IsInCommandZone => _commandZone != null && _commandZone.IsOwnerInside;
         public bool IsGuarding => _guardUntil > ActionTime;
+        internal override (float Elapsed, float Remaining) DefensiveWindow => IsGuarding
+            ? (tuning.defensive.guardLifespan - (_guardUntil - ActionTime), _guardUntil - ActionTime) : default;
         public bool PrimaryResonates => _primaryResonates;
 
         public bool IsPrimaryReady => CanActivate && CooldownReady(_primaryReadyAt);
@@ -306,6 +308,7 @@ namespace Game50033
         {
             if (!IsGuarding) return;
 
+            ReportDefensiveContact();
             Play(audioTuning?.guardSuccess);
             if (IsInCommandZone) _primaryResonates = true;
 

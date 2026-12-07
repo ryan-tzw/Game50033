@@ -71,6 +71,8 @@ namespace Game50033
         public bool IsAttacking => _action != GuitarAction.None;
         public bool IsStrumming => _action == GuitarAction.Secondary;
         public bool IsDefending => _action == GuitarAction.Defensive;
+        internal override (float Elapsed, float Remaining) DefensiveWindow => IsDefending
+            ? (Player.Hitstop.ActionTime - _startedAt, Player.Health.AbilityInvulnerabilityRemaining) : default;
         public float DefensiveCooldownRemaining => Mathf.Max(0f, _defensiveReadyAt - Time.time);
         public override bool BlocksDefensive => IsAttacking && (IsDefending || !CanInterruptAttack);
         internal override bool CanInterruptAttack => AnimationPhase switch
@@ -160,6 +162,19 @@ namespace Game50033
                 enabled = false;
                 return;
             }
+            GetComponent<PlayerHealth>().AbilityHitAvoided += HandleDefensiveHit;
+        }
+
+        protected override void OnDisable()
+        {
+            GetComponent<PlayerHealth>().AbilityHitAvoided -= HandleDefensiveHit;
+            base.OnDisable();
+        }
+
+        private void HandleDefensiveHit()
+        {
+            if (isActiveAndEnabled && Player.HasActiveInput && DefensiveWindow.Remaining > 0f)
+                ReportDefensiveContact();
         }
 
         private void Play(SoundCue cue) => cue?.Play(sfxSource);

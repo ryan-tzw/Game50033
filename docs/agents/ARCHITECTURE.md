@@ -240,6 +240,10 @@ Coordinate edits to CharacterDefinition preview data, LobbyManager, PlayerCharac
 
 `PlayerFacingIndicator` on the shared player prefab presents movement and aim on XZ through the PixelWorldVFX pass, beneath the character sprites. Its material and meshes are shared across frames. The movement triangle retains the last movement direction and dims while stationary. The smaller, brighter aim triangle follows `Player.AimDirection` and moves to an outer radius when `Player.IsManualAiming` reports KB/M Manual or a deflected paired right stick. Its concave base follows the circle around the player. `Assets/Tuning/Players/PlayerFacingIndicatorTuning.asset` owns sizes, radii, opacity and the stationary transition. Downed, inactive and selecting players hide both indicators.
 
+### Defensive ability presentation
+
+`PlayerDefensiveVfx` on the shared player prefab follows the animated avatar in the full-resolution sprite pass and draws the stamp with front sprites so floating weapons cannot cover it. Its activation contour reads the owning ability's defensive window. Accepted directional parries and ability-only avoided damage signal successful contact through `PlayerAbilities`. The success animation uses scaled scene time so it can finish after a guard ends or during player-local hitstop. Each contact can produce its own silhouette burst, and the newest contact refreshes the single shield stamp and echo per player. Downing, revival, encounter resets and scene changes clear the effects. `Assets/Tuning/Players/PlayerDefensiveVfx.asset` owns the colours and visual timings.
+
 ### Reverberation energy field
 
 Open `Assets/Scenes/TestScenes/ReverberationPlayground.unity` and press Play to compare all five production REV fields with their animated currents and glyphs. **Circle** and **Annular sector** switch the footprint of every sample. **Orbit** and **Slow flicker** compare the spark motion without editing gameplay tuning. The scene uses the production shaders and `Assets/Tuning/Combat/UnifiedResonance.asset`. The preview feeds the shared layered visual from source sheets without spawning gameplay fields or requiring players to join.
