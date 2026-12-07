@@ -109,7 +109,7 @@ namespace Game50033
             [Min(0f)] public float jitter = 0.12f;
             public DamageNumberStyle normal = new() { color = Color.white, scale = 1f, riseDistance = 0.35f, lifetime = 0.6f };
             public DamageNumberStyle big = new() { color = new Color(1f, 0.82f, 0.3f), scale = 1.6f, riseDistance = 0.5f, lifetime = 0.8f };
-            public DamageNumberStyle resonance = new() { color = new Color(0.56f, 0.19f, 0.97f), scale = 1.3f, riseDistance = 0.6f, lifetime = 0.8f };
+            public DamageNumberStyle resonance = new() { color = new Color(0.56f, 0.19f, 0.97f), scale = 2f, riseDistance = 0.8f, lifetime = 0.8f };
         }
 
         [Serializable]
@@ -197,6 +197,7 @@ namespace Game50033
                 HitEffectRequest.Type.Resonance => impactSprite.resonance,
                 _ => impactSprite.normal
             };
+            if (style.frameStrip == null) style = impactSprite.normal;
             //var style = hit.Big && impactSprite.big.frameStrip != null ? impactSprite.big : impactSprite.normal;
             if (style.frameStrip == null) return;
             var frames = hit.DamageType switch

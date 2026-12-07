@@ -223,6 +223,11 @@ namespace Game50033
                 var landed = target.TakeHit(HitInfo.FromResonatingAttack(_sourcePlayer.gameObject, damage, _flightDirection,
                     _damage, _isReplay));
 
+                var resonated = _isReplay || _resonatingAttack.DamageMultiplier > 1f;
+                var hitType = resonated ? HitEffectRequest.Type.Resonance
+                    : kind == ProjectileKind.Special ? HitEffectRequest.Type.Big
+                    : HitEffectRequest.Type.Normal;
+
                 if (tuning.hitEffect != null && landed > 0f)
                     tuning.hitEffect.Play(new HitEffectRequest(other.ClosestPoint(transform.position), _flightDirection,
                         landed, kind == ProjectileKind.Special ? HitEffectRequest.Type.Big : HitEffectRequest.Type.Normal));

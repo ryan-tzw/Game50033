@@ -86,6 +86,9 @@ namespace Game50033
         {
             var liveImpact = live != null;
             var damage = _damage * damageMultiplier;
+            var resonated = !liveImpact || damageMultiplier > 1f;
+            var hitType = resonated ? HitEffectRequest.Type.Resonance : HitEffectRequest.Type.Big;
+            //var hitType = liveImpact ? HitEffectRequest.Type.Big : HitEffectRequest.Type.Resonance;
             for (var i = 0; i < count; i++)
             {
                 var candidate = colliders[i];
@@ -111,7 +114,7 @@ namespace Game50033
                 {
                     var point = _tip + _direction * (_length * 0.4f);
                     var contact = nonConvex ? candidate.bounds.ClosestPoint(point) : candidate.ClosestPoint(point);
-                    _hitEffect.Play(new HitEffectRequest(contact, _direction, landed, HitEffectRequest.Type.Big));
+                    _hitEffect.Play(new HitEffectRequest(contact, _direction, landed, hitType));
                 }
             }
         }

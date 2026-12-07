@@ -505,12 +505,14 @@ namespace Game50033
             {
                 return;
             }
+            _bigHit = HitEffectRequest.Type.Resonance;
             _resonanceFlashUntil = Time.time + tuning.melody.resonanceFlashDuration;
             var effect = tuning.melody.resonanceEffect != null
                 ? tuning.melody.resonanceEffect : tuning.visuals.accentEffect;
             if (effect != null)
             {
-                Debug.Log("Res effect");
+                //Debug.Log("Res effect");
+                Debug.Log($"Res effect: {effect.name}");
                 effect.Play(new HitEffectRequest(activation.Position, _direction, 0f, HitEffectRequest.Type.Resonance));
             }
         }
@@ -649,8 +651,9 @@ namespace Game50033
                 var shot = Instantiate(_prefab, _origin, Quaternion.LookRotation(_direction, Vector3.up));
                 shot._replay = this;
                 shot._hitVolume.radius = _radius;
-                shot.Initialize(_owner, _direction, _damage * damageMultiplier, false);
+                shot.Initialize(_owner, _direction, _damage * damageMultiplier, false);      
                 if (shot.kind == Kind.Charged) shot.SetChargePresentation(_charge);
+                shot._bigHit = HitEffectRequest.Type.Resonance;
             }
         }
 

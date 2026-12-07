@@ -54,6 +54,8 @@ namespace Game50033
         {
             var hitstop = 0f;
             var liveImpact = live != null;
+            var resonated = !liveImpact || damageMultiplier > 1f;
+            var hitType = resonated ? HitEffectRequest.Type.Resonance : HitEffectRequest.Type.Big;
             var camera = Camera.main;
             hurtboxes.Clear();
             foreach (var hurtbox in CombatHurtbox.Active) hurtboxes.Add(hurtbox);
@@ -111,7 +113,7 @@ namespace Game50033
                 hitTargets.Add(target);
                 var landed = target.TakeHit(HitInfo.FromResonatingAttack(_owner.gameObject, dealt, direction,
                     _damage * sweetMultiplier, isReplay: !liveImpact));
-                if (_hitEffect != null && landed > 0f) _hitEffect.Play(new HitEffectRequest(contact, direction, landed, HitEffectRequest.Type.Big));
+                if (_hitEffect != null && landed > 0f) _hitEffect.Play(new HitEffectRequest(contact, direction, landed, hitType));
                 if (liveImpact && (live == null || !live.IsResolvingSmash)) return false;
 
                 if (liveImpact) hitstop = Mathf.Max(hitstop, sweet ? _sweetSpotHitstopDuration : _hitstopDuration);

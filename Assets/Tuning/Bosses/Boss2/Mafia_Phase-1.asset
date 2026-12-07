@@ -17,18 +17,18 @@ MonoBehaviour:
     count: 3
     positioning:
       mode: 1
-      preferredDistance: 4
+      preferredDistance: 8
       minimumCastDistance: 0
       maximumCastDistance: 0
       resumeBuffer: 0.35
-      timeout: 4
+      timeout: 2
       requireArrival: 0
       castBeforeArrival: 0
   - attack: {fileID: 6827079397414142632, guid: 39d765b9c8ebdba409d7925c3b341028, type: 3}
     count: 3
     positioning:
       mode: 1
-      preferredDistance: 4.5
+      preferredDistance: 6
       minimumCastDistance: 0
       maximumCastDistance: 0
       resumeBuffer: 0.4

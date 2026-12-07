@@ -29,9 +29,16 @@ MonoBehaviour:
       frameDuration: 0.1
       scale: 2
       color: {r: 0.85, g: 0.95, b: 1, a: 1}
+    resonance:
+      frameStrip: {fileID: 2800000, guid: 55c5967ec12a460408bce255f39dc9af, type: 3}
+      frameCount: 4
+      frameDuration: 0.05
+      scale: 2
+      color: {r: 1, g: 1, b: 1, a: 1}
   particles:
     normalPrefab: {fileID: 0}
     bigPrefab: {fileID: 0}
+    resonancePrefab: {fileID: 0}
   damageNumbers:
     show: 1
     glyphStrip: {fileID: 2800000, guid: 7799f872d5994614f8afca8bbeeb4bfe, type: 3}
@@ -42,11 +49,16 @@ MonoBehaviour:
     jitter: 0.12
     normal:
       color: {r: 1, g: 1, b: 1, a: 1}
-      scale: 2
+      scale: 1.5
       riseDistance: 0.35
       lifetime: 0.6
     big:
       color: {r: 1, g: 0.82, b: 0.3, a: 1}
+      scale: 2.25
+      riseDistance: 0.65
+      lifetime: 0.8
+    resonance:
+      color: {r: 0.56, g: 0.19, b: 0.97, a: 1}
       scale: 3
       riseDistance: 0.5
       lifetime: 0.8
@@ -63,3 +75,7 @@ MonoBehaviour:
       - {fileID: 8300000, guid: 9b408f5747ab4088ae9370548b654ba5, type: 3}
       volume: 0.83
       pitch: {x: 0.98, y: 1.02}
+    resonance:
+      clips: []
+      volume: 0.85
+      pitch: {x: 0.95, y: 1.05}
