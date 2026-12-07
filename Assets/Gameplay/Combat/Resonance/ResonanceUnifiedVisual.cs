@@ -34,6 +34,7 @@ namespace Game50033
         bool _activation;
         bool erupted;
 
+        internal RevFootprintMotion? FootprintMotionOverride { get; set; }
         internal float FillProgress { get; private set; }
         internal float FirstFullFrame { get; private set; } = -1;
         internal int LiveParticles => sparks ? sparks.particleCount : 0;
@@ -254,15 +255,21 @@ namespace Game50033
             if (fieldLayers == null) return;
 
             bool visible = layersCaptured && (!_activation || _elapsed < tuning.structureGoneSeconds);
-            var flow = new Vector4((int)shape.glyph, (Time.time - fieldStartedAt) * tuning.FieldSpeed(shape.glyph),
+            var fieldAge = Time.time - fieldStartedAt;
+            var footprintSeed = Mathf.Repeat(GetInstanceID() * 0.0618f, 1f);
+            var footprintMotion = FootprintMotionOverride ?? tuning.footprintMotion;
+            var orbit = new Vector4(tuning.footprintOrbitCount, tuning.footprintOrbitSpeed, (int)footprintMotion, 0f);
+            var orbitFlicker = new Vector4(tuning.footprintOrbitFlickerMinimum, tuning.footprintOrbitFlickerPeak, 0f, 0f);
+            var flow = new Vector4((int)shape.glyph, fieldAge * tuning.FieldSpeed(shape.glyph),
                 tuning.fieldFlowStrength, tuning.fieldFlowDistortion);
             var discharge = new Vector4(_activation ? FillProgress : 0f, tuning.hueRetention, tuning.coreWhiteness, 0f);
+            var burstGlyph = shape.glyph == ReverberationGlyph.Burst ? tuning.burstFieldGlyph : null;
 
-            // draw one glyph per field, rather than accumulating the same stroke on every sheet.
-            var glyphLayer = -1;
+            // composite the glyph, silhouette and footprint once across the stacked sheets.
+            var overlayLayer = -1;
             for (int i = 0; i < fieldLayers.Length; i++)
             {
-                if (layerVisible[i]) glyphLayer = i;
+                if (layerVisible[i]) overlayLayer = i;
             }
 
             for (int i = 0; i < fieldLayers.Length; i++)
@@ -273,8 +280,18 @@ namespace Game50033
 
                 var block = layerProperties[i];
 
-                float glyphOpacity = i == glyphLayer ? _opacity * tuning.fieldGlyphOpacity : 0f;
-                block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize, glyphOpacity, tuning.fieldGlyphIntensity, 0f));
+                float overlayOpacity = i == overlayLayer ? _opacity : 0f;
+                block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize, overlayOpacity * tuning.fieldGlyphOpacity,
+                    tuning.fieldGlyphIntensity, burstGlyph != null ? 1f : 0f));
+                if (burstGlyph != null && overlayOpacity > 0f) block.SetTexture("_RevBurstGlyph", burstGlyph);
+                block.SetVector("_RevOutline", new Vector4(overlayOpacity * tuning.fieldOutlineOpacity,
+                    tuning.fieldOutlineWidth, tuning.fieldOutlineThreshold, 0f));
+                block.SetVector("_RevFootprint", new Vector4(_activation ? 0f : overlayOpacity * tuning.footprintAlpha,
+                    tuning.footprintWidth, tuning.footprintSpacing, tuning.footprintDensity));
+                block.SetVector("_RevFootprintOrbit", orbit);
+                block.SetVector("_RevOrbitFlicker", orbitFlicker);
+                block.SetVector("_RevFootprintMotion", new Vector4(fieldAge, tuning.footprintLifetime.x,
+                    tuning.footprintLifetime.y, footprintSeed));
                 block.SetVector("_RevGlyphCenter", transform.position);
                 block.SetVector("_RevFlow", flow);
                 block.SetVector("_RevDischarge", discharge);

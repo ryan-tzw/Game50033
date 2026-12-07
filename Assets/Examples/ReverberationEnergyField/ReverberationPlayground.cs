@@ -29,6 +29,9 @@ namespace Game50033.Examples
         private VisualElement _view;
         private Button _circle;
         private Button _sector;
+        private Button _orbit;
+        private Button _slowFlicker;
+        private Button _orbitWithFlicker;
         private float _cameraAspect;
 
         private void OnEnable()
@@ -56,6 +59,15 @@ namespace Game50033.Examples
             _sector = new Button(() => SetFootprint(true)) { name = "sector", text = "Annular sector" };
             toolbar.Add(_circle);
             toolbar.Add(_sector);
+            _orbit = new Button(() => SetFootprintMotion(RevFootprintMotion.Orbit)) { name = "orbit", text = "Orbit" };
+            _slowFlicker = new Button(() => SetFootprintMotion(RevFootprintMotion.SlowFlicker))
+                { name = "slow-flicker", text = "Slow flicker" };
+            _orbitWithFlicker = new Button(() => SetFootprintMotion(RevFootprintMotion.OrbitWithSlowFlicker))
+                { name = "orbit-slow-flicker", text = "Orbit + Slow Flicker" };
+            _orbit.style.marginLeft = 20;
+            toolbar.Add(_orbit);
+            toolbar.Add(_slowFlicker);
+            toolbar.Add(_orbitWithFlicker);
             _view.Add(toolbar);
 
             for (var i = 0; i < Glyphs.Length; i++)
@@ -90,6 +102,7 @@ namespace Game50033.Examples
 
             LayoutSamples();
             SetFootprint(false);
+            SetFootprintMotion(visuals.unified.footprintMotion);
         }
 
         private void Update()
@@ -137,6 +150,14 @@ namespace Game50033.Examples
 
             StyleButton(_circle, !sector);
             StyleButton(_sector, sector);
+        }
+
+        private void SetFootprintMotion(RevFootprintMotion motion)
+        {
+            foreach (var effect in _effects) effect.FootprintMotionOverride = motion;
+            StyleButton(_orbit, motion == RevFootprintMotion.Orbit);
+            StyleButton(_slowFlicker, motion == RevFootprintMotion.SlowFlicker);
+            StyleButton(_orbitWithFlicker, motion == RevFootprintMotion.OrbitWithSlowFlicker);
         }
 
         private static void StyleButton(Button button, bool selected)

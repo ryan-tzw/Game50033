@@ -3,6 +3,8 @@ namespace Game50033
     using System;
     using UnityEngine;
 
+    public enum RevFootprintMotion { Orbit, SlowFlicker, OrbitWithSlowFlicker }
+
     // visual tunings
     [CreateAssetMenu(menuName = "Game50033/Tuning/Unified Resonance")]
     public sealed class ResonanceUnifiedTuning : ScriptableObject
@@ -41,6 +43,8 @@ namespace Game50033
         [Range(6f, 22f)] public float fieldGlyphSize = 12f;
         [Range(0f, 1f)] public float fieldGlyphOpacity = 0.72f;
         [Range(0f, 2f)] public float fieldGlyphIntensity = 1.2f;
+        [Tooltip("Opacity mask rasterized from the Burst field glyph SVG.")]
+        public Texture2D burstFieldGlyph;
 
         internal float FieldSpeed(ReverberationGlyph glyph) => glyph switch
         {
@@ -88,8 +92,24 @@ namespace Game50033
         [Range(.02f, .15f)] public float candidateSeconds = .1f;
         [Range(.01f, .3f)] public float candidateSeparationSeconds = .02f;
         public float incomingDiameter = .65f, trailWidth = .22f, trailLength = .8f;
-        [Range(0, .5f)] public float footprintAlpha = .16f;
-        public float footprintWidth = .018f;
+        [Header("REV silhouette and footprint")]
+        [Range(0f, 1f)] public float fieldOutlineOpacity = 0.28f;
+        [Range(1, 4)] public int fieldOutlineWidth = 1;
+        [Range(0.01f, 0.95f)] public float fieldOutlineThreshold = 0.15f;
+        [Range(0f, 1f)] public float footprintAlpha = 0.60f;
+        [Min(0.01f)] public float footprintWidth = 0.035f;
+        public RevFootprintMotion footprintMotion = RevFootprintMotion.Orbit;
+        [Range(4, 40)] public int footprintOrbitCount = 22;
+        [Tooltip("Distance travelled along the perimeter per second in Orbit mode.")]
+        [Min(0f)] public float footprintOrbitSpeed = 0.85f;
+        [Tooltip("Brightness relative to Orbit between pulses in Orbit + Slow Flicker.")]
+        [Range(0f, 1f)] public float footprintOrbitFlickerMinimum = 0.18f;
+        [Tooltip("Peak brightness relative to Orbit in Orbit + Slow Flicker.")]
+        [Range(1f, 2.5f)] public float footprintOrbitFlickerPeak = 1.65f;
+        [Tooltip("Spacing between candidate spark locations in Slow Flicker mode.")]
+        [Min(0.1f)] public float footprintSpacing = 0.27f;
+        [Range(0f, 1f)] public float footprintDensity = 0.58f;
+        public Vector2 footprintLifetime = new(0.75f, 1.5f);
         internal Shape Get(ReverberationGlyph glyph)
         {
             if (shapes != null) foreach (var shape in shapes) if (shape.glyph == glyph) return shape;

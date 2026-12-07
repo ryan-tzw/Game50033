@@ -27,18 +27,27 @@ Shader "Game50033/Resonance/Layered Aura"
         [HideInInspector] _RevFlow("REV type, time, strength, distortion", Vector) = (0,0,0,0)
         [HideInInspector] _RevDischarge("REV discharge progress, hue retention, whiteness", Vector) = (0,0,0,0)
         [HideInInspector] _RevDischargeGold("REV discharge gold", Color) = (1,0.88,0.62,1)
-        [HideInInspector] _RevGlyph("REV glyph size, opacity and intensity", Vector) = (12,0,1.2,0)
+        [HideInInspector] _RevGlyph("REV glyph size, opacity, intensity and Burst mask assigned", Vector) = (12,0,1.2,0)
+        [HideInInspector] _RevBurstGlyph("Burst fragment glyph mask", 2D) = "black" {}
         [HideInInspector] _RevGlyphCenter("REV glyph world centre", Vector) = (0,0,0,0)
+        [HideInInspector] _RevOutline("Silhouette opacity, width and threshold", Vector) = (0,1,0.15,0)
+        [HideInInspector] _RevFootprint("Footprint opacity, half width, spacing and density", Vector) = (0,0.035,0.27,0.58)
+        [HideInInspector] _RevFootprintMotion("Footprint age, min lifetime, max lifetime and seed", Vector) = (0,0.75,1.5,0)
+        [HideInInspector] _RevFootprintOrbit("Orbit count, speed and motion mode", Vector) = (22,0.85,0,0)
+        [HideInInspector] _RevOrbitFlicker("Orbit flicker minimum and peak brightness", Vector) = (0.18,1.65,0,0)
     }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent" }
         HLSLINCLUDE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            TEXTURE2D(_RevBurstGlyph);
+            SAMPLER(sampler_RevBurstGlyph);
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _EnergyColor, _BackgroundColor, _RevDischargeGold;
                 float4 _RevFlow, _RevDischarge, _RevGlyph, _RevGlyphCenter;
+                float4 _RevOutline, _RevFootprint, _RevFootprintMotion, _RevFootprintOrbit, _RevOrbitFlicker;
                 float _BackgroundLayerOpacity, _BackgroundVariation, _MidgroundLayerOpacity, _MidgroundWidth;
                 float _Density, _LayerOpacity, _Emission, _BrightnessBands;
                 float _EdgeDistortionStrength, _EdgeDistortionSpeed, _InwardEdgeDistortion;
@@ -234,11 +243,6 @@ Shader "Game50033/Resonance/Layered Aura"
                     return min(Chevron(p, float2(-6,-2), float2(0,5), float2(6,-2)),
                         Chevron(p, float2(-4,-6), float2(0,-1), float2(4,-6)));
                 }
-                if (kind < 1.5) // burst: hollow four-point spark
-                {
-                    float2 quadrant = abs(p);
-                    return Chevron(quadrant, float2(0,7), float2(2,2), float2(7,0));
-                }
                 if (kind < 2.5) // encore: paired forward chevrons
                 {
                     float left = Chevron(p, float2(-6,5), float2(-1,0), float2(-6,-5));
@@ -263,6 +267,22 @@ Shader "Game50033/Resonance/Layered Aura"
                 return length(float2(p.x - x, (p.y - y) * rsqrt(1 + slope * slope)));
             }
 
+            float BurstGlyphCoverage(float2 p)
+            {
+                if (_RevGlyph.w < 0.5) return 0;
+                const float maskSpan = 21;
+                float2 uv = p / maskSpan + 0.5;
+                if (any(uv < 0) || any(uv > 1)) return 0;
+
+                // sample four subpixel positions so the SVG's thin segments survive the low-res pass.
+                float tap = 0.25 * 14 / (_RevGlyph.x * maskSpan);
+                float coverage = SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(tap, tap), 0).a
+                    + SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(tap, -tap), 0).a
+                    + SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(-tap, tap), 0).a
+                    + SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(-tap, -tap), 0).a;
+                return saturate(coverage * 0.4);
+            }
+
             float GlyphCoverage(float4 screenPosition)
             {
                 if (_RevGlyph.y <= 0) return 0;
@@ -272,10 +292,171 @@ Shader "Game50033/Resonance/Layered Aura"
                 float2 pixel = max(float2(abs(ddx(screen.x)), abs(ddy(screen.y))), 0.00001);
                 float2 glyphPosition = (screen - centre.xy / centre.w) / pixel * (14 / _RevGlyph.x);
                 if (max(abs(glyphPosition.x), abs(glyphPosition.y)) > 11) return 0;
+                float opacity = _RevGlyph.y * (0.90 + 0.10 * sin(_RevFlow.y * 2.2));
+                if (_RevFlow.x > 0.5 && _RevFlow.x < 1.5) return BurstGlyphCoverage(glyphPosition) * opacity;
+
                 float distance = GlyphDistance(glyphPosition, _RevFlow.x);
                 float stroke = 1 - smoothstep(0.40, 1.10, distance);
                 float glow = GlowBand(distance, 1.65) * 0.22;
-                return saturate(stroke + glow * (1 - stroke)) * _RevGlyph.y * (0.90 + 0.10 * sin(_RevFlow.y * 2.2));
+                return saturate(stroke + glow * (1 - stroke)) * opacity;
+            }
+
+            float OutlineCoverage(Varyings input, float2 warp, float envelope)
+            {
+                if (_RevOutline.x <= 0) return 0;
+                float2 uvX = ddx(input.uv);
+                float2 uvY = ddy(input.uv);
+                float3 worldX = ddx(input.positionWS);
+                float3 worldY = ddy(input.positionWS);
+                if (envelope < _RevOutline.z) return 0;
+
+                float minimum = envelope;
+                int width = (int)clamp(_RevOutline.y, 1, 4);
+                // sample the same warped silhouette at neighbouring pixels, staying inside its visible edge.
+                for (int offset = 1; offset <= width; offset++)
+                {
+                    minimum = min(minimum, FieldEnvelope(input.uv + uvX * offset, warp, input.positionWS + worldX * offset));
+                    minimum = min(minimum, FieldEnvelope(input.uv - uvX * offset, warp, input.positionWS - worldX * offset));
+                    minimum = min(minimum, FieldEnvelope(input.uv + uvY * offset, warp, input.positionWS + worldY * offset));
+                    minimum = min(minimum, FieldEnvelope(input.uv - uvY * offset, warp, input.positionWS - worldY * offset));
+                }
+
+                return (1 - step(_RevOutline.z, minimum)) * _RevOutline.x;
+            }
+
+            float3 FootprintCoordinates(float2 local)
+            {
+                // use the unwarped footprint frame shared by the production geometry and angular reveal.
+                local -= _ShapeStretch.xy * (dot(local, _ShapeStretch.xy) * (1 - _ShapeStretch.w));
+                float outer = _ShapeGeometry.y;
+                float inner = _FieldShapeKind > 1.5 ? _ShapeGeometry.x : 0;
+                float radius = length(local);
+                float halfAngle = _ShapeGeometry.z;
+                if (_FieldShapeKind < 1.5 || halfAngle >= 3.141591)
+                {
+                    float angle = atan2(local.y, local.x + 0.000001);
+                    if (inner > 0 && abs(radius - inner) < abs(radius - outer))
+                        return float3(inner - radius, angle * inner, 1);
+                    return float3(radius - outer, angle * outer, 0);
+                }
+
+                float2 direction = _ShapeOriginDirection.zw;
+                float2 p = float2(dot(local, float2(direction.y, -direction.x)), dot(local, direction));
+                float theta = atan2(p.x, p.y + 0.000001);
+                float side = theta < 0 ? -1 : 1;
+                float2 edge = float2(side * sin(halfAngle), cos(halfAngle));
+                float sideCoordinate = clamp(dot(p, edge), inner, outer);
+                float sideDistance = length(p - edge * sideCoordinate);
+                float arcAngle = clamp(theta, -halfAngle, halfAngle);
+                float2 arc = float2(sin(arcAngle), cos(arcAngle));
+                float outerDistance = length(p - arc * outer);
+                float innerDistance = inner > 0 ? length(p - arc * inner) : 1e6;
+                bool inside = abs(theta) <= halfAngle && radius >= inner && radius <= outer;
+                float signOfDistance = inside ? -1 : 1;
+                if (sideDistance < min(innerDistance, outerDistance))
+                    return float3(sideDistance * signOfDistance, sideCoordinate, 2 + step(0, theta));
+                if (innerDistance < outerDistance)
+                    return float3(innerDistance * signOfDistance, arcAngle * inner, 1);
+                return float3(outerDistance * signOfDistance, arcAngle * outer, 0);
+            }
+
+            float FootprintLifetime(float2 key)
+            {
+                float minimum = max(0.08, min(_RevFootprintMotion.y, _RevFootprintMotion.z));
+                float maximum = max(minimum, max(_RevFootprintMotion.y, _RevFootprintMotion.z));
+                return lerp(minimum, maximum, Hash(key + 8.3));
+            }
+
+            float OrbitCoverage(float3 p, float width, float antialias)
+            {
+                float outer = _ShapeGeometry.y;
+                float inner = _ShapeGeometry.x;
+                float halfAngle = _ShapeGeometry.z;
+                float count = clamp(round(_RevFootprintOrbit.x), 4, 40);
+                float perimeter;
+                float along;
+                if (_FieldShapeKind < 1.5 || halfAngle >= 3.141591)
+                {
+                    // a complete annulus has two closed paths, with no radial edges to connect them.
+                    float radius = p.z < 0.5 ? outer : inner;
+                    along = p.y + 3.14159265 * radius;
+                    perimeter = 6.2831853 * radius;
+                    count = max(4, round(count * radius / outer));
+                }
+                else
+                {
+                    // start on the negative-angle corner, traverse the outer arc, then the
+                    // positive side, the reversed inner arc and the negative side back to the start.
+                    float outerArc = 2 * halfAngle * outer;
+                    float innerArc = 2 * halfAngle * inner;
+                    float sideLength = outer - inner;
+                    perimeter = outerArc + innerArc + 2 * sideLength;
+                    if (p.z < 0.5) along = p.y + halfAngle * outer;
+                    else if (p.z < 1.5) along = outerArc + sideLength + halfAngle * inner - p.y;
+                    else if (p.z < 2.5) along = outerArc + sideLength + innerArc + p.y - inner;
+                    else along = outerArc + outer - p.y;
+                }
+
+                float cellLength = max(perimeter, 0.0001) / count;
+                float advance = _RevFootprintMotion.x * _RevFootprintOrbit.y;
+                float cell = frac((along - advance) / max(perimeter, 0.0001) + _RevFootprintMotion.w) * count;
+                float2 key = float2(floor(cell), _RevFootprintMotion.w * 19);
+                float tangent = (frac(cell) - lerp(0.34, 0.66, Hash(key + 5.9))) * cellLength;
+                float halfLength = min(cellLength * lerp(0.10, 0.19, Hash(key + 12.7)), width * 2.1);
+                float halfWidth = width * lerp(0.65, 1.15, Hash(key + 23.2));
+                float span = 1 - smoothstep(halfLength * 0.48, halfLength, abs(tangent));
+                float stroke = 1 - smoothstep(halfWidth * 0.25, halfWidth + antialias, abs(p.x));
+                float brightness = lerp(0.55, 1, Hash(key + 41.3));
+                if (_RevFootprintOrbit.z > 1.5)
+                {
+                    // the spark keeps its moving slot and stays visible during the trough.
+                    float phase = frac(_RevFootprintMotion.x / FootprintLifetime(key) + Hash(key + 31.7));
+                    float pulse = smoothstep(0.02, 0.10, phase) * (1 - smoothstep(0.14, 0.62, phase));
+                    brightness *= lerp(_RevOrbitFlicker.x, _RevOrbitFlicker.y, pulse);
+                }
+                return saturate(span * stroke * brightness * _RevFootprint.x);
+            }
+
+            float FootprintCoverage(float3 world)
+            {
+                if (_RevFootprint.x <= 0 || _FieldShapeKind < 0.5 || _ShapeGeometry.y <= 0.0001) return 0;
+
+                float2 local = mul(_FieldWorldToLocal, float4(world, 1)).xz - _ShapeOriginDirection.xy;
+                float3 p = FootprintCoordinates(local);
+                float spacing = max(0.1, _RevFootprint.z);
+                float width = max(0.01, _RevFootprint.y);
+                float antialias = min(max(fwidth(p.x) * 0.5, 0.001), width);
+                if (abs(p.x) > width * 3) return 0;
+                if (_RevFootprintOrbit.z != 1) return OrbitCoverage(p, width, antialias);
+
+                float cellPosition = p.y / spacing;
+                float2 key = float2(floor(cellPosition), p.z + _RevFootprintMotion.w * 19);
+                float age = _RevFootprintMotion.x / FootprintLifetime(key) + Hash(key + 31.7);
+                float phase = frac(age);
+                key.y += floor(age) * 7.1;
+
+                if (Hash(key + 4.1) >= _RevFootprint.w) return 0;
+
+                float anchor = lerp(0.27, 0.73, Hash(key + 19.4));
+                float tangent = (frac(cellPosition) - anchor) * spacing + (phase - 0.5) * width * 0.65;
+                float normal = p.x - lerp(-0.50, 0.32, phase) * width;
+                float halfLength = spacing * lerp(0.12, 0.26, Hash(key + 12.7));
+                float halfWidth = width * lerp(0.65, 1.2, Hash(key + 23.2));
+                float shrink = lerp(1, 0.55, phase);
+                float span = 1 - smoothstep(halfLength * 0.65, halfLength, abs(tangent) / shrink);
+                float stroke = 1 - smoothstep(halfWidth * 0.25, halfWidth + antialias, abs(normal));
+                float visibility = smoothstep(0, 0.13, phase) * (1 - smoothstep(0.46, 1, phase));
+                float spawnFlicker = 1 + 0.35 * saturate(1 - _RevFootprintMotion.x / 0.22);
+                float brightness = lerp(0.6, 1, Hash(key + 41.3));
+
+                return saturate(span * stroke * visibility * brightness * spawnFlicker * _RevFootprint.x);
+            }
+
+            void CompositeInk(inout half3 color, inout float alpha, half3 ink, float coverage)
+            {
+                float baseCoverage = alpha * (1 - coverage);
+                alpha = baseCoverage + coverage;
+                color = (color * baseCoverage + ink * coverage) / max(alpha, 0.000001);
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -328,21 +509,18 @@ Shader "Game50033/Resonance/Layered Aura"
                 combinedColor = lerp(combinedColor, glyphColor, glyph);
                 combinedAlpha += (1 - combinedAlpha) * glyph;
 
+                if (_RevOutline.x > 0 || _RevFootprint.x > 0)
+                {
+                    half3 outlineColor = lerp(_EnergyColor.rgb, half3(1, 1, 1), 0.20) * 1.15;
+                    CompositeInk(combinedColor, combinedAlpha, outlineColor, OutlineCoverage(input, warp, envelope));
+                    half3 sparkColor = lerp(_EnergyColor.rgb, half3(1, 1, 1), 0.18) * 1.45;
+                    CompositeInk(combinedColor, combinedAlpha, sparkColor, FootprintCoverage(input.positionWS));
+                }
+
                 clip(combinedAlpha - 0.001);
                 return half4(combinedColor, combinedAlpha);
             }
 
-            half4 MaskFrag(Varyings input) : SV_Target
-            {
-                // outline the continuous field envelope, not each luminous current or transparency gap.
-                // max blending unions sheets and separate fields without adding opacity at overlaps.
-                float visible = max(_LayerOpacity * _EnergyColor.a,
-                    max(_MidgroundLayerOpacity * _EnergyColor.a, _BackgroundLayerOpacity * _BackgroundColor.a));
-                clip(visible - 0.000001);
-                float2 p;
-                float2 warp = FieldWarp(input.positionWS, p);
-                return FieldEnvelope(input.uv, warp, input.positionWS).xxxx;
-            }
         ENDHLSL
 
         Pass
@@ -356,23 +534,6 @@ Shader "Game50033/Resonance/Layered Aura"
             #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
-            ENDHLSL
-        }
-
-        Pass
-        {
-            Name "FieldBoundaryMask"
-            Tags { "LightMode" = "PixelWorldOutline" }
-            Blend One One
-            BlendOp Max
-            ColorMask R
-            ZWrite Off
-            ZTest LEqual
-            Cull Off
-            HLSLPROGRAM
-            #pragma target 3.0
-            #pragma vertex Vert
-            #pragma fragment MaskFrag
             ENDHLSL
         }
     }

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 80 80">
+  <defs>
+    <g id="fragment">
+      <path d="M26 24 Q34 17 45 19"
+            stroke-width="2.6"/>
+      <path d="M51 15 L55 12"
+            stroke-width="2"/>
+      <rect x="25" y="13" width="2.5"
+            height="2.5" fill="#92d2ff"
+            stroke="none"/>
+    </g>
+  </defs>
+  <g stroke="#92d2ff" fill="none"
+     stroke-linecap="round">
+    <use href="#fragment"/>
+    <use href="#fragment" transform="rotate(90 40 40)"/>
+    <use href="#fragment" transform="rotate(180 40 40)"/>
+    <use href="#fragment" transform="rotate(270 40 40)"/>
+  </g>
+</svg>
