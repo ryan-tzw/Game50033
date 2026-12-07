@@ -31,6 +31,29 @@
     margin: 4px 0;
     padding: 0 18px;
 }
+.mode-panel {
+    position: absolute;
+    left: 68px;
+    bottom: 83px;
+    width: 605px;
+    max-width: 86%;
+    display: none;
+}
+.mode-panel .mode-option {
+    height: 116px;
+    padding: 8px 22px;
+}
+.mode-emblem {
+    width: 98px;
+    height: 94px;
+    margin-right: 18px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+.mode-emblem--practice { background-image: url("/Assets/Band_Practice.png"); }
+.mode-emblem--full-set { background-image: url("/Assets/Full_Set.png"); }
+.mode-copy { flex: 1; min-width: 0; }
+.mode-description { white-space: normal; }
 .settings-overlay {
     position: absolute;
     top: 0;

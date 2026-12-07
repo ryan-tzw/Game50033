@@ -2,11 +2,10 @@ namespace Game50033
 {
     using UnityEngine;
     using UnityEngine.Audio;
-    using UnityEngine.SceneManagement;
     using UnityEngine.UIElements;
 
     /// <summary>
-    /// Play opens the story intro, then the lobby (where players join), Settings holds volume sliders,
+    /// Play opens the mode picker, then the story intro and lobby. Settings holds volume sliders.
     /// Quit closes the game. Works with no joined players: UI Toolkit reads the project-wide UI actions, so
     /// any keyboard, mouse or gamepad can drive it. An option is always focused (Start by default), so a
     /// controller only needs up/down and confirm; mouse hover is never required.
@@ -23,6 +22,8 @@ namespace Game50033
 
         private VisualElement _mainPanel;
         private VisualElement _settingsPanel;
+        private VisualElement _modePanel;
+        private Button _bandPractice, _fullSet, _modeBack;
         private Button _start;
         private Button _settings;
         private Button _quit;
@@ -33,6 +34,7 @@ namespace Game50033
         private VisualElement _hint, _menuButtons;
         private Label _hintAction;
         private bool _showingSettings;
+        private bool _showingModes;
         private Focusable _defaultFocus;
         private bool _loading;
         private UIAudio _audio;
@@ -43,13 +45,19 @@ namespace Game50033
         private int _logoThemeRevision;
 
         private CrescendoPanelTransition _settingsTransition;
+        private CrescendoPanelTransition _modeTransition;
 
         private void OnEnable()
         {
             _audio = GetComponent<UIAudio>();
+            GameSession.ResetForMainMenu();
             var root = GetComponent<UIDocument>().rootVisualElement;
             _mainPanel = root.Q("main-panel");
             _settingsPanel = root.Q("settings-overlay");
+            _modePanel = root.Q("mode-panel");
+            _bandPractice = root.Q<Button>("band-practice");
+            _fullSet = root.Q<Button>("full-set");
+            _modeBack = root.Q<Button>("mode-back");
             _start = root.Q<Button>("start");
             _settings = root.Q<Button>("settings");
             _quit = root.Q<Button>("quit");
@@ -61,7 +69,8 @@ namespace Game50033
             _hintAction = _hint.Q<Label>("hint-action");
             _menuButtons = _hint.Q("menu-buttons");
             _logo = root.Q("logo");
-            if (_mainPanel == null || _settingsPanel == null || _start == null || _settings == null || _quit == null
+            if (_mainPanel == null || _settingsPanel == null || _modePanel == null || _bandPractice == null
+                || _fullSet == null || _modeBack == null || _start == null || _settings == null || _quit == null
                 || _back == null || _master == null || _music == null || _sfx == null || _logo == null || tuning == null
                 || tuning.theme == null || tuning.decorations == null)
             {
@@ -76,8 +85,13 @@ namespace Game50033
             _focusNote = StyleScreen(root, controls, tuning);
             _settingsTransition = new CrescendoPanelTransition(root.Q("settings-panel"), tuning.decorations.transitions, tuning.theme.Coral);
             _settingsTransition.Reset(false);
+            _modeTransition = new CrescendoPanelTransition(_modePanel, tuning.decorations.transitions, tuning.theme.Coral);
+            _modeTransition.Reset(false);
 
-            _start.clicked += StartGame;
+            _start.clicked += OpenModes;
+            _bandPractice.clicked += StartPractice;
+            _fullSet.clicked += StartFullSet;
+            _modeBack.clicked += CloseModes;
             _settings.clicked += OpenSettings;
             _quit.clicked += Quit;
             _back.clicked += CloseSettings;
@@ -95,7 +109,17 @@ namespace Game50033
         {
             controls.DecorateCard(root.Q("main-panel"), root.Q("main-options"));
             controls.DecorateCard(root.Q("settings-panel"), root.Q("settings-options"));
+            controls.DecorateCard(root.Q("mode-panel"), root.Q("mode-options"));
             controls.StyleHeading(root.Q<Label>("settings-title"));
+            controls.StyleHeading(root.Q<Label>("mode-title"));
+            controls.AddHighlight(root.Q<Button>("band-practice"));
+            controls.AddHighlight(root.Q<Button>("full-set"));
+            foreach (var mode in new[] { "practice", "full-set" })
+            {
+                controls.StyleText(root.Q<Label>(mode + "-title"), tuning.theme.Heading, tuning.theme.Cream, 33f);
+                controls.StyleText(root.Q<Label>(mode + "-description"), tuning.theme.Body, tuning.theme.Cream, 21f);
+            }
+            controls.StyleButton(root.Q<Button>("mode-back"), "arrow-left");
             controls.StyleButton(root.Q<Button>("start"), "play", 1.25f);
             controls.StyleButton(root.Q<Button>("settings"), "settings", 1.25f);
             controls.StyleButton(root.Q<Button>("quit"), "log-out", 1.25f);
@@ -137,7 +161,10 @@ namespace Game50033
         {
             _logo?.parent?.UnregisterCallback<GeometryChangedEvent>(ResizeLogo);
             if (_start == null) return;
-            _start.clicked -= StartGame;
+            _start.clicked -= OpenModes;
+            _bandPractice.clicked -= StartPractice;
+            _fullSet.clicked -= StartFullSet;
+            _modeBack.clicked -= CloseModes;
             _settings.clicked -= OpenSettings;
             _quit.clicked -= Quit;
             _back.clicked -= CloseSettings;
@@ -238,20 +265,49 @@ namespace Game50033
 
         private void HandleCancel(NavigationCancelEvent evt)
         {
-            if (!_showingSettings) return;
-            CloseSettings();
+            if (_showingModes) CloseModes();
+            else if (_showingSettings) CloseSettings();
+            else return;
             evt.StopPropagation();
         }
 
-        private void StartGame()
+        private void OpenModes()
         {
-            if (_loading) return;
+            if (GameManager.IsSceneLoading) return;
+            _audio?.PlayConfirm();
+            _showingModes = true;
+            _mainPanel.style.display = DisplayStyle.None;
+            _modePanel.style.display = DisplayStyle.Flex;
+            _modePanel.SetEnabled(true);
+            _modeTransition.SetVisible(true);
+            _defaultFocus = _bandPractice;
+            _bandPractice.schedule.Execute(_bandPractice.Focus);
+        }
+
+        private void CloseModes()
+        {
+            if (_loading || !_showingModes) return;
+            _audio?.PlayBack();
+            _showingModes = false;
+            _modePanel.SetEnabled(false);
+            _modeTransition.SetVisible(false, afterClose: () => _modePanel.style.display = DisplayStyle.None);
+            ShowPanel(settings: false, _start);
+        }
+
+        private void StartPractice() => StartGame(GameMode.BandPractice);
+        private void StartFullSet() => StartGame(GameMode.FullSet);
+
+        private void StartGame(GameMode mode)
+        {
+            if (_loading || !_showingModes) return;
             if (_audio != null) _audio.PlayConfirm();
             // the story intro plays first when the flow names one; it loads the lobby when it ends.
             var next = flow == null ? SceneNames.Lobby
                 : string.IsNullOrEmpty(flow.introScene) ? flow.lobbyScene : flow.introScene;
             _loading = GameManager.LoadSceneAsync(next, flow != null ? flow.transitions : null);
-            _start.SetEnabled(!_loading);
+            if (!_loading) return;
+            GameSession.SelectMode(mode);
+            _modePanel.SetEnabled(false);
         }
 
         private void Quit()
