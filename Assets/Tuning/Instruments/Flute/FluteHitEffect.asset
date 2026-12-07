@@ -26,12 +26,19 @@ MonoBehaviour:
     big:
       frameStrip: {fileID: 2800000, guid: 18d763ddfe7823545a53233fb7ee6356, type: 3}
       frameCount: 4
-      frameDuration: 0.055
+      frameDuration: 0.1
       scale: 2
       color: {r: 0.85, g: 0.95, b: 1, a: 1}
+    resonance:
+      frameStrip: {fileID: 2800000, guid: 55c5967ec12a460408bce255f39dc9af, type: 3}
+      frameCount: 4
+      frameDuration: 0.05
+      scale: 1
+      color: {r: 1, g: 1, b: 1, a: 1}
   particles:
     normalPrefab: {fileID: 0}
     bigPrefab: {fileID: 0}
+    resonancePrefab: {fileID: 0}
   damageNumbers:
     show: 1
     glyphStrip: {fileID: 2800000, guid: 7799f872d5994614f8afca8bbeeb4bfe, type: 3}
@@ -42,13 +49,18 @@ MonoBehaviour:
     jitter: 0.12
     normal:
       color: {r: 1, g: 1, b: 1, a: 1}
-      scale: 1
+      scale: 1.5
       riseDistance: 0.35
       lifetime: 0.6
     big:
       color: {r: 1, g: 0.82, b: 0.3, a: 1}
-      scale: 1.5
-      riseDistance: 0.5
+      scale: 2.25
+      riseDistance: 1
+      lifetime: 0.8
+    resonance:
+      color: {r: 0.56, g: 0.19, b: 0.97, a: 1}
+      scale: 3
+      riseDistance: 0.6
       lifetime: 0.8
   sound:
     output: {fileID: -8908325673530910376, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
@@ -63,3 +75,7 @@ MonoBehaviour:
       - {fileID: 8300000, guid: cf445521a14341f7836f6620c331ac0d, type: 3}
       volume: 0.7
       pitch: {x: 0.98, y: 1.02}
+    resonance:
+      clips: []
+      volume: 0.85
+      pitch: {x: 0.95, y: 1.05}

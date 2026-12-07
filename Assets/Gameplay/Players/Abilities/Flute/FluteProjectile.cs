@@ -32,7 +32,7 @@ namespace Game50033
         private bool _finished;
         private DebugProjectileTrace _debugTrace;
         private bool _pulsing;
-        private bool _bigHit;
+        private HitEffectRequest.Type _bigHit;
         private bool _hitSoundPlayed;
         private IHittable _pulseTarget;
         private Component _pulseReceiver;
@@ -247,7 +247,7 @@ namespace Game50033
         public void SetChargePresentation(float charge)
         {
             _visualCharge = charge;
-            _bigHit = charge >= 1f;
+            _bigHit = charge >= 1f ? HitEffectRequest.Type.Big : HitEffectRequest.Type.Normal;
             _presentationScale = Mathf.Lerp(1f, tuning.visuals.chargedScale, Mathf.SmoothStep(0f, 1f, charge));
             _flightColor = Color.Lerp(tuning.visuals.color, tuning.visuals.fullChargeColor, charge);
             if (_trail != null)
@@ -505,12 +505,15 @@ namespace Game50033
             {
                 return;
             }
+            _bigHit = HitEffectRequest.Type.Resonance;
             _resonanceFlashUntil = Time.time + tuning.melody.resonanceFlashDuration;
             var effect = tuning.melody.resonanceEffect != null
                 ? tuning.melody.resonanceEffect : tuning.visuals.accentEffect;
             if (effect != null)
             {
-                effect.Play(new HitEffectRequest(activation.Position, _direction, 0f, true));
+                //Debug.Log("Res effect");
+                Debug.Log($"Res effect: {effect.name}");
+                effect.Play(new HitEffectRequest(activation.Position, _direction, 0f, HitEffectRequest.Type.Resonance));
             }
         }
 
@@ -648,8 +651,9 @@ namespace Game50033
                 var shot = Instantiate(_prefab, _origin, Quaternion.LookRotation(_direction, Vector3.up));
                 shot._replay = this;
                 shot._hitVolume.radius = _radius;
-                shot.Initialize(_owner, _direction, _damage * damageMultiplier, false);
+                shot.Initialize(_owner, _direction, _damage * damageMultiplier, false);      
                 if (shot.kind == Kind.Charged) shot.SetChargePresentation(_charge);
+                shot._bigHit = HitEffectRequest.Type.Resonance;
             }
         }
 

@@ -391,7 +391,7 @@ namespace Game50033
         // triggers are ignored because they are detection/range volumes (the boss has a 10-unit one), not bodies.
         // returns false when a hit callback downed or disabled this player, so the caller stops.
         private bool DamageColumn(Vector3 point, float radius, HashSet<IHittable> alreadyHit, float damage,
-            Vector3 direction, bool big, bool live = false)
+            Vector3 direction, HitEffectRequest.Type big, bool live = false)
         {
             var combo = tuning.combo;
             var bottom = new Vector3(point.x, transform.position.y + radius, point.z);
@@ -568,7 +568,7 @@ namespace Game50033
                 var combo = tuning.combo;
                 var point = combo.GetHitPoint(transform.position, _dashDirection);
                 if (!DamageColumn(point, combo.hitRadius, _hitThisPass, settings.dashDamage, _dashDirection,
-                    big: true, live: true)) return;
+                    big: HitEffectRequest.Type.Big, live: true)) return;
                 _flightSpeed = 0f;
                 if (weaponVisual != null) weaponVisual.SetCharge(_dashDirection);
                 if (!Player.Movement.IsDisplacing || elapsed >= _dashDuration + 0.1f)
@@ -583,7 +583,7 @@ namespace Game50033
         }
 
         private bool FlightDamage(CymbalsTuning.ThrowSettings settings, Vector3 direction) =>
-            DamageColumn(_cymbalPosition, settings.hitRadius, _hitThisPass, settings.damage, direction, big: false, live: true);
+            DamageColumn(_cymbalPosition, settings.hitRadius, _hitThisPass, settings.damage, direction, big: HitEffectRequest.Type.Normal, live: true);
 
         // normalised flight speed for presentation: the curve's slope, where 2 is the default peak.
         private static float Slope(AnimationCurve curve, float t)
@@ -710,7 +710,7 @@ namespace Game50033
             if (settings.parryEffect != null)
             {
                 var point = tuning.combo.GetHitPoint(transform.position, incomingFrom.normalized);
-                settings.parryEffect.Play(new HitEffectRequest(point, _parryDirection, 0f, true));
+                settings.parryEffect.Play(new HitEffectRequest(point, _parryDirection, 0f, HitEffectRequest.Type.Big));
             }
             if (weaponVisual != null) weaponVisual.PlayParryPop();
 

@@ -357,7 +357,7 @@ namespace Game50033
                     _hitThisSwing.Add(target);
                     var dealt = damage * _damageMultiplier * (normalHit ? 1f : sweetMultiplier);
                     var landed = target.TakeHit(new HitInfo(gameObject, dealt, hitDirection));
-                    PlayHitSplat(contact, hitDirection, landed, !normalHit);
+                    PlayHitSplat(contact, hitDirection, landed, normalHit ? HitEffectRequest.Type.Normal : HitEffectRequest.Type.Big);
                     if (!IsAttacking || !isActiveAndEnabled) return;
                     hitstopDuration = Mathf.Max(hitstopDuration, normalHit ? _swing.hitstopDuration : _swing.sweetSpotHitstopDuration);
                     if (vfx != null) vfx.PlayImpact(contact, !normalHit);
@@ -409,7 +409,7 @@ namespace Game50033
                         _hitThisSwing.Add(target);
                         var dealt = damage * _damageMultiplier * (sweetSpot ? sweetMultiplier : 1f);
                         var landed = target.TakeHit(new HitInfo(gameObject, dealt, radial.normalized));
-                        PlayHitSplat(contact, radial.normalized, landed, sweetSpot);
+                        PlayHitSplat(contact, radial.normalized, landed, sweetSpot ? HitEffectRequest.Type.Big : HitEffectRequest.Type.Normal);
 
                         // a hit callback may down or disable the attacker; stop resolving immediately.
                         if (!IsAttacking || !isActiveAndEnabled) return;
@@ -700,7 +700,7 @@ namespace Game50033
         }
 
         // presentation only: the hit splat (sprite, damage number, sound) shared with the Strum wave.
-        private void PlayHitSplat(Vector3 point, Vector3 direction, float damage, bool big)
+        private void PlayHitSplat(Vector3 point, Vector3 direction, float damage, HitEffectRequest.Type big)
         {
             // damage is what the hit landed for (TakeHit's result); a hit the target ignored shows nothing.
             var effect = tuning != null ? tuning.vfx.hitEffect : null;

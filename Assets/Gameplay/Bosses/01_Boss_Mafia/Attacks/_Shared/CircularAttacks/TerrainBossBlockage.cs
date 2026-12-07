@@ -2,6 +2,7 @@ namespace Game50033
 {
     using System.Collections.Generic;
     using System.Drawing;
+    using Unity.VisualScripting;
     using UnityEngine;
     using UnityEngine.UIElements;
     using UnityEngine.Windows.Speech;
@@ -22,18 +23,24 @@ namespace Game50033
         {
             base.Update();
             if (boss.transform.position == Vector3.zero) PlayReleaseSound();
-            foreach (var kv in _points)
+            if (_points.Count > 1)
             {
-                if (kv.Key.transform.position != kv.Value)
+                foreach (var kv in _points)
                 {
-                    Debug.Log("Moving molotov!");
-                    kv.Key.transform.position = Vector3.MoveTowards(kv.Key.transform.position, kv.Value, molotovSpeed * Time.deltaTime);
-                }
-                else
-                {
-                    var blockage = Instantiate(lingeringObject, kv.Value, Quaternion.identity);
-                    blockage.transform.SetParent(transform);
-                    Destroy(kv.Key.gameObject);
+                    if (kv.Key != null)
+                    {
+                        if (kv.Key.transform.position != kv.Value)
+                        {
+                            // Debug.Log("Moving molotov!");
+                            kv.Key.transform.position = Vector3.MoveTowards(kv.Key.transform.position, kv.Value, molotovSpeed * Time.deltaTime);
+                        }
+                        else
+                        {
+                            var blockage = Instantiate(lingeringObject, kv.Value, Quaternion.identity);
+                            blockage.transform.SetParent(transform);
+                            Destroy(kv.Key.gameObject);
+                        }
+                    }
                 }
             }
         }
