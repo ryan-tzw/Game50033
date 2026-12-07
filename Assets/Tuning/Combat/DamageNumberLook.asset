@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3df4716a9d422ff418e58becbe6e51e5, type: 3}
+  m_Name: DamageNumberLook
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.DamageNumberLook
+  rendering:
+    material: {fileID: 2100000, guid: 1568d5725617aef4bad8e8331988ce8a, type: 2}
+    layer: TransparentFX
+    pixelsPerUnit: 500
+    sortingOrder: 100
+  glyphs:
+    order: 0123456789.
+    normal: {fileID: 2800000, guid: ce0db3aabf07d404e9d7780717d2d9dd, type: 3}
+    big: {fileID: 2800000, guid: ce1669c78d73fdc47b93dc18b3d37d06, type: 3}
+    resonance: {fileID: 2800000, guid: f1fae02f7a6b5324fb628462be6e69df, type: 3}
+    spacing: -5
+  resonance:
+    show: 1
+    clef: {fileID: 2800000, guid: 8601889ea49838e44ad24332678f1809, type: 3}
+    clefOffset: {x: -38, y: 3}
+    staff: {fileID: 2800000, guid: edb2e7c3d4dc3074ca10146c46893dfc, type: 3}
+    staffOffset: {x: -85, y: 0}
+    drawInDuration: 0.18
+    drawInSteps: 24

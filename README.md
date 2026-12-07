@@ -293,7 +293,7 @@ Hit feedback is in **`Assets/Tuning/Instruments/Cymbals/CymbalsHitEffect.asset`*
 
 - **Impact sprite**: a horizontal strip PNG of equal-width frames, plus frame count, frame duration, scale and tint. The placeholders are `Abilities/Cymbals/Art/CymbalImpactSpark.png` (4×20 px) and `CymbalImpactShockwave.png` (4×36 px).
 - **Particles**: an optional particle prefab for normal and big hits.
-- **Damage numbers**: a glyph strip (`Combat/HitEffects/Art/DamageDigits.png`, 5×7 px per glyph, in the order `0123456789.`), plus colour, scale, rise, lifetime, sideways jitter and spawn height.
+- **Damage numbers**: scale, rise, lifetime, tint (keep white), sideways jitter and spawn height for each hit type. Font, colours and the REV/RES clef-and-staff are shared by every instrument in **`Assets/Tuning/Combat/DamageNumberLook.asset`**: glyph strips (Mali Bold, colours baked in, Read/Write on), size (pixels per unit), glyph spacing, clef/staff offsets and staff draw-in time. Numbers draw at full resolution on top of everything, not pixelated.
 - **Sound**: clips picked at random, volume, pitch range, and an optional mixer group.
 
 Leave a section empty to turn it off. To redraw the art, keep the same strip layout, or change the frame count or glyph order to match the new strip.

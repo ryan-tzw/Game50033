@@ -2,54 +2,86 @@ namespace Game50033
 {
     using UnityEngine;
 
-    // a floating number built from pixel glyph sprites; rises, fades and removes itself. Spawned by HitEffect.
+    // a floating number built from glyph sprites; rises, fades and removes itself. Spawned by HitEffect.
+    // REV/RES numbers also get a treble clef and a staff that draws in behind them (see DamageNumberLook).
     public sealed class DamageNumber : MonoBehaviour
     {
-        private SpriteRenderer[] _glyphs;
+        private SpriteRenderer[] _renderers;
+        private SpriteRenderer _staff;
+        private Sprite[] _staffSteps;
+        private float _drawIn;
         private Vector3 _origin;
         private Color _color;
         private float _rise;
         private float _lifetime;
         private float _startedAt;
 
-        public static void Spawn(Vector3 position, string text, string glyphOrder, Sprite[] glyphSprites, float spacing,
-            HitEffect.DamageNumberStyle style, Material material, int layer)
+        public static void Spawn(Vector3 position, string text, HitEffectRequest.Type type, HitEffect.DamageNumberStyle style,
+            DamageNumberLook look)
         {
-            if (string.IsNullOrEmpty(text) || glyphSprites == null || glyphSprites.Length == 0) return;
+            if (string.IsNullOrEmpty(text) || look == null || look.rendering.material == null) return;
+            var glyphs = look.Glyphs(type);
+            if (!glyphs.IsValid) return;
 
+            var layer = LayerMask.NameToLayer(look.rendering.layer);
+            if (layer < 0) layer = 0;
             var go = new GameObject($"Damage {text}") { layer = layer };
             go.transform.position = position;
             go.transform.localScale = Vector3.one * style.scale;
             var number = go.AddComponent<DamageNumber>();
+            var units = look.UnitsPerPixel;
+            var order = look.rendering.sortingOrder;
 
-            // lay glyphs out left to right in the number's own plane, centred on its origin.
-            var renderers = new SpriteRenderer[text.Length];
-            var widths = new float[text.Length];
-            var total = 0f;
-            for (var i = 0; i < text.Length; i++)
+            // every part sits under one content child so the whole splat can be centred on the spawn point.
+            var content = new GameObject("Content") { layer = layer }.transform;
+            content.SetParent(go.transform, false);
+
+            // lay glyphs out left to right in the number's own plane, starting at the number's left edge (x = 0).
+            var renderers = new System.Collections.Generic.List<SpriteRenderer>(text.Length + 2);
+            var spacing = look.glyphs.spacing * units;
+            var x = 0f;
+            var placed = 0;
+            foreach (var character in text)
             {
-                var index = glyphOrder.IndexOf(text[i]);
-                var sprite = index >= 0 && index < glyphSprites.Length ? glyphSprites[index] : null;
-                widths[i] = sprite != null ? sprite.bounds.size.x : 0f;
-                total += widths[i] + (i > 0 ? spacing : 0f);
-                if (sprite == null) continue;
-                var glyph = new GameObject(text[i].ToString()) { layer = layer };
-                glyph.transform.SetParent(go.transform, false);
-                var renderer = glyph.AddComponent<SpriteRenderer>();
-                renderer.sharedMaterial = material;
-                renderer.sprite = sprite;
-                renderer.color = style.color;
-                renderers[i] = renderer;
+                var index = look.glyphs.order.IndexOf(character);
+                if (index < 0 || index >= glyphs.Sprites.Length) continue;
+                if (placed++ > 0) x += spacing;
+                var width = glyphs.Widths[index];
+                var glyph = Part(content, character.ToString(), glyphs.Sprites[index], look, order + 2, layer);
+                glyph.transform.localPosition = new Vector3(x + width * 0.5f, 0f, 0f);
+                renderers.Add(glyph);
+                x += width;
+            }
+            var numberWidth = x;
+            var left = 0f;
+
+            if (type == HitEffectRequest.Type.Resonance && look.resonance.show)
+            {
+                var clef = look.Clef();
+                if (clef != null)
+                {
+                    var part = Part(content, "Clef", clef, look, order + 1, layer);
+                    part.transform.localPosition = look.resonance.clefOffset * units;
+                    renderers.Add(part);
+                    left = Mathf.Min(left, part.transform.localPosition.x - clef.bounds.extents.x);
+                }
+
+                var steps = look.StaffSteps();
+                if (steps != null)
+                {
+                    var staff = Part(content, "Staff", steps[0], look, order, layer);
+                    staff.transform.localPosition = look.resonance.staffOffset * units;
+                    renderers.Add(staff);
+                    number._staff = staff;
+                    number._staffSteps = steps;
+                    number._drawIn = look.resonance.drawInDuration;
+                }
             }
 
-            var x = -total * 0.5f;
-            for (var i = 0; i < text.Length; i++)
-            {
-                if (renderers[i] != null) renderers[i].transform.localPosition = new Vector3(x + widths[i] * 0.5f, 0f, 0f);
-                x += widths[i] + spacing;
-            }
+            // centre the clef-to-last-digit span on the spawn point; the staff's faded tail is not counted.
+            content.localPosition = new Vector3(-(left + numberWidth) * 0.5f, 0f, 0f);
 
-            number._glyphs = renderers;
+            number._renderers = renderers.ToArray();
             number._origin = position;
             number._color = style.color;
             number._rise = style.riseDistance;
@@ -58,15 +90,36 @@ namespace Game50033
             number.UpdatePose(0f);
         }
 
+        private static SpriteRenderer Part(Transform parent, string name, Sprite sprite, DamageNumberLook look, int sortingOrder, int layer)
+        {
+            var go = new GameObject(name) { layer = layer };
+            go.transform.SetParent(parent, false);
+            var renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sharedMaterial = look.rendering.material;
+            renderer.sprite = sprite;
+            renderer.sortingOrder = sortingOrder;
+            return renderer;
+        }
+
         private void LateUpdate()
         {
-            var t = (Time.time - _startedAt) / _lifetime;
+            var elapsed = Time.time - _startedAt;
+            var t = elapsed / _lifetime;
             if (t >= 1f)
             {
                 Destroy(gameObject);
                 return;
             }
             UpdatePose(t);
+            if (_staff != null) UpdateStaff(elapsed);
+        }
+
+        private void UpdateStaff(float elapsed)
+        {
+            var progress = _drawIn > 0f ? Mathf.Clamp01(elapsed / _drawIn) : 1f;
+            var eased = 1f - (1f - progress) * (1f - progress);
+            var index = Mathf.Clamp(Mathf.CeilToInt(eased * _staffSteps.Length) - 1, 0, _staffSteps.Length - 1);
+            _staff.sprite = _staffSteps[index];
         }
 
         private void UpdatePose(float t)
@@ -78,8 +131,8 @@ namespace Game50033
             if (camera != null) transform.rotation = camera.transform.rotation;
             var color = _color;
             color.a *= t < 0.5f ? 1f : 1f - (t - 0.5f) * 2f;
-            foreach (var glyph in _glyphs)
-                if (glyph != null) glyph.color = color;
+            foreach (var part in _renderers)
+                if (part != null) part.color = color;
         }
     }
 }
