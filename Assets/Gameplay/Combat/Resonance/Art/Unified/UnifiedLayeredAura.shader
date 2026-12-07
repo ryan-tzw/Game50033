@@ -32,6 +32,7 @@ Shader "Game50033/Resonance/Layered Aura"
         [HideInInspector] _RevBurstGlyph("Burst fragment glyph mask", 2D) = "black" {}
         [HideInInspector] _RevGlyphCenter("REV glyph world centre", Vector) = (0,0,0,0)
         [HideInInspector] _RevGlyphSuppression("Glyph suppression strength, radius and softness", Vector) = (0,1.5,0.72,0)
+        [HideInInspector] _RevGlyphFlow("Glyph warp, brightness variation, minimum brightness and edge warp", Vector) = (0.3,0.15,0.85,1.5)
         [HideInInspector] _RevOutline("Silhouette opacity, width and threshold", Vector) = (0,1,0.15,0)
         [HideInInspector] _RevFootprint("Footprint opacity, half width, spacing and density", Vector) = (0,0.035,0.27,0.58)
         [HideInInspector] _RevFootprintMotion("Footprint age, min lifetime, max lifetime and seed", Vector) = (0,0.75,1.5,0)
@@ -49,7 +50,7 @@ Shader "Game50033/Resonance/Layered Aura"
             CBUFFER_START(UnityPerMaterial)
                 half4 _EnergyColor, _BackgroundColor, _RevDischargeGold;
                 float4 _RevFlow, _RevDischarge, _RevGlyph, _RevGlyphCenter, _RevFieldColour;
-                float4 _RevGlyphSuppression;
+                float4 _RevGlyphSuppression, _RevGlyphFlow;
                 float4 _RevOutline, _RevFootprint, _RevFootprintMotion, _RevFootprintOrbit, _RevOrbitFlicker;
                 float _BackgroundLayerOpacity, _BackgroundVariation, _MidgroundLayerOpacity, _MidgroundWidth;
                 float _Density, _LayerOpacity, _Emission, _BrightnessBands;
@@ -297,14 +298,13 @@ Shader "Game50033/Resonance/Layered Aura"
 
             float GlyphCoverage(float2 glyphPosition)
             {
-                if (_RevGlyph.y <= 0 || max(abs(glyphPosition.x), abs(glyphPosition.y)) > 11) return 0;
-                float opacity = _RevGlyph.y * (0.90 + 0.10 * sin(_RevFlow.y * 2.2));
-                if (_RevFlow.x > 0.5 && _RevFlow.x < 1.5) return BurstGlyphCoverage(glyphPosition) * opacity;
+                if (max(abs(glyphPosition.x), abs(glyphPosition.y)) > 11) return 0;
+                if (_RevFlow.x > 0.5 && _RevFlow.x < 1.5) return BurstGlyphCoverage(glyphPosition);
 
                 float distance = GlyphDistance(glyphPosition, _RevFlow.x);
                 float stroke = 1 - smoothstep(0.40, 1.10, distance);
                 float glow = GlowBand(distance, 1.65) * 0.22;
-                return saturate(stroke + glow * (1 - stroke)) * opacity;
+                return saturate(stroke + glow * (1 - stroke));
             }
 
             float OutlineCoverage(Varyings input, float2 warp, float envelope)
@@ -478,7 +478,8 @@ Shader "Game50033/Resonance/Layered Aura"
             {
                 float2 p;
                 float2 warp = FieldWarp(input.positionWS, p);
-                float field = Noise(p + (warp - 0.5) * _Turbulence * 2);
+                float2 domainWarp = (warp - 0.5) * _Turbulence * 2;
+                float field = Noise(p + domainWarp);
                 float ridge = 1 - abs(field * 2 - 1);
                 float width = clamp(_Density * 0.1, 0.015, 0.35);
                 float currents = smoothstep(1 - width * 2, 1 - width * 0.25, ridge);
@@ -528,10 +529,26 @@ Shader "Game50033/Resonance/Layered Aura"
                 combinedColor = lerp(combinedColor * (1 + dischargeLight * 0.25), flashColor,
                     dischargeLight * (1 - _RevDischarge.y));
                 combinedAlpha += (1 - combinedAlpha) * envelope * discharge * 0.18;
-                float glyph = GlyphCoverage(glyphPosition) * envelope;
-                half3 glyphColor = lerp(_EnergyColor.rgb, half3(1,1,1), 0.65) * _RevGlyph.z;
-                glyphColor = lerp(glyphColor, flashColor, discharge);
-                CompositeInk(combinedColor, combinedAlpha, glyphColor, glyph);
+                if (_RevGlyph.y > 0 && max(abs(glyphPosition.x), abs(glyphPosition.y)) <= 13)
+                {
+                    // project the same XZ warp used by the energy into the glyph's screen axes.
+                    float2 viewWarp = mul((float3x3)UNITY_MATRIX_V, float3(domainWarp.x, 0, domainWarp.y)).xy;
+                    float2 offset = viewWarp * (14 * _RevGlyphFlow.x);
+                    // Keep the main stroke readable while letting the edges travel further below.
+                    offset *= min(1, 3 / max(length(offset), 0.0001));
+                    float glyph = GlyphCoverage(glyphPosition + offset);
+                    if (_RevGlyphFlow.x > 0 && _RevGlyphFlow.w > 1)
+                    {
+                        float edgeCoverage = GlyphCoverage(glyphPosition + offset * _RevGlyphFlow.w);
+                        glyph = lerp(glyph, edgeCoverage, 0.65 * (1 - smoothstep(0.48, 0.95, glyph)));
+                    }
+
+                    float currentLight = lerp(field, saturate(flow), 0.35);
+                    float glyphLight = max(_RevGlyphFlow.z, 1 - _RevGlyphFlow.y * (1 - currentLight));
+                    half3 glyphColor = lerp(_EnergyColor.rgb, half3(1, 1, 1), 0.65) * (_RevGlyph.z * glyphLight);
+                    glyphColor = lerp(glyphColor, flashColor, discharge);
+                    CompositeInk(combinedColor, combinedAlpha, glyphColor, glyph * _RevGlyph.y * envelope);
+                }
 
                 if (_RevOutline.x > 0 || _RevFootprint.x > 0)
                 {

@@ -51,6 +51,11 @@ namespace Game50033
         [Range(0f, 2f)] public float fieldGlyphIntensity = 1.2f;
         [Tooltip("Opacity mask rasterized from the Burst field glyph SVG.")]
         public Texture2D burstFieldGlyph;
+        [Tooltip("How strongly the glyph follows the field's existing domain warp.")]
+        [Range(0f, 1f)] public float glyphDistortionStrength = 0.3f;
+        [Range(0f, 1f)] public float glyphBrightnessVariation = 0.15f;
+        [Range(0f, 1f)] public float minimumGlyphBrightness = 0.85f;
+        [Range(1f, 2f)] public float glyphEdgeDistortionMultiplier = 1.5f;
 
         [Header("REV glyph energy suppression")]
         [Tooltip("How strongly the moving energy dims behind the glyph. Zero disables suppression.")]
@@ -112,7 +117,7 @@ namespace Game50033
         [Range(0.01f, 0.95f)] public float fieldOutlineThreshold = 0.15f;
         [Range(0f, 1f)] public float footprintAlpha = 0.60f;
         [Min(0.01f)] public float footprintWidth = 0.035f;
-        public RevFootprintMotion footprintMotion = RevFootprintMotion.Orbit;
+        public RevFootprintMotion footprintMotion = RevFootprintMotion.OrbitWithSlowFlicker;
         [Range(4, 40)] public int footprintOrbitCount = 22;
         [Tooltip("Distance travelled along the perimeter per second in Orbit mode.")]
         [Min(0f)] public float footprintOrbitSpeed = 0.85f;

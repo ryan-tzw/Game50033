@@ -268,6 +268,8 @@ namespace Game50033
                 && (shape.glyph != ReverberationGlyph.Burst || burstGlyph != null);
             var suppression = new Vector4(glyphAvailable ? tuning.glyphSuppressionStrength * _opacity : 0f,
                 tuning.glyphSuppressionRadius, tuning.glyphSuppressionSoftness, 0f);
+            var glyphFlow = new Vector4(tuning.glyphDistortionStrength, tuning.glyphBrightnessVariation,
+                tuning.minimumGlyphBrightness, tuning.glyphEdgeDistortionMultiplier);
 
             // composite the glyph, silhouette and footprint once across the stacked sheets.
             var overlayLayer = -1;
@@ -290,6 +292,7 @@ namespace Game50033
                 block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize, overlayOpacity * tuning.fieldGlyphOpacity,
                     tuning.fieldGlyphIntensity, burstGlyph != null ? 1f : 0f));
                 block.SetVector("_RevGlyphSuppression", suppression);
+                block.SetVector("_RevGlyphFlow", glyphFlow);
                 if (burstGlyph != null && overlayOpacity > 0f) block.SetTexture("_RevBurstGlyph", burstGlyph);
                 block.SetVector("_RevOutline", new Vector4(overlayOpacity * tuning.fieldOutlineOpacity,
                     tuning.fieldOutlineWidth, tuning.fieldOutlineThreshold, 0f));
