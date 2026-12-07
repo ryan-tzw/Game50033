@@ -52,7 +52,8 @@
 #inspect-caption { margin: 1px 0 0 0; padding: 0; -unity-text-align: middle-center; }
 .ability-inspector { flex-shrink: 0; }
 .ability-inspector Label { margin: 0; padding: 0; white-space: normal; }
-.inspect-surface { flex-shrink: 0; }
+.inspect-card, .inspect-surface { flex-shrink: 0; }
+.ability-inspector .instrument-card-explainer { margin-bottom: 10px; }
 .inspect-header { flex-direction: row; align-items: flex-start; }
 .inspect-title { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; }
 .inspect-category { align-self: flex-start; margin-top: 4px; }

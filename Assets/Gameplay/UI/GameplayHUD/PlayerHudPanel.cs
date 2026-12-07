@@ -39,9 +39,9 @@ namespace Game50033
         private Color _accent;
         private PanelMode? _mode;
 
-        private readonly VisualElement _inspector, _inspectSurface;
+        private readonly VisualElement _inspector, _inspectCard, _inspectSurface;
         private readonly CrescendoPanelTransition _selectionTransition, _inspectionTransition;
-        private VisualElement _inspectBacking, _inspectDither;
+        private VisualElement _inspectBacking, _inspectDither, _inspectExplainer;
         private CharacterDefinition _inspectDecoratedCharacter;
         private int _inspectThemeRevision = -1, _inspectDecorationRevision = -1;
         private readonly VisualElement _inspectHint;
@@ -78,6 +78,7 @@ namespace Game50033
             _selectionStatus = this.Q<Label>("selection-status");
             _inspector = this.Q("ability-inspector");
             _portrait = this.Q("active-portrait");
+            _inspectCard = this.Q("inspect-card");
             _inspectSurface = this.Q("inspect-surface");
             _selectionTransition = new CrescendoPanelTransition(_selection, abilitiesView.Transitions, Color.clear);
             _inspectionTransition = new CrescendoPanelTransition(_inspector, abilitiesView.Transitions, Color.clear);
@@ -556,7 +557,7 @@ namespace Game50033
                 _inspectBacking?.RemoveFromHierarchy();
                 _inspectDither?.RemoveFromHierarchy();
                 (_inspectBacking, _inspectDither) = _abilitiesView.BuildInspectionDecoration(character.Tint, playerIndex);
-                _inspector.Insert(0, _inspectBacking);
+                _inspectCard.Insert(0, _inspectBacking);
                 _inspectSurface.Insert(0, _inspectDither);
                 _inspectDecoratedCharacter = character;
                 _inspectThemeRevision = _abilitiesView.ThemeRevision;
@@ -577,6 +578,9 @@ namespace Game50033
             _abilitiesView.AddMechanicTags(_inspectEffects, preview);
             _inspectEffects.style.display = _inspectEffects.childCount == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             _inspectDescription.text = preview.description;
+            _inspectExplainer?.RemoveFromHierarchy();
+            _inspectExplainer = _abilitiesView.BuildExplainer(preview.revType, preview.interactions);
+            if (_inspectExplainer != null) _inspector.Insert(0, _inspectExplainer);
 
             for (var i = 0; i < _inspectMarkers.Length; i++)
             {

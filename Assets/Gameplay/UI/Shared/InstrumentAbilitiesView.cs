@@ -27,8 +27,9 @@ namespace Game50033
         internal int TuningRevision => tuning.Revision;
         internal float CardWidth => Mathf.Min(tuning.abilityPanelWidth, hud.columnWidth);
 
-        private VisualElement BuildExplainer(RevPreviewType effects)
+        internal VisualElement BuildExplainer(RevPreviewType effects, AbilityInteraction interactions)
         {
+            if (interactions == AbilityInteraction.None) return null;
             var panel = CrescendoDecorations.Surface(tuning.panel, theme.BasePlum, theme.Cream);
             panel.name = "mechanics-explainer";
             panel.pickingMode = PickingMode.Ignore;
@@ -38,8 +39,12 @@ namespace Game50033
                 panel.style.borderBottomLeftRadius = panel.style.borderBottomRightRadius = radius;
             panel.style.paddingTop = panel.style.paddingBottom = tuning.panel.verticalPadding * 0.5f;
             panel.Add(CrescendoDecorations.CornerInk(tuning.dither, tuning.ditherMaterial, theme.Coral, 0.65f));
-            AddMechanic(panel, "Reverb", "Leaves a field allies can trigger.", false);
-            AddMechanic(panel, "Resonance", "Triggers an ally’s field.", true);
+            if ((interactions & AbilityInteraction.Reverberation) != 0)
+                AddMechanic(panel, "Reverb", "Leaves a field allies can trigger.", false);
+            else
+                effects = RevPreviewType.None;
+            if ((interactions & AbilityInteraction.Resonance) != 0)
+                AddMechanic(panel, "Resonance", "Triggers an ally’s field.", true);
             if ((effects & RevPreviewType.Reprise) != 0)
                 AddMechanic(panel, "Reprise", "Replays the attack that created it.", false, RevPreviewType.Reprise);
             if ((effects & RevPreviewType.Encore) != 0)
@@ -61,7 +66,7 @@ namespace Game50033
             var resonance = false;
             CollectMechanics(character, ref effects, ref resonance);
             if (effects != RevPreviewType.None || resonance)
-                picker.Add(BuildExplainer(effects));
+                picker.Add(BuildExplainer(effects, AbilityInteraction.Reverberation | AbilityInteraction.Resonance));
             picker.Add(BuildCard(character, accent, keyboard, rosterRow, playerSlot, playStation));
             return picker;
         }
