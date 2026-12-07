@@ -161,6 +161,7 @@ MonoBehaviour:
     cooldown: 0.5
     damage: 36
     empowermentMultiplier: 1.5
+    empowermentCharges: 2
     wavePrefab: {fileID: 2152569088444530032, guid: 6f87678d3fb96af0499b0c431969f9cd, type: 3}
     travelDuration: 0.75
     range: 2.5

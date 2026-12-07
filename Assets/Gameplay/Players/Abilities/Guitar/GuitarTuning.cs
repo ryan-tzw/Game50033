@@ -92,6 +92,8 @@ namespace Game50033
             [Min(0f)] public float damage = 1f;
             [FormerlySerializedAs("primaryMultiplier")]
             [Min(1f)] public float empowermentMultiplier = 1.5f;
+            [Tooltip("Pending charges refilled when the Strum wave launches.")]
+            [Min(1)] public int empowermentCharges = 2;
 
             [Header("Wave Travel")]
             public GuitarStrum wavePrefab;

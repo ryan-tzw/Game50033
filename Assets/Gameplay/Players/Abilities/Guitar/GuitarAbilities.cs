@@ -100,7 +100,8 @@ namespace Game50033
             : _action == GuitarAction.Special ? tuning.special.movementSpeedMultiplier
             : IsStrumming ? tuning.secondary.movementSpeedMultiplier
             : IsDefending ? tuning.defensive.movementSpeedMultiplier : tuning.attack.movementSpeedMultiplier;
-        public bool HasEmpoweredAttack { get; private set; }
+        public int EmpowermentCharges { get; private set; }
+        public bool HasEmpoweredAttack => EmpowermentCharges > 0;
         public float SpecialCooldownRemaining => Mathf.Max(0f, _specialReadyAt - Time.time);
         public float SecondaryCooldownRemaining => Mathf.Max(0f, _secondaryReadyAt - Time.time);
         public int ComboStep { get; private set; }
@@ -218,8 +219,7 @@ namespace Game50033
                 _direction, _swing.lungeDistance, _swing.active, attack.lungeEasing, _swing.windup)) return false;
 
             // spend empowerment only after activation succeeds; it applies to the whole next strike.
-            _damageMultiplier = HasEmpoweredAttack ? _empowerMultiplier : 1f;
-            HasEmpoweredAttack = false;
+            _damageMultiplier = SpendEmpowermentCharge();
             ComboStep = _nextComboIndex + 1;
             _swingSign = _nextComboIndex % 2 == 0 ? 1f : -1f;
             _startedAt = Player.Hitstop.ActionTime;
@@ -526,8 +526,8 @@ namespace Game50033
                 var wave = Instantiate(secondary.wavePrefab, position, Quaternion.identity);
                 wave.Initialize(Player, _direction, tuning, vfx);
                 Play(audioTuning?.strumTravel);
-                // launching grants one pending boost, regardless of whether the wave hits anything.
-                HasEmpoweredAttack = true;
+                // refill at launch, even if the wave misses.
+                EmpowermentCharges = Mathf.Max(1, secondary.empowermentCharges);
                 _empowerMultiplier = Mathf.Max(1f, secondary.empowermentMultiplier);
             }
             if (elapsed < _strumWindup + _strumActive + _strumRecovery) return;
@@ -653,12 +653,12 @@ namespace Game50033
                     if (!IgnoreCooldowns) _readyAt += tuning.attack.comboCooldown;
                 }
             }
-            var empowered = HasEmpoweredAttack;
+            var remainingCharges = EmpowermentCharges;
             var empowermentMultiplier = _empowerMultiplier;
             Cancel();
             _nextComboIndex = comboIndex;
             _comboExpiresAt = Time.time + tuning.attack.comboResetDelay;
-            HasEmpoweredAttack = empowered;
+            EmpowermentCharges = remainingCharges;
             _empowerMultiplier = empowermentMultiplier;
         }
 
@@ -718,8 +718,7 @@ namespace Game50033
             _specialRadius = Mathf.Max(0.01f, special.radius);
             _specialSweetSpotRadius = Mathf.Clamp(special.sweetSpotRadius, 0f, _specialRadius);
             _specialHeight = special.impactHeight;
-            _damageMultiplier = HasEmpoweredAttack ? _empowerMultiplier : 1f;
-            HasEmpoweredAttack = false;
+            _damageMultiplier = SpendEmpowermentCharge();
             _startedAt = Player.Hitstop.ActionTime;
             _specialReadyAt = IgnoreCooldowns ? 0f : Time.time + Mathf.Max(0f, special.cooldown);
             _impactResolved = false;
@@ -735,6 +734,13 @@ namespace Game50033
         }
 
         // presentation only: the hit splat (sprite, damage number, sound) shared with the Strum wave.
+        private float SpendEmpowermentCharge()
+        {
+            if (!HasEmpoweredAttack) return 1f;
+            EmpowermentCharges--;
+            return _empowerMultiplier;
+        }
+
         private void PlayHitSplat(Vector3 point, Vector3 direction, float damage, HitEffectRequest.Type big)
         {
             // damage is what the hit landed for (TakeHit's result); a hit the target ignored shows nothing.
@@ -747,7 +753,7 @@ namespace Game50033
             _action = GuitarAction.None;
             _pendingDefensiveReverberation = null;
             if (Player.Health != null) Player.Health.ClearAbilityInvulnerability();
-            HasEmpoweredAttack = false;
+            EmpowermentCharges = 0;
             _damageMultiplier = 1f;
             _empowerMultiplier = 1f;
             ComboStep = 0;
