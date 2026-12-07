@@ -40,6 +40,8 @@ namespace Game50033
         public RechargeFlash dodgeSilhouetteFlash = new(0.25f, 0.82f);
         public RechargeFlash dodgeMeterFlash = new(0.22f, 0.85f);
         public RechargeFlash abilityIconFlash = new(0.22f, 0.95f);
+        [Tooltip("Meter flash when Trombone reaches full Pressure.")]
+        public RechargeFlash fullPressureFlash = new(0.22f, 0.35f);
 
         [System.Serializable]
         public sealed class RechargeFlash

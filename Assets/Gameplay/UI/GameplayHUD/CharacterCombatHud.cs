@@ -31,6 +31,8 @@ namespace Game50033
         private CharacterDefinition _character;
         private PlayerHudPanel _bottomHud;
         private float _lastDodgeRestoreAt = float.NegativeInfinity;
+        private float _fullPressureFlashAt = float.NegativeInfinity;
+        private bool _pressureWasFull;
         private Camera _camera;
         private Vector3 _world, _anchor;
         private float _rear;
@@ -190,9 +192,16 @@ namespace Game50033
                 var resourceHeight = _tuning.attachedResourceHeight > 0f ? _tuning.attachedResourceHeight : stackHeight;
                 var resourceBottom = bottom + (stackHeight - resourceHeight) * 0.5f;
                 var x = _rear * _tuning.attachedResourceOffset;
-                var value = _flow != null ? _flow.Normalized : Mathf.Clamp01(_trombone.PressureNormalized);
-                var fill = _trombone != null && value >= 1f ? Color.Lerp(accent, cream, 0.35f) : accent;
-                AddMeter(x, resourceBottom, _tuning.attachedResourceWidth, resourceHeight, value, fill, 0f);
+                var value = _trombone != null ? Mathf.Clamp01(_trombone.PressureNormalized) : _flow.Normalized;
+                var flash = 0f;
+                if (_trombone != null)
+                {
+                    var full = value >= 1f;
+                    if (_visible && full && !_pressureWasFull) _fullPressureFlashAt = now;
+                    _pressureWasFull = full;
+                    flash = _tuning.fullPressureFlash.Evaluate(now - _fullPressureFlashAt);
+                }
+                AddMeter(x, resourceBottom, _tuning.attachedResourceWidth, resourceHeight, value, accent, flash);
                 if (_flow != null && _flute != null)
                 {
                     var cost = Mathf.Clamp01(_flute.SpecialFlowCost / Mathf.Max(0.01f, _flow.Maximum));
@@ -257,6 +266,7 @@ namespace Game50033
             _corners[3] = new Vector2(right, bottom + slant);
 
             if (top <= 0f) return;
+            var vertexColor = QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color;
             var start = _vertices.Count;
             for (var i = 0; i < _corners.Length; i++)
             {
@@ -272,7 +282,7 @@ namespace Game50033
                     var t = steps > 0 ? (float)j / steps : 0f;
                     var vertex = Vector2.Lerp(Vector2.Lerp(a, corner, t), Vector2.Lerp(corner, b, t), t);
                     _vertices.Add(vertex);
-                    _colors.Add(color);
+                    _colors.Add(vertexColor);
                 }
             }
             for (var i = start + 1; i < _vertices.Count - 1; i++)
@@ -300,6 +310,8 @@ namespace Game50033
             if (_meters != null) _meters.SetActive(false);
             _dodgeFlashAt.Clear();
             _lastDodgeRestoreAt = float.NegativeInfinity;
+            _fullPressureFlashAt = float.NegativeInfinity;
+            _pressureWasFull = false;
             _bottomHud?.ClearRechargeFlashes();
             _bottomHud = null;
             if (_hitReaction != null) _hitReaction.ClearDodgeRecharge();
