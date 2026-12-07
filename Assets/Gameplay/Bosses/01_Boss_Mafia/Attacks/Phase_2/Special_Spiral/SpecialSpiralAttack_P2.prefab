@@ -79,6 +79,7 @@ MonoBehaviour:
   rotating: 1
   _rotating: 0
   rotationSpeed: 3
+  newMaterial: {fileID: 2100000, guid: b44b6b1b0af3f9e4da1d09f37d7bc2c9, type: 2}
   pointsOnLine: 30
   amplitude: 1.5
   frequency: 2

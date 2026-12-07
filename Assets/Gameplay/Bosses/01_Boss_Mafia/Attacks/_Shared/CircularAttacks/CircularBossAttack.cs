@@ -16,6 +16,7 @@ namespace Game50033
         [SerializeField] protected bool _rotating;
         public float rotationSpeed;
         private float _rotateAmount;
+        public Material newMaterial;
 
         protected float _elapsed;
         private float _rotationElapsed;
@@ -32,6 +33,9 @@ namespace Game50033
         private float lingeringLifeTime;
         private bool _finishedAttack;
 
+        private bool _swappedMaterial;
+        protected List<MeshRenderer> _meshRenderers;
+
         // the old cast lock included the circular effect's active time in its authored recovery.
         internal override float CastDuration => windUpTime + activeTime;
         // internal override float MandatoryRecovery => Mathf.Max(0f, recoveryTime - activeTime);
@@ -47,6 +51,8 @@ namespace Game50033
             _alreadyBlinked = false;
             _matColor = _nullColor;
             _matColorTranslucent = _nullColor;
+            _swappedMaterial = false;
+            _meshRenderers = new List<MeshRenderer>();
             _randomStartRotation = Quaternion.Euler(0f, 60 * Random.Range(0, 6), 0f);
             transform.position = new Vector3(0f, 0f, 0f);
 
@@ -75,6 +81,12 @@ namespace Game50033
             }
             if (_alreadyBlinked && _rotating)
             {
+                if (!_swappedMaterial && newMaterial != null)
+                {
+                    _swappedMaterial = false;
+                    foreach (MeshRenderer mat in _meshRenderers) mat.material = newMaterial;
+                }
+
                 PlayReleaseSound();
                 if (_lingering)
                 {
