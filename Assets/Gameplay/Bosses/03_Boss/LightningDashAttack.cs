@@ -9,46 +9,28 @@ namespace Game50033
         private static readonly int TelegraphId = Shader.PropertyToID("_Telegraph");
         private static readonly int TelegraphColorId = Shader.PropertyToID("_TelegraphColor");
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
-        private static readonly int SilhouetteColorId = Shader.PropertyToID("_SilhouetteColor");
-        private static readonly int CoreColorId = Shader.PropertyToID("_CoreColor");
-        private static readonly int GlowColorId = Shader.PropertyToID("_GlowColor");
-        private static readonly int FlowSpeedId = Shader.PropertyToID("_FlowSpeed");
-        private static readonly int ReleaseId = Shader.PropertyToID("_Release");
         private const float ScaleInDuration = 0.045f;
 
         [SerializeField] private Material lightningMaterial;
 
         private enum Stage { Idle, Warning, Moving, Recovery }
 
-        private struct Afterimage
-        {
-            public SpriteRenderer Sprite;
-            public float StartedAt;
-        }
-
         private readonly HashSet<Player> _hitPlayers = new(4);
-        private readonly Afterimage[] _afterimages = new Afterimage[8];
-        private readonly LineRenderer[] _streaks = new LineRenderer[3];
         private Boss3Controller _owner;
         private Boss3Movement _movement;
         private Boss3Tuning _tuning;
         private SpriteRenderer _sprite;
         private MaterialPropertyBlock _properties;
-        private MaterialPropertyBlock _shroudProperties;
-        private MeshRenderer _shroud;
-        private Mesh _shroudMesh;
+        private LightningDashTrail _trail;
         private MeshRenderer _slash;
         private Mesh _slashMesh;
-        private Camera _camera;
         private LineRenderer _warning;
         private Stage _stage;
         private Vector3 _origin, _destination, _direction, _previousPosition;
-        private Vector3 _releaseOrigin;
         private Vector3 _restSpriteScale;
-        private float _length, _radius, _streakEndedAt, _distanceToAfterimage;
+        private float _length, _radius, _distanceToAfterimage;
         private float _slashReach, _slashInner, _slashHalfAngle;
         private float _dashStartedAt, _recoveryDeformation;
-        private int _nextAfterimage;
         private int _slashPose = -1;
         private bool _chargingDash;
 
@@ -131,9 +113,11 @@ namespace Game50033
                 _dashStartedAt = Time.time;
                 SetSlashPose(2);
                 _previousPosition = position;
-                BeginStreaks();
-                BeginShroud();
-                AddAfterimage(position);
+                var trail = new GameObject("Lightning Dash Trail");
+                trail.transform.SetParent(transform, false);
+                _trail = trail.AddComponent<LightningDashTrail>();
+                _trail.Begin(_owner, _sprite, lightningMaterial, _direction);
+                _trail.AddAfterimage(position);
                 _distanceToAfterimage = _tuning.lightningDashAfterimageSpacing;
             }
 
@@ -165,7 +149,7 @@ namespace Game50033
                 if (_stage != Stage.Moving) return;
 
                 for (; _distanceToAfterimage <= distance; _distanceToAfterimage += _tuning.lightningDashAfterimageSpacing)
-                    AddAfterimage(Vector3.Lerp(_previousPosition, position, _distanceToAfterimage / distance));
+                    _trail.AddAfterimage(Vector3.Lerp(_previousPosition, position, _distanceToAfterimage / distance));
                 _distanceToAfterimage -= distance;
             }
             _previousPosition = position;
@@ -177,16 +161,16 @@ namespace Game50033
             if (step <= 0.005f || allowed <= 0.005f)
             {
                 _movement.StopMovement();
-                _releaseOrigin = position;
-                _streakEndedAt = Time.time;
                 _recoveryDeformation = deformation;
                 SetSlashPose(3);
                 _slash.transform.position = new Vector3(position.x, _slash.transform.position.y, position.z);
                 _stage = Stage.Recovery;
                 ResolveSlash(position);
-                if (_stage == Stage.Recovery) UpdateSlash();
                 if (_stage != Stage.Recovery) return;
+                _trail.Release(position);
+                _trail = null;
                 NotifyBossControlReleased();
+                UpdateSlash();
                 return;
             }
             _movement.SetLightningDashVelocity(_direction * (allowed / Time.fixedDeltaTime));
@@ -220,43 +204,6 @@ namespace Game50033
                 SetDashDeformation(Mathf.SmoothStep(0f, 1f, (Time.time - _dashStartedAt) / ScaleInDuration));
             else
                 UpdateSlash();
-
-            var fade = _stage == Stage.Moving ? 1f
-                : 1f - Mathf.Clamp01((Time.time - _streakEndedAt) / _tuning.lightningDashAfterimageLifetime);
-            var position = _owner.transform.position;
-            var side = Vector3.Cross(Vector3.up, _direction);
-            for (var i = 0; i < _streaks.Length; i++)
-            {
-                var streak = _streaks[i];
-                var head = position + side * ((i - 1) * 0.32f) + Vector3.up * (0.28f + i * 0.18f);
-                var length = _tuning.lightningDashStreakLength * (i == 1 ? 1f : 0.66f);
-                streak.SetPosition(0, head - _direction * length);
-                streak.SetPosition(1, head - _direction * (length * 0.38f) + side * (i == 1 ? 0.06f : 0f));
-                streak.SetPosition(2, head);
-                _properties.Clear();
-                _properties.SetFloat(FadeId, fade * (i == 1 ? 0.85f : 0.57f));
-                streak.SetPropertyBlock(_properties);
-            }
-            foreach (var image in _afterimages)
-            {
-                if (!image.Sprite || !image.Sprite.enabled) continue;
-                var alpha = 1f - Mathf.Clamp01((Time.time - image.StartedAt) / _tuning.lightningDashAfterimageLifetime);
-                image.Sprite.enabled = alpha > 0f;
-                _properties.Clear();
-                _properties.SetColor(SilhouetteColorId, new Color(0.20f, 0.65f, 1f,
-                    alpha * alpha * _tuning.lightningDashAfterimageOpacity));
-                image.Sprite.SetPropertyBlock(_properties);
-            }
-        }
-
-        private void BeginStreaks()
-        {
-            for (var i = 0; i < _streaks.Length; i++)
-            {
-                var streak = CreateLine("Lightning Dash Streak", i == 1 ? 0.18f : 0.11f, 3);
-                streak.widthCurve = AnimationCurve.Linear(0f, 0.18f, 1f, 1f);
-                _streaks[i] = streak;
-            }
         }
 
         private void CreateSlashCrescent(float y)
@@ -321,12 +268,14 @@ namespace Game50033
 
         private void UpdateSlash()
         {
-            var elapsed = Mathf.Max(0f, Time.time - _streakEndedAt);
-            SetSlashPose(Mathf.Min(5, 3 + Mathf.FloorToInt(elapsed * 12f)));
-            var duration = _tuning.lightningDashScaleRecoveryDuration;
+            var elapsed = _owner.Attacks.RecoveryProgress * recoveryTime;
+            var frameDuration = Mathf.Min(1f / 12f, recoveryTime / 3f);
+            if (frameDuration > 0f) SetSlashPose(3 + Mathf.Min(2, Mathf.FloorToInt(elapsed / frameDuration)));
+            var duration = Mathf.Min(recoveryTime, _tuning.lightningDashScaleRecoveryDuration);
             var recovery = duration > 0f ? Mathf.SmoothStep(0f, 1f, elapsed / duration) : 1f;
             SetDashDeformation(_recoveryDeformation * (1f - recovery));
-            var fade = 1f - Mathf.Clamp01(elapsed / _tuning.lightningDashSlashEffectDuration);
+            var fadeDuration = Mathf.Min(recoveryTime, _tuning.lightningDashSlashEffectDuration);
+            var fade = fadeDuration > 0f ? 1f - Mathf.Clamp01(elapsed / fadeDuration) : 0f;
             _slash.enabled = fade > 0f;
             _properties.Clear();
             _properties.SetFloat(FadeId, fade * fade);
@@ -357,90 +306,6 @@ namespace Game50033
             if (_movement) _movement.ClearDashAnticipation();
         }
 
-        private void BeginShroud()
-        {
-            if (!_tuning.lightningDashShroudMaterial || !_sprite) return;
-            _camera = Camera.main;
-            if (!_camera) return;
-
-            // Queue 2500 puts this sprite-layer effect in the existing foreground pass.
-            var effect = new GameObject("Lightning Dash Shroud") { layer = _sprite.gameObject.layer };
-            effect.transform.SetParent(transform, false);
-            _shroudMesh = new Mesh
-            {
-                name = "Lightning Dash Shroud",
-                vertices = new[] { new Vector3(-0.5f, -0.5f), new Vector3(0.5f, -0.5f),
-                    new Vector3(-0.5f, 0.5f), new Vector3(0.5f, 0.5f) },
-                uv = new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one },
-                triangles = new[] { 0, 2, 1, 2, 3, 1 }
-            };
-            effect.AddComponent<MeshFilter>().sharedMesh = _shroudMesh;
-            _shroud = effect.AddComponent<MeshRenderer>();
-            _shroud.sharedMaterial = _tuning.lightningDashShroudMaterial;
-            _shroud.shadowCastingMode = ShadowCastingMode.Off;
-            _shroud.receiveShadows = false;
-            _shroudProperties = new MaterialPropertyBlock();
-            _shroudProperties.SetColor(CoreColorId, lightningMaterial.GetColor(CoreColorId));
-            _shroudProperties.SetColor(GlowColorId, lightningMaterial.GetColor(GlowColorId));
-            _shroudProperties.SetFloat(FlowSpeedId, _tuning.lightningDashShroudFlowSpeed);
-            _shroud.enabled = false;
-        }
-
-        private void LateUpdate()
-        {
-            if (!_shroud || !_camera || _stage is not (Stage.Moving or Stage.Recovery)) return;
-
-            var fadeDuration = _tuning.lightningDashShroudFadeDuration;
-            var release = _stage == Stage.Moving ? 0f : fadeDuration > 0f
-                ? Mathf.Clamp01((Time.time - _streakEndedAt) / fadeDuration) : 1f;
-            var fade = 1f - release;
-            _shroud.enabled = fade > 0f;
-            if (fade <= 0f) return;
-
-            // Project the committed movement onto the gameplay camera so the bow reads in all headings.
-            var viewForward = _camera.transform.forward;
-            var right = Vector3.ProjectOnPlane(_direction, viewForward).normalized;
-            var up = Vector3.Cross(viewForward, right);
-            var nose = _tuning.lightningDashShroudNose;
-            var tail = _tuning.lightningDashShroudTail;
-            var halfWidth = _tuning.lightningDashShroudHalfWidth;
-            var morph = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.32f, release));
-            var expansion = Mathf.Lerp(1f, _tuning.lightningDashShroudReleaseExpansion, Mathf.InverseLerp(0.18f, 1f, release));
-            var centre = _stage == Stage.Moving ? _owner.transform.position : _releaseOrigin;
-            centre += Vector3.up * _tuning.lightningDashShroudHeight;
-            centre += _direction * (_tuning.lightningDashShroudReleaseDistance * (1f - fade * fade));
-            _shroud.transform.SetPositionAndRotation(centre + right * ((nose - tail) * 0.5f * (1f - morph)),
-                Quaternion.LookRotation(viewForward, up));
-            _shroud.transform.localScale = new Vector3(Mathf.Lerp(nose + tail, halfWidth * 2f, morph) * expansion,
-                halfWidth * 2f * expansion, 1f);
-            _shroudProperties.SetFloat(FadeId, fade);
-            _shroudProperties.SetFloat(ReleaseId, release);
-            _shroud.SetPropertyBlock(_shroudProperties);
-        }
-
-        private void AddAfterimage(Vector3 position)
-        {
-            if (!_sprite || !_sprite.sprite || !_tuning.lightningDashAfterimageMaterial) return;
-            ref var image = ref _afterimages[_nextAfterimage];
-            _nextAfterimage = (_nextAfterimage + 1) % _afterimages.Length;
-            if (!image.Sprite)
-            {
-                var snapshot = new GameObject("Lightning Dash Afterimage") { layer = LayerMask.NameToLayer("PixelWorldVFX") };
-                snapshot.transform.SetParent(transform, false);
-                image.Sprite = snapshot.AddComponent<SpriteRenderer>();
-                image.Sprite.sharedMaterial = _tuning.lightningDashAfterimageMaterial;
-                image.Sprite.shadowCastingMode = ShadowCastingMode.Off;
-                image.Sprite.receiveShadows = false;
-            }
-            var source = _sprite.transform;
-            image.Sprite.transform.SetPositionAndRotation(position + source.position - _owner.transform.position, source.rotation);
-            image.Sprite.transform.localScale = source.lossyScale;
-            image.Sprite.sprite = _sprite.sprite;
-            image.Sprite.flipX = _sprite.flipX;
-            image.Sprite.enabled = true;
-            image.StartedAt = Time.time;
-        }
-
         private LineRenderer CreateLine(string label, float width, int pointCount)
         {
             var child = new GameObject(label) { layer = LayerMask.NameToLayer("PixelWorldVFX") };
@@ -468,20 +333,20 @@ namespace Game50033
             ClearCharge();
             if (_movement) _movement.StopMovement();
             if (_warning) _warning.enabled = false;
-            if (_shroud) _shroud.enabled = false;
+            if (_trail)
+            {
+                _trail.gameObject.SetActive(false);
+                Destroy(_trail.gameObject);
+                _trail = null;
+            }
             if (_slash) _slash.enabled = false;
             SetDashDeformation(0f);
             if (_owner && _slashPose >= 0) SetSlashPose(-1);
-            foreach (var streak in _streaks)
-                if (streak) streak.enabled = false;
-            foreach (var image in _afterimages)
-                if (image.Sprite) image.Sprite.enabled = false;
             if (!recovering) NotifyBossControlReleased();
         }
 
         private void OnDestroy()
         {
-            if (_shroudMesh) Destroy(_shroudMesh);
             if (_slashMesh) Destroy(_slashMesh);
         }
     }
