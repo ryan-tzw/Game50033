@@ -41,6 +41,8 @@ namespace Game50033
         private static readonly int FlashPoseId = Shader.PropertyToID("_FlashPose");
         private MaterialPropertyBlock _properties;
         private bool _emitting;
+        private bool _deforming;
+        private Vector3 _restAvatarScale;
         private int _emitted, _nextSlot;
         private float _distanceSinceSnapshot;
         private Vector3 _previousPosition, _previousAvatarPosition;
@@ -112,6 +114,7 @@ namespace Game50033
 
         private void HandleSceneChanged(Scene previous, Scene current)
         {
+            RestoreAvatarScale();
             System.Array.Clear(_shockwaves, 0, _shockwaves.Length);
             _nextShockwave = 0;
             BuildPool();
@@ -120,6 +123,9 @@ namespace Game50033
         private void HandleDodgeStarted(Vector3 direction)
         {
             if (!isActiveAndEnabled) return;
+            RestoreAvatarScale();
+            _restAvatarScale = avatarRenderer.transform.localScale;
+            _deforming = true;
             if (tuning.hitstopEnabled) _hitstop.Request(tuning.hitstopDuration);
             if (_poolRoot == null || _pool.Length != Mathf.Max(1, tuning.maxAfterimages) * 2
                 || _flashObject == null && tuning.flashPrefab != null) BuildPool();
@@ -151,6 +157,7 @@ namespace Game50033
 
         private void HandleDodgeEnded(bool completed)
         {
+            RestoreAvatarScale();
             // completion is notified after the final collision-limited move; sample that segment in LateUpdate.
             // cancellation must not mistake subsequent walking or a teleport for dodge travel.
             if (!completed)
@@ -161,8 +168,33 @@ namespace Game50033
             }
         }
 
+        private void UpdateAvatarDeformation()
+        {
+            if (!_deforming) return;
+            if (!_movement.IsDodging || !_movement.isActiveAndEnabled || !_player.isActiveAndEnabled || _player.Health.IsDowned)
+            {
+                RestoreAvatarScale();
+                return;
+            }
+
+            // the avatar's authored foot pivot keeps the sprite grounded, including during startup hitstop.
+            float amount = Mathf.Clamp01(tuning.avatarDeformationCurve?.Evaluate(_movement.DodgeProgress) ?? 0f);
+            avatarRenderer.transform.localScale = new Vector3(
+                _restAvatarScale.x * (1f + amount * tuning.avatarStretch),
+                _restAvatarScale.y * (1f - amount * tuning.avatarSquash),
+                _restAvatarScale.z);
+        }
+
+        private void RestoreAvatarScale()
+        {
+            if (!_deforming) return;
+            if (avatarRenderer) avatarRenderer.transform.localScale = _restAvatarScale;
+            _deforming = false;
+        }
+
         private void LateUpdate()
         {
+            UpdateAvatarDeformation();
             if (_poolRoot == null) { _emitting = false; return; }
             if (_flashObject != null && _flashStartedAt >= 0f)
             {
@@ -265,6 +297,7 @@ namespace Game50033
 
         private void OnDisable()
         {
+            RestoreAvatarScale();
             _active.Remove(this);
             System.Array.Clear(_shockwaves, 0, _shockwaves.Length);
             _nextShockwave = 0;

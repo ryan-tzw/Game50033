@@ -20,6 +20,16 @@ namespace Game50033
         public bool hitstopEnabled = true;
         [Min(0f)] public float hitstopDuration = 0.05f;
 
+        [Header("Avatar Squash and Stretch")]
+        [Range(0f, 0.5f)] public float avatarStretch = 0.12f;
+        [Range(0f, 0.5f)] public float avatarSquash = 0.17f;
+        [Tooltip("Deformation strength over normalized dodge travel. Startup hitstop holds the first value.")]
+        public AnimationCurve avatarDeformationCurve = new(
+            new Keyframe(0f, 0.35f, 0f, 3.5f),
+            new Keyframe(0.22f, 1f, 0f, 0f),
+            new Keyframe(0.52f, 1f, 0f, 0f),
+            new Keyframe(1f, 0f, 0f, 0f));
+
         [Header("Invulnerability Flash")]
         [Range(0f, 1f)] public float invulnerabilityFlashIntensity = 1f;
         public AnimationCurve invulnerabilityFlashDecay = new(
