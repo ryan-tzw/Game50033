@@ -45,11 +45,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.TerrainBossBlockage
   windUpTime: 0
-  activeTime: 999
+  activeTime: 9999999
   recoveryTime: 5
   _projectile: {fileID: 0}
   _numberOfProjectiles: 1
   _numberOfTargets: 1
+  _numberOfInterval: 1
+  _intervalTime: 0
+  alternatingBarrage: 0
   audioTuning: {fileID: 11400000, guid: efd6feb2d6675404d88cbfa708bbe7b4, type: 2}
   TriggerAttack: 0
   _targetedPlayers:
@@ -69,7 +72,13 @@ MonoBehaviour:
   telegraphPrefab: {fileID: 0}
   extendToWall: 0
   maxDistance: 30
+  bossWindUpAnimationName: ChangingPhase
+  bossAttackAnimationName: ChangingPhase
   numberOfPoints: 35
   radius: 5.5
   rotating: 0
+  _rotating: 0
   rotationSpeed: 0
+  newMaterial: {fileID: 0}
+  molotovAttack: {fileID: 7447668786415963785, guid: 2aa0c62ae8e9a6845837e0a939c66eac, type: 3}
+  molotovSpeed: 6

@@ -206,7 +206,7 @@ namespace Game50033
             return true;
         }
 
-        private void BeginRecovery(BaseBossAttack attack)
+        internal void BeginRecovery(BaseBossAttack attack)
         {
             if (attack != _activeAttack || _recovering) return;
             _recovering = true;
