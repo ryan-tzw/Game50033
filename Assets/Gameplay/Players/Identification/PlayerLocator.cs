@@ -154,7 +154,7 @@ namespace Game50033
             var remaining = _endsAt - Time.time;
             var fade = Mathf.Min(_fadeIn > 0f ? Mathf.SmoothStep(0, 1, age / _fadeIn) : 1f,
                 _fadeOut > 0f ? Mathf.SmoothStep(0, 1, remaining / _fadeOut) : 1f);
-            var accent = _player.Character != null ? _player.Character.Tint : _player.PlayerColor;
+            var accent = _player.CharacterTint;
             _root.transform.position = transform.position;
 
             _beam.transform.SetLocalPositionAndRotation(Vector3.up * BeamHeight, Quaternion.LookRotation(Vector3.down, Vector3.forward));

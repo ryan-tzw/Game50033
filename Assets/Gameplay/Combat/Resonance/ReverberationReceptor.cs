@@ -56,7 +56,7 @@ namespace Game50033
                 activation.Attack.GetComponent<ResonanceAttackAccent>()?.SuccessfulContact();
                 if (field.Receptor != null)
                 {
-                    field.Receptor.CompleteUnified(activation.Creator.PlayerColor, activation.AttackContact, activation.Resonator.PlayerColor);
+                    field.Receptor.CompleteUnified(activation.Creator.CharacterTint, activation.AttackContact, activation.Resonator.CharacterTint);
                 }
                 else
                 {
@@ -64,14 +64,14 @@ namespace Game50033
                     if (visual != null)
                     {
                         visual.transform.position = field.GroundAimPoint + Vector3.up * activation.Effect.Visuals.rendering.groundHeight;
-                        visual.Present(activation.Creator.PlayerColor, 1, activation.Effect.Visuals.receptor.maxDiameter);
+                        visual.Present(activation.Creator.CharacterTint, 1, activation.Effect.Visuals.receptor.maxDiameter);
                         visual.PresentField(field);
-                        visual.ActivateOnce(activation.AttackContact, activation.Resonator.PlayerColor);
+                        visual.ActivateOnce(activation.AttackContact, activation.Resonator.CharacterTint);
                     }
                 }
                 return;
             }
-            if (field.Receptor != null && field.Receptor.CompleteCentre(activation.Creator.PlayerColor)) return;
+            if (field.Receptor != null && field.Receptor.CompleteCentre(activation.Creator.CharacterTint)) return;
             var centrePrefab = activation.Effect.Visuals != null
                 ? activation.Effect.Visuals.CentreArtwork(activation.Effect.Glyph) : null;
             if (centrePrefab != null)
@@ -87,7 +87,7 @@ namespace Game50033
                     radius = Mathf.Min((shape.outerRadius - shape.innerRadius) * 0.5f,
                         (shape.outerRadius + shape.innerRadius) * 0.5f
                         * Mathf.Sin(Mathf.Min(shape.sweepAngle, 180f) * 0.5f * Mathf.Deg2Rad));
-                visual.Present(activation.Creator.PlayerColor, 1f,
+                visual.Present(activation.Creator.CharacterTint, 1f,
                     Mathf.Min(activation.Effect.Visuals.receptor.maxDiameter,
                         2f * radius * field.FootprintScale * activation.Effect.Visuals.receptor.footprintFraction));
                 visual.ActivateOnce();
@@ -258,7 +258,7 @@ namespace Game50033
             var field = GetComponentInParent<Reverberation>();
             var sustain = field == null ? GetComponentInParent<SustainField>() : null;
             var creator = field != null ? field.Creator : sustain != null ? sustain.Creator : null;
-            var hue = creator != null ? creator.PlayerColor : _tuning.colors.rev;
+            var hue = creator != null ? creator.CharacterTint : _tuning.colors.rev;
             if (field != null) transform.position = field.GroundAimPoint + Vector3.up * _tuning.rendering.groundHeight;
 
             float spawn = _tuning.receptor.fadeInDuration > 0
@@ -324,7 +324,7 @@ namespace Game50033
             var field = GetComponentInParent<Reverberation>();
             var sustain = field == null ? GetComponentInParent<SustainField>() : null;
             var creator = field != null ? field.Creator : sustain != null ? sustain.Creator : null;
-            var hue = creator != null ? creator.PlayerColor : _tuning.colors.rev;
+            var hue = creator != null ? creator.CharacterTint : _tuning.colors.rev;
             var remaining = Mathf.Max(0f, _expiresAt - Time.time);
             var spawn = _tuning.receptor.fadeInDuration > 0f
                 ? Mathf.SmoothStep(0f, 1f, (Time.time - _startedAt) / _tuning.receptor.fadeInDuration) : 1f;

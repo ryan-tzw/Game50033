@@ -254,19 +254,17 @@ namespace Game50033
                 MarkDirtyRepaint();
             }
             var selectingTurn = mode == PanelMode.Selecting && lobby.ActiveSelector == _selector;
+            var accent = _player.CharacterTint;
             _selection.style.opacity = mode == PanelMode.Selecting && !selectingTurn ? 0.45f : 1f;
             if (selectingTurn)
             {
-                var turnColor = Color.Lerp(_player.PlayerColor, Color.white, 0.65f);
+                var turnColor = Color.Lerp(accent, Color.white, 0.65f);
                 _selection.style.borderTopColor = _selection.style.borderBottomColor = turnColor;
                 _selection.style.borderLeftColor = _selection.style.borderRightColor = turnColor;
             }
             var scheme = _input != null ? _input.currentControlScheme : string.Empty;
             var playStation = InputPromptGlyphs.IsPlayStation(_input);
             var chosen = _player.Character;
-            var previewed = mode == PanelMode.Selecting && lobby.Roster != null && lobby.Roster.Count > 0
-                ? lobby.Roster[Mathf.Clamp(_selector.HighlightIndex, 0, lobby.Roster.Count - 1)] : chosen;
-            var accent = previewed != null ? previewed.Tint : _player.PlayerColor;
             _selectionTransition.FringeTint = accent;
             _inspectionTransition.FringeTint = accent;
             _hearts.Refresh(_player.Health, accent);

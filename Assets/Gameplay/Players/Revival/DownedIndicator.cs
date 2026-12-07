@@ -12,7 +12,7 @@ namespace Game50033
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int ProgressId = Shader.PropertyToID("_Progress");
 
-        public void Refresh(Color playerColor, float progress, bool blocked, float remaining, bool imminent, Camera camera)
+        public void Refresh(Color characterTint, float progress, bool blocked, float remaining, bool imminent, Camera camera)
         {
             var groundColor = progressRing.sharedMaterial.GetColor(ColorId);
             var blockedColor = new Color(0.8f, 0.76f, 0.85f, 1f);
@@ -32,7 +32,7 @@ namespace Game50033
                 }
             }
 
-            var color = blocked ? blockedColor : Color.Lerp(groundColor, playerColor, 0.3f);
+            var color = blocked ? blockedColor : Color.Lerp(groundColor, characterTint, 0.3f);
             color.a = blocked ? blockedColor.a : groundColor.a;
             _properties ??= new MaterialPropertyBlock();
             _properties.Clear();

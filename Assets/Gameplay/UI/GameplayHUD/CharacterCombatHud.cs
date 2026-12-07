@@ -36,6 +36,7 @@ namespace Game50033
         private float _rear;
         private bool _visible;
         private int _revision = -1;
+        private Color _accent;
 
         internal CharacterCombatHud(VisualElement root, VisualElement bottomRow, Player player, GameplayHudTuning tuning)
         {
@@ -107,8 +108,8 @@ namespace Game50033
             var iconSize = _tuning.attachedIconSize * scale;
             var iconGap = _tuning.attachedIconGap * scale;
             var character = _player.Character;
-            var restyle = _revision != _tuning.Revision || _character != character;
-            var accent = character != null ? character.Tint : _player.PlayerColor;
+            var accent = _player.CharacterTint;
+            var restyle = _revision != _tuning.Revision || _character != character || !_accent.Equals(accent);
             for (var i = 0; i < _icons.Length; i++)
             {
                 var slot = bottomHud.AbilityAt(i);
@@ -148,6 +149,7 @@ namespace Game50033
             }
             bottomHud.SetDodgeRechargeFlash(_tuning.dodgeMeterFlash.Evaluate(now - _lastDodgeRestoreAt));
             _revision = _tuning.Revision;
+            _accent = accent;
             _character = character;
             if (!_visible) _abilityRow.style.display = DisplayStyle.Flex;
             _abilityRow.style.left = point.x * panelSize.x + _tuning.attachedAbilityOffset.x * scale

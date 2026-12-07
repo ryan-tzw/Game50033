@@ -19,15 +19,6 @@ namespace Game50033
         [Min(0f)] public float acquireDuration = 0.15f;
         [Min(1f)] public float acquireScale = 1.35f;
 
-        [Header("Player colours")]
-        public bool overridePlayerColors;
-        [Tooltip("Used in the editor preview, and at runtime only when colour overrides are enabled. Index 0 is Player 1.")]
-        public Color[] playerColors =
-        {
-            Color.HSVToRGB(0.6f, 0.6f, 0.9f), Color.HSVToRGB(0f, 0.6f, 0.9f),
-            Color.HSVToRGB(0.1f, 0.6f, 0.9f), Color.HSVToRGB(0.3f, 0.6f, 0.9f)
-        };
-
         [Header("Editor preview")]
         [Tooltip("Bit mask: 1 = P1, 2 = P2, 4 = P3, 8 = P4. Use 15 to preview all four. Ignored in Play mode.")]
         [Range(0, 15)] public int editorPreviewPlayers;

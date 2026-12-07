@@ -72,7 +72,7 @@ namespace Game50033
                 if (!_awaitingRevival) HandleDowned();
                 _downed.gameObject.SetActive(true);
                 var remaining = _health.RevivalRemaining;
-                _downed.Refresh(_player.PlayerColor, 1 - remaining / _downedDuration, _health.RevivalPrevented, remaining, remaining <= beamLeadSeconds, Camera.main);
+                _downed.Refresh(_player.CharacterTint, 1 - remaining / _downedDuration, _health.RevivalPrevented, remaining, remaining <= beamLeadSeconds, Camera.main);
                 var showBeam = !_health.RevivalPrevented && remaining <= beamLeadSeconds;
                 if (showBeam)
                 {

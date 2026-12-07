@@ -26,7 +26,7 @@ Shader "Game50033/Lock-On Indicator"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                half4 _PlayerColors[4];
+                half4 _CharacterTints[4];
                 float4 _PlayerScales, _PlayerFades;
                 float _Radius, _Thickness, _PlayerCount, _ArcsPerPlayer, _Coverage, _Rotation, _Opacity;
             CBUFFER_END
@@ -50,7 +50,7 @@ Shader "Game50033/Lock-On Indicator"
                 // each slot contributes one hard-edged arc; no spatial gradients or bloom.
                 clip(_Coverage * 0.5 - abs(frac(sector) - 0.5));
                 clip(_Thickness * scale * 0.5 - abs(length(radialPosition) - _Radius * scale));
-                half4 color = _PlayerColors[player];
+                half4 color = _CharacterTints[player];
                 color.a *= saturate(_Opacity) * _PlayerFades[player];
                 clip(color.a - 0.001);
                 return color;

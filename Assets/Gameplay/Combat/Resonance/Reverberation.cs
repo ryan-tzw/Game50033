@@ -155,7 +155,7 @@ namespace Game50033
                 _energyField.transform.SetParent(transform, true);
                 _energyField.SetShape(shape);
                 var visuals = effect.Visuals;
-                var color = creator.PlayerColor;
+                var color = creator.CharacterTint;
                 _energyField.ConfigureGameplayAppearance(color, Color.Lerp(Color.black, color, 0.35f),
                     Camera.main, _spawn, _expiresAt);
                 _receptor = ReverberationReceptor.Create(transform, visuals, effect.Glyph, GroundOrigin + _groundAimOffset,

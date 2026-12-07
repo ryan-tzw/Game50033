@@ -21,10 +21,4 @@ MonoBehaviour:
   opacity: 0.85
   acquireDuration: 0.15
   acquireScale: 1.35
-  overridePlayerColors: 0
-  playerColors:
-  - {r: 0.35999995, g: 0.5759999, b: 0.9, a: 1}
-  - {r: 0.9, g: 0.35999995, b: 0.35999995, a: 1}
-  - {r: 0.9, g: 0.684, b: 0.35999995, a: 1}
-  - {r: 0.46799994, g: 0.9, b: 0.35999995, a: 1}
   editorPreviewPlayers: 0
