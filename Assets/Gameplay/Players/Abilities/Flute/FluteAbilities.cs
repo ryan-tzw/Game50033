@@ -385,7 +385,7 @@ namespace Game50033
             PlayVoice(ref _chargeReleaseVoice, "Flute release voice", audioTuning?.chargeRelease, audioTuning?.specialShaping, sfxSource);
             if (_visual != null)
             {
-                _visual.PlayRelease(charge, canResonate);
+                _visual.PlayRelease(charge);
             }
         }
 
@@ -550,11 +550,11 @@ namespace Game50033
             PlayerAbility.Primary when tuning != null && primaryProjectilePrefab != null && primaryProjectilePrefab.IsConfigured
                 => new PlayerAbilityState(0f, 0f),
             PlayerAbility.Secondary when tuning != null && secondaryProjectilePrefab != null && secondaryProjectilePrefab.IsConfigured
-                => new PlayerAbilityState(SecondaryCooldownRemaining, tuning.secondary.cooldown),
+                => new PlayerAbilityState(SecondaryCooldownRemaining, tuning.secondary.cooldown, cooldownDeadline: _secondaryReadyAt),
             PlayerAbility.Defensive when tuning != null
-                => new PlayerAbilityState(DefensiveCooldownRemaining, tuning.defensive.cooldown),
+                => new PlayerAbilityState(DefensiveCooldownRemaining, tuning.defensive.cooldown, cooldownDeadline: _defensiveReadyAt),
             PlayerAbility.Special when tuning != null && IsSpecialConfigured
-                => new PlayerAbilityState(SpecialCooldownRemaining, tuning.special.cooldown),
+                => new PlayerAbilityState(SpecialCooldownRemaining, tuning.special.cooldown, cooldownDeadline: _specialReadyAt),
             _ => default
         };
 

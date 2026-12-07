@@ -21,6 +21,20 @@ namespace Game50033
         private bool _flashing;
         private bool _pulsing;
         private float _appliedFlash;
+        private Color _appliedFlashColor;
+        private Color _previousFlashColor;
+        private float _rechargeAt = float.NegativeInfinity;
+        private GameplayHudTuning _hudTuning;
+
+        internal SpriteRenderer AvatarRenderer => avatarRenderer;
+
+        internal void PlayDodgeRecharge(GameplayHudTuning hudTuning)
+        {
+            _hudTuning = hudTuning;
+            _rechargeAt = Time.time;
+        }
+
+        internal void ClearDodgeRecharge() => _rechargeAt = float.NegativeInfinity;
         private bool _shaking;
         private Vector3 _basePosition;
         private Vector3 _shakenPosition;
@@ -126,7 +140,10 @@ namespace Game50033
                     flash = pulse * fadeOut * tuning.immunityPulseIntensity;
                 }
 
+                var recharge = _hudTuning != null && !_flashing && !_pulsing && !_player.Movement.IsInvulnerable
+                    ? _hudTuning.dodgeSilhouetteFlash.Evaluate(Time.time - _rechargeAt) : 0f;
                 if (flash > 0f) SetFlash(flash);
+                else if (recharge > 0f) SetFlash(recharge, _hudTuning.Foreground);
                 else ClearFlash();
             }
 
@@ -147,6 +164,7 @@ namespace Game50033
         internal void Clear()
         {
             _stunUntil = 0f;
+            ClearDodgeRecharge();
             ClearFlash();
             _flashing = false;
             _pulsing = false;
@@ -154,14 +172,26 @@ namespace Game50033
             RestoreSpritePosition();
         }
 
-        private void SetFlash(float amount)
+        private void SetFlash(float amount) => SetFlash(amount, Color.white);
+
+        private void SetFlash(float amount, Color color)
         {
             if (avatarRenderer == null || _properties == null) return;
             avatarRenderer.GetPropertyBlock(_properties);
+            var previousColor = _properties.GetColor(FlashColorId);
+            if (_appliedFlash <= 0f || _properties.GetFloat(FlashAmountId) != _appliedFlash ||
+                !previousColor.Equals(_appliedFlashColor))
+            {
+                _previousFlashColor = _properties.HasColor(FlashColorId) ? previousColor
+                    : avatarRenderer.sharedMaterial != null && avatarRenderer.sharedMaterial.HasProperty(FlashColorId)
+                        ? avatarRenderer.sharedMaterial.GetColor(FlashColorId)
+                        : Color.white;
+            }
             _properties.SetFloat(FlashAmountId, amount);
-            _properties.SetColor(FlashColorId, Color.white);
+            _properties.SetColor(FlashColorId, color);
             avatarRenderer.SetPropertyBlock(_properties);
             _appliedFlash = amount;
+            _appliedFlashColor = _properties.GetColor(FlashColorId);
         }
 
         private void ClearFlash()
@@ -171,9 +201,11 @@ namespace Game50033
             {
                 avatarRenderer.GetPropertyBlock(_properties);
                 // another visual may already have replaced our value this frame.
-                if (_properties.GetFloat(FlashAmountId) == _appliedFlash)
+                if (_properties.GetFloat(FlashAmountId) == _appliedFlash &&
+                    _properties.GetColor(FlashColorId).Equals(_appliedFlashColor))
                 {
                     _properties.SetFloat(FlashAmountId, 0f);
+                    _properties.SetColor(FlashColorId, _previousFlashColor);
                     avatarRenderer.SetPropertyBlock(_properties);
                 }
             }

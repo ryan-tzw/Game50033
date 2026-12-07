@@ -17,6 +17,7 @@ namespace Game50033
         private int _cardThemeRevision = -1;
         private int _cardTuningRevision = -1;
         private readonly PlayerAbility[] _slots = new PlayerAbility[4];
+        internal PlayerAbility AbilityAt(int slot) => _slots[slot];
         private readonly VisualElement _selection, _gameplay, _rosterRow, _victoryAwards;
         private readonly HudHealthBar _hearts;
         private readonly Label _selectionStatus;

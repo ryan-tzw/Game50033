@@ -12,14 +12,22 @@ namespace Game50033
         public readonly float Duration;
         public readonly int Charges;
         public readonly int MaxCharges;
+        internal readonly float CooldownDeadline;
+        internal readonly int ChargeRestorations;
 
         public PlayerAbilityState(float remaining, float duration, int charges = 0, int maxCharges = 0)
+            : this(remaining, duration, 0f, charges, maxCharges, 0) { }
+
+        internal PlayerAbilityState(float remaining, float duration, float cooldownDeadline, int charges = 0,
+            int maxCharges = 0, int chargeRestorations = 0)
         {
             Supported = true;
             Remaining = Mathf.Max(0f, remaining);
             Duration = Mathf.Max(0.001f, duration);
             Charges = Mathf.Max(0, charges);
             MaxCharges = Mathf.Max(0, maxCharges);
+            CooldownDeadline = cooldownDeadline;
+            ChargeRestorations = chargeRestorations;
         }
     }
 }

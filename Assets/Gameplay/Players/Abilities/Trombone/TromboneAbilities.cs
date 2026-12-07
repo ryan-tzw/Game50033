@@ -392,13 +392,13 @@ namespace Game50033
         public override PlayerAbilityState GetAbilityState(PlayerAbility ability) => ability switch
         {
             PlayerAbility.Primary
-                => new PlayerAbilityState(_primaryReadyAt - Time.time, _primaryCooldownDuration),
+                => new PlayerAbilityState(_primaryReadyAt - Time.time, _primaryCooldownDuration, cooldownDeadline: _primaryReadyAt),
             PlayerAbility.Secondary
-                => new PlayerAbilityState(_secondaryReadyAt - Time.time, tuning.commandZone.cooldown),
+                => new PlayerAbilityState(_secondaryReadyAt - Time.time, tuning.commandZone.cooldown, cooldownDeadline: _secondaryReadyAt),
             PlayerAbility.Defensive
-                => new PlayerAbilityState(_defensiveReadyAt - Time.time, tuning.defensive.cooldown),
+                => new PlayerAbilityState(_defensiveReadyAt - Time.time, tuning.defensive.cooldown, cooldownDeadline: _defensiveReadyAt),
             PlayerAbility.Special
-                => new PlayerAbilityState(_specialReadyAt - Time.time, tuning.special.cooldown),
+                => new PlayerAbilityState(_specialReadyAt - Time.time, tuning.special.cooldown, cooldownDeadline: _specialReadyAt),
             _ => default
         };
 

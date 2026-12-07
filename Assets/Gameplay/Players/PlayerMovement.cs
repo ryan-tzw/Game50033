@@ -45,6 +45,7 @@ namespace Game50033
         public bool CanDodge => CanDodgeIgnoringDisplacement && !IsDisplacing;
         internal bool CanDodgeIgnoringDisplacement => isActiveAndEnabled && _controller != null && _controller.enabled
             && !IsDodging && (DodgeCharges > 0 || InfiniteDodge) && (_hitstop == null || !_hitstop.IsStopped);
+        internal event System.Action<int> DodgeChargeRestored;
         public int DodgeCharges { get; private set; }
         public int MaxDodgeCharges => dodgeTuning.maxDodgeCharges;
         public float DodgeRechargeRemaining => DodgeCharges < MaxDodgeCharges
@@ -166,6 +167,7 @@ namespace Game50033
             {
                 DodgeCharges++;
                 _nextChargeAt += DodgeRechargeTime;
+                DodgeChargeRestored?.Invoke(DodgeCharges - 1);
             }
 
             if (!_controller.enabled)

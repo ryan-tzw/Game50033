@@ -19,9 +19,6 @@ namespace Game50033
         private Camera _camera;
         private TromboneWeaponVisual _weapon;
 
-        private readonly Gradient _fillGradient = new();
-        private readonly GradientColorKey[] _colorKeys = new GradientColorKey[5];
-        private readonly GradientAlphaKey[] _alphaKeys = new GradientAlphaKey[5];
         private Note[] _states;
 
         private float _displayed;
@@ -29,9 +26,7 @@ namespace Game50033
         private float _noteRate;
         private float _emission;
         private int _sequence;
-        private float _maxPulseAt = float.NegativeInfinity;
         private float _gainedAt = float.NegativeInfinity;
-        private bool _maxed;
         private bool _losing;
         private bool _placed;
 
@@ -50,9 +45,9 @@ namespace Game50033
             _weapon = GetComponent<TromboneWeaponVisual>();
 
             _states = new Note[notes.Length];
-            capacityRing.sharedMaterial = fillRing.sharedMaterial = tuning.presentation.effectMaterial;
-            capacityRing.useWorldSpace = fillRing.useWorldSpace = true;
-            fillRing.sortingOrder = capacityRing.sortingOrder + 1;
+            // These serialized renderers belong to the existing prefab. The HUD now presents Pressure.
+            if (capacityRing != null) capacityRing.enabled = false;
+            if (fillRing != null) fillRing.enabled = false;
 
             foreach (var note in notes)
             {
@@ -90,7 +85,8 @@ namespace Game50033
             }
 
             TrackPressureChanges(current);
-            UpdatePressureRing(current, normalized);
+            var blend = 1f - Mathf.Exp(-tuning.pressureVisuals.response * _player.Hitstop.ActionDeltaTime);
+            _displayed = current <= 0f ? 0f : Mathf.Lerp(_displayed, normalized, blend);
             UpdateNoteEmission(normalized);
             UpdateNotes();
         }
@@ -112,39 +108,6 @@ namespace Game50033
             _previous = current;
         }
 
-        private void UpdatePressureRing(float current, float normalized)
-        {
-            var settings = tuning.pressureVisuals;
-            var blend = 1f - Mathf.Exp(-settings.response * _player.Hitstop.ActionDeltaTime);
-            _displayed = current <= 0f ? 0f : Mathf.Lerp(_displayed, normalized, blend);
-
-            var intensity = tuning.presentation.pressureGlow;
-            var heat = Mathf.Clamp01(_displayed * intensity);
-            var atMax = _displayed >= 0.995f;
-            if (atMax && !_maxed) _maxPulseAt = Time.time;
-            _maxed = atMax;
-
-            var pulse = 1f - Mathf.Clamp01((Time.time - _maxPulseAt) / 1.4f);
-            var throb = atMax ? 0.5f + 0.5f * Mathf.Sin(Time.time * 1.3f) : 0f;
-            var track = Color.Lerp(settings.trackColor, tuning.presentation.gold, heat * 0.5f);
-            track.a = Mathf.Lerp(settings.trackColor.a, 0.55f, heat);
-            DrawRing(capacityRing, 1f, settings.trackWidth * (1f + 0.4f * heat), track);
-            var color = _losing ? settings.losingColor : Color.Lerp(tuning.presentation.gold,
-                settings.fullColor, Mathf.SmoothStep(0f, 1f,
-                    Mathf.InverseLerp(settings.fullColorThreshold, 1f, _displayed)));
-            color.a *= Mathf.Lerp(0.4f, 1f, heat);
-
-            fillRing.enabled = _displayed > 0.0001f;
-            if (fillRing.enabled)
-            {
-                color = Color.Lerp(color, Color.white, 0.12f * throb + 0.35f * pulse * pulse);
-                DrawRing(fillRing, _displayed, settings.fillWidth
-                    * (1f + 0.5f * heat + 0.12f * throb + 0.35f * pulse * pulse), color);
-                ApplyFillGradient(color, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 1f, heat)) * 0.7f,
-                    Time.time * 0.07f);
-            }
-        }
-
         private void UpdateNoteEmission(float normalized)
         {
             var settings = tuning.pressureVisuals;
@@ -161,38 +124,6 @@ namespace Game50033
                 SpawnNote();
                 _emission -= 1f;
             }
-        }
-
-        private void DrawRing(LineRenderer line, float fraction, float width, Color color)
-        {
-            const int segments = 40;
-            var settings = tuning.pressureVisuals;
-            var center = transform.position + Vector3.up * settings.height;
-            line.positionCount = segments + 1;
-            line.widthMultiplier = width;
-            line.startColor = line.endColor = color;
-            for (var i = 0; i <= segments; i++)
-            {
-                var angle = fraction * i / segments * Mathf.PI * 2f;
-                line.SetPosition(i, center + new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * settings.radius);
-            }
-        }
-
-        private void ApplyFillGradient(Color baseColor, float highlight, float turn)
-        {
-            const float half = 0.14f;
-            var centre = half + Mathf.Repeat(turn, 1f) * (1f - 2f * half);
-            var tip = Color.Lerp(baseColor, Color.white, highlight * 0.6f);
-            tip.a = Mathf.Min(1f, baseColor.a * (1f + 0.3f * highlight));
-            var times = new[] { 0f, centre - half, centre, centre + half, 1f };
-            for (var i = 0; i < 5; i++)
-            {
-                var c = i == 2 ? tip : baseColor;
-                _colorKeys[i] = new GradientColorKey(c, times[i]);
-                _alphaKeys[i] = new GradientAlphaKey(c.a, times[i]);
-            }
-            _fillGradient.SetKeys(_colorKeys, _alphaKeys);
-            fillRing.colorGradient = _fillGradient;
         }
 
         private void SpawnNote()
@@ -249,10 +180,7 @@ namespace Game50033
 
         private void Clear()
         {
-            _placed = _losing = _maxed = false;
-            _maxPulseAt = float.NegativeInfinity;
-            capacityRing.enabled = true;
-            fillRing.enabled = false;
+            _placed = _losing = false;
             ClearNotes();
             pressureRoot.gameObject.SetActive(false);
         }

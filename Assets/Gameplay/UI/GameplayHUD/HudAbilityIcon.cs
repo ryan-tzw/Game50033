@@ -12,6 +12,7 @@ namespace Game50033
         private readonly HudAccentGradient _background;
         private readonly Image _border;
         private readonly VisualElement _wipe;
+        private VisualElement _rechargeFlash;
         private readonly VisualElement _interactionOutline;
         private readonly VisualElement _compactFrame;
         private readonly Label _countdown;
@@ -207,9 +208,30 @@ namespace Game50033
             _interactionOutline.MarkDirtyRepaint();
         }
 
-        public void SetState(PlayerAbilityState state)
+        internal void ConfigureAttached(GameplayHudTuning tuning, float size)
         {
-            var fraction = state.Supported ? Mathf.Clamp01(state.Remaining / state.Duration) : 1f;
+            Configure(tuning, false, size, showPrompt: false, compactFrame: true);
+            _countdown.style.display = _charges.style.display = DisplayStyle.None;
+            if (_rechargeFlash != null) return;
+            _rechargeFlash = new VisualElement { pickingMode = PickingMode.Ignore };
+            _rechargeFlash.AddToClassList("hud-wipe");
+            _face.Insert(_face.IndexOf(_wipe), _rechargeFlash);
+        }
+
+        internal void SetAttachedState(PlayerAbilityState state, bool canRecast, float flash)
+        {
+            var ready = canRecast || state.MaxCharges > 0 && state.Charges > 0;
+            ApplyState(state, ready);
+            var tint = _tuning.Foreground;
+            tint.a = flash;
+            _rechargeFlash.style.backgroundColor = tint;
+        }
+
+        public void SetState(PlayerAbilityState state) => ApplyState(state);
+
+        private void ApplyState(PlayerAbilityState state, bool ready = false)
+        {
+            var fraction = state.Supported ? (ready ? 0f : Mathf.Clamp01(state.Remaining / state.Duration)) : 1f;
             var opacity = state.MaxCharges > 0 && state.Charges > 0 ? _tuning.cooldownOpacity * 0.45f : _tuning.cooldownOpacity;
             if (_fraction != fraction || _wipeOpacity != opacity)
             {
@@ -221,6 +243,7 @@ namespace Game50033
                 _compactFrame.style.opacity = _supported ? 1f : 0.45f;
                 _symbol.style.opacity = _border.style.opacity = _background.style.opacity = _supported ? 1f : 0.2f;
             }
+            if (_rechargeFlash != null) return;
             var timer = state.Supported && state.Remaining > 0f ? Mathf.FloorToInt(state.Remaining) : -1;
             if (_timer != timer)
             {
