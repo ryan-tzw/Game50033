@@ -38,6 +38,13 @@ namespace Game50033
         [Min(0f)] public float repriseFieldSpeed = 1f;
         [Min(0f)] public float sustainFieldSpeed = 1f;
 
+        [Header("REV flow strength multipliers")]
+        [Range(0f, 2f)] public float ampFlowStrengthMultiplier = 1f;
+        [Range(0f, 2f)] public float burstFlowStrengthMultiplier = 1f;
+        [Range(0f, 2f)] public float encoreFlowStrengthMultiplier = 1f;
+        [Range(0f, 2f)] public float repriseFlowStrengthMultiplier = 1f;
+        [Range(0f, 2f)] public float sustainFlowStrengthMultiplier = 1f;
+
         [Header("REV field colour")]
         [Tooltip("Saturation of the field layers. 1 uses the original instrument tint.")]
         [Range(0f, 2f)] public float fieldSaturation = 1.2f;
@@ -72,6 +79,15 @@ namespace Game50033
             ReverberationGlyph.Encore => encoreFieldSpeed,
             ReverberationGlyph.Reprise => repriseFieldSpeed,
             _ => sustainFieldSpeed
+        };
+
+        internal float FlowStrengthMultiplier(ReverberationGlyph glyph) => glyph switch
+        {
+            ReverberationGlyph.Amp => ampFlowStrengthMultiplier,
+            ReverberationGlyph.Burst => burstFlowStrengthMultiplier,
+            ReverberationGlyph.Encore => encoreFlowStrengthMultiplier,
+            ReverberationGlyph.Reprise => repriseFlowStrengthMultiplier,
+            _ => sustainFlowStrengthMultiplier
         };
 
         [Header("Burst timing / presentation seconds")]

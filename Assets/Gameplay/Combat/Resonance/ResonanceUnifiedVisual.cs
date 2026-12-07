@@ -304,7 +304,8 @@ namespace Game50033
                     tuning.footprintLifetime.y, footprintSeed));
                 block.SetVector("_RevGlyphCenter", transform.position);
                 block.SetVector("_RevFlow", flow);
-                block.SetVector("_RevFieldColour", new Vector4(tuning.fieldSaturation, tuning.fieldFlowWhiteMix, 0f, 0f));
+                block.SetVector("_RevFieldColour", new Vector4(tuning.fieldSaturation, tuning.fieldFlowWhiteMix,
+                    tuning.FlowStrengthMultiplier(shape.glyph), 0f));
                 block.SetVector("_RevDischarge", discharge);
                 block.SetColor("_RevDischargeGold", tuning.whiteGold);
                 layer.SetPropertyBlock(block);

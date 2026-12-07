@@ -4265,6 +4265,11 @@ MonoBehaviour:
   encoreFieldSpeed: 1.5
   repriseFieldSpeed: 1.3
   sustainFieldSpeed: 0.8
+  ampFlowStrengthMultiplier: 1
+  burstFlowStrengthMultiplier: 1
+  encoreFlowStrengthMultiplier: 1
+  repriseFlowStrengthMultiplier: 1
+  sustainFlowStrengthMultiplier: 1
   fieldSaturation: 1.125
   fieldFlowWhiteMix: 0.2
   fieldGlyphSize: 12

@@ -24,7 +24,7 @@ Shader "Game50033/Resonance/Layered Aura"
         _ShapeGeometry("Inner Radius, Outer Radius, Half Angle", Vector) = (0, 1, 3.14159265, 0)
         _ShapeStretch("Stretch Axis, Factor, Inverse", Vector) = (0, 1, 1, 1)
         _Layer("Layer", Float) = 0
-        [HideInInspector] _RevFieldColour("Field saturation and current white mix", Vector) = (1,0.38,0,0)
+        [HideInInspector] _RevFieldColour("Field saturation, current white mix and flow multiplier", Vector) = (1,0.38,1,0)
         [HideInInspector] _RevFlow("REV type, time, strength, distortion", Vector) = (0,0,0,0)
         [HideInInspector] _RevDischarge("REV discharge progress, hue retention, whiteness", Vector) = (0,0,0,0)
         [HideInInspector] _RevDischargeGold("REV discharge gold", Color) = (1,0.88,0.62,1)
@@ -205,16 +205,27 @@ Shader "Game50033/Resonance/Layered Aura"
                 }
                 if (kind < 1.5) // burst
                 {
-                    float phase = frac(t * 0.83);
-                    return 1.5 * GlowBand(r - phase * 1.13, 0.075) * (1 - phase)
-                        + 0.8 * GlowBand(r, 0.23) * GlowBand(phase, 0.13);
+                    float age = 1.65 * frac(t / 1.65);
+                    // Build from zero at the cycle seam. At the authored 1.5x speed this takes 65 ms.
+                    const float buildupDuration = 0.0975;
+                    float buildup = smoothstep(0, buildupDuration, age);
+                    float travel = saturate(age / 0.70);
+                    float radius = 0.05 + 1.1 * travel * travel;
+                    float life = 1 - smoothstep(0.42, 0.73, age - buildupDuration);
+                    float jaggedEdge = 0.06 * sin(angle * 9 + travel * 7) + 0.035 * sin(angle * 17 - travel * 5);
+                    float front = GlowBand(r - radius - jaggedEdge * travel, 0.065 + 0.065 * travel)
+                        * smoothstep(0.03, 0.16, r);
+                    float rays = 0.5 + 0.5 * sin(angle * 11 + sin(angle * 5) * 2.4 + r * 6 - travel * 4);
+                    rays *= rays * rays;
+                    float trail = GlowBand(r - radius * 0.72, 0.24) * rays * smoothstep(0.07, 0.24, r);
+                    return buildup * life * (front * (1.6 + 0.55 * rays) + trail * 1.2);
                 }
                 if (kind < 2.5) // encore
                 {
-                    float phase = frac(t * 0.48);
-                    float echo = phase - 0.18;
-                    return 0.85 * GlowBand(r - phase * 1.45, 0.085) * (1 - phase)
-                        + 0.9 * GlowBand(r - echo * 1.45, 0.085) * (1 - echo) * step(0, echo);
+                    float phase = frac((r - 0.57 * t) / 0.34 + 0.035 * sin(angle * 3 - r * 2));
+                    float crest = GlowBand(min(phase, 1 - phase), 0.115);
+                    return (0.15 + 1.25 * crest) * smoothstep(0.02, 0.16, r)
+                        * (1 - 0.30 * smoothstep(0.72, 1.12, r));
                 }
                 if (kind < 3.5) // reprise
                 {
@@ -484,7 +495,7 @@ Shader "Game50033/Resonance/Layered Aura"
                 float width = clamp(_Density * 0.1, 0.015, 0.35);
                 float currents = smoothstep(1 - width * 2, 1 - width * 0.25, ridge);
                 float concentration = smoothstep(0.12, 0.8, warp.x * 0.6 + warp.y * 0.4);
-                float flow = RevFlow(input.uv, input.positionWS, warp);
+                float flow = RevFlow(input.uv, input.positionWS, warp) * _RevFieldColour.z;
                 float energy = (currents * 0.9 + 0.08) * concentration;
                 energy = energy * lerp(1, 0.72 + flow * 0.85, _RevFlow.z)
                     + flow * _RevFlow.z * (0.10 + 0.12 * concentration);
