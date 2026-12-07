@@ -26,16 +26,20 @@ namespace Game50033
         [SerializeField] private Material worldOutlineMat;
         [SerializeField] private PixelWorldOutlineTuning worldOutlineTuning;
         [SerializeField] private Shader combatMeterShader;
+        [SerializeField] private Shader depthCopyShader;
 
         public Vector2Int Resolution => resolution;
 
         private PixelArtPass _pass;
         private CombatMeterCompositePass _meterComposite;
         private Material _meterMaterial;
+        private Material _depthCopyMaterial;
 
         public override void Create()
         {
             CoreUtils.Destroy(_meterMaterial);
+            CoreUtils.Destroy(_depthCopyMaterial);
+            _depthCopyMaterial = depthCopyShader != null ? CoreUtils.CreateEngineMaterial(depthCopyShader) : null;
             _meterMaterial = combatMeterShader != null ? CoreUtils.CreateEngineMaterial(combatMeterShader) : null;
             _meterComposite = new CombatMeterCompositePass(_meterMaterial)
             {
@@ -44,7 +48,8 @@ namespace Game50033
             };
             _pass = new PixelArtPass
             {
-                renderPassEvent = RenderPassEvent.BeforeRenderingTransparents
+                renderPassEvent = RenderPassEvent.BeforeRenderingTransparents,
+                DepthCopyMaterial = _depthCopyMaterial
             };
         }
 
@@ -57,7 +62,11 @@ namespace Game50033
             if (_pass.CaptureCombatMeters) renderer.EnqueuePass(_meterComposite);
         }
 
-        protected override void Dispose(bool disposing) => CoreUtils.Destroy(_meterMaterial);
+        protected override void Dispose(bool disposing)
+        {
+            CoreUtils.Destroy(_meterMaterial);
+            CoreUtils.Destroy(_depthCopyMaterial);
+        }
 
         // ==================================================
         // combat meter composite
@@ -123,6 +132,7 @@ namespace Game50033
             private Material _worldOutlineMat;
             private PixelWorldOutlineTuning _worldOutlineTuning;
             internal bool CaptureCombatMeters { get; set; }
+            internal Material DepthCopyMaterial { private get; set; }
 
             // ==================================================  
             // shader pass tags
@@ -169,6 +179,13 @@ namespace Game50033
             // ==================================================  
             // Classes to store data for each render pass
             // ==================================================  
+
+            private sealed class DepthCopyData
+            {
+                internal TextureHandle Source;
+                internal TextureHandle Destination;
+                internal Material Material;
+            }
 
             private sealed class WorldPassData
             {
@@ -259,6 +276,31 @@ namespace Game50033
                 RendererListParams rendererListParams = new(renderingData.cullResults, drawingSettings, filteringSettings);
 
                 return renderGraph.CreateRendererList(rendererListParams);
+            }
+
+            private void UpscaleDepth(RenderGraph graph, TextureHandle source, TextureHandle destination, string name)
+            {
+                if (DepthCopyMaterial == null)
+                {
+                    graph.AddBlitPass(source, destination, Vector2.one, Vector2.zero,
+                        filterMode: RenderGraphUtils.BlitFilterMode.ClampNearest, passName: name);
+                    return;
+                }
+
+                // the generic depth blit can lose world depth. declare the depth attachment explicitly
+                // and copy the raw sample so both normal and reversed depth retain their original values.
+                using var builder = graph.AddRasterRenderPass<DepthCopyData>(name, out var pass);
+                pass.Source = source;
+                pass.Destination = destination;
+                pass.Material = DepthCopyMaterial;
+                builder.UseTexture(source, AccessFlags.Read);
+                builder.SetRenderAttachmentDepth(destination, AccessFlags.WriteAll);
+                builder.SetRenderFunc(static (DepthCopyData data, RasterGraphContext context) =>
+                {
+                    var flipY = context.GetTextureUVOrigin(data.Source) != context.GetTextureUVOrigin(data.Destination);
+                    var scaleBias = flipY ? new Vector4(1f, -1f, 0f, 1f) : new Vector4(1f, 1f, 0f, 0f);
+                    Blitter.BlitTexture(context.cmd, data.Source, scaleBias, data.Material, 0);
+                });
             }
 
             private static void RecordMeterCoverage(RenderGraph graph, UniversalRenderingData renderingData,
@@ -598,26 +640,12 @@ namespace Game50033
                 fullResDepthDesc.clearBuffer = false;
                 TextureHandle fullResDepth = renderGraph.CreateTexture(fullResDepthDesc);
 
-                renderGraph.AddBlitPass(
-                    obstacleDepth,
-                    fullResDepth,
-                    Vector2.one,
-                    Vector2.zero,
-                    filterMode: RenderGraphUtils.BlitFilterMode.ClampNearest,
-                    passName: "Pixel Art Depth Upscale"
-                );
+                UpscaleDepth(renderGraph, obstacleDepth, fullResDepth, "Pixel Art Depth Upscale");
 
                 // character depth still contains floors, and receives character writes independently of weapon depth.
                 fullResDepthDesc.name = "PixelWorld_CharacterDepth";
                 TextureHandle characterDepth = renderGraph.CreateTexture(fullResDepthDesc);
-                renderGraph.AddBlitPass(
-                    lowResDepth,
-                    characterDepth,
-                    Vector2.one,
-                    Vector2.zero,
-                    filterMode: RenderGraphUtils.BlitFilterMode.ClampNearest,
-                    passName: "Pixel Art Character Depth Upscale"
-                );
+                UpscaleDepth(renderGraph, lowResDepth, characterDepth, "Pixel Art Character Depth Upscale");
 
                 // ================================================== 
                 // upscale and full-res sprite pass
