@@ -72,7 +72,7 @@ Gamepad buttons are bound by **position**, not by the letter printed on them. Sw
 | Defensive | Q | Right face button | B | ○ | A | Not implemented (used as **back** in the lobby) |
 | Dash | Space | Right trigger | RT | R2 | ZR | Existing dodge: two charges, invulnerability, timed recharge |
 
-The D-pad is not bound to anything yet.
+During character selection, use D-pad left/right or the left stick to browse instruments on your turn.
 
 ### Runtime debug menu
 

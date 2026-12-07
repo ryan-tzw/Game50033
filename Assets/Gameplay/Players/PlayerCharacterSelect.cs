@@ -86,7 +86,7 @@ namespace Game50033
             State = SelectState.Selecting;
             _hasSelectionTurn = false;
             _selectionStartFrame = Time.frameCount;
-            _navigateHeld = true; // require the stick to return to centre before the first step
+            _navigateHeld = true; // require navigation input to return to neutral before the first step
             SetAvatarActive(false);
 
             var preferredIndex = -1;
@@ -117,6 +117,18 @@ namespace Game50033
             CacheComponents();
 
             var x = _moveAction.ReadValue<Vector2>().x;
+            if (_moveAction.enabled && _playerInput.inputIsActive)
+            {
+                foreach (var device in _playerInput.devices)
+                {
+                    if (device is not Gamepad gamepad) continue;
+                    var left = gamepad.dpad.left.isPressed;
+                    var right = gamepad.dpad.right.isPressed;
+                    if (left == right) continue;
+                    x = left ? -1f : 1f;
+                    break;
+                }
+            }
             if (!_navigateHeld && Mathf.Abs(x) >= navigateThreshold)
             {
                 _navigateHeld = true;
