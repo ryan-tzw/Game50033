@@ -8,7 +8,7 @@ namespace Game50033
         internal sealed class Entry
         {
             public PlayerHealth Health;
-            public int DamageReceived, Downings, Dodges, Setups, Resonances, RemainingHealth;
+            public int DamageReceived, Downings, Dodges, Setups, Resonances, RemainingHealth, MaximumHealth;
             public bool LastStand, Standing;
             public readonly HashSet<int> Partners = new();
             public readonly HashSet<ReverberationGlyph> Types = new();
@@ -21,8 +21,7 @@ namespace Game50033
 
         internal void Start(IReadOnlyList<Player> players)
         {
-            Stop();
-            _entries.Clear();
+            Reset();
             foreach (var player in players)
             {
                 if (player == null || player.Health == null) continue;
@@ -65,8 +64,17 @@ namespace Game50033
             if (victory && _lastStanding is int survivor && _entries[survivor].Standing)
                 _entries[survivor].LastStand = true;
             foreach (var entry in _entries.Values)
+            {
                 entry.RemainingHealth = entry.Health != null ? entry.Health.CurrentHealth : 0;
+                entry.MaximumHealth = entry.Health != null ? entry.Health.MaxHealth : 0;
+            }
             Stop();
+        }
+
+        internal void Reset()
+        {
+            Stop();
+            _entries.Clear();
         }
 
         internal void Stop()

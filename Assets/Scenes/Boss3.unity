@@ -21097,7 +21097,7 @@ MonoBehaviour:
   startFightOnLoad: 1
   resultMenu: {fileID: 1015967525}
   readyLabels: []
-  TargetFightTime: 120
+  TargetFightTime: 300
 --- !u!4 &1776302814
 Transform:
   m_ObjectHideFlags: 0

@@ -54,8 +54,7 @@ namespace Game50033
                     encounterManager.BattleOutcome == "VICTORY");
                 return;
             }
-            BindView(document.rootVisualElement, encounterManager.BattleOutcome == "VICTORY",
-                encounterManager.GetBattleScoreGrade(), encounterManager.FightTime);
+            BindView(document.rootVisualElement, encounterManager.TeamScore);
             if (_results == null) return;
             if (_victory)
             {
@@ -76,7 +75,7 @@ namespace Game50033
             }
         }
 
-        private void BindView(VisualElement root, bool victory, string grade, float fightTime)
+        private void BindView(VisualElement root, EncounterScore score)
         {
             root.pickingMode = PickingMode.Ignore;
             var results = root.Q("results");
@@ -84,19 +83,26 @@ namespace Game50033
 
             _results = results;
             _banner = results.Q("victory-banner");
-            _victory = victory;
-            _grade = grade;
+            _victory = score.Victory;
+            _grade = score.Grade;
             results.EnableInClassList("results--victory", _victory);
             results.EnableInClassList("results--defeat", !_victory);
 
             if (_victory) ShowVictory(results);
             else ShowDefeat(results);
 
-            SetDuration(_banner.Q<Label>("victory-time"), fightTime);
+            SetDuration(_banner.Q<Label>("victory-time"), score);
+            _banner.Q("victory-score-breakdown")?.RemoveFromHierarchy();
+            if (_victory)
+            {
+                var breakdown = BuildScoreBreakdown(score, compact: false);
+                breakdown.name = "victory-score-breakdown";
+                _banner.Add(breakdown);
+            }
             RefreshBanner();
             var transitions = decorations.transitions;
             if (transitions == null) return;
-            if (victory)
+            if (_victory)
                 new CrescendoPanelTransition(_banner, transitions, theme.Coral).SetVisible(true, transitions.resultDuration);
             else
             {
@@ -113,7 +119,9 @@ namespace Game50033
             musicFont = notationFont;
             playerImage = new[] { (Sprite)null, seatedPose };
             playerPrefab = instruments;
-            BindView(root, victory, victory ? "A" : "F", 128f);
+            int team = roster.Count(character => character != null);
+            BindView(root, new EncounterScore(victory, 130f, 120, team, 1, 1,
+                victory ? team * 5 / 2 : 0, team * 5));
             if (victory)
             {
                 SetContinueText("Everyone stand in the glowing circle to continue.");
@@ -157,8 +165,11 @@ namespace Game50033
                 for (var slot = 0; slot < roster.Length; slot++)
                     if (roster[slot] != null)
                         players.Add(new RunPlayerResult(slot, roster[slot], SampleAward(slot + index)));
-                results.Add(index, new RunEncounterResult(index, flow.FullSetBossName(index), won,
-                    won ? index == 0 ? "A" : "S" : "F", 154f + index * 44f, players));
+                int target = index switch { 0 => 120, 1 => 180, _ => 300 };
+                var score = new EncounterScore(won, 130f + index * 44f, target, players.Count,
+                    index == 0 ? 1 : 0, index == 0 ? 1 : 0, won ? players.Count * (index == 0 ? 3 : 5) : 0,
+                    players.Count * 5);
+                results.Add(index, new RunEncounterResult(index, flow.FullSetBossName(index), score, players));
             }
             ShowRunSummary(root, flow, results, victory);
             SetDefeatReadyCount(2, roster.Count(character => character != null));
@@ -291,7 +302,9 @@ namespace Game50033
                 grade.Add(RunLettering(result?.Grade ?? "Not reached", result != null ? tune.gradeSize : 21f));
                 column.Add(grade);
                 column.Insert(0, bossName);
-                var time = RunLabel(result == null ? "—" : FormatDuration(result.Duration), theme.Numbers, tune.durationSize);
+                string durationText = result == null ? "—" : result.Victory
+                    ? FormatClearTime(result.Score) : FormatDuration(result.Duration);
+                var time = RunLabel(durationText, theme.Numbers, tune.durationSize);
                 if (result == null) column.Add(time);
                 else
                 {
@@ -299,6 +312,7 @@ namespace Game50033
                     timeInk.Add(CrescendoDecorations.BrushStroke(tune.durationInk, decorations.backingMaterial, theme.Cream));
                     time.style.color = theme.BasePlum;
                     timeInk.Add(time);
+                    if (result.Victory) column.Add(BuildScoreBreakdown(result.Score, compact: true));
                 }
             }
 
@@ -649,11 +663,42 @@ namespace Game50033
             layer.style.unityTextOutlineWidth = outlineWidth;
         }
 
-        private void SetDuration(Label label, float fightTime)
+        private VisualElement BuildScoreBreakdown(EncounterScore score, bool compact)
         {
-            label.text = $"Battle duration  {FormatDuration(fightTime)}";
+            var breakdown = new VisualElement { pickingMode = PickingMode.Ignore, name = "score-breakdown" };
+            breakdown.AddToClassList("result-score-breakdown");
+            if (compact) breakdown.AddToClassList("result-score-breakdown--compact");
+            breakdown.style.backgroundColor = CrescendoDecorations.Alpha(theme.BasePlum, compact ? .52f : .9f);
+
+            string time = $"Time {score.TimePoints:0.#}/{EncounterScore.MaxTimePoints}";
+            string knockdowns = score.Knockdowns == 1 ? "1 knockdown" : $"{score.Knockdowns} knockdowns";
+            string downs = $"{knockdowns} · {score.KnockdownPoints:0.#}/{EncounterScore.MaxKnockdownPoints}";
+            string health = $"HP {score.RemainingHealth}/{score.MaximumHealth} · {score.HealthPoints:0.#}/{EncounterScore.MaxHealthPoints}";
+            string total = $"Score {score.Total}/{EncounterScore.MaxScore}";
+            float size = compact ? 14f : 16f;
+            if (compact)
+            {
+                breakdown.Add(RunLabel($"{time}   {downs}", theme.Body, size));
+                breakdown.Add(RunLabel($"{health}   {total}", theme.Body, size));
+            }
+            else
+            {
+                breakdown.Add(RunLabel(time, theme.Body, size));
+                breakdown.Add(RunLabel(downs, theme.Body, size));
+                breakdown.Add(RunLabel(health, theme.Body, size));
+                breakdown.Add(RunLabel(total, theme.Label, size));
+            }
+            return breakdown;
+        }
+
+        private void SetDuration(Label label, EncounterScore score)
+        {
+            label.text = _victory ? $"Clear time  {FormatClearTime(score)}" : $"Battle duration  {FormatDuration(score.Duration)}";
             CrescendoDecorations.StyleText(label, theme.Numbers, _victory ? theme.Cream : theme.BasePlum);
         }
+
+        private static string FormatClearTime(EncounterScore score) =>
+            $"{FormatDuration(score.Duration)} / {FormatDuration(score.TargetTime)} target";
 
         private static string FormatDuration(float fightTime)
         {

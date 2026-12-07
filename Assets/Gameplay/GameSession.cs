@@ -28,19 +28,18 @@ namespace Game50033
     internal sealed class RunEncounterResult
     {
         public readonly int Index;
-        public readonly string BossName, Grade;
-        public readonly bool Victory;
-        public readonly float Duration;
+        public readonly string BossName;
+        public readonly EncounterScore Score;
+        public bool Victory => Score.Victory;
+        public string Grade => Score.Grade;
+        public float Duration => Score.Duration;
         public readonly IReadOnlyList<RunPlayerResult> Players;
 
-        public RunEncounterResult(int index, string bossName, bool victory, string grade, float duration,
-            IReadOnlyList<RunPlayerResult> players)
+        public RunEncounterResult(int index, string bossName, EncounterScore score, IReadOnlyList<RunPlayerResult> players)
         {
             Index = index;
             BossName = bossName;
-            Victory = victory;
-            Grade = grade;
-            Duration = duration;
+            Score = score;
             Players = players;
         }
     }

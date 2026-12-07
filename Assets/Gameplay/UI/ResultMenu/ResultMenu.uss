@@ -172,3 +172,23 @@
     -unity-text-align: middle-center;
 }
 .victory-status { font-size: 16px; }
+
+.result-score-breakdown {
+    max-width: 100%;
+    margin-top: 4px;
+    padding: 3px 6px;
+    border-radius: 8px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+}
+.result-score-breakdown Label {
+    margin: 0 4px;
+    padding: 0;
+}
+.result-score-breakdown--compact {
+    flex-direction: column;
+    margin-top: 3px;
+    padding: 2px 4px;
+}

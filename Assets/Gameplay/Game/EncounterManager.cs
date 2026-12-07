@@ -48,9 +48,7 @@ namespace Game50033
         private readonly List<BossDiscordance> _bossMeters = new();
         private GameSession _session;
         private readonly Dictionary<Player, int> _damage = new();
-        private readonly Dictionary<Player, int> _lastHealth = new();
-        // Keep the original grading inputs. Awards track actual downings separately.
-        private readonly Dictionary<Player, int> _legacyGradeDownedTicks = new();
+        private readonly Dictionary<Player, int> _legacyDiscordanceHealth = new();
         private readonly EncounterAwardStats _awardStats = new();
         private Dictionary<int, EncounterAward> _awards = new();
         public string BattleOutcome { get; private set; }
@@ -61,7 +59,9 @@ namespace Game50033
         private bool _defeatPending;
         private Func<IReadOnlyList<Player>, IEnumerator> _intro;
         private bool UsesLegacyDiscordance => discordance != null && _bossMeters.Count == 0;
+        [Min(1), Tooltip("Target fight duration in seconds for full clear-time points.")]
         public int TargetFightTime = 120;
+        internal EncounterScore TeamScore { get; private set; }
 
         public IReadOnlyList<Player> LivingPlayers => _session != null ? _session.LivingPlayers : Array.Empty<Player>();
         private IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
@@ -213,7 +213,6 @@ namespace Game50033
         {
             foreach (var boss in _bosses) boss.SetTargets(LivingPlayers);
             gameManager.BeginEncounter();
-            ResetDictionary();
         }
 
         private void Update()
@@ -231,18 +230,14 @@ namespace Game50033
                 var player = roster[i];
                 if (player == null) continue;
                 players++;
-                if (player.Health.IsDowned)
-                {
-                    _legacyGradeDownedTicks[player] = _legacyGradeDownedTicks[player] + 1;
-                    downed++;
-                }
+                if (player.Health.IsDowned) downed++;
                 deathAnimationPlaying |= player.Health.LifeState == PlayerLifeState.Dying;
 
                 if (!UsesLegacyDiscordance) continue;
                 // a boss hit costs one heart, so every heart lost since last frame is one hit.
                 var health = player.Health.CurrentHealth;
-                if (_lastHealth.TryGetValue(player, out var last) && health < last) heartsLost += last - health;
-                _lastHealth[player] = health;
+                if (_legacyDiscordanceHealth.TryGetValue(player, out var last) && health < last) heartsLost += last - health;
+                _legacyDiscordanceHealth[player] = health;
             }
 
             if (UsesLegacyDiscordance && IsFightStarted)
@@ -301,10 +296,14 @@ namespace Game50033
                 case GameState.Encounter:
                     // the encounter has begun, but the fight waits for StartFight (an intro, or start on load).
                     _defeatPending = false;
+                    _awardStats.Reset();
                     _awards.Clear();
+                    TeamScore = default;
+                    BattleOutcome = null;
                     IsFightStarted = false;
                     foreach (var boss in _bosses) boss.SetTargets(LivingPlayers);
-                    ResetDictionary();
+                    _damage.Clear();
+                    _legacyDiscordanceHealth.Clear();
                     _startedAt = -1f;
                     _endedAt = -1f;
                     if (startFightOnLoad) StartFight();
@@ -330,6 +329,10 @@ namespace Game50033
             _endedAt = Time.time;
             BattleOutcome = victory ? "VICTORY" : "DEFEAT";
             _awardStats.Finish(victory);
+            var entries = _awardStats.Entries.Values;
+            TeamScore = new EncounterScore(victory, FightTime, TargetFightTime, _awardStats.Entries.Count,
+                entries.Sum(entry => entry.Downings), entries.Count(entry => entry.Downings > 0),
+                entries.Sum(entry => entry.RemainingHealth), entries.Sum(entry => entry.MaximumHealth));
             _awards = EncounterAwards.Assign(_awardStats.Entries, victory);
             if (_session == null || _session.Mode != GameMode.FullSet) return;
 
@@ -338,7 +341,7 @@ namespace Game50033
             var bossName = _bosses.OfType<BaseBoss>().FirstOrDefault()?.DisplayName ?? gameManager.Flow.FullSetBossName(index);
             var participants = Players.Where(player => player != null).Select(player => new RunPlayerResult(player.PlayerIndex,
                 player.Character, AwardFor(player.PlayerIndex))).ToArray();
-            _session.RecordFullSetEncounter(new RunEncounterResult(index, bossName, victory, GetBattleScoreGrade(), FightTime, participants));
+            _session.RecordFullSetEncounter(new RunEncounterResult(index, bossName, TeamScore, participants));
         }
 
 
@@ -391,13 +394,13 @@ namespace Game50033
             _bossPhase = 1;
             foreach (var boss in _bosses) _bossPhase = Mathf.Max(_bossPhase, boss.Phase);
 
-            _lastHealth.Clear();
+            _legacyDiscordanceHealth.Clear();
             _startingPlayers = 0;
             foreach (var player in Players)
             {
                 if (player == null) continue;
                 _startingPlayers++;
-                _lastHealth[player] = player.Health.CurrentHealth;
+                _legacyDiscordanceHealth[player] = player.Health.CurrentHealth;
             }
 
             SetDiscordance(0f);
@@ -467,54 +470,13 @@ namespace Game50033
             }
         }
 
-        /* For Result Menu:
-        */
-        private void ResetDictionary()
-        {
-            foreach (Player player in Players)
-            {
-                _damage[player] = 0;
-                _lastHealth[player] = 5;
-                _legacyGradeDownedTicks[player] = 0;
-            }
-        }
         public int GetPlayerTotalDMG(Player player)
         {
             return Mathf.RoundToInt(_damage.TryGetValue(player, out var damage) ? damage : 0f);
         }
         internal EncounterAward AwardFor(int playerSlot) => _awards.GetValueOrDefault(playerSlot);
 
-        private int CalculateBattleScore()
-        {
-            float timeScore = (100 * Mathf.Min((TargetFightTime / FightTime), 1));
-            float knockdownScore = (100 * (1 - UniqueKnockdown / Players.Count()) * Mathf.Pow(0.9f, (TotalKnockdown - UniqueKnockdown)));
-            float healthScore = (100 * (TotalHealthLeft / 5 * Players.Count()));
-            return (int)(0.5*timeScore + 0.1*knockdownScore + 0.4*healthScore);
-        }
-        private int UniqueKnockdown => _legacyGradeDownedTicks.Values.Distinct().Count();
-        private int TotalKnockdown => _legacyGradeDownedTicks.Values.Sum();
-        private int TotalHealthLeft => _lastHealth.Values.Sum();
-        public string GetBattleScoreGrade()
-        {
-            if (BattleOutcome != "VICTORY")
-            {
-                return "F";
-            }
-            int rawScore = CalculateBattleScore();
-            if (rawScore >= 90 && rawScore <= 100)
-            {
-                return "S";
-            }
-            else if (rawScore >= 75 && rawScore <= 89)
-            {
-                return "A";
-            }
-            else if (rawScore >= 60 && rawScore <= 74)
-            {
-                return "B";
-            }
-            return "C";
-        }
+        public string GetBattleScoreGrade() => TeamScore.Grade;
 
         // the results screen's line says how to move on: ready presses after a defeat, the circle after a win.
         private void RefreshReadyLabels()
