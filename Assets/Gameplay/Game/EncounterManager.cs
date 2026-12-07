@@ -355,10 +355,13 @@ namespace Game50033
             IsFightStarted = true;
             _startedAt = Time.time;
             _awardStats.Start(Players);
+            _startingPlayers = 0;
+            foreach (var player in Players)
+                if (player != null) _startingPlayers++;
             foreach (var boss in _bosses) boss.StartEncounter();
             if (UsesLegacyDiscordance) StartDiscordance();
             foreach (var meter in _bossMeters)
-                if (meter) meter.StartEncounter(_session);
+                if (meter) meter.StartEncounter(_session, _startingPlayers);
             FightStarted?.Invoke();
         }
 
@@ -395,12 +398,9 @@ namespace Game50033
             foreach (var boss in _bosses) _bossPhase = Mathf.Max(_bossPhase, boss.Phase);
 
             _legacyDiscordanceHealth.Clear();
-            _startingPlayers = 0;
             foreach (var player in Players)
             {
-                if (player == null) continue;
-                _startingPlayers++;
-                _legacyDiscordanceHealth[player] = player.Health.CurrentHealth;
+                if (player != null) _legacyDiscordanceHealth[player] = player.Health.CurrentHealth;
             }
 
             SetDiscordance(0f);

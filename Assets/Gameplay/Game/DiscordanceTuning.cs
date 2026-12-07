@@ -12,13 +12,13 @@ namespace Game50033
         [Min(1f)] public float max = 100f;
 
         [Tooltip("Gain per second for each boss phase: element 0 is phase 1. Later phases use the last entry.")]
-        public float[] ratePerPhase = { 1.2f, 1.8f };
+        public float[] ratePerPhase = { 0.6f, 0.9f };
 
         [Tooltip("Gain for each heart a player loses to the boss.")]
         [Min(0f)] public float gainPerHit = 4f;
 
         [Tooltip("Reduction for each successful Resonance, for a full team (see Reference Players).")]
-        [Min(0f)] public float reductionPerResonance = 5f;
+        [Min(0f)] public float reductionPerResonance = 10f;
 
         [Tooltip("Team size the reduction is balanced for. Each Resonance removes reduction x (this / players at fight start), so smaller teams get more per Resonance.")]
         [Min(1)] public int referencePlayers = 4;
@@ -29,8 +29,11 @@ namespace Game50033
         [Header("Threshold modifiers")]
         [Range(0f, 1f)] public float conventionalDamageMultiplier = 0.75f;
         [Range(0.05f, 1f)] public float attackDelayMultiplier = 0.5f;
-        [Min(1f)] public float projectileSpeedMultiplier = 1.5f;
-        [Min(1f)] public float projectileCountMultiplier = 1.5f;
+        [Header("Overcharge overrides")]
+        [Range(0f, 1f)] public float overchargeDamageMultiplier = 0.5f;
+        [Range(0.05f, 1f)] public float overchargeAttackDelayMultiplier = 0.1f;
+        [Range(0.05f, 1f)] public float overchargeRecoveryMultiplier = 0.25f;
+        [Range(0f, 1f)] public float overchargeIdleMultiplier = 0f;
 
         public float RateForPhase(int phase)
         {

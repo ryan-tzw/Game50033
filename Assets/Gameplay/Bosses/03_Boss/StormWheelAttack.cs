@@ -40,7 +40,6 @@ namespace Game50033
         private HashSet<Player> _previousContacts = new(4);
         private float _spokeSpacing;
         private float _lastAngle;
-        private float _recoveryAt;
         private int _pose = -1;
         private bool _running;
         private bool _recovering;
@@ -150,9 +149,8 @@ namespace Game50033
                 if (!_recovering)
                 {
                     _recovering = true;
-                    _owner.AttackAudio?.RecoverStorm(this, recoveryTime);
+                    _owner.AttackAudio?.RecoverStorm(this, recoveryTime * _owner.Attacks.RecoveryMultiplier);
                     IsChanneling = false;
-                    _recoveryAt = Time.time;
                     HideWarningAndSpokes();
                     if (recoveryTime > 0f) SetPose(2);
                     NotifyBossControlReleased();
@@ -160,7 +158,7 @@ namespace Game50033
 
                 if (recoveryTime > 0f)
                 {
-                    var progress = Mathf.Clamp01((Time.time - _recoveryAt) / recoveryTime);
+                    var progress = _owner.Attacks.RecoveryProgress;
                     SetPose(2 + Mathf.Min(3, Mathf.FloorToInt(progress * 4f)));
                 }
                 if (_channel) _channel.Present(elapsed, windUpTime, activeTime, recoveryTime);

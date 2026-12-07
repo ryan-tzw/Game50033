@@ -18,8 +18,9 @@ namespace Game50033
         private BossDiscordance _discordance;
         private BaseBossAttack _activeAttack;
         private float _attackEndsAt;
-        private float _recoveryEndsAt;
-        private float _postAttackIdleUntil;
+        private float _recoveryDuration, _recoveryRemaining, _recoveryTickAt;
+        private float _postAttackIdleRemaining, _postAttackIdleTickAt;
+        private float _phaseIdleUntil;
         private float _retryAt;
         private bool _hasActiveAttack;
         private bool _recovering;
@@ -30,7 +31,10 @@ namespace Game50033
         public int CurrentPhase = 1;
         public bool IsAttacking => _hasActiveAttack;
         internal bool IsRecovering => _recovering;
-        internal bool IsPostAttackIdle => Time.time < _postAttackIdleUntil;
+        internal bool IsPostAttackIdle => Time.time < _phaseIdleUntil || _postAttackIdleRemaining > 0f;
+        internal float RecoveryMultiplier => _discordance ? Mathf.Max(0.05f, _discordance.RecoveryMultiplier) : 1f;
+        internal float RecoveryProgress => _recoveryDuration > 0f
+            ? 1f - Mathf.Clamp01(_recoveryRemaining / _recoveryDuration) : 1f;
         internal bool CanCast => isActiveAndEnabled && !_hasActiveAttack && !IsPostAttackIdle && bossAttackIntervalTimer <= 0f;
         internal AttackEntry ReservedAttack { get; private set; }
         public event Action StartedAttack;
@@ -56,6 +60,15 @@ namespace Game50033
                 bossAttackIntervalTimer -= Time.deltaTime / Mathf.Max(0.05f, scale);
             }
 
+            if (_postAttackIdleRemaining > 0f)
+            {
+                var idleMultiplier = _discordance ? _discordance.IdleMultiplier : 1f;
+                _postAttackIdleRemaining = idleMultiplier > 0f
+                    ? Mathf.Max(0f, _postAttackIdleRemaining - (Time.time - _postAttackIdleTickAt) / idleMultiplier)
+                    : 0f;
+                _postAttackIdleTickAt = Time.time;
+            }
+
             if (!_hasActiveAttack) return;
             if (!_recovering && (!_activeAttack || Time.time >= _attackEndsAt))
             {
@@ -64,11 +77,19 @@ namespace Game50033
                 if (controlled) _activeAttack.Cancel();
             }
 
-            if (_recovering && Time.time >= _recoveryEndsAt)
+            if (!_recovering) return;
+
+            // spend authored recovery time at the current rate, preserving progress across threshold changes.
+            _recoveryRemaining -= (Time.time - _recoveryTickAt) / RecoveryMultiplier;
+            _recoveryTickAt = Time.time;
+            if (_recoveryRemaining > 0f) return;
+
+            var idleDuration = _activeAttack ? _boss.GetPostAttackIdleDuration(_activeAttack) : 0f;
+            EndCast();
+            if (!_discordance || _discordance.IdleMultiplier > 0f)
             {
-                var idleDuration = _activeAttack ? _boss.GetPostAttackIdleDuration(_activeAttack) : 0f;
-                EndCast();
-                StartPostAttackIdle(idleDuration);
+                _postAttackIdleRemaining = Mathf.Max(0f, idleDuration);
+                _postAttackIdleTickAt = Time.time;
             }
         }
 
@@ -178,10 +199,8 @@ namespace Game50033
 
             var instance = Instantiate(prefab, _boss.transform.position, Quaternion.identity);
             var attack = instance.GetComponent<BaseBossAttack>();
-            // Discordance level 3 speeds projectiles up on top of the boss's own (phase) multiplier.
             if (attack is TargetedBossAttack targeted)
-                targeted.SetProjectileSpeedMultiplier(_projectileSpeedMultiplier
-                    * (_discordance ? _discordance.ProjectileSpeedMultiplier : 1f));
+                targeted.SetProjectileSpeedMultiplier(_projectileSpeedMultiplier);
             if (attack)
             {
                 attack.PositioningSettings = entry.positioning;
@@ -198,7 +217,7 @@ namespace Game50033
             _activeAttack = attack;
             _hasActiveAttack = true;
             _attackEndsAt = Time.time + Mathf.Max(0f, attack.ControlsBoss ? attack.BossControlTimeout : attack.CastDuration);
-            _recoveryEndsAt = Mathf.Max(0f, attack.MandatoryRecovery);
+            _recoveryDuration = _recoveryRemaining = Mathf.Max(0f, attack.MandatoryRecovery);
             attack.BossControlReleased += BeginRecovery;
             if (!priority) bossAttackIntervalTimer = BossAttackInterval;
             StartedAttack?.Invoke();
@@ -210,7 +229,7 @@ namespace Game50033
         {
             if (attack != _activeAttack || _recovering) return;
             _recovering = true;
-            _recoveryEndsAt += Time.time;
+            _recoveryTickAt = Time.time;
         }
 
         internal void EndCast()
@@ -238,9 +257,13 @@ namespace Game50033
             if (!FindEntry(DebugRepeatedAttack).attack) DebugRepeatedAttack = null;
         }
 
-        internal void StartPostAttackIdle(float duration) => _postAttackIdleUntil = Time.time + Mathf.Max(0f, duration);
+        internal void StartPhaseTransitionIdle(float duration) => _phaseIdleUntil = Time.time + Mathf.Max(0f, duration);
 
-        internal void ClearPostAttackIdle() => _postAttackIdleUntil = 0f;
+        internal void ClearPostAttackIdle()
+        {
+            _phaseIdleUntil = 0f;
+            _postAttackIdleRemaining = 0f;
+        }
 
         public void SetAttackIntervalTime(float intervalTime) => BossAttackInterval = intervalTime;
 

@@ -98,6 +98,9 @@ namespace Game50033
                 root.Q("haste-status"),
                 root.Q("overcharge-status")
             };
+            _statuses[0].tooltip = "Reduces conventional damage. Resonance damage stays at full strength.";
+            _statuses[1].tooltip = "Shortens the wait between attacks.";
+            _statuses[2].tooltip = "Stronger damage resistance, much shorter attack waits and recovery, and no extra idle at the default tuning.";
         }
 
         private void BuildMarkers(VisualElement root, System.Collections.Generic.IReadOnlyList<float> thresholds, float maximum)

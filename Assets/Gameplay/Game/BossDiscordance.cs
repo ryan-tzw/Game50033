@@ -12,15 +12,19 @@ namespace Game50033
         private readonly HashSet<PlayerHealth> _subscribedHealth = new();
         private IEncounterBoss _boss;
         private GameSession _session;
+        private float _resonancePartyScale;
 
         public float Value { get; private set; }
         public float Maximum => tuning != null ? tuning.max : 100f;
         public IReadOnlyList<float> Thresholds => tuning != null ? tuning.thresholds ?? Array.Empty<float>() : Array.Empty<float>();
         public int Level { get; private set; }
-        public float ConventionalDamageMultiplier => _session != null && Level >= 1 ? tuning.conventionalDamageMultiplier : 1f;
-        public float AttackDelayMultiplier => _session != null && Level >= 2 ? tuning.attackDelayMultiplier : 1f;
-        public float ProjectileSpeedMultiplier => _session != null && Level >= 3 ? tuning.projectileSpeedMultiplier : 1f;
-        public float ProjectileCountMultiplier => _session != null && Level >= 3 ? tuning.projectileCountMultiplier : 1f;
+        private int ActiveLevel => _session != null ? Level : 0;
+        public float ConventionalDamageMultiplier => ActiveLevel >= 3 ? tuning.overchargeDamageMultiplier
+            : ActiveLevel >= 1 ? tuning.conventionalDamageMultiplier : 1f;
+        public float AttackDelayMultiplier => ActiveLevel >= 3 ? tuning.overchargeAttackDelayMultiplier
+            : ActiveLevel >= 2 ? tuning.attackDelayMultiplier : 1f;
+        internal float RecoveryMultiplier => ActiveLevel >= 3 ? tuning.overchargeRecoveryMultiplier : 1f;
+        internal float IdleMultiplier => ActiveLevel >= 3 ? tuning.overchargeIdleMultiplier : 1f;
         public event Action<float> ValueChanged;
         public event Action<int, int> LevelChanged;
 
@@ -31,13 +35,14 @@ namespace Game50033
 
         private void OnDisable() => StopEncounter();
 
-        internal void StartEncounter(GameSession session)
+        internal void StartEncounter(GameSession session, int startingPlayers)
         {
             StopEncounter();
             SetValue(0f);
             if (!isActiveAndEnabled || session == null || tuning == null || _boss == null || _boss.IsDefeated) return;
 
             _session = session;
+            _resonancePartyScale = tuning.referencePlayers / (float)Mathf.Max(1, startingPlayers);
             _session.PlayerRegistered += SubscribeToDamage;
             _session.PlayerUnregistered += UnsubscribeFromDamage;
             foreach (var player in _session.Players) SubscribeToDamage(player);
@@ -90,7 +95,7 @@ namespace Game50033
             if (_session != null && !_boss.IsDefeated
                 && activation.Creator != null && activation.Resonator != null
                 && activation.Creator.Session == _session && activation.Resonator.Session == _session)
-                SetValue(Value - tuning.reductionPerResonance);
+                SetValue(Value - tuning.reductionPerResonance * _resonancePartyScale);
         }
 
         private void SetValue(float value)

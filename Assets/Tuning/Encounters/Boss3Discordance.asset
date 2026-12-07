@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.DiscordanceTuning
   max: 100
   ratePerPhase:
-  - 1.2
-  - 1.8
+  - 0.6
+  - 0.9
   gainPerHit: 4
-  reductionPerResonance: 5
+  reductionPerResonance: 10
   referencePlayers: 4
   thresholds:
   - 33
@@ -25,5 +25,7 @@ MonoBehaviour:
   - 100
   conventionalDamageMultiplier: 0.75
   attackDelayMultiplier: 0.5
-  projectileSpeedMultiplier: 1.5
-  projectileCountMultiplier: 1.5
+  overchargeDamageMultiplier: 0.5
+  overchargeAttackDelayMultiplier: 0.1
+  overchargeRecoveryMultiplier: 0.25
+  overchargeIdleMultiplier: 0

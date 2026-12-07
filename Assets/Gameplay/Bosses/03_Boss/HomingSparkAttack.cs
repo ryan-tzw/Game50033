@@ -110,8 +110,7 @@ namespace Game50033
             if (_bot == null || !_bot.HasArena || !_bot.Tuning || !projectilePrefab || !lightningMaterial) return;
 
             var tuning = _bot.Tuning;
-            var meter = _bot.GetComponent<BossDiscordance>();
-            _speed = tuning.sparkSpeed * (meter != null ? meter.ProjectileSpeedMultiplier : 1f);
+            _speed = tuning.sparkSpeed;
             foreach (var player in _bot.Targets)
                 if (HomingSparkProjectile.CanTrack(player)) _targets.Add(player);
 

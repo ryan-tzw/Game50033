@@ -119,8 +119,7 @@ namespace Game50033
                 _driftDestination = movement.GetReachableGroundPoint(
                     _takeoff + Vector3.ClampMagnitude(towardCenter, tuning.knifeApproachDrift));
             }
-            var meter = _bot.GetComponent<BossDiscordance>();
-            _speed = tuning.knifeSpeed * (meter ? meter.ProjectileSpeedMultiplier : 1f);
+            _speed = tuning.knifeSpeed;
 
             _riseDuration = Mathf.Max(0.01f, tuning.knifeRiseDuration);
             _targetingDuration = Mathf.Max(0.01f, tuning.knifeTargetingDuration);

@@ -55,6 +55,7 @@ namespace Game50033
         private AnimatorUpdateMode _deathAnimatorUpdateMode;
         private bool _chargingBaton;
         private float _spriteRestY;
+        private float _spiralGetUpDuration;
         private float _spiralRiseAt, _spiralApexAt, _spiralDropAt, _spiralLandAt, _spiralChargeAt;
         private float _spiralJumpHeight, _spiralSpriteHeight;
         private float _spiralApexDriftHeight, _spiralApexPeakFraction;
@@ -235,6 +236,13 @@ namespace Game50033
                         _batonAnimator.Update(0f);
                     }
                 }
+            }
+
+            if (_spiralGetUpDuration > 0f)
+            {
+                if (!Attacks.IsRecovering) _spiralGetUpDuration = 0f;
+                else if (_batonAnimator && _batonAnimator.isActiveAndEnabled)
+                    _batonAnimator.SetFloat(SpiralPoseSpeed, (6f / 12f) / (_spiralGetUpDuration * Attacks.RecoveryMultiplier));
             }
 
             var wasIdleAfterAttack = Attacks.IsPostAttackIdle;
@@ -439,13 +447,14 @@ namespace Game50033
         {
             ResetSpiralHop();
             if (!_batonAnimator || !_batonAnimator.isActiveAndEnabled) return;
+            _spiralGetUpDuration = recoveryDuration;
             if (recoveryDuration <= 0f)
             {
                 _batonAnimator.Play(IdleState, 0, 0f);
                 return;
             }
 
-            _batonAnimator.SetFloat(SpiralPoseSpeed, (6f / 12f) / recoveryDuration);
+            _batonAnimator.SetFloat(SpiralPoseSpeed, (6f / 12f) / (recoveryDuration * Attacks.RecoveryMultiplier));
             _batonAnimator.Play(SpiralRecoveryState, 0, 0f);
         }
 
@@ -632,7 +641,7 @@ namespace Game50033
             ClearKnives();
             ClearElectricalImpacts();
             Attacks.SetPhase(phaseNumber);
-            if (phaseNumber == 2) Attacks.StartPostAttackIdle(tuning.phasePostTransitionIdle);
+            if (phaseNumber == 2) Attacks.StartPhaseTransitionIdle(tuning.phasePostTransitionIdle);
         }
 
         internal void LaunchSpark(HomingSparkProjectile prefab, Player target, Vector3 position, float speed, float launchYaw)

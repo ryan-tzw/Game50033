@@ -107,10 +107,8 @@ namespace Game50033
             toTarget.y = 0f;
             _firstDirection = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : Vector3.forward;
 
-            var meter = _bot.GetComponent<BossDiscordance>();
-            // overcharge extends the volley while preserving both angular and temporal gaps.
-            _shotCount = Mathf.CeilToInt(tuning.spiralShotCount * (meter ? meter.ProjectileCountMultiplier : 1f));
-            _speed = tuning.spiralSpeed * (meter ? meter.ProjectileSpeedMultiplier : 1f);
+            _shotCount = tuning.spiralShotCount;
+            _speed = tuning.spiralSpeed;
             windUpTime = tuning.spiralTelegraphDuration;
             activeTime = Mathf.Max(0, _shotCount - 1) * tuning.spiralShotInterval;
             _kunaiStartDelay = tuning.spiralKunaiStartDelay;
