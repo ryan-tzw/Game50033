@@ -133,15 +133,16 @@ namespace Game50033
             return controls.AddFloatingNote(root.Q("menu-root"));
         }
 
-        internal static System.Action PreviewScreen(VisualElement root, MainMenuTuning tuning, bool settings)
+        internal static System.Action PreviewScreen(VisualElement root, MainMenuTuning tuning, bool settings, bool modes = false)
         {
             var controls = new CrescendoMenuControls(tuning);
             var logo = root.Q("logo");
             controls.RefreshLogo(logo);
             logo.parent.RegisterCallback<GeometryChangedEvent>(evt => controls.FitLogo(logo, evt.newRect.width));
             var note = StyleScreen(root, controls, tuning);
-            root.Q("main-panel").style.display = settings ? DisplayStyle.None : DisplayStyle.Flex;
+            root.Q("main-panel").style.display = settings || modes ? DisplayStyle.None : DisplayStyle.Flex;
             root.Q("settings-overlay").style.display = settings ? DisplayStyle.Flex : DisplayStyle.None;
+            root.Q("mode-panel").style.display = modes ? DisplayStyle.Flex : DisplayStyle.None;
             UpdateHints(root.Q("hint"), root.Q("menu-buttons"), root.Q<Label>("hint-action"), tuning.theme, settings);
             foreach (var (channel, volume) in new[] { ("master", 0.8f), ("music", 0.65f), ("sfx", 0.9f) })
             {
@@ -152,7 +153,7 @@ namespace Game50033
                 label.text = $"{Mathf.RoundToInt(volume * 100f)}%";
                 slider.RegisterValueChangedCallback(evt => label.text = $"{Mathf.RoundToInt(evt.newValue * 100f)}%");
             }
-            var focus = root.Q(settings ? "master-volume" : "start");
+            var focus = root.Q(settings ? "master-volume" : modes ? "band-practice" : "start");
             focus.schedule.Execute(focus.Focus);
             return () => note.Update(Time.unscaledTime);
         }

@@ -19,15 +19,18 @@ namespace Game50033
         private readonly FilterFunctionDefinition _definition;
         private readonly StyleList<FilterFunction> _original;
         private readonly bool _scene;
+        private readonly bool _wipeLeftToRight;
         internal bool ReverseDirection { get; set; }
         internal float Progress { get; set; }
         internal Color FringeTint { get; set; }
 
-        internal CrescendoInkFilter(VisualElement element, CrescendoTransitionTuning tuning, bool scene = false)
+        internal CrescendoInkFilter(VisualElement element, CrescendoTransitionTuning tuning, bool scene = false,
+            bool wipeLeftToRight = false)
         {
             _element = element;
             _tuning = tuning;
             _scene = scene;
+            _wipeLeftToRight = wipeLeftToRight;
             _original = element.style.filter;
             _definition = ScriptableObject.CreateInstance<FilterFunctionDefinition>();
             _definition.hideFlags = HideFlags.HideAndDontSave;
@@ -54,7 +57,7 @@ namespace Game50033
             block.SetVector(Dots, _scene
                 ? new Vector4(_tuning.sceneDotSpacing, _tuning.sceneDotRadius, 0f, _tuning.spatialDelay)
                 : new Vector4(_tuning.edgeDotSpacing, _tuning.edgeDotRadius, _tuning.edgeWidth, 0f));
-            block.SetVector(Wipe, new Vector4(direction.x, direction.y, _scene ? 1f : 0f, Progress));
+            block.SetVector(Wipe, new Vector4(direction.x, direction.y, _scene ? 1f : _wipeLeftToRight ? -1f : 0f, Progress));
             if (!_scene)
             {
                 var tint = FringeTint;

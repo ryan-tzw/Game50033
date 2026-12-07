@@ -173,6 +173,7 @@ MonoBehaviour:
   dialogueTree: {fileID: 9197481963319205126, guid: 4ff864ea72e39e74a92384a5daff61a8, type: 3}
   bossHudStyles: {fileID: 7433441132597879392, guid: bcde207be07bf489cbf4d0e3aeb223cc, type: 3}
   menuTuning: {fileID: 11400000, guid: 1b0be99f29b6c0543977b544c8a4f376, type: 2}
+  gameFlow: {fileID: 11400000, guid: 14ca858943e43894ebb232cc56125d45, type: 2}
   cutsceneTuning: {fileID: 11400000, guid: 474c3b846c4c79b4aa4ed3e324beff1a, type: 2}
   seatedPlayer: {fileID: 1796826102, guid: f4aa2dc303f9da7669b91fe830b83084, type: 3}
   resultInstruments:

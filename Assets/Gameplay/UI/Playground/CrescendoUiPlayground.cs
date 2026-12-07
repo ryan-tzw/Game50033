@@ -23,13 +23,19 @@ namespace Game50033
         [SerializeField] private VisualTreeAsset mainMenuTree, pauseMenuTree, playerHudTree, bossHudTree, resultsTree, dialogueTree;
         [SerializeField] private StyleSheet bossHudStyles;
         [SerializeField] private MainMenuTuning menuTuning;
+        [SerializeField] private GameFlow gameFlow;
         [SerializeField] private CutsceneTuning cutsceneTuning;
         [SerializeField] private Sprite seatedPlayer;
         [SerializeField] private GameObject[] resultInstruments;
 
-        private enum ScreenPreview { MainMenu, Settings, Pause, Abilities, PlayerHud, Inspection, BossHud, Victory, Defeat, Dialogue }
+        private enum ScreenPreview
+        {
+            MainMenu, ModePicker, Settings, Pause, FullSetPause, Abilities, PlayerHud, Inspection, BossHud,
+            Victory, Defeat, FullSetComplete, FullSetEnded, Dialogue
+        }
         private static readonly string[] ScreenLabels =
-            { "Main Menu", "Settings", "Pause", "Abilities", "Player HUD", "Inspection", "Boss HUD", "Victory", "Defeat", "Dialogue" };
+            { "Main Menu", "Mode Picker", "Settings", "Pause", "Full Set Pause", "Abilities", "Player HUD", "Inspection",
+                "Boss HUD", "Victory", "Defeat", "Full Set Complete", "Full Set Ended", "Dialogue" };
         private ScreenPreview _selectedScreen;
         private VisualElement _screens, _screenViewport, _screenContent;
         private GameObject _previewHost;
@@ -142,9 +148,9 @@ namespace Game50033
         {
             var gallery = Element("screen-gallery", "ui-playground-screens");
             _screenViewport = Element("screen-viewport", "ui-playground-screen-viewport", PickingMode.Ignore);
-            gallery.Add(_screenViewport);
             var choices = Element("screen-choices", "ui-playground-screen-tabs");
             gallery.Add(choices);
+            gallery.Add(_screenViewport);
             for (var i = 0; i < ScreenLabels.Length; i++)
             {
                 var screen = (ScreenPreview)i;
@@ -177,11 +183,13 @@ namespace Game50033
             _screenViewport.Add(_screenContent);
             var missingAsset = screen switch
             {
-                ScreenPreview.MainMenu or ScreenPreview.Settings => mainMenuTree == null || menuTuning == null,
-                ScreenPreview.Pause => pauseMenuTree == null || menuTuning == null,
+                ScreenPreview.MainMenu or ScreenPreview.ModePicker or ScreenPreview.Settings => mainMenuTree == null || menuTuning == null,
+                ScreenPreview.Pause or ScreenPreview.FullSetPause => pauseMenuTree == null || menuTuning == null,
                 ScreenPreview.PlayerHud or ScreenPreview.Inspection => playerHudTree == null,
                 ScreenPreview.BossHud => bossHudTree == null || bossHudStyles == null,
                 ScreenPreview.Victory or ScreenPreview.Defeat => resultsTree == null || playerHudTree == null,
+                ScreenPreview.FullSetComplete or ScreenPreview.FullSetEnded => resultsTree == null || playerHudTree == null
+                    || gameFlow == null || gameFlow.runScenes == null,
                 ScreenPreview.Dialogue => dialogueTree == null || cutsceneTuning == null,
                 _ => false
             };
@@ -195,13 +203,18 @@ namespace Game50033
             switch (screen)
             {
                 case ScreenPreview.MainMenu:
+                case ScreenPreview.ModePicker:
                 case ScreenPreview.Settings:
                     mainMenuTree.CloneTree(_screenContent);
-                    _tickScreen = MainMenu.PreviewScreen(_screenContent, menuTuning, screen == ScreenPreview.Settings);
+                    _tickScreen = MainMenu.PreviewScreen(_screenContent, menuTuning, screen == ScreenPreview.Settings,
+                        screen == ScreenPreview.ModePicker);
                     break;
                 case ScreenPreview.Pause:
+                case ScreenPreview.FullSetPause:
                     pauseMenuTree.CloneTree(_screenContent);
                     var note = PauseMenu.StyleScreen(_screenContent, menuTuning);
+                    if (screen == ScreenPreview.FullSetPause)
+                        _screenContent.Q("retry-encounter").style.display = DisplayStyle.None;
                     var resume = _screenContent.Q<Button>("resume");
                     resume.schedule.Execute(resume.Focus);
                     _tickScreen = () => note.Update(Time.unscaledTime);
@@ -223,11 +236,17 @@ namespace Game50033
                     break;
                 case ScreenPreview.Victory:
                 case ScreenPreview.Defeat:
+                case ScreenPreview.FullSetComplete:
+                case ScreenPreview.FullSetEnded:
                     var victory = screen == ScreenPreview.Victory;
                     _screenContent.Add(BuildHudRow(false, victory));
                     resultsTree.CloneTree(_screenContent);
-                    PreviewComponent<ResultMenu>().ShowPreview(_screenContent, theme, tuning, musicFont,
-                        seatedPlayer, resultInstruments, roster, victory);
+                    var results = PreviewComponent<ResultMenu>();
+                    if (screen is ScreenPreview.FullSetComplete or ScreenPreview.FullSetEnded)
+                        results.ShowFullSetPreview(_screenContent, theme, tuning, musicFont, seatedPlayer, resultInstruments,
+                            roster, gameFlow, screen == ScreenPreview.FullSetComplete);
+                    else results.ShowPreview(_screenContent, theme, tuning, musicFont, seatedPlayer, resultInstruments, roster, victory);
+                    _tickScreen = results.UpdatePreview;
                     break;
                 case ScreenPreview.Dialogue:
                     dialogueTree.CloneTree(_screenContent);
@@ -253,6 +272,7 @@ namespace Game50033
             LoadIfMissing(ref resultsTree, ui + "ResultMenu/ResultMenu.uxml");
             LoadIfMissing(ref dialogueTree, cutscenes + "UI/Cutscene.uxml");
             LoadIfMissing(ref menuTuning, "Assets/Tuning/UI/MainMenuTuning.asset");
+            LoadIfMissing(ref gameFlow, "Assets/Tuning/Flow/GameFlow.asset");
             LoadIfMissing(ref cutsceneTuning, "Assets/Tuning/Cutscenes/CutsceneTuning.asset");
 
             if (seatedPlayer == null)

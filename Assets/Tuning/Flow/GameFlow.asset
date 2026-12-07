@@ -21,7 +21,7 @@ MonoBehaviour:
   - Boss3
   fullSetBossNames:
   - Black Bolt
-  - Mafia
+  - Valentino
   - DJ Bot
   results:
     defeatReadyDelay: 0.5

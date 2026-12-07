@@ -26,7 +26,7 @@ namespace Game50033
         public string[] runScenes = { "BossOneScene", "MafiaTest", "Boss3" };
 
         [Tooltip("Display names for unreached Full Set encounters, in the same order as Run Scenes.")]
-        public string[] fullSetBossNames = { "Black Bolt", "Mafia", "DJ Bot" };
+        public string[] fullSetBossNames = { "Black Bolt", "Valentino", "DJ Bot" };
 
         public ResultSettings results = new();
 

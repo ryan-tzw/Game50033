@@ -121,11 +121,8 @@
     bottom: 60px;
 }
 .ui-playground-screen-viewport {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 55px;
-    bottom: 0;
+    flex-grow: 1;
+    min-height: 0;
     overflow: hidden;
 }
 .ui-playground-screen-preview {
@@ -141,11 +138,10 @@
     align-self: stretch;
 }
 .ui-playground-screen-tabs {
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    top: 8px;
+    flex-shrink: 0;
+    padding: 8px 12px 4px;
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: center;
 }
 .ui-playground-single-panel {

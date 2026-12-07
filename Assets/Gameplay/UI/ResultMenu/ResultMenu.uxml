@@ -29,7 +29,7 @@
         </ui:VisualElement>
         <ui:VisualElement name="result-frame" class="result-frame crescendo-panel" picking-mode="Ignore">
             <ui:VisualElement name="result-content" class="result-content" picking-mode="Ignore">
-                <ui:VisualElement name="defeat-awards" class="defeat-awards" picking-mode="Ignore" />
+                <ui:VisualElement name="defeat-awards" class="result-player-row" picking-mode="Ignore" />
                 <ui:VisualElement name="defeat-actions" class="result-choice-row" picking-mode="Ignore" />
                 <ui:VisualElement name="result-continue" class="result-continue" picking-mode="Ignore">
                     <ui:VisualElement name="continue-icon" class="result-continue-icon" picking-mode="Ignore" />
