@@ -10,7 +10,6 @@ namespace Game50033
         private struct Contact
         {
             public Collider collider;
-            public float fraction;
             public Vector3 point;
         }
 
@@ -101,7 +100,7 @@ namespace Game50033
             if (captureQueries) _debug.RecordProjectileTrace(_debugTrace);
 
             // each spoke moves by both forward travel and radial growth. sweep that combined motion
-            // so expansion cannot skip targets or thin walls between rendered frames.
+            // so expansion cannot skip targets between rendered frames.
             for (var sample = 0; sample <= samples; sample++)
             {
                 var t = (float)sample / samples;
@@ -126,7 +125,7 @@ namespace Game50033
                         Array.Resize(ref _overlapBuffer, _overlapBuffer.Length * 2);
                     }
                     for (var i = 0; i < count; i++)
-                        _contacts.Add(new Contact { collider = _overlapBuffer[i], fraction = 0f,
+                        _contacts.Add(new Contact { collider = _overlapBuffer[i],
                             point = _overlapBuffer[i].ClosestPoint((inside + outside) * 0.5f) });
                 }
                 if (distance <= 0.000001f) continue;
@@ -144,28 +143,16 @@ namespace Game50033
                     var hit = _castBuffer[i];
                     // initial overlaps can report a zero contact point; use the collider surface instead.
                     var point = hit.distance <= 0f ? hit.collider.ClosestPoint((inside + outside) * 0.5f) : hit.point;
-                    _contacts.Add(new Contact { collider = hit.collider, fraction = hit.distance / distance, point = point });
+                    _contacts.Add(new Contact { collider = hit.collider, point = point });
                 }
             }
             _firstStep = false;
 
-            var fraction = 1f;
-            var blocked = false;
-            // find the closest wall across all spokes before resolving enemies, regardless of query order.
+            _debugTrace?.CompleteFrame(1f);
             foreach (var contact in _contacts)
             {
                 var collider = contact.collider;
-                if (collider == null || collider.isTrigger || collider.GetComponentInParent<Player>() != null
-                    || collider.GetComponentInParent<IHittable>() != null) continue;
-                fraction = Mathf.Min(fraction, contact.fraction);
-                blocked = true;
-            }
-            _debugTrace?.CompleteFrame(fraction);
-            foreach (var contact in _contacts)
-            {
-                var collider = contact.collider;
-                if (collider == null || contact.fraction > fraction + 0.0001f
-                    || collider.GetComponentInParent<Player>() != null) continue;
+                if (collider == null || collider.GetComponentInParent<Player>() != null) continue;
                 var target = collider.GetComponentInParent<IHittable>();
                 if (target == null || _hitTargets.Contains(target)
                     || target is Behaviour behaviour && !behaviour.isActiveAndEnabled) continue;
@@ -177,13 +164,13 @@ namespace Game50033
                 if (_impacts != null) _impacts.PlayImpact(contact.point, false);
             }
 
-            transform.position += _direction * (step * fraction);
-            _travelled += step * fraction;
-            _radius = Mathf.Lerp(_radius, nextRadius, fraction);
-            _age = Mathf.Lerp(_age, nextAge, fraction);
+            transform.position += _direction * step;
+            _travelled += step;
+            _radius = nextRadius;
+            _age = nextAge;
             var opacity = Mathf.Clamp01(_fadeCurve.Evaluate(_age / _duration));
             if (_visual != null && _visual.isActiveAndEnabled) _visual.SetWaveState(_radius, opacity, _age);
-            if (!blocked && _age < _duration && opacity > 0.001f) return;
+            if (_age < _duration && opacity > 0.001f) return;
             IsFinished = true;
             _debugTrace?.Finish();
             Destroy(gameObject);
