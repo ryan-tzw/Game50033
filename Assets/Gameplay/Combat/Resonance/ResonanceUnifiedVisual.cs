@@ -264,6 +264,10 @@ namespace Game50033
                 tuning.fieldFlowStrength, tuning.fieldFlowDistortion);
             var discharge = new Vector4(_activation ? FillProgress : 0f, tuning.hueRetention, tuning.coreWhiteness, 0f);
             var burstGlyph = shape.glyph == ReverberationGlyph.Burst ? tuning.burstFieldGlyph : null;
+            var glyphAvailable = tuning.fieldGlyphOpacity > 0f
+                && (shape.glyph != ReverberationGlyph.Burst || burstGlyph != null);
+            var suppression = new Vector4(glyphAvailable ? tuning.glyphSuppressionStrength * _opacity : 0f,
+                tuning.glyphSuppressionRadius, tuning.glyphSuppressionSoftness, 0f);
 
             // composite the glyph, silhouette and footprint once across the stacked sheets.
             var overlayLayer = -1;
@@ -281,8 +285,11 @@ namespace Game50033
                 var block = layerProperties[i];
 
                 float overlayOpacity = i == overlayLayer ? _opacity : 0f;
+                if (sourceLayers[i] != null)
+                    layer.sortingOrder = sourceLayers[i].sortingOrder + (i == overlayLayer ? 1 : 0);
                 block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize, overlayOpacity * tuning.fieldGlyphOpacity,
                     tuning.fieldGlyphIntensity, burstGlyph != null ? 1f : 0f));
+                block.SetVector("_RevGlyphSuppression", suppression);
                 if (burstGlyph != null && overlayOpacity > 0f) block.SetTexture("_RevBurstGlyph", burstGlyph);
                 block.SetVector("_RevOutline", new Vector4(overlayOpacity * tuning.fieldOutlineOpacity,
                     tuning.fieldOutlineWidth, tuning.fieldOutlineThreshold, 0f));
@@ -294,6 +301,7 @@ namespace Game50033
                     tuning.footprintLifetime.y, footprintSeed));
                 block.SetVector("_RevGlyphCenter", transform.position);
                 block.SetVector("_RevFlow", flow);
+                block.SetVector("_RevFieldColour", new Vector4(tuning.fieldSaturation, tuning.fieldFlowWhiteMix, 0f, 0f));
                 block.SetVector("_RevDischarge", discharge);
                 block.SetColor("_RevDischargeGold", tuning.whiteGold);
                 layer.SetPropertyBlock(block);

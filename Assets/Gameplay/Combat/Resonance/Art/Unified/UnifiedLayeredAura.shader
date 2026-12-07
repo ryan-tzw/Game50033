@@ -24,12 +24,14 @@ Shader "Game50033/Resonance/Layered Aura"
         _ShapeGeometry("Inner Radius, Outer Radius, Half Angle", Vector) = (0, 1, 3.14159265, 0)
         _ShapeStretch("Stretch Axis, Factor, Inverse", Vector) = (0, 1, 1, 1)
         _Layer("Layer", Float) = 0
+        [HideInInspector] _RevFieldColour("Field saturation and current white mix", Vector) = (1,0.38,0,0)
         [HideInInspector] _RevFlow("REV type, time, strength, distortion", Vector) = (0,0,0,0)
         [HideInInspector] _RevDischarge("REV discharge progress, hue retention, whiteness", Vector) = (0,0,0,0)
         [HideInInspector] _RevDischargeGold("REV discharge gold", Color) = (1,0.88,0.62,1)
         [HideInInspector] _RevGlyph("REV glyph size, opacity, intensity and Burst mask assigned", Vector) = (12,0,1.2,0)
         [HideInInspector] _RevBurstGlyph("Burst fragment glyph mask", 2D) = "black" {}
         [HideInInspector] _RevGlyphCenter("REV glyph world centre", Vector) = (0,0,0,0)
+        [HideInInspector] _RevGlyphSuppression("Glyph suppression strength, radius and softness", Vector) = (0,1.5,0.72,0)
         [HideInInspector] _RevOutline("Silhouette opacity, width and threshold", Vector) = (0,1,0.15,0)
         [HideInInspector] _RevFootprint("Footprint opacity, half width, spacing and density", Vector) = (0,0.035,0.27,0.58)
         [HideInInspector] _RevFootprintMotion("Footprint age, min lifetime, max lifetime and seed", Vector) = (0,0.75,1.5,0)
@@ -46,7 +48,8 @@ Shader "Game50033/Resonance/Layered Aura"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _EnergyColor, _BackgroundColor, _RevDischargeGold;
-                float4 _RevFlow, _RevDischarge, _RevGlyph, _RevGlyphCenter;
+                float4 _RevFlow, _RevDischarge, _RevGlyph, _RevGlyphCenter, _RevFieldColour;
+                float4 _RevGlyphSuppression;
                 float4 _RevOutline, _RevFootprint, _RevFootprintMotion, _RevFootprintOrbit, _RevOrbitFlicker;
                 float _BackgroundLayerOpacity, _BackgroundVariation, _MidgroundLayerOpacity, _MidgroundWidth;
                 float _Density, _LayerOpacity, _Emission, _BrightnessBands;
@@ -283,15 +286,18 @@ Shader "Game50033/Resonance/Layered Aura"
                 return saturate(coverage * 0.4);
             }
 
-            float GlyphCoverage(float4 screenPosition)
+            float2 GlyphPosition(float4 screenPosition)
             {
-                if (_RevGlyph.y <= 0) return 0;
                 float2 screen = screenPosition.xy / screenPosition.w;
                 float4 centre = ComputeScreenPos(TransformWorldToHClip(_RevGlyphCenter.xyz));
                 // screen derivatives measure the pixel size of this pass, including the 640 × 360 target.
                 float2 pixel = max(float2(abs(ddx(screen.x)), abs(ddy(screen.y))), 0.00001);
-                float2 glyphPosition = (screen - centre.xy / centre.w) / pixel * (14 / _RevGlyph.x);
-                if (max(abs(glyphPosition.x), abs(glyphPosition.y)) > 11) return 0;
+                return (screen - centre.xy / centre.w) / pixel * (14 / max(_RevGlyph.x, 1));
+            }
+
+            float GlyphCoverage(float2 glyphPosition)
+            {
+                if (_RevGlyph.y <= 0 || max(abs(glyphPosition.x), abs(glyphPosition.y)) > 11) return 0;
                 float opacity = _RevGlyph.y * (0.90 + 0.10 * sin(_RevFlow.y * 2.2));
                 if (_RevFlow.x > 0.5 && _RevFlow.x < 1.5) return BurstGlyphCoverage(glyphPosition) * opacity;
 
@@ -459,6 +465,15 @@ Shader "Game50033/Resonance/Layered Aura"
                 color = (color * baseCoverage + ink * coverage) / max(alpha, 0.000001);
             }
 
+            half3 FieldTint(half3 tint)
+            {
+                half peak = max(tint.r, max(tint.g, tint.b));
+                half minimum = min(tint.r, min(tint.g, tint.b));
+                // preserve hue and peak intensity as saturation approaches the colour limit.
+                half saturation = min(_RevFieldColour.x, peak / max(peak - minimum, 0.0001));
+                return max(0, lerp(peak.xxx, tint, saturation));
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 p;
@@ -475,19 +490,27 @@ Shader "Game50033/Resonance/Layered Aura"
 
                 float envelope = FieldEnvelope(input.uv, warp, input.positionWS);
                 float alpha = saturate(energy * _LayerOpacity * _EnergyColor.a) * envelope;
+                float2 glyphPosition = GlyphPosition(input.screenPosition);
+                float suppressionRadius = 14 * _RevGlyphSuppression.y;
+                float suppression = _RevGlyphSuppression.x * envelope * (1 - smoothstep(
+                    suppressionRadius * (1 - _RevGlyphSuppression.z), suppressionRadius, length(glyphPosition)));
 
                 float bands = max(2, _BrightnessBands) - 1;
                 float brightness = floor(saturate(currents + flow * _RevFlow.z * 0.48) * bands + 0.5) / bands;
-                half3 color = _EnergyColor.rgb * (0.28 + brightness * 0.85) * _Emission;
+                half3 fieldTint = FieldTint(_EnergyColor.rgb);
+                // settle the energy toward a steady coloured base while retaining each layer's opacity.
+                float emission = lerp(_Emission, 0.60, suppression);
+                float calmBrightness = lerp(brightness, 0.39, suppression);
+                half3 color = fieldTint * (0.28 + calmBrightness * 0.85) * emission;
 
                 // reuse the broad warp for a diffuse base and the contour for softer connecting concentrations.
                 // background colour stays independent of foreground emission, keeping high-emission currents distinct.
                 float ambient = lerp(1, 0.35 + 0.65 * (warp.x * 0.6 + warp.y * 0.4), _BackgroundVariation);
                 float backgroundAlpha = saturate(_BackgroundLayerOpacity * _BackgroundColor.a * ambient) * envelope;
-                half3 backgroundColor = _BackgroundColor.rgb * lerp(1, 0.7 + 0.3 * warp.y, _BackgroundVariation);
+                half3 backgroundColor = FieldTint(_BackgroundColor.rgb) * lerp(1, 0.7 + 0.3 * warp.y, _BackgroundVariation);
                 float broadCurrents = smoothstep(max(0, 1 - width * 2 - _MidgroundWidth), 1 - width * 0.25, ridge);
                 float midgroundAlpha = saturate(broadCurrents * concentration * _MidgroundLayerOpacity * _EnergyColor.a) * envelope;
-                half3 midgroundColor = _EnergyColor.rgb * 0.48 * _Emission;
+                half3 midgroundColor = fieldTint * 0.48 * emission;
 
                 // composite the noise layers, then carry the same radial motion through their combined colour and opacity.
                 float underAlpha = midgroundAlpha + backgroundAlpha * (1 - midgroundAlpha);
@@ -495,19 +518,20 @@ Shader "Game50033/Resonance/Layered Aura"
                 float combinedAlpha = alpha + underAlpha * (1 - alpha);
                 half3 combinedColor = (color * alpha + underColor * (1 - alpha)) / max(combinedAlpha, 0.000001);
                 float flowLight = saturate(flow * _RevFlow.z);
-                half3 flowColor = lerp(_EnergyColor.rgb, half3(1, 1, 1), 0.38);
-                combinedColor += flowColor * (flowLight * 0.65);
+                half3 flowColor = lerp(fieldTint, half3(1, 1, 1), _RevFieldColour.y);
+                combinedColor += flowColor * (flowLight * 0.65 * (1 - suppression));
                 combinedAlpha += (1 - combinedAlpha) * envelope * flowLight * 0.24;
 
                 float discharge = _RevDischarge.x;
                 half3 flashColor = lerp(_RevDischargeGold.rgb, half3(1, 1, 1), brightness * _RevDischarge.z);
-                combinedColor = lerp(combinedColor * (1 + discharge * 0.25), flashColor, discharge * (1 - _RevDischarge.y));
+                float dischargeLight = discharge * (1 - suppression);
+                combinedColor = lerp(combinedColor * (1 + dischargeLight * 0.25), flashColor,
+                    dischargeLight * (1 - _RevDischarge.y));
                 combinedAlpha += (1 - combinedAlpha) * envelope * discharge * 0.18;
-                float glyph = GlyphCoverage(input.screenPosition) * envelope;
+                float glyph = GlyphCoverage(glyphPosition) * envelope;
                 half3 glyphColor = lerp(_EnergyColor.rgb, half3(1,1,1), 0.65) * _RevGlyph.z;
                 glyphColor = lerp(glyphColor, flashColor, discharge);
-                combinedColor = lerp(combinedColor, glyphColor, glyph);
-                combinedAlpha += (1 - combinedAlpha) * glyph;
+                CompositeInk(combinedColor, combinedAlpha, glyphColor, glyph);
 
                 if (_RevOutline.x > 0 || _RevFootprint.x > 0)
                 {

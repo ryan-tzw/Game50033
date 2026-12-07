@@ -4265,10 +4265,15 @@ MonoBehaviour:
   encoreFieldSpeed: 1
   repriseFieldSpeed: 1
   sustainFieldSpeed: 1
+  fieldSaturation: 1.2
+  fieldFlowWhiteMix: 0.2
   fieldGlyphSize: 12
   fieldGlyphOpacity: 1
   fieldGlyphIntensity: 2
   burstFieldGlyph: {fileID: 2800000, guid: 76c1a43a7dfb511cba05ad5d697fa149, type: 3}
+  glyphSuppressionStrength: 0.8
+  glyphSuppressionRadius: 1.5
+  glyphSuppressionSoftness: 0.72
   fillSeconds: 0.09
   transferSeconds: 0.07
   eruptionSeconds: 0.105

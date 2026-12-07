@@ -38,6 +38,12 @@ namespace Game50033
         [Min(0f)] public float repriseFieldSpeed = 1f;
         [Min(0f)] public float sustainFieldSpeed = 1f;
 
+        [Header("REV field colour")]
+        [Tooltip("Saturation of the field layers. 1 uses the original instrument tint.")]
+        [Range(0f, 2f)] public float fieldSaturation = 1.2f;
+        [Tooltip("How much white to mix into the moving currents. The previous value was 0.38.")]
+        [Range(0f, 1f)] public float fieldFlowWhiteMix = 0.2f;
+
         [Header("REV field glyphs")]
         [Tooltip("Nominal glyph size in the 640 × 360 gameplay render.")]
         [Range(6f, 22f)] public float fieldGlyphSize = 12f;
@@ -45,6 +51,14 @@ namespace Game50033
         [Range(0f, 2f)] public float fieldGlyphIntensity = 1.2f;
         [Tooltip("Opacity mask rasterized from the Burst field glyph SVG.")]
         public Texture2D burstFieldGlyph;
+
+        [Header("REV glyph energy suppression")]
+        [Tooltip("How strongly the moving energy dims behind the glyph. Zero disables suppression.")]
+        [Range(0f, 1f)] public float glyphSuppressionStrength = 0.8f;
+        [Tooltip("Outer radius as a multiple of the nominal glyph size.")]
+        [Range(0.5f, 3f)] public float glyphSuppressionRadius = 1.5f;
+        [Tooltip("Fraction of the radius over which the suppression fades out.")]
+        [Range(0.05f, 1f)] public float glyphSuppressionSoftness = 0.72f;
 
         internal float FieldSpeed(ReverberationGlyph glyph) => glyph switch
         {
