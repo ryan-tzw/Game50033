@@ -83,6 +83,8 @@ namespace Game50033
             [Min(0.01f)] public float cooldown = 5f;
             [Min(0.01f)] public float radius = 1.5f;
             [Min(1f)] public float pressureAccumulationMultiplier = 1.75f;
+            [Tooltip("Damage multiplier for Sustain created by consuming Command Zone with Pressure Blast.")]
+            [Min(1f)] public float specialSustainDamageMultiplier = 1.5f;
             [Range(0f, 1f)] public float pressureDecayMultiplier = .2f;
         }
 

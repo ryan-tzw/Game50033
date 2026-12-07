@@ -33,6 +33,7 @@ namespace Game50033
         public Player Creator { get; private set; }
         public ReverberationEffect Effect => effect;
         public float Strength { get; private set; } = 1f;
+        internal float SustainDamageMultiplier { get; private set; } = 1f;
         public float RemainingLifetime => _retired ? 0f : Mathf.Max(0f, _expiresAt - Time.time);
         public bool IsConsumed => _consumed;
 
@@ -101,7 +102,8 @@ namespace Game50033
         }
 
         internal void Initialize(Player creator, float strength, ReverberationFieldShape? footprint, IAttackReplay originalAttack,
-            float revealSweepSign = 0f)
+            float revealSweepSign = 0f, bool keepFullSize = false, float sustainDamageMultiplier = 1f,
+            float fieldEmissionMultiplier = 1f, bool preserveFieldHue = false)
         {
             if (creator == null)
             {
@@ -150,7 +152,7 @@ namespace Game50033
             if (energyFieldPrefab != null)
             {
                 var sweepSign = shape.kind == ReverberationFieldShapeKind.AnnularSector ? revealSweepSign : 0f;
-                _spawn = energyFieldPrefab.GetSpawnAnimation(startedAt, sweepSign, shape.kind == ReverberationFieldShapeKind.Capsule);
+                _spawn = energyFieldPrefab.GetSpawnAnimation(startedAt, sweepSign, keepFullSize || shape.kind == ReverberationFieldShapeKind.Capsule);
                 // the footprint is authored in world units even if the legacy trigger has a scaled prefab root.
                 _energyField = Instantiate(energyFieldPrefab, ground, Quaternion.identity);
                 _energyField.transform.SetParent(transform, true);
@@ -158,13 +160,14 @@ namespace Game50033
                 var visuals = effect.Visuals;
                 var color = creator.CharacterTint;
                 _energyField.ConfigureGameplayAppearance(color, Color.Lerp(Color.black, color, 0.35f),
-                    Camera.main, _spawn, _expiresAt);
+                    Camera.main, _spawn, _expiresAt, fieldEmissionMultiplier, preserveFieldHue);
                 _receptor = ReverberationReceptor.Create(transform, visuals, effect.Glyph, GroundOrigin + _groundAimOffset,
                     ReceptorRadius(shape), _expiresAt, false);
             }
             Creator = creator;
             OriginalAttack = originalAttack;
             Strength = strength;
+            SustainDamageMultiplier = sustainDamageMultiplier;
             if (IsAvailable) _active.Add(this);
             SetVisualActive(IsAvailable);
             Created?.Invoke(this);

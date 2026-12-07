@@ -48,7 +48,7 @@ namespace Game50033
             && collider.bounds.max.y > height + .01f && collider.gameObject.layer != LayerMask.NameToLayer("Floor")
             && collider.GetComponentInParent<Player>() == null && collider.GetComponentInParent<IHittable>() == null;
 
-        internal static void Fire(Player source, TromboneTuning tuning, Vector3 origin, Vector3 direction, float length,
+        internal static Vector3? Fire(Player source, TromboneTuning tuning, Vector3 origin, Vector3 direction, float length,
             float width, float damage, float pressure, bool replay, bool hitTerrain, RaycastHit[] sweep, Collider[] initial)
         {
             float radius = width * .5f;
@@ -59,8 +59,12 @@ namespace Game50033
 
             source.Session?.Debug.RecordAttack(DebugAttackSnapshot.Capsule(origin, end, radius, reverberation: replay));
             var targets = new HashSet<IHittable>();
+            Vector3? firstHit = null;
             if (sweep != null)
+            {
                 Array.Sort(sweep, (a, b) => a.distance.CompareTo(b.distance));
+                Array.Sort(initial, (a, b) => a.bounds.SqrDistance(origin).CompareTo(b.bounds.SqrDistance(origin)));
+            }
             foreach (var collider in initial)
                 Apply(collider, origin);
             if (sweep != null)
@@ -76,6 +80,7 @@ namespace Game50033
             var tint = replay ? tuning.presentation.resonatingColor : source.CharacterTint;
             effect.Present(tuning.presentation.effectMaterial, origin, end, direction, width, pressure, tuning.special.beamVisualDuration,
                 tint, hitTerrain);
+            return firstHit;
 
             void Apply(Collider collider, Vector3 point)
             {
@@ -85,8 +90,11 @@ namespace Game50033
                 var contact = collider.ClosestPoint(point);
                 var hit = new HitInfo(source.gameObject, damage, direction, replay ? damage : 0f,
                     replay ? ResonanceHitKind.Replay : ResonanceHitKind.None);
+                var targetCentre = target is Component component ? component.transform.position : collider.bounds.center;
                 var landed = target.TakeHit(hit);
-                if (landed > 0f && tuning.hitEffect != null)
+                if (landed <= 0f) return;
+                firstHit ??= targetCentre;
+                if (tuning.hitEffect != null)
                     tuning.hitEffect.Play(new HitEffectRequest(contact, direction, landed,
                         replay ? HitEffectRequest.Type.Resonance : HitEffectRequest.Type.Big));
             }
@@ -139,7 +147,7 @@ namespace Game50033
             {
                 var line = _layers[layer];
                 float thickness = layer switch { 0 => 1f, 1 => .64f, _ => .33f + .13f * _pressure };
-                var color = Color.Lerp(_tint, Color.white, layer * .46f);
+                var color = Color.Lerp(_tint, Color.white, layer * .22f);
                 color.a = fade * (layer == 0 ? .25f : layer == 1 ? .62f : 1f);
                 line.startColor = line.endColor = color;
                 line.widthMultiplier = _width * thickness * Mathf.Lerp(1f, .13f, t * t);
@@ -152,7 +160,7 @@ namespace Game50033
                 }
             }
             if (!_hitTerrain) return;
-            var impactColor = Color.Lerp(_tint, Color.white, .65f);
+            var impactColor = Color.Lerp(_tint, Color.white, .25f);
             impactColor.a = fade * .8f;
             _impact.startColor = _impact.endColor = impactColor;
             _impact.widthMultiplier = Mathf.Lerp(.06f, .015f, t);

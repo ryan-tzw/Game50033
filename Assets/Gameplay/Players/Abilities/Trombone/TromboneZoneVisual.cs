@@ -83,7 +83,6 @@ namespace Game50033
             var consume = Mathf.Clamp01((Time.time - _consumedAt) / ConsumeDuration);
             float pulse = Mathf.SmoothStep(0f, 1f, deploy);
             float radius = tuning.commandZone.radius * (1f - .65f * consume * consume);
-            Color tint = Color.Lerp(_tint, Color.white, consume * .65f);
             for (int ring = 0; ring < Rings; ring++)
             {
                 float u = ring switch { 0 => 0f, 1 => .28f, 2 => .52f, 3 => .74f, 4 => .91f, 5 => .978f, _ => 1f };
@@ -95,7 +94,7 @@ namespace Game50033
                     float ripple = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Abs(u - pulse) * 5f);
                     float current = .66f + .25f * Mathf.Sin(i * .262f + ring * 2.1f - age * 2.8f);
                     float accent = ring == 5 ? .75f + .25f * Mathf.Sin(i * .524f - age * 3f) : 1f;
-                    var ink = Color.Lerp(tint, Color.white, rim * .33f + ripple * (1f - deploy) * .5f);
+                    var ink = _tint;
                     ink.a = ring == Rings - 1 ? 0f : (rim * accent + settings.zoneInteriorOpacity * current
                         + ripple * (1f - deploy) * .52f) * (1f - consume);
                     _colors[index] = ink;

@@ -12,6 +12,7 @@ namespace Game50033
         public readonly Player Resonator;
         public readonly ResonatingAttack Attack;
         public readonly float Strength;
+        internal readonly float SustainDamageMultiplier;
         public readonly Vector3 Position;
         public readonly Vector3 AttackContact;
 
@@ -23,6 +24,7 @@ namespace Game50033
             Resonator = attack.SourcePlayer;
             Attack = attack;
             Strength = reverberation.Strength;
+            SustainDamageMultiplier = reverberation.SustainDamageMultiplier;
             Position = reverberation.Volume.transform.TransformPoint(reverberation.Volume.center);
             AttackContact = attackContact;
         }
@@ -36,6 +38,7 @@ namespace Game50033
             Resonator = original.Resonator;
             Attack = original.Attack;
             Strength = original.Strength;
+            SustainDamageMultiplier = original.SustainDamageMultiplier;
             Position = position;
             AttackContact = original.AttackContact;
         }

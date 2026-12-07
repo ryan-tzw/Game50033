@@ -24,6 +24,7 @@ namespace Game50033
         private Collider[] _overlaps = new Collider[16];
         private GameManager _flow;
         private float _strength;
+        private float _damageStrength;
         private float _expiresAt;
         private bool _finished;
 
@@ -38,6 +39,12 @@ namespace Game50033
         }
 
         public void Initialize(Player creator, Player resonator, float strength = 1f, ResonanceVisualTuning visuals = null)
+        {
+            Initialize(creator, resonator, strength, visuals, 1f);
+        }
+
+        internal void Initialize(Player creator, Player resonator, float strength, ResonanceVisualTuning visuals,
+            float damageMultiplier)
         {
             if (creator == null)
             {
@@ -65,6 +72,7 @@ namespace Game50033
             Creator = creator;
             SourcePlayer = resonator;
             _strength = strength;
+            _damageStrength = strength * damageMultiplier;
             _expiresAt = Time.time + Mathf.Max(0.01f, duration);
 
             if (energyFieldPrefab != null)
@@ -83,7 +91,7 @@ namespace Game50033
                 var color = visuals != null ? visuals.sustain.fieldColor : creator.CharacterTint;
                 var background = visuals != null ? visuals.sustain.backgroundColor : Color.Lerp(Color.black, color, 0.35f);
                 _visual.ConfigureGameplayAppearance(color, background, Camera.main,
-                    _visual.GetSpawnAnimation(Time.time, 0f), _expiresAt);
+                    _visual.GetSpawnAnimation(Time.time, 0f), _expiresAt, damageMultiplier > 1f ? 1.3f : 1f);
                 // unified mode: the aura already shows the damaging area
                 if (visuals == null || !visuals.UnifiedEnabled)
                 {
@@ -156,7 +164,7 @@ namespace Game50033
                 if (debuff == null) debuff = owner.gameObject.AddComponent<SustainDebuff>();
                 debuff.Refresh(target, owner, hit.transform, hit.transform.InverseTransformPoint(hit.bounds.center),
                     SourcePlayer, direction.sqrMagnitude > .0001f ? direction.normalized : Vector3.forward,
-                    _strength, damagePerTick, tickInterval, debuffDuration, _visuals, _flow, GetInstanceID());
+                    _damageStrength, damagePerTick, tickInterval, debuffDuration, _visuals, _flow, GetInstanceID());
             }
         }
 

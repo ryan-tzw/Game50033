@@ -292,12 +292,8 @@ namespace Game50033
             var length = TromboneLaser.ResolvePath(origin, _specialDirection, beam.projectile.maximumDistance,
                 width * .5f, beam.projectile.collisionMask, out var sweep, out var initial, out var hitTerrain);
 
-            var consumedZone = IsInCommandZone;
-            if (consumedZone)
-            {
-                _commandZone.ConsumeZone();
-                _commandZone = null;
-            }
+            var zone = IsInCommandZone ? _commandZone : null;
+            var consumedZone = zone != null && zone.BeginConsumption();
 
             PlayLaserRelease(replay: false);
             if (specialReverberationPrefab != null)
@@ -316,10 +312,12 @@ namespace Game50033
                     width, _specialDamage, _specialPressure, hitTerrain);
                 var field = Instantiate(specialReverberationPrefab, centre, Quaternion.identity);
                 field.Initialize(Player, Mathf.Max(.01f, _specialDamage * tuning.specialReverberationStrengthMultiplier),
-                    footprint, replay);
+                    footprint, replay, preserveFieldHue: true);
             }
-            TromboneLaser.Fire(Player, tuning, origin, _specialDirection, length, width, _specialDamage,
+            var firstHit = TromboneLaser.Fire(Player, tuning, origin, _specialDirection, length, width, _specialDamage,
                 _specialPressure, false, hitTerrain, sweep, initial);
+            if (consumedZone && zone != null)
+                zone.SpawnSustain(firstHit ?? origin + _specialDirection * length, empowered: true);
 
             if (_weaponVisual != null) _weaponVisual.PlayShot(_specialDirection, origin, special: true,
                 resonates: false, interval: _specialRecoveryDuration,

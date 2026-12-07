@@ -30,7 +30,7 @@ MonoBehaviour:
     interactions: 1
     revType: 16
     conditionalInteractions: 0
-    description: Deploy a zone that builds Pressure faster and slows its decay. Leaving it or firing Pressure Blast from inside creates a Sustain REV and starts the cooldown.
+    description: Deploy a zone that builds Pressure faster and slows its decay. Leaving it creates a Sustain REV at the zone and starts the cooldown.
   - name: Guard
     icon: {fileID: 2800000, guid: 609ecb83938d9089786265f0a3d0f04a, type: 3}
     description: Brace before blocking one hit. A successful block inside your Command Zone primes the next Primary to resonate.
@@ -39,4 +39,4 @@ MonoBehaviour:
     interactions: 1
     revType: 1
     conditionalInteractions: 0
-    description: Charge and fire a piercing laser that leaves a Reprise REV along its path. Higher Pressure increases damage. Firing from inside your Command Zone consumes it.
+    description: Charge and fire a piercing laser that leaves a Reprise REV along its path. Higher Pressure increases damage. Firing from inside Command Zone consumes it and places an empowered Sustain REV at the first enemy hit or where the beam ends.

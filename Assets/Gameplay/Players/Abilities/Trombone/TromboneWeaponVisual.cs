@@ -521,7 +521,7 @@ namespace Game50033
             var settings = tuning.presentation;
             var bell = weaponPivot.TransformPoint(BellOffset(side));
             var flash = 1f - Mathf.Clamp01(age / settings.flashDuration);
-            var hot = _resonatingShot ? settings.resonatingColor : Color.Lerp(_player.CharacterTint, Color.white, 0.8f);
+            var hot = _resonatingShot ? settings.resonatingColor : Color.Lerp(_player.CharacterTint, Color.white, 0.35f);
             var power = 1f + (special ? 0.8f : 0.5f) * _shotPressure;
             var scale = (special ? settings.specialFlashScale : 1f) * power;
             if (flash > 0f)
@@ -578,7 +578,7 @@ namespace Game50033
                 var u = Mathf.Clamp01(age / 0.55f);
                 if (u < 1f)
                 {
-                    var ring = Color.Lerp(Color.white, _player.CharacterTint, u);
+                    var ring = Color.Lerp(_player.CharacterTint, Color.white, (1f - u) * .25f);
                     ring.a = (1f - u) * (1f - u);
                     DrawFloorRing(_waves[1], _shotGround + Vector3.up * 0.02f,
                         settings.guardWaveRadius * 1.5f * (1f - Mathf.Pow(1f - u, 3f)),
@@ -627,7 +627,7 @@ namespace Game50033
             var bell = BellPosition;
             var bank = 1f + 0.3f * _abilities.PressureNormalized * settings.pressureGlow;
             var breath = ready ? 1f + 0.06f * Mathf.Sin(Clock * 1.4f) : 1f;
-            var colour = Color.Lerp(_player.CharacterTint, new Color(1f, 0.95f, 0.7f, 1f), energy * energy * 0.7f + pulse * 0.5f);
+            var colour = Color.Lerp(_player.CharacterTint, Color.white, energy * energy * 0.25f + pulse * 0.15f);
             colour.a = Mathf.Lerp(0.1f, 0.65f, energy);
             _bellGlow.enabled = true;
             _bellGlow.positionCount = 2;

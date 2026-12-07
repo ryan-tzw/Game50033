@@ -92,9 +92,14 @@ namespace Game50033.Examples
             return _fadeOutDuration;
         }
 
+        private float _emissionMultiplier = 1f;
+        internal bool PreserveFieldHue { get; private set; }
+
         internal void ConfigureGameplayAppearance(Color energyColor, Color backgroundColor, Camera footprintCamera,
-            ReverberationFieldSpawn spawn, float expiresAt)
+            ReverberationFieldSpawn spawn, float expiresAt, float emissionMultiplier = 1f, bool preserveFieldHue = false)
         {
+            _emissionMultiplier = emissionMultiplier;
+            PreserveFieldHue = preserveFieldHue;
             _energyColor = energyColor;
             _backgroundColor = backgroundColor;
             _footprintCamera = footprintCamera;
@@ -156,7 +161,7 @@ namespace Game50033.Examples
                 1f - Mathf.Pow(1f - Mathf.Clamp(tuning.midgroundOpacity, 0f, 0.98f), 1f / count));
             _properties.SetColor(ColorId, _energyColor ?? tuning.energyColor);
             _properties.SetFloat(DensityId, Mathf.Clamp(tuning.density, 0.1f, 3f));
-            _properties.SetFloat(EmissionId, Mathf.Max(0f, tuning.emission));
+            _properties.SetFloat(EmissionId, Mathf.Max(0f, tuning.emission * _emissionMultiplier));
             _properties.SetFloat(BandsId, Mathf.Clamp(tuning.brightnessBands, 2, 5));
             _properties.SetFloat(ScaleId, Mathf.Max(0.05f, tuning.noiseScale));
             _properties.SetFloat(SpeedId, Mathf.Max(0f, tuning.flowSpeed));

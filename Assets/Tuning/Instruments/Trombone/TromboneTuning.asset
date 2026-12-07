@@ -46,6 +46,7 @@ MonoBehaviour:
     cooldown: 5
     radius: 1.5
     pressureAccumulationMultiplier: 1.75
+    specialSustainDamageMultiplier: 1.5
     pressureDecayMultiplier: 0.2
   pressure:
     maximum: 100

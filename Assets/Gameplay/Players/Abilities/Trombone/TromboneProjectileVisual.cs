@@ -49,7 +49,7 @@ namespace Game50033
             var distance = Vector3.Distance(_origin, transform.position);
             var length = Mathf.Min(distance, special ? settings.specialShotLength : settings.primaryShotLength);
 
-            DrawLine(core, length, width, Color.Lerp(color, Color.white, 0.85f));
+            DrawLine(core, length, width, Color.Lerp(color, Color.white, 0.35f));
             color.a *= special ? 0.5f : 0.35f;
             DrawLine(halo, length, width * 2.4f, color);
             color.a = 0.8f;

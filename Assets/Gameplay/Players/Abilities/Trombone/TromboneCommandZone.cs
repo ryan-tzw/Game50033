@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System;
+    using Game50033.Examples;
     using UnityEngine;
     using UnityEngine.SceneManagement;
 
@@ -111,20 +112,36 @@ namespace Game50033
 
         public void ConsumeZone()
         {
-            if (!IsActive) return;
+            if (BeginConsumption()) SpawnSustain(transform.position, empowered: false);
+        }
+
+        internal bool BeginConsumption()
+        {
+            if (!IsActive) return false;
             // Prevent owner removal or scene cleanup from creating Sustain REV.
             var createReverberation = OwnerCanPlay();
             var visual = createReverberation && visualRoot != null ? visualRoot.GetComponent<TromboneZoneVisual>() : null;
             EndZone(keepVisual: visual != null);
             Destroy(gameObject, visual != null ? visual.PlayConsumption() : 0f);
 
-            if (!createReverberation)
-            {
-                return;
-            }
+            return createReverberation;
+        }
 
-            var reverberation = Instantiate(sustainReverberationPrefab, transform.position, Quaternion.identity);
-            reverberation.Initialize(_owner);
+        internal void SpawnSustain(Vector3 position, bool empowered)
+        {
+            if (!OwnerCanPlay()) return;
+
+            position.y = transform.position.y;
+            var reverberation = Instantiate(sustainReverberationPrefab, position, Quaternion.identity);
+            var footprint = new ReverberationFieldShape
+            {
+                kind = ReverberationFieldShapeKind.Circle,
+                outerRadius = Radius,
+                stretchFactor = 1f
+            };
+            reverberation.Initialize(_owner, 1f, footprint, null, keepFullSize: true,
+                sustainDamageMultiplier: empowered ? Mathf.Max(1f, tuning.commandZone.specialSustainDamageMultiplier) : 1f,
+                fieldEmissionMultiplier: empowered ? 1.3f : 1f, preserveFieldHue: true);
         }
 
         public void CancelZone()

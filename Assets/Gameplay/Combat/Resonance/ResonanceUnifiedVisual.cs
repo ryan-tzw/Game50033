@@ -20,6 +20,7 @@ namespace Game50033
         MaterialPropertyBlock[] layerProperties;
         bool[] layerVisible;
         bool layersCaptured;
+        bool preserveFieldHue;
         MaterialPropertyBlock properties;
         SpriteRenderer trail;
         SpriteRenderer hit;
@@ -185,6 +186,7 @@ namespace Game50033
             if (_activation || _filled || original == null || fieldLayers != null || tuning.layeredAuraMaterial == null) return;
 
             fieldStartedAt = Time.time;
+            preserveFieldHue = original.PreserveFieldHue;
             sourceLayers = original.GetComponentsInChildren<MeshRenderer>(true);
             fieldLayers = new MeshRenderer[sourceLayers.Length];
             layerProperties = new MaterialPropertyBlock[sourceLayers.Length];
@@ -307,7 +309,7 @@ namespace Game50033
                     tuning.footprintLifetime.y, footprintSeed));
                 block.SetVector("_RevGlyphCenter", transform.position);
                 block.SetVector("_RevFlow", flow);
-                block.SetVector("_RevFieldColour", new Vector4(tuning.fieldSaturation, tuning.fieldFlowWhiteMix,
+                block.SetVector("_RevFieldColour", new Vector4(tuning.fieldSaturation, preserveFieldHue ? 0f : tuning.fieldFlowWhiteMix,
                     tuning.FlowStrengthMultiplier(shape.glyph), 0f));
                 block.SetVector("_RevDischarge", discharge);
                 block.SetColor("_RevDischargeGold", tuning.whiteGold);
