@@ -18,6 +18,11 @@ namespace Game50033
         private UIDocument _document;
         private VisualElement _panel;
         private HitboxDebugOverlay _hitboxOverlay;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private VisualElement _damageReadout;
+        private readonly List<VisualElement> _damageRows = new();
+        private float _nextDamageRefresh;
+#endif
         private GameManager _gameManager;
         private EncounterManager _encounter;
         private VisualElement _encounterControls;
@@ -206,6 +211,31 @@ namespace Game50033
             globalDamage.SetValueWithoutNotify(_session.Debug.PlayerDamageMultiplier);
             globalDamage.RegisterValueChangedCallback(evt => _session.Debug.PlayerDamageMultiplier = evt.newValue);
             global.Add(globalDamage);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var trackDamage = new Toggle("Track player damage")
+            {
+                name = "track-player-damage",
+                focusable = false,
+                tooltip = "Show total damage, average DPS and the REV/RES share for each player."
+            };
+            trackDamage.SetValueWithoutNotify(_session.Debug.IsDamageTracking);
+            trackDamage.RegisterValueChangedCallback(evt =>
+            {
+                _session.Debug.SetDamageTracking(evt.newValue);
+                _nextDamageRefresh = 0f;
+                RefreshDamageReadout();
+            });
+            global.Add(trackDamage);
+            _damageRows.Clear();
+            _damageReadout = new VisualElement { name = "debug-damage-readout", pickingMode = PickingMode.Ignore };
+            _damageReadout.AddToClassList("debug-damage-readout");
+            var heading = DamageRow("Player", "Damage", "Avg DPS", "REV/RES");
+            heading.AddToClassList("debug-damage-heading");
+            _damageReadout.Add(heading);
+            root.Add(_damageReadout);
+            _nextDamageRefresh = 0f;
+            RefreshDamageReadout();
+#endif
             global.Add(new Button(() =>
             {
                 _session.Debug.ResetModifiers();
@@ -547,9 +577,58 @@ namespace Game50033
             _damageMultiplier.SetValueWithoutNotify(DamageOptions[Mathf.Max(0, damageIndex)]);
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private static VisualElement DamageRow(string player, string total, string dps, string resonance)
+        {
+            var row = new VisualElement { pickingMode = PickingMode.Ignore };
+            row.AddToClassList("debug-damage-row");
+            row.Add(new Label(player) { pickingMode = PickingMode.Ignore });
+            row.Add(new Label(total) { pickingMode = PickingMode.Ignore });
+            row.Add(new Label(dps) { pickingMode = PickingMode.Ignore });
+            row.Add(new Label(resonance) { pickingMode = PickingMode.Ignore });
+            return row;
+        }
+
+        private void RefreshDamageReadout()
+        {
+            var debug = _session.Debug;
+            var show = debug.IsDamageTracking && !GameManager.IsSceneLoading && _session.Players.Count > 0;
+            _damageReadout.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!show || Time.unscaledTime < _nextDamageRefresh) return;
+            _nextDamageRefresh = Time.unscaledTime + .15f;
+            // Read the clock first so crossing a scene boundary always clears rows before rendering them.
+            float seconds = debug.DamageTrackingSeconds;
+            int rowIndex = 0;
+            foreach (var player in _session.Players)
+            {
+                if (player == null) continue;
+                if (rowIndex == _damageRows.Count)
+                {
+                    var newRow = DamageRow(string.Empty, string.Empty, string.Empty, string.Empty);
+                    _damageRows.Add(newRow);
+                    _damageReadout.Add(newRow);
+                }
+
+                var row = _damageRows[rowIndex++];
+                row.style.display = DisplayStyle.Flex;
+                var (total, resonance) = debug.DamageTotalsFor(player);
+                var name = player.Character != null ? player.Character.DisplayName : string.Empty;
+                ((Label)row[0]).text = $"P{player.PlayerIndex + 1} {name}";
+                ((Label)row[0]).style.color = player.CharacterTint;
+                ((Label)row[1]).text = total.ToString("0.#");
+                ((Label)row[2]).text = seconds > 0f ? (total / seconds).ToString("0.#") : "—";
+                ((Label)row[3]).text = resonance.ToString("0.#");
+            }
+            for (int i = rowIndex; i < _damageRows.Count; i++) _damageRows[i].style.display = DisplayStyle.None;
+        }
+#endif
+
         private void LateUpdate()
         {
             if (_session == null || _hitboxOverlay == null) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (_damageReadout != null) RefreshDamageReadout();
+#endif
             if (visualizationTuning != null) _session.Debug.ExpireAttackSnapshots(visualizationTuning.snapshotDuration);
             var show = visualizationTuning != null && (_session.Debug.ShowInvisibleWalls || _session.Debug.ShowHitboxes
                 && (_session.Debug.ShowPlayerHurtboxes || _session.Debug.ShowEnemyHurtboxes

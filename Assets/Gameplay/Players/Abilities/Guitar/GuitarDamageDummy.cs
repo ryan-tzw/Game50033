@@ -26,6 +26,7 @@ namespace Game50033
             HitCount++;
             LastDamage = hit.Damage;
             TotalDamage += LastDamage;
+            DebugState.RecordPlayerDamage(gameObject.scene, hit, LastDamage, LastDamage);
             _lastHitAt = Time.time;
             if (damageLabel != null) damageLabel.text = $"{LastDamage:0.#}\ntotal {TotalDamage:0.#}";
             return hit.Damage;

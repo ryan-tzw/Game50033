@@ -40,3 +40,34 @@
     color: rgb(238, 241, 248);
 }
 .debug-panel Button:hover { background-color: rgb(72, 84, 106); }
+
+.debug-damage-readout {
+    position: absolute;
+    top: 108px;
+    right: 12px;
+    width: 392px;
+    max-width: 94%;
+    padding: 6px 9px;
+    background-color: rgba(18, 21, 28, 0.92);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: rgb(100, 112, 135);
+}
+.debug-damage-row {
+    flex-direction: row;
+    align-items: center;
+}
+.debug-damage-row > Label {
+    flex: 1 1 0;
+    color: rgb(238, 241, 248);
+    -unity-text-align: middle-right;
+    font-size: 14px;
+    margin: 2px 3px;
+}
+.debug-damage-row > Label:first-child {
+    flex-grow: 2;
+    -unity-text-align: middle-left;
+}
+.debug-damage-heading > Label {
+    -unity-font-style: bold;
+}

@@ -139,6 +139,7 @@ namespace Game50033
 
             var before = _bossCurrentHealth;
             _bossCurrentHealth = Mathf.Max(0f, _bossCurrentHealth - damage);
+            DebugState.RecordPlayerDamage(gameObject.scene, hit, before - _bossCurrentHealth, damage);
             _lastHitTime = Time.time;
             if (hitShakePivot && hitShakePivot.parent)
                 _shakeDirection = hitShakePivot.parent.InverseTransformDirection(hit.Direction);

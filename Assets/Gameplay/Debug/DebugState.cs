@@ -2,6 +2,7 @@ namespace Game50033
 {
     using System.Collections.Generic;
     using UnityEngine;
+    using UnityEngine.SceneManagement;
 
     public sealed class DebugState
     {
@@ -61,7 +62,13 @@ namespace Game50033
             return modifiers;
         }
 
-        internal void ForgetPlayer(Player player) => _modifiers.Remove(player);
+        internal void ForgetPlayer(Player player)
+        {
+            _modifiers.Remove(player);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _damageTotals.Remove(player);
+#endif
+        }
 
         public void ResetModifiers()
         {
@@ -85,6 +92,78 @@ namespace Game50033
         {
             _players = players;
         }
+
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        internal static void RecordPlayerDamage(Scene targetScene, in HitInfo hit,
+            float applied, float damageAfterResistance)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (hit.Attacker == null || !(applied > 0f) || !(damageAfterResistance > 0f)
+                || float.IsInfinity(applied) || float.IsInfinity(damageAfterResistance)) return;
+            var player = hit.Attacker.GetComponentInParent<Player>();
+            var debug = player != null ? player.Session?.Debug : null;
+            if (debug == null || !debug.IsDamageTracking || targetScene != SceneManager.GetActiveScene()) return;
+
+            debug.RefreshDamageScene(targetScene);
+            if (debug._damageEncounter != null && (!debug._damageEncounter.IsFightStarted
+                || debug._damageGame != null && debug._damageGame.State != GameState.Encounter)) return;
+            if (float.IsPositiveInfinity(debug._firstDamageAt)) debug._firstDamageAt = Time.time;
+
+            // Split a capped killing blow in the same proportions as the post-resistance hit.
+            float resonance = float.IsNaN(hit.ResonanceDamage) ? 0f
+                : Mathf.Clamp(hit.ResonanceDamage, 0f, damageAfterResistance);
+            debug._damageTotals.TryGetValue(player, out var totals);
+            debug._damageTotals[player] = (totals.Total + applied,
+                totals.Resonance + applied * (resonance / damageAfterResistance));
+#endif
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private readonly Dictionary<Player, (double Total, double Resonance)> _damageTotals = new();
+        private Scene _damageScene;
+        private EncounterManager _damageEncounter;
+        private GameManager _damageGame;
+        private float _damageFightStart;
+        private float _firstDamageAt;
+
+        internal bool IsDamageTracking { get; private set; }
+
+        internal void SetDamageTracking(bool enabled)
+        {
+            if (IsDamageTracking == enabled) return;
+            IsDamageTracking = enabled;
+            _damageScene = default;
+            _damageEncounter = null;
+            _damageGame = null;
+            _damageTotals.Clear();
+            if (enabled) RefreshDamageScene(SceneManager.GetActiveScene());
+        }
+
+        private void RefreshDamageScene(Scene scene)
+        {
+            if (_damageScene == scene) return;
+            _damageScene = scene;
+            _damageTotals.Clear();
+            _firstDamageAt = float.PositiveInfinity;
+            _damageEncounter = Object.FindFirstObjectByType<EncounterManager>();
+            _damageGame = Object.FindFirstObjectByType<GameManager>();
+            _damageFightStart = _damageEncounter != null ? _damageEncounter.FightTime : 0f;
+        }
+
+        internal float DamageTrackingSeconds
+        {
+            get
+            {
+                if (!IsDamageTracking) return 0f;
+                RefreshDamageScene(SceneManager.GetActiveScene());
+                if (_damageEncounter == null) return Mathf.Max(0f, Time.time - _firstDamageAt);
+                return Mathf.Max(0f, _damageEncounter.FightTime - _damageFightStart);
+            }
+        }
+
+        internal (double Total, double Resonance) DamageTotalsFor(Player player) =>
+            _damageTotals.TryGetValue(player, out var totals) ? totals : default;
+#endif
 
         public void RecordAttack(in DebugAttackSnapshot snapshot)
         {

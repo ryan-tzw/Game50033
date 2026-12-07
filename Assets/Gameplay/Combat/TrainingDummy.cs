@@ -38,6 +38,7 @@ namespace Game50033
             _shakeDirection = transform.InverseTransformDirection(hit.Direction);
             if (hitAnimator) hitAnimator.Play(HitState, 0, 0f);
             onHit.Invoke(HitCount);
+            DebugState.RecordPlayerDamage(gameObject.scene, hit, hit.Damage, hit.Damage);
             return hit.Damage;
         }
 
