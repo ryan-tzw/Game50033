@@ -7,8 +7,9 @@
             <ui:VisualElement name="pause-options" class="crescendo-menu-card-content">
                 <ui:Label name="pause-title" text="Paused" class="crescendo-menu-heading" />
                 <ui:Button name="resume" text="Resume" class="crescendo-menu-button" />
-                <ui:Button name="restart" text="Restart" class="crescendo-menu-button" />
-                <ui:Button name="quit" text="Quit" class="crescendo-menu-button" />
+                <ui:Button name="retry-encounter" text="Restart Encounter" class="crescendo-menu-button" />
+                <ui:Button name="restart" text="Back to Lobby" class="crescendo-menu-button" />
+                <ui:Button name="quit" text="Main Menu" class="crescendo-menu-button" />
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

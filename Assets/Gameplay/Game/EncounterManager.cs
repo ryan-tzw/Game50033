@@ -68,6 +68,7 @@ namespace Game50033
 
         /// <summary>Seconds since the fight started (0 before it starts), frozen when the encounter ends.</summary>
         public float FightTime => _startedAt < 0f ? 0f : (_endedAt >= 0f ? _endedAt - _startedAt : Time.time - _startedAt);
+        internal GameManager FlowManager => gameManager;
 
         /// <summary>True once the fight has started: bosses act and can be hit, Discordance and the fight timer run.</summary>
         public bool IsFightStarted { get; private set; }
@@ -138,6 +139,7 @@ namespace Game50033
         {
             if (gameManager == null) return;
             gameManager.StateChanged += HandleStateChanged;
+            gameManager.EncounterEnding += CaptureResults;
             gameManager.ReadyChanged += RefreshReadyLabels;
             if (UsesLegacyDiscordance) ResonanceResolver.Activated += HandleResonance;
             // boss-owned meters: pass their value and level on through this encounter's events, so listeners
@@ -160,6 +162,7 @@ namespace Game50033
         {
             if (gameManager == null) return;
             gameManager.StateChanged -= HandleStateChanged;
+            gameManager.EncounterEnding -= CaptureResults;
             gameManager.ReadyChanged -= RefreshReadyLabels;
             ResonanceResolver.Activated -= HandleResonance;
             foreach (var meter in _bossMeters)
@@ -307,7 +310,6 @@ namespace Game50033
 
                 case GameState.Victory:
                 case GameState.Defeat:
-                    _endedAt = Time.time;
                     if (next == GameState.Victory)
                     {
                         FreezeBosses();
@@ -315,13 +317,29 @@ namespace Game50033
                         ClearEnemyObjects<BaseBossProjectile>();
                         ClearEnemyObjects<BaseTelegraphEffect>();
                     }
-                    BattleOutcome = (next == GameState.Victory) ? "VICTORY" : "DEFEAT";
-                    SetPlayerAchievements();
                     if (resultMenu) resultMenu.SetActive(true);
                     RefreshReadyLabels();
                     break;
             }
         }
+
+        private void CaptureResults(bool victory)
+        {
+            _endedAt = Time.time;
+            BattleOutcome = victory ? "VICTORY" : "DEFEAT";
+            SetPlayerAchievements();
+            if (_session == null || _session.Mode != GameMode.FullSet) return;
+
+            var index = gameManager.Flow.RunIndex(gameObject.scene.name);
+            if (index < 0) return;
+            var bossName = _bosses.OfType<BaseBoss>().FirstOrDefault()?.DisplayName ?? gameManager.Flow.FullSetBossName(index);
+            var health = HealthAwardRecipient;
+            var resonance = ResonanceAwardRecipient;
+            var participants = Players.Where(player => player != null).Select(player => new RunPlayerResult(player.PlayerIndex,
+                player.Character, player == health, player == resonance)).ToArray();
+            _session.RecordFullSetEncounter(new RunEncounterResult(index, bossName, victory, GetBattleScoreGrade(), FightTime, participants));
+        }
+
 
         /// <summary>
         /// Starts the fight: bosses wake up, Discordance and the fight timer start, and <see cref="FightStarted"/>
@@ -493,6 +511,7 @@ namespace Game50033
         }
         private Player GetHighestStatPlayer(Dictionary<Player, int> dict)
         {
+            if (dict.Count == 0) return null;
             int highest = dict.Values.Max();
             int count = 0;
             Player player = null;
@@ -557,14 +576,17 @@ namespace Game50033
         private void RefreshReadyLabels()
         {
             string text;
-            if (gameManager.State == GameState.Defeat)
-                text = $"Press A / E to return to the lobby  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
+            if (gameManager.UsesResultReadyUp)
+            {
+                var action = gameManager.SelectedDefeatAction == DefeatAction.RetryEncounter ? "retry the encounter" : "return to the lobby";
+                text = $"Press A / E to {action}  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
+            }
             else if (gameManager.State == GameState.Victory)
                 text = "Everyone stand in the glowing circle to continue.";
             else return;
             if (resultMenu != null && resultMenu.TryGetComponent<ResultMenu>(out var view))
             {
-                if (gameManager.State == GameState.Defeat) view.SetDefeatReadyCount(gameManager.ReadyCount, gameManager.PlayerCount);
+                if (gameManager.UsesResultReadyUp) view.SetDefeatReadyCount(gameManager.ReadyCount, gameManager.PlayerCount);
                 else view.SetContinueText(text);
             }
             foreach (var label in readyLabels) if (label) label.text = text;

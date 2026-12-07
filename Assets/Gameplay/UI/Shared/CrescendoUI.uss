@@ -195,9 +195,11 @@
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    padding: 3px 19px;
+    padding: 3px 20px;
     margin: 0 4px 3px;
-    min-height: 38px;
+    width: 240px;
+    height: 38px;
+    flex-shrink: 0;
 }
 .result-award-label {
     font-size: 20px;

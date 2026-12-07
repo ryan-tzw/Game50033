@@ -65,7 +65,7 @@ namespace Game50033
             _done = false;
             _counting = false;
             _lastTick = 0;
-            Show(next == GameState.Victory);
+            Show(next == GameState.Victory && !gameManager.ShowFullSetSummary);
         }
 
         private void Update()

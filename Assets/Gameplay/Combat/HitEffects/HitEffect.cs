@@ -10,14 +10,24 @@ namespace Game50033
         public readonly Vector3 Point;
         public readonly Vector3 Direction;
         public readonly float Damage;
-        public readonly bool Big;
+        //public readonly bool Big;
+        //public readonly bool Resonance;
+        public readonly Type DamageType;
 
-        public HitEffectRequest(Vector3 point, Vector3 direction, float damage, bool big)
+        public enum Type
+        {
+            Normal,
+            Big,
+            Resonance
+        }
+
+
+        public HitEffectRequest(Vector3 point, Vector3 direction, float damage, Type type)
         {
             Point = point;
             Direction = direction;
             Damage = damage;
-            Big = big;
+            DamageType = type;
         }
     }
 
@@ -62,6 +72,7 @@ namespace Game50033
         {
             public ImpactSpriteStyle normal = new() { frameCount = 4, frameDuration = 0.04f, scale = 1f, color = Color.white };
             public ImpactSpriteStyle big = new() { frameCount = 4, frameDuration = 0.05f, scale = 1f, color = Color.white };
+            public ImpactSpriteStyle resonance = new() { frameCount = 4, frameDuration = 0.05f, scale = 1f, color = Color.white };
         }
 
         [Serializable]
@@ -70,6 +81,7 @@ namespace Game50033
             [Tooltip("Played once at the contact point, facing along the hit direction. Leave empty for none.")]
             public ParticleSystem normalPrefab;
             public ParticleSystem bigPrefab;
+            public ParticleSystem resonancePrefab;
         }
 
         [Serializable]
@@ -97,6 +109,7 @@ namespace Game50033
             [Min(0f)] public float jitter = 0.12f;
             public DamageNumberStyle normal = new() { color = Color.white, scale = 1f, riseDistance = 0.35f, lifetime = 0.6f };
             public DamageNumberStyle big = new() { color = new Color(1f, 0.82f, 0.3f), scale = 1.6f, riseDistance = 0.5f, lifetime = 0.8f };
+            public DamageNumberStyle resonance = new() { color = new Color(0.56f, 0.19f, 0.97f), scale = 2f, riseDistance = 0.8f, lifetime = 0.8f };
         }
 
         [Serializable]
@@ -116,13 +129,15 @@ namespace Game50033
             public AudioMixerGroup output;
             [Tooltip("Minimum interval between hit sounds to prevent audio spam from repeated hits or overlapping colliders.")]
             [Min(0f)] public float minInterval = 0.06f;
-            public SoundStyle normal = new() { volume = 0.8f, pitch = new Vector2(0.95f, 1.05f) };
+            public SoundStyle normal = new() { volume = 0.7f, pitch = new Vector2(0.95f, 1.05f) };
             public SoundStyle big = new() { volume = 1f, pitch = new Vector2(0.95f, 1.05f) };
+            public SoundStyle resonance = new() { volume = 0.85f, pitch = new Vector2(0.95f, 1.05f) };
         }
 
         // derived from the textures at runtime; rebuilt if the texture or frame layout changes.
         [NonSerialized] private SpriteStripCache _normalFrames;
         [NonSerialized] private SpriteStripCache _bigFrames;
+        [NonSerialized] private SpriteStripCache _resonanceFrames;
         [NonSerialized] private SpriteStripCache _glyphs;
         [NonSerialized] private float _lastSoundAt = float.NegativeInfinity;
 
@@ -134,7 +149,12 @@ namespace Game50033
 
             PlayImpactSprite(hit, layer);
 
-            var particlePrefab = hit.Big && particles.bigPrefab != null ? particles.bigPrefab : particles.normalPrefab;
+            var particlePrefab = hit.DamageType switch {
+                HitEffectRequest.Type.Big => particles.bigPrefab,
+                HitEffectRequest.Type.Resonance => particles.resonancePrefab,
+                _ => particles.normalPrefab
+            };
+
             if (particlePrefab != null)
             {
                 var instance = Instantiate(particlePrefab, hit.Point, facing);
@@ -145,7 +165,12 @@ namespace Game50033
 
             if (damageNumbers.show && damageNumbers.glyphStrip != null && rendering.material != null)
             {
-                var style = hit.Big ? damageNumbers.big : damageNumbers.normal;
+                var style = hit.DamageType switch {
+                    HitEffectRequest.Type.Big => damageNumbers.big,
+                    HitEffectRequest.Type.Resonance => damageNumbers.resonance,
+                    _ => damageNumbers.normal 
+                };
+                //var style = hit.Big ? damageNumbers.big : damageNumbers.normal;
                 var glyphs = Strip(ref _glyphs, damageNumbers.glyphStrip, Mathf.Max(1, damageNumbers.glyphOrder.Length));
                 var jitter = UnityEngine.Random.insideUnitCircle * damageNumbers.jitter;
                 var position = hit.Point + Vector3.up * damageNumbers.heightOffset + new Vector3(jitter.x, 0f, jitter.y);
@@ -153,18 +178,40 @@ namespace Game50033
                     damageNumbers.glyphSpacing / rendering.pixelsPerUnit, style, rendering.material, layer);
             }
 
-            var sounds = hit.Big && HasClips(sound.big) ? sound.big : sound.normal;
+            var sounds = hit.DamageType switch
+            {
+                HitEffectRequest.Type.Big when HasClips(sound.big) => sound.big,
+                HitEffectRequest.Type.Resonance when HasClips(sound.resonance) => sound.resonance,
+                _ => sound.normal
+            };
+            //var sounds = hit.Big && HasClips(sound.big) ? sound.big : sound.normal;
             if (playSound && HasClips(sounds)) PlaySound(sounds);
         }
 
         private void PlayImpactSprite(in HitEffectRequest hit, int layer)
         {
             if (rendering.material == null) return;
-            var style = hit.Big && impactSprite.big.frameStrip != null ? impactSprite.big : impactSprite.normal;
+            var style = hit.DamageType switch
+            {
+                HitEffectRequest.Type.Big => impactSprite.big,
+                HitEffectRequest.Type.Resonance => impactSprite.resonance,
+                _ => impactSprite.normal
+            };
+            if (style.frameStrip == null) style = impactSprite.normal;
+            //var style = hit.Big && impactSprite.big.frameStrip != null ? impactSprite.big : impactSprite.normal;
             if (style.frameStrip == null) return;
-            var frames = hit.Big && style.frameStrip == impactSprite.big.frameStrip
-                ? Strip(ref _bigFrames, style.frameStrip, style.frameCount)
-                : Strip(ref _normalFrames, style.frameStrip, style.frameCount);
+            var frames = hit.DamageType switch
+            {
+                HitEffectRequest.Type.Big when style.frameStrip == impactSprite.big.frameStrip
+                    => Strip(ref _bigFrames, style.frameStrip, style.frameCount),
+                HitEffectRequest.Type.Resonance when style.frameStrip == impactSprite.resonance.frameStrip
+                    => Strip(ref _resonanceFrames, style.frameStrip, style.frameCount),
+                _ => Strip(ref _normalFrames, style.frameStrip, style.frameCount)
+            };
+
+            //var frames = hit.Big && style.frameStrip == impactSprite.big.frameStrip
+            //    ? Strip(ref _bigFrames, style.frameStrip, style.frameCount)
+            //    : Strip(ref _normalFrames, style.frameStrip, style.frameCount);
             HitSpriteAnimation.Spawn(hit.Point, frames, style.frameDuration, style.scale, style.color, rendering.material, layer);
         }
 

@@ -81,6 +81,10 @@ namespace Game50033
             [Min(1f)] public float gradeSize = 186f;
             [Min(1f)] public float durationSize = 22f;
             [Min(0f)] public float titleOutline = 4f;
+            [Tooltip("Plum outline width for the Victory and Full Set Complete headings.")]
+            [Min(0f)] public float victoryHeadingOutline = 9f;
+            [Tooltip("Offset of the coral overprint on the Victory and Full Set Complete headings.")]
+            public Vector2 victoryHeadingOverprintOffset = new(3f, 4f);
             [Min(0f)] public float gradeOutline = 5f;
             public Vector2 overprintOffset = new(6f, 7f);
             public Vector2 splotchSize = new(180f, 116f);
@@ -113,6 +117,23 @@ namespace Game50033
 
         [Header("Victory banner")]
         [SerializeField] internal VictoryBannerStyle victoryBanner = new();
+
+        [Header("Full Set summary")]
+        [Tooltip("Vertical spacing between the label and time row. Negative values tighten the visible gap left by the fonts.")]
+        [SerializeField] internal float fullSetTotalLabelGap = -12f;
+        [SerializeField] internal Vector2 fullSetTotalBackingSize = new(164f, 44f);
+        [SerializeField] internal Vector2 fullSetTotalBackingOffset = new(0f, 12f);
+        [SerializeField] internal CrescendoDecorations.StaffStyle fullSetStaff = new()
+        {
+            clefSize = 124f,
+            glyphs = new[] { CrescendoDecorations.MusicalGlyph.EighthNote, CrescendoDecorations.MusicalGlyph.EighthNote,
+                CrescendoDecorations.MusicalGlyph.EighthNote, CrescendoDecorations.MusicalGlyph.TrebleClef },
+            glyphPositions = new[] { 0.08f, 0.14f, 0.72f, 0.88f },
+            glyphStaffLines = new[] { 2, 3, 1, 0 }
+        };
+        [Tooltip("Player sprite frames used for the successful Full Set results pose.")]
+        [SerializeField] internal Sprite[] victoryPlayerFrames;
+        [Min(1f)] [SerializeField] internal float victoryPlayerFramesPerSecond = 8f;
 
         [Header("Defeat panel")]
         [Tooltip("Animation speed multiplier for the outer Defeat panel backing.")]

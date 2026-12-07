@@ -397,7 +397,7 @@ namespace Game50033
 
         internal void PlayDamage(Vector3 point, Vector3 direction, float actualDamage)
         {
-            if (actualDamage > 0f) damageFeedback?.Play(new HitEffectRequest(point, direction, actualDamage, false), false);
+            if (actualDamage > 0f) damageFeedback?.Play(new HitEffectRequest(point, direction, actualDamage, HitEffectRequest.Type.Resonance), false);
         }
 
         internal void PlayDeliveryFlash(Vector3 ground)

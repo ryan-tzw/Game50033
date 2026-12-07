@@ -25,6 +25,9 @@ namespace Game50033
         // public string[] runScenes = { SceneNames.Cutscene1, SceneNames.Game };
         public string[] runScenes = { "BossOneScene", "MafiaTest", "Boss3" };
 
+        [Tooltip("Display names for unreached Full Set encounters, in the same order as Run Scenes.")]
+        public string[] fullSetBossNames = { "Black Bolt", "Valentino", "DJ Bot" };
+
         public ResultSettings results = new();
 
         [Serializable]
@@ -42,10 +45,15 @@ namespace Game50033
 
         public string FirstRunScene => runScenes != null && runScenes.Length > 0 ? runScenes[0] : lobbyScene;
 
+        internal int RunIndex(string sceneName) => runScenes == null ? -1 : Array.IndexOf(runScenes, sceneName);
+
+        internal string FullSetBossName(int index) => fullSetBossNames != null && index < fullSetBossNames.Length
+            && !string.IsNullOrWhiteSpace(fullSetBossNames[index]) ? fullSetBossNames[index] : runScenes[index];
+
         /// <summary>The scene after <paramref name="sceneName"/> in the run; the lobby after the last one or for unknown scenes.</summary>
         public string NextAfter(string sceneName)
         {
-            var index = runScenes == null ? -1 : Array.IndexOf(runScenes, sceneName);
+            var index = RunIndex(sceneName);
             return index >= 0 && index + 1 < runScenes.Length ? runScenes[index + 1] : lobbyScene;
         }
     }

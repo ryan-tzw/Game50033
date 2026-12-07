@@ -45,7 +45,11 @@ namespace Game50033
         {
             if (revealCamera != null) revealCamera.FocusReached += BeginBattleAudio;
             if (_ambience != null) _ambience.Play();
-            if (gameManager != null) gameManager.StateChanged += HandleStateChanged;
+            if (gameManager != null)
+            {
+                gameManager.StateChanged += HandleStateChanged;
+                gameManager.DefeatActionChanged += PlayResultNavigate;
+            }
             if (encounter != null) encounter.DiscordanceLevelChanged += HandleDiscordanceLevel;
             if (_boss != null)
             {
@@ -59,7 +63,11 @@ namespace Game50033
         {
             if (revealCamera != null) revealCamera.FocusReached -= BeginBattleAudio;
             if (_ambience != null) _ambience.Stop();
-            if (gameManager != null) gameManager.StateChanged -= HandleStateChanged;
+            if (gameManager != null)
+            {
+                gameManager.StateChanged -= HandleStateChanged;
+                gameManager.DefeatActionChanged -= PlayResultNavigate;
+            }
             if (encounter != null) encounter.DiscordanceLevelChanged -= HandleDiscordanceLevel;
             if (_boss != null)
             {
@@ -164,6 +172,8 @@ namespace Game50033
 
         /// Ready circle countdown finished
         public void PlayReadyCircleComplete() => PlayFlow(flowAudio != null ? flowAudio.readyCircleComplete : null);
+
+        private void PlayResultNavigate() => PlayFlow(flowAudio != null ? flowAudio.resultNavigate : null);
 
         private void PlayFlow(SoundCue cue)
         {

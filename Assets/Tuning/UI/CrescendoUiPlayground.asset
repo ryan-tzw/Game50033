@@ -97,6 +97,8 @@ MonoBehaviour:
     gradeSize: 186
     durationSize: 22
     titleOutline: 4
+    victoryHeadingOutline: 9
+    victoryHeadingOverprintOffset: {x: 4, y: 5}
     gradeOutline: 5
     overprintOffset: {x: 6, y: 7}
     splotchSize: {x: 180, y: 116}
@@ -146,6 +148,41 @@ MonoBehaviour:
       - 0.72
       - 0.82
       glyphStaffLines: 020000000100000000000000
+  fullSetTotalLabelGap: -12
+  fullSetTotalBackingSize: {x: 164, y: 44}
+  fullSetTotalBackingOffset: {x: 0, y: 20}
+  fullSetStaff:
+    position: {x: 0, y: 10}
+    rotation: 0
+    scale: 1
+    opacity: 0.96
+    tintMultiplier: {r: 1, g: 1, b: 1, a: 1}
+    waveHeight: 21
+    waveCycles: 0.98
+    wavePhase: 0.02
+    tailDrop: 11
+    tailDropStart: 0.82
+    lineCount: 4
+    lineSpacing: 7
+    thickness: 2.25
+    endFade: 0.15
+    noteSize: 41
+    clefSize: 124
+    clefOverprintOffset: {x: 3, y: 2}
+    noteOverprintOffset: {x: 2, y: 3}
+    glyphs: d7e10000d7e10000d7e1000050e00000
+    glyphPositions:
+    - 0.08
+    - 0.14
+    - 0.72
+    - 0.88
+    glyphStaffLines: 02000000030000000100000000000000
+  victoryPlayerFrames:
+  - {fileID: -1630164977, guid: f4aa2dc303f9da7669b91fe830b83084, type: 3}
+  - {fileID: 1708420756, guid: f4aa2dc303f9da7669b91fe830b83084, type: 3}
+  - {fileID: 1855052131, guid: f4aa2dc303f9da7669b91fe830b83084, type: 3}
+  - {fileID: 1446688642, guid: f4aa2dc303f9da7669b91fe830b83084, type: 3}
+  victoryPlayerFramesPerSecond: 8
   defeatMotionScale: 0.65
   overrideGuitarAccent: 1
   guitarAccent: {r: 1, g: 0.7529412, b: 0.36078432, a: 1}

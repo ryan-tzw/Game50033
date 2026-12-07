@@ -40,6 +40,8 @@ Shader "Hidden/Crescendo/TransitionInk"
 
             float InkDistance(float2 offset)
             {
+                if (_Wipe.z < -0.5)
+                    return offset.x + _Dots.x * _Shape.w * sin(offset.y / _Dots.x * _Shape.z);
                 float angle = atan2(offset.y, offset.x + 0.0001);
                 float phase = angle * _Shape.z;
                 float variation = 0.57 * sin(phase + 0.7)
@@ -68,8 +70,9 @@ Shader "Hidden/Crescendo/TransitionInk"
 
             float2 PanelMask(float2 pixelPosition, float2 size, float progress)
             {
-                float2 origin = _Shape.xy * size;
-                float reach = length(max(origin, size - origin)) / (1.0 - _Shape.w);
+                bool horizontal = _Wipe.z < -0.5;
+                float2 origin = horizontal ? float2(0, 0) : _Shape.xy * size;
+                float reach = horizontal ? size.x + _Dots.x : length(max(origin, size - origin)) / (1.0 - _Shape.w);
                 float front = lerp(-_Dots.z - _Dots.x, reach + _Dots.x, progress);
                 float edge = InkDistance(pixelPosition - origin) - front;
                 float aa = 0.65 / _PixelsPerPoint;

@@ -62,7 +62,7 @@ namespace Game50033
             button.Add(label);
         }
 
-        private void AddHighlight(VisualElement control)
+        internal void AddHighlight(VisualElement control)
         {
             var highlight = CrescendoDecorations.Strip(new Label { pickingMode = PickingMode.Ignore },
                 _decorations.highlight, CrescendoDecorations.Alpha(_theme.Coral, 0.36f));

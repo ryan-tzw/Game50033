@@ -22,6 +22,7 @@ namespace Game50033
         [Header("Results")]
         public SoundCue victory = new() { important = true };
         public SoundCue defeat = new() { important = true };
+        public SoundCue resultNavigate = new();
         [Tooltip("Delay before the results sting so it clears the boss defeat sound")]
         [Min(0f)] public float resultsDelay = 0.5f;
 

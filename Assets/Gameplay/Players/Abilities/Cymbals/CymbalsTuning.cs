@@ -46,7 +46,7 @@ namespace Game50033
             [Tooltip("Forward advance during the approach, so the player arrives as the hit lands.")]
             [Min(0f)] public float lungeDistance;
             [Tooltip("Uses the hit effect's big-hit style (bigger impact, damage number and sound).")]
-            public bool bigHit;
+            public HitEffectRequest.Type bigHit;
             public HandMotion left;
             public HandMotion right;
         }
@@ -88,7 +88,7 @@ namespace Game50033
                 {
                     label = "Both cymbals clash",
                     windup = 0.18f, approach = 0.08f, followThrough = 0.12f, recovery = 0.3f,
-                    damage = 2.5f, lungeDistance = 0.35f, bigHit = true,
+                    damage = 2.5f, lungeDistance = 0.35f, bigHit = HitEffectRequest.Type.Big,
                     left = new HandMotion { swings = true, startPose = new Vector2(-75f, 0.55f), endPose = new Vector2(0f, 0.85f) },
                     right = new HandMotion { swings = true, startPose = new Vector2(75f, 0.55f), endPose = new Vector2(0f, 0.85f) },
                 },

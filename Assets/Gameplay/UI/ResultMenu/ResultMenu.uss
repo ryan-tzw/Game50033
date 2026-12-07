@@ -15,19 +15,54 @@
     flex-shrink: 0;
 }
 .result-surface { padding: 20px 23px 19px; }
+.result-corner-clip { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; }
 .result-content { align-items: center; }
-.defeat-awards {
+.result-choice-row {
+    display: none;
     width: 100%;
     flex-direction: row;
-    flex-wrap: wrap;
     justify-content: center;
+    margin-top: 14px;
+}
+.result-choice-row .crescendo-menu-button { justify-content: center; margin: 0 5px; }
+.result-choice-row .is-selected > .crescendo-menu-highlight { opacity: 1; }
+.result-choice-note { position: absolute; left: 8px; top: 17px; }
+.results--run-summary { background-color: rgba(17, 12, 23, 0.36); }
+.results--defeat .result-frame, .results--run-summary .result-frame { width: 1120px; }
+.results--run-summary .result-surface { padding: 24px 32px; }
+.results--run-summary .result-continue { margin-top: 22px; }
+.run-summary { width: 100%; align-items: center; }
+.run-summary-heading { width: 100%; height: 104px; align-items: center; overflow: visible; }
+.run-summary-row {
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-start;
+}
+.run-summary-column { flex: 1; min-width: 0; align-items: center; }
+.run-summary-boss-name { top: 38px; }
+.run-summary-grade { width: 244px; justify-content: center; }
+.run-summary-battle-time { padding: 3px 16px; }
+.run-summary-total { margin-top: 15px; align-items: center; }
+.run-summary-total-time { width: 180px; height: 56px; justify-content: center; }
+.result-player .result-award-badge { margin: 2px 0; max-width: 98%; }
+.result-player .result-award-label { font-size: 15px; }
+.result-player .result-award-icon { width: 16px; height: 16px; margin-right: 5px; }
+.run-summary-lettering { align-items: stretch; justify-content: center; }
+.run-summary-lettering label { -unity-text-align: middle-center; margin: 0; padding: 0; }
+.result-player-row {
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-start;
     margin-top: 12px;
 }
-.defeat-award-player {
-    width: 50%;
+.result-player {
+    flex: 1;
+    min-width: 0;
+    max-width: 245px;
     align-items: center;
-    margin-top: 7px;
-    margin-bottom: 4px;
+    margin: 7px 10px 4px;
 }
 .defeat-award-art {
     width: 112px;

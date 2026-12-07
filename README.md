@@ -3,20 +3,24 @@
 A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.033 GDD.pdf` for the full design.
 
 - **Unity:** 6000.3.24f1 (URP)
-- **Scene flow:** `MainMenu` → `Intro` (story cutscene) → `Lobby` → `Cutscene1` → `BossOneScene` (dog boss) → `Cutscene2` → `MafiaTest` (Mafia boss) → `Boss3` → back to `Lobby`. All of these are in Build Profiles, with `MainMenu` first. Open `MainMenu` (or `Lobby` to skip it) and press Play to go through the whole flow. `Game.unity` is no longer part of the run.
-  - **Main menu (placeholder):** Start, Settings, Quit. Start is selected when the menu opens, so a controller only needs up/down and A; the keyboard uses W / S or the arrows and E to select, and the mouse can click. Start plays the story intro, then loads the Lobby, where everyone (including whoever used the menu) presses A / E to join.
-  - **Intro cutscene (greybox):** any player presses A / E (keyboard: E, Space, Enter or left click) to finish a typing line or go to the next one; holding the button for about 1 s skips to the Lobby. Edit the lines in `Assets/Tuning/Cutscenes/IntroDialogue.asset` (each line of text in a box is its own page; press Enter there to split a line); each speaker's talking sound (pitch, rate, volume) is under Speakers in `Assets/Tuning/Cutscenes/CutsceneTuning.asset`; timing and acting are in `Assets/Gameplay/Cutscenes/Intro/IntroTimeline.playable` (open the Intro scene, select **Cutscene**, then Window → Sequencing → Timeline); drag the **EndCutscene** marker at the top of the Timeline to change when the ending fade starts. Settings has Master, Music and SFX volume sliders (left/right in 10% steps, B / Esc to go back), saved between sessions. Quit closes the game in a build and does nothing in the Editor. There's no way back to the menu yet.
-  - The order lives in `Assets/Tuning/Flow/GameFlow.asset`. Each scene has a `GameManager` that loads the next one.
-  - `Cutscene1` and `Cutscene2` are the same placeholder: each fades the word "Placeholder" in and out, then loads the next scene.
-  - Players who joined in the lobby are carried through every scene with their characters, starting each fight with full hearts, dodges and cooldowns.
-  - **Victory:** the boss is defeated. A VICTORY panel on the left shows the fight time and each player's damage. Everyone stands up and can move; when all players stand in the gold circle on the right of the arena for 3 s, the game goes on to the next scene (the Lobby after the last one). Leaving the circle cancels the countdown.
-  - **Defeat:** every player is downed at the same time. The DEFEAT screen shows the same stats; every player presses A / E to return to the Lobby (presses in the first half second are ignored).
+- **Scene flow:** `MainMenu` → `Intro` → `Lobby` → `BossOneScene` → `MafiaTest` → `Boss3` → back to `Lobby`. The order is authored in `Assets/Tuning/Flow/GameFlow.asset`. Start from Lobby to skip the main menu and story intro in the Editor.
+  - **Main menu:** Play opens the mode picker. Use W/S, the arrow keys, the controller stick or the mouse. Select with E or the bottom face button. Settings saves Master, Music and SFX volumes.
+  - **Story intro:** Press the confirm input to finish a line or advance dialogue. Hold it to skip to the Lobby.
+  - Players carry their instruments and device pairings into every encounter. Fresh encounters reset health, charges and cooldowns.
+  - **Victory:** The team grade and fight time appear over the arena. Stand together in the glowing circle to continue. Final Full Set victories use the run summary and ready-up instead.
+  - **Defeat:** The results panel opens once the whole team has been downed and their death animations have finished. Each player confirms the selected action.
   - **Discordance** starts at 0 every fight, rises over time and when players are hit, and drops with each successful Resonance. Numbers are per boss in `Assets/Tuning/Encounters/` (`BossOneDiscordance.asset`, `MafiaDiscordance.asset`, currently identical). There's no meter on screen yet, and bosses don't react to it yet.
   - Back in the Lobby, everyone keeps their character and stands at their spawn point, ready. Stand in the cyan ring to pick again; new players can join.
 
 ---
 
 **Boss 3 development scene.** Open `Assets/Scenes/Boss3.unity` and enter Play Mode. Press **E** on keyboard or the bottom face button on each controller to join as Guitar. The top HUD shows boss HP, the Phase 2 break, Discordance, and the active Discordance buffs. The shared attack stack includes Bouncing Arc, Homing Spark and Spiral Surge. The arc shows its full route in red before the blue beam fires. Homing Spark marks each living player in red and fires one blue orb toward each. At maximum Discordance, the orbs travel faster. Spiral Surge marks the first shot in red, then rotates through a volley of blue bolts. Tune the attacks and the phase break in `Assets/Tuning/Bosses/Boss3Tuning.asset`, and the lightning colours in `Boss3Lightning.mat` beside it.
+
+## Game modes
+
+Choose a mode after selecting **Play**. **Band Practice** lets the team retry the current encounter after defeat or restart it from pause. On defeat, use left/right to choose Retry Encounter or Back to Lobby, then have everyone confirm with E or the controller's bottom face button. Changing the choice clears all votes.
+
+**Full Set** runs through the three encounters in order. A team defeat or the final victory shows the run summary. Everyone confirms to return to the lobby. The selected mode stays active in the lobby until you go back to the main menu.
 
 ## 1. One-time setup on each machine
 
@@ -68,7 +72,7 @@ Gamepad buttons are bound by **position**, not by the letter printed on them. Sw
 | Defensive | Q | Right face button | B | ○ | A | Not implemented (used as **back** in the lobby) |
 | Dash | Space | Right trigger | RT | R2 | ZR | Existing dodge: two charges, invulnerability, timed recharge |
 
-The D-pad is not bound to anything yet.
+During character selection, use D-pad left/right or the left stick to browse instruments on your turn.
 
 ### Runtime debug menu
 

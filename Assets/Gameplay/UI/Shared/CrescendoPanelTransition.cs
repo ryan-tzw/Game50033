@@ -10,6 +10,7 @@ namespace Game50033
         private readonly CrescendoTransitionTuning _tuning;
         private readonly IVisualElementScheduledItem _tick;
         private readonly bool _animateBacking;
+        private readonly bool _wipeLeftToRight;
         private CrescendoInkFilter _ink;
         private VisualElement _backing;
         private StyleScale _restingBackingScale;
@@ -21,11 +22,12 @@ namespace Game50033
         internal Color FringeTint { get; set; }
 
         internal CrescendoPanelTransition(VisualElement panel, CrescendoTransitionTuning tuning, Color fringeTint,
-            bool animateBacking = true)
+            bool animateBacking = true, bool wipeLeftToRight = false)
         {
             _panel = panel;
             _tuning = tuning;
             _animateBacking = animateBacking;
+            _wipeLeftToRight = wipeLeftToRight;
             FringeTint = fringeTint;
             _tick = panel.schedule.Execute(Update).Every(0);
             _tick.Pause();
@@ -60,7 +62,7 @@ namespace Game50033
                 return;
             }
 
-            _ink ??= new CrescendoInkFilter(_panel, _tuning);
+            _ink ??= new CrescendoInkFilter(_panel, _tuning, wipeLeftToRight: _wipeLeftToRight);
             _panel.style.display = DisplayStyle.Flex;
             Update();
             _tick.Resume();

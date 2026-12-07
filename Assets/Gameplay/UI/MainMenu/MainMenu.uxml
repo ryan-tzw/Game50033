@@ -14,6 +14,26 @@
                 <ui:Button name="quit" text="Quit" class="crescendo-menu-button" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="mode-panel" class="mode-panel">
+            <ui:VisualElement name="mode-options" class="crescendo-menu-card-content">
+                <ui:Label name="mode-title" text="Choose a mode" class="crescendo-menu-heading" picking-mode="Ignore" />
+                <ui:Button name="band-practice" class="crescendo-menu-button mode-option" tooltip="Band Practice">
+                    <ui:VisualElement class="mode-emblem mode-emblem--practice" picking-mode="Ignore" />
+                    <ui:VisualElement class="mode-copy" picking-mode="Ignore">
+                        <ui:Label name="practice-title" text="Band Practice" picking-mode="Ignore" />
+                        <ui:Label name="practice-description" class="mode-description" text="Learn the encounters at your own pace. Retry any failed encounter." picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:Button>
+                <ui:Button name="full-set" class="crescendo-menu-button mode-option" tooltip="Full Set">
+                    <ui:VisualElement class="mode-emblem mode-emblem--full-set" picking-mode="Ignore" />
+                    <ui:VisualElement class="mode-copy" picking-mode="Ignore">
+                        <ui:Label name="full-set-title" text="Full Set" picking-mode="Ignore" />
+                        <ui:Label name="full-set-description" class="mode-description" text="Defeat all three bosses in one run. No encounter retries." picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:Button>
+                <ui:Button name="mode-back" text="Back" class="crescendo-menu-button settings-back" />
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement name="settings-overlay" class="settings-overlay">
             <ui:VisualElement name="settings-panel" class="settings-panel">
                 <ui:VisualElement name="settings-options" class="crescendo-menu-card-content">

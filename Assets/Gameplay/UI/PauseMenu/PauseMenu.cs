@@ -25,6 +25,7 @@ namespace Game50033
             _overlay = root.Q("pause-overlay");
             _backdrop = root.Q<Image>("pause-backdrop");
             _resume = root.Q<Button>("resume");
+            var retry = root.Q<Button>("retry-encounter");
             var restart = root.Q<Button>("restart");
             var quit = root.Q<Button>("quit");
 
@@ -33,6 +34,8 @@ namespace Game50033
             _transition = new CrescendoPanelTransition(_card, tuning.decorations.transitions, tuning.theme.Coral);
             _transition.Reset(false);
             _resume.clicked += gameManager.TogglePauseMenu;
+            retry.style.display = gameManager.CanRetryEncounter ? DisplayStyle.Flex : DisplayStyle.None;
+            retry.clicked += gameManager.RetryEncounter;
             restart.clicked += gameManager.ReturnToLobby;
             quit.clicked += gameManager.ReturnToMainMenu;
 
@@ -70,7 +73,8 @@ namespace Game50033
             controls.AddPauseMotif(card);
             controls.StyleHeading(root.Q<Label>("pause-title"));
             controls.StyleButton(root.Q<Button>("resume"), "play");
-            controls.StyleButton(root.Q<Button>("restart"), "rotate-ccw");
+            controls.StyleButton(root.Q<Button>("retry-encounter"), "rotate-ccw");
+            controls.StyleButton(root.Q<Button>("restart"), "arrow-left");
             controls.StyleButton(root.Q<Button>("quit"), "house");
             options.Add(InputPromptGlyphs.Navigation(tuning.theme, false, "Move"));
             return controls.AddFloatingNote(card);

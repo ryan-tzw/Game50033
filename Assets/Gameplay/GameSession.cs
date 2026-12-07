@@ -5,6 +5,47 @@ namespace Game50033
     using System.Collections.Generic;
     using UnityEngine;
 
+    public enum GameMode
+    {
+        BandPractice,
+        FullSet,
+    }
+
+    internal readonly struct RunPlayerResult
+    {
+        public readonly int Slot;
+        public readonly CharacterDefinition Character;
+        public readonly bool HealthAward, ResonanceAward;
+
+        public RunPlayerResult(int slot, CharacterDefinition character, bool healthAward, bool resonanceAward)
+        {
+            Slot = slot;
+            Character = character;
+            HealthAward = healthAward;
+            ResonanceAward = resonanceAward;
+        }
+    }
+
+    internal sealed class RunEncounterResult
+    {
+        public readonly int Index;
+        public readonly string BossName, Grade;
+        public readonly bool Victory;
+        public readonly float Duration;
+        public readonly IReadOnlyList<RunPlayerResult> Players;
+
+        public RunEncounterResult(int index, string bossName, bool victory, string grade, float duration,
+            IReadOnlyList<RunPlayerResult> players)
+        {
+            Index = index;
+            BossName = bossName;
+            Victory = victory;
+            Grade = grade;
+            Duration = duration;
+            Players = players;
+        }
+    }
+
     [DefaultExecutionOrder(-1000)]
     [DisallowMultipleComponent]
     public sealed class GameSession : MonoBehaviour
@@ -17,6 +58,49 @@ namespace Game50033
         private IReadOnlyList<Player> _playersView;
         private LivingPlayerView _livingPlayers;
         private bool _initialized;
+        private static GameMode? _modeBeforeSession;
+        private readonly Dictionary<int, RunEncounterResult> _runResults = new();
+
+        public GameMode Mode { get; private set; }
+        internal IReadOnlyDictionary<int, RunEncounterResult> RunResults => _runResults;
+        internal int NextFullSetEncounter { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearPendingMode() => _modeBeforeSession = null;
+
+        internal static void SelectMode(GameMode mode)
+        {
+            // The story intro precedes the first lobby, which owns creation of the session root.
+            var session = FindFirstObjectByType<GameSession>();
+            if (session != null) session.SetMode(mode);
+            else _modeBeforeSession = mode;
+        }
+
+        internal static void ResetForMainMenu()
+        {
+            ClearPendingMode();
+            var session = FindFirstObjectByType<GameSession>();
+            if (session != null) session.SetMode(GameMode.BandPractice);
+        }
+
+        private void SetMode(GameMode mode)
+        {
+            Mode = mode;
+            ClearRun();
+        }
+
+        internal void ClearRun()
+        {
+            _runResults.Clear();
+            NextFullSetEncounter = 0;
+        }
+
+        internal void RecordFullSetEncounter(RunEncounterResult result)
+        {
+            if (Mode != GameMode.FullSet || result.Index < 0) return;
+            _runResults[result.Index] = result;
+            if (result.Index == NextFullSetEncounter && result.Victory) NextFullSetEncounter++;
+        }
 
         public IReadOnlyList<Player> Players => _playersView ??= _players.AsReadOnly();
         public IReadOnlyList<Player> LivingPlayers => _livingPlayers ??= new LivingPlayerView(_players);
@@ -37,6 +121,8 @@ namespace Game50033
             }
 
             _initialized = true;
+            Mode = _modeBeforeSession ?? GameMode.BandPractice;
+            ClearPendingMode();
             transform.SetParent(null, true);
             DontDestroyOnLoad(gameObject);
             if (debugMenuPrefab != null) Instantiate(debugMenuPrefab, transform).Initialize(this);
