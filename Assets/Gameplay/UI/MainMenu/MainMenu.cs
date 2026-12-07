@@ -50,7 +50,7 @@ namespace Game50033
         private void OnEnable()
         {
             _audio = GetComponent<UIAudio>();
-            GameSession.ResetForMainMenu();
+            GameSession.EndForMainMenu();
             var root = GetComponent<UIDocument>().rootVisualElement;
             _mainPanel = root.Q("main-panel");
             _settingsPanel = root.Q("settings-overlay");

@@ -57,10 +57,9 @@ namespace Game50033
                 return;
             }
             _current = this;
-            // Keep music playing when the scene changes.
-            var session = FindFirstObjectByType<GameSession>();
-            if (session != null) transform.SetParent(session.transform, false);
-            else { transform.SetParent(null); DontDestroyOnLoad(gameObject); }
+            // Keep scene music independent of the gameplay session.
+            transform.SetParent(null);
+            DontDestroyOnLoad(gameObject);
             if (firstSource != null) firstSource.ignoreListenerPause = false;
             if (secondSource != null) secondSource.ignoreListenerPause = false;
         }

@@ -74,11 +74,14 @@ namespace Game50033
             else _modeBeforeSession = mode;
         }
 
-        internal static void ResetForMainMenu()
+        internal static void EndForMainMenu()
         {
             ClearPendingMode();
             var session = FindFirstObjectByType<GameSession>();
-            if (session != null) session.SetMode(GameMode.BandPractice);
+            if (session == null) return;
+
+            session.gameObject.SetActive(false);
+            Destroy(session.gameObject);
         }
 
         private void SetMode(GameMode mode)
