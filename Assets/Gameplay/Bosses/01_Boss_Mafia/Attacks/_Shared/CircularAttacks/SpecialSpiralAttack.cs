@@ -49,6 +49,8 @@ namespace Game50033
             _matColor = material.color;
             _matColorTranslucent = material.color;
             _matColorTranslucent.a = 0.5f;
+
+            _meshRenderers.Add(_meshRenderer);
         }
 
         void OnTriggerEnter(Collider other)
