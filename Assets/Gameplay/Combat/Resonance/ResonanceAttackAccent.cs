@@ -11,21 +11,11 @@ namespace Game50033
         private ResonanceVisualTuning _tuning;
         private LineRenderer _edge;
 
-        // cue on the attack: gold edge = RES-ready, hollow bracket = leaves a REV
-        private LineRenderer _gold;
-        private LineRenderer _hollow;
         private static PlayerAbility[] s_abilities;
-        private const int CueArcPoints = 15;
-        private const float CueGoldWidth = 0.05f;
-        private const float CueArcHalfAngle = 80f;
-        private const float CueHollowWidth = 0.025f;
-        private const float CueHollowLength = 0.25f;
-        private const float CueHollowHalfWidth = 0.26f;
         private Vector3 _previous;
         private Vector3 _direction;
         private float _carryUntil;
         private float _areaStartedAt;
-        private Color _hollowColor;
         private bool _area;
         private HarmonicMotif _motif;
         private Player _playerCue;
@@ -90,7 +80,7 @@ namespace Game50033
             accent._direction = attack.transform.forward;
             accent._lastMotionAt = Time.time;
             if (tuning.UnifiedEnabled) return;
-            accent._edge = accent.CreateLine("RES gold streak", 2, false);
+            accent._edge = accent.CreateStreak();
             accent._edge.enabled = false;
             accent._motif = HarmonicMotif.Create(accent.transform, tuning, tuning.motif.attackSize);
             accent._motif.gameObject.SetActive(false);
@@ -100,45 +90,26 @@ namespace Game50033
 
         internal static void PlayArea(ResonatingAttack attack, ResonanceVisualTuning tuning, Vector3[] points)
         {
-            if (!attack.IsReady || tuning == null || !tuning.attackAccent.show || tuning.rendering.material == null) return;
-            var accent = new GameObject("RES impact edge") { layer = tuning.Layer }.AddComponent<ResonanceAttackAccent>();
+            if (!attack.IsReady || tuning == null || tuning.UnifiedEnabled
+                || !tuning.attackAccent.show || tuning.rendering.material == null) return;
+            var accent = new GameObject("RES impact motif") { layer = tuning.Layer }.AddComponent<ResonanceAttackAccent>();
 
             accent._tuning = tuning;
             accent._area = true;
             accent._areaStartedAt = Time.time;
-            accent._edge = accent.CreateLine("Attack footprint", points.Length, true);
-
-            for (var i = 0; i < points.Length; i++) points[i].y = tuning.rendering.groundHeight;
-            accent._edge.SetPositions(points);
-            accent.ApplyColor(tuning.attackAccent.alpha);
-
-            if (attack.GeneratesReverberation && attack.SourcePlayer != null)
-            {
-                // dual AoE: gold RES rim plus a hollow inner rim for the REV it leaves
-                var centroid = Vector3.zero;
-                foreach (var point in points) centroid += point;
-                centroid /= points.Length;
-                accent._hollow = accent.CreateLine("REV hollow footprint", points.Length, true, CueHollowWidth);
-
-                for (var i = 0; i < points.Length; i++)
-                    accent._hollow.SetPosition(i, centroid + (points[i] - centroid) * 0.8f);
-                accent._hollowColor = attack.SourcePlayer.CharacterTint;
-                accent.ApplyHollowColor(tuning.attackAccent.alpha);
-            }
-            if (tuning.UnifiedEnabled) return;
-
             accent._motif = HarmonicMotif.Create(accent.transform, tuning, tuning.motif.attackSize);
 
             var centre = Vector3.zero;
-
             foreach (var point in points) centre += point;
-            accent._motif.transform.position = centre / points.Length + Vector3.up * tuning.motif.height;
+            centre /= points.Length;
+            centre.y = tuning.rendering.groundHeight + tuning.motif.height;
+            accent._motif.transform.position = centre;
             accent._motif.Set(1f, tuning.colors.res, 1f);
         }
 
-        private LineRenderer CreateLine(string name, int count, bool loop, float width = -1f)
+        private LineRenderer CreateStreak()
         {
-            var go = new GameObject(name) { layer = _tuning.Layer };
+            var go = new GameObject("RES gold streak") { layer = _tuning.Layer };
 
             go.transform.SetParent(transform, false);
 
@@ -146,9 +117,8 @@ namespace Game50033
 
             line.sharedMaterial = _tuning.rendering.material;
             line.useWorldSpace = true;
-            line.loop = loop;
-            line.positionCount = count;
-            line.widthMultiplier = width > 0f ? width : _tuning.attackAccent.edgeWidth;
+            line.positionCount = 2;
+            line.widthMultiplier = _tuning.attackAccent.edgeWidth;
             line.sortingOrder = _tuning.rendering.sortingOrder + 3;
             line.shadowCastingMode = ShadowCastingMode.Off;
             line.receiveShadows = false;
@@ -164,13 +134,9 @@ namespace Game50033
                 {
                     if (_motif) _motif.gameObject.SetActive(false);
 
-                    var flags = AbilityInteraction.None;
-
-                    if (_cuePending && _playerCue.isActiveAndEnabled && _playerCue.HasActiveInput
-                        && _playerCue.Abilities.AnimationPhase == PlayerAttackPhase.Windup)
-                        flags = _playerCue.Abilities.GetReadyInteractions(_cueAbility);
-                    bool res = (flags & AbilityInteraction.Resonance) != 0;
-                    bool rev = (flags & AbilityInteraction.Reverberation) != 0;
+                    bool res = _cuePending && _playerCue.isActiveAndEnabled && _playerCue.HasActiveInput
+                        && _playerCue.Abilities.AnimationPhase == PlayerAttackPhase.Windup
+                        && (_playerCue.Abilities.GetReadyInteractions(_cueAbility) & AbilityInteraction.Resonance) != 0;
                     var head = _playerCue.transform.position + _playerCue.AimDirection * .45f + Vector3.up * .3f;
                     if (res)
                     {
@@ -178,10 +144,8 @@ namespace Game50033
                         ResonanceUnifiedVisual.NeutralTrail(_neutral, _tuning.unified, head, _playerCue.AimDirection, _playerCue.CharacterTint, Time.unscaledTime);
                     }
                     else if (_neutral) _neutral.enabled = false;
-                    DrawCue(res, rev, head, _playerCue.AimDirection, _playerCue.CharacterTint, 0f);
                     return;
                 }
-                HideCue();
                 if (_neutral) _neutral.enabled = false;
                 if (_motif == null || _tuning == null) return;
                 var windup = _cuePending && _playerCue.isActiveAndEnabled && _playerCue.HasActiveInput
@@ -206,8 +170,6 @@ namespace Game50033
                     Destroy(gameObject);
                     return;
                 }
-                ApplyColor(settings.alpha * (1f - progress));
-                if (_hollow) ApplyHollowColor(settings.alpha * (1f - progress));
                 if (_motif) _motif.Set(1f, _tuning.colors.res, 1f - progress);
                 return;
             }
@@ -224,7 +186,7 @@ namespace Game50033
 
             if (!_edge)
             {
-                _edge = CreateLine("RES gold streak", 2, false);
+                _edge = CreateStreak();
                 _motif = HarmonicMotif.Create(transform, _tuning, _tuning.motif.attackSize);
             }
 
@@ -292,7 +254,6 @@ namespace Game50033
             if (_neutral) _neutral.enabled = false;
             if (_edge) _edge.enabled = false;
             if (_motif) _motif.gameObject.SetActive(false);
-            HideCue();
         }
         private void UpdateUnifiedAttack()
         {
@@ -300,13 +261,11 @@ namespace Game50033
             {
                 ClearMatching();
                 if (_neutral) _neutral.enabled = false;
-                HideCue();
                 return;
             }
 
             bool contact = _contactFrame == Time.frameCount;
             bool res = _attack.IsReady && !contact;
-            bool rev = _attack.GeneratesReverberation && _attack.SourcePlayer != null && !contact;
 
             var position = _attack.HitVolume.bounds.center;
             var motion = _attack.transform.position - _previous;
@@ -317,14 +276,6 @@ namespace Game50033
                 _motionSpeed = motion.magnitude / Mathf.Max(.001f, Time.time - _lastMotionAt);
                 _lastMotionAt = Time.time;
             }
-
-            float cueRadius = .15f;
-            if (_attack.HitVolume is SphereCollider body)
-            {
-                var s = body.transform.lossyScale;
-                cueRadius = body.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
-            }
-            DrawCue(res, rev, position, _direction, _attack.SourcePlayer ? _attack.SourcePlayer.CharacterTint : _tuning.colors.rev, cueRadius);
 
             if (!res)
             {
@@ -417,69 +368,6 @@ namespace Game50033
                 }
             }
             return ambiguous ? null : first;
-        }
-
-        private void HideCue()
-        {
-            if (_gold) _gold.enabled = false;
-            if (_hollow && !_area) _hollow.enabled = false;
-        }
-
-        // gold edge ahead = RES-ready, hollow bracket behind = leaves a REV, both = dual
-        private void DrawCue(bool res, bool rev, Vector3 head, Vector3 direction, Color hue, float radius)
-        {
-            direction.y = 0f;
-            direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
-            if (res)
-            {
-                if (_gold == null)
-                {
-                    // thin tapered arc, brightest at the front
-                    _gold = CreateLine("RES gold leading edge", CueArcPoints, false, CueGoldWidth);
-                    _gold.widthCurve = new AnimationCurve(new Keyframe(0f, 0.3f), new Keyframe(0.5f, 1f), new Keyframe(1f, 0.3f));
-                    var edge = _tuning.colors.res;
-                    var core = Color.Lerp(edge, Color.white, 0.2f);
-                    var gradient = new Gradient();
-                    gradient.SetKeys(
-                        new[] { new GradientColorKey(edge, 0f), new GradientColorKey(core, 0.5f), new GradientColorKey(edge, 1f) },
-                        new[] { new GradientAlphaKey(0.2f, 0f), new GradientAlphaKey(1f, 0.5f), new GradientAlphaKey(0.2f, 1f) });
-                    _gold.colorGradient = gradient;
-                }
-
-                // hug the attack's leading surface instead of floating in front
-                var arcRadius = Mathf.Max(radius, 0.2f) + 0.07f;
-                _gold.enabled = true;
-                for (var i = 0; i < CueArcPoints; i++)
-                {
-                    var angle = Mathf.Lerp(-CueArcHalfAngle, CueArcHalfAngle, i / (CueArcPoints - 1f));
-                    _gold.SetPosition(i, head + Quaternion.AngleAxis(angle, Vector3.up) * direction * arcRadius);
-                }
-            }
-            else if (_gold) _gold.enabled = false;
-            if (rev)
-            {
-                _hollow ??= CreateLine("REV hollow accent", 4, true, CueHollowWidth);
-                var back = head - direction * (radius + 0.03f);
-                var inner = Vector3.Cross(Vector3.up, direction) * CueHollowHalfWidth;
-                var length = direction * CueHollowLength;
-                _hollow.enabled = true;
-                _hollow.SetPosition(0, back + inner);
-                _hollow.SetPosition(1, back + inner - length);
-                _hollow.SetPosition(2, back - inner - length);
-                _hollow.SetPosition(3, back - inner);
-                hue.a = 0.9f;
-                _hollow.startColor = hue;
-                _hollow.endColor = hue;
-            }
-            else if (_hollow) _hollow.enabled = false;
-        }
-
-        private void ApplyHollowColor(float alpha)
-        {
-            var color = _hollowColor;
-            color.a = alpha;
-            _hollow.startColor = color;
-            _hollow.endColor = color;
         }
 
         private void ApplyColor(float alpha)
