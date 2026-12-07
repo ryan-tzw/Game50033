@@ -395,7 +395,7 @@ namespace Game50033
             if (Abilities != null) Abilities.Cancel();
         }
 
-        // called by the scene's GameManager at an encounter boundary (fight start, return to lobby).
+        // Called by GameManager at encounter entry, on a playable victory, and on return to the lobby.
         public void ResetForEncounter()
         {
             Initialize();

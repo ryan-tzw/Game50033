@@ -88,7 +88,7 @@ namespace Game50033
         /// <summary>Old state, new state.</summary>
         public event Action<GameState, GameState> StateChanged;
 
-        /// <summary>Raised after every player was reset for a fresh fight, just before the state becomes Encounter.</summary>
+        /// <summary>Raised when encounter setup has finished, just before the state becomes Encounter.</summary>
         public event Action EncounterReset;
         internal event Action<bool> EncounterEnding;
         internal event Action DefeatActionChanged;
@@ -300,12 +300,11 @@ namespace Game50033
             if (CanRetryEncounter) LoadScene(SceneManager.GetActiveScene().path);
         }
 
-        /// <summary>Encounter scene start: reset every player and begin the fight.</summary>
+        /// <summary>Enter the encounter after its players have been reset and placed.</summary>
         public void BeginEncounter()
         {
             if (State is GameState.Encounter || _loading) return;
 
-            ResetPlayers();
             EncounterReset?.Invoke();
             SetState(GameState.Encounter);
         }
@@ -464,7 +463,7 @@ namespace Game50033
             return true;
         }
 
-        private void ResetPlayers()
+        internal void ResetPlayers()
         {
             foreach (var player in Players)
                 if (player != null) player.ResetForEncounter();

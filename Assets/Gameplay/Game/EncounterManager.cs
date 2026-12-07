@@ -190,6 +190,8 @@ namespace Game50033
                 return;
             }
 
+            // Scripted entrances need the same living, reset party as the fight does.
+            gameManager.ResetPlayers();
             var intro = _intro?.Invoke(Players);
             if (intro != null)
             {
