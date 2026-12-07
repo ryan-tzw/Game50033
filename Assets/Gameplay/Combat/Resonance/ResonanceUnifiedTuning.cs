@@ -3,6 +3,8 @@ namespace Game50033
     using System;
     using UnityEngine;
 
+    public enum RevFootprintMotion { Orbit, SlowFlicker, OrbitWithSlowFlicker }
+
     // visual tunings
     [CreateAssetMenu(menuName = "Game50033/Tuning/Unified Resonance")]
     public sealed class ResonanceUnifiedTuning : ScriptableObject
@@ -23,10 +25,71 @@ namespace Game50033
         public Shape[] shapes;
         public Mesh fillMesh;
         public Material auraMaterial, spriteMaterial, combustionMaterial, sparkMaterial;
-        [Tooltip("Copy of the field aura material with the cutout shader, sheet tuning is inherited live")]
+        [Tooltip("REV sheet material. The original field still supplies the shape, noise and colour.")]
         public Material layeredAuraMaterial;
         [Tooltip("hit/electric are legacy frames and no longer drawn. beam is the in-flight RES tail, ring is the aura shockwave")]
         public Sprite[] hit, beam, ring, electric;
+        [Header("REV field animation")]
+        [Range(0f, 1f)] public float fieldFlowStrength = 0.85f;
+        [Range(0f, 0.15f)] public float fieldFlowDistortion = 0.045f;
+        [Min(0f)] public float ampFieldSpeed = 1f;
+        [Min(0f)] public float burstFieldSpeed = 1f;
+        [Min(0f)] public float encoreFieldSpeed = 1f;
+        [Min(0f)] public float repriseFieldSpeed = 1f;
+        [Min(0f)] public float sustainFieldSpeed = 1f;
+
+        [Header("REV flow strength multipliers")]
+        [Range(0f, 2f)] public float ampFlowStrengthMultiplier = 1f;
+        [Range(0f, 2f)] public float burstFlowStrengthMultiplier = 1f;
+        [Range(0f, 2f)] public float encoreFlowStrengthMultiplier = 1f;
+        [Range(0f, 2f)] public float repriseFlowStrengthMultiplier = 1f;
+        [Range(0f, 2f)] public float sustainFlowStrengthMultiplier = 1f;
+
+        [Header("REV field colour")]
+        [Tooltip("Saturation of the field layers. 1 uses the original instrument tint.")]
+        [Range(0f, 2f)] public float fieldSaturation = 1.2f;
+        [Tooltip("How much white to mix into the moving currents. The previous value was 0.38.")]
+        [Range(0f, 1f)] public float fieldFlowWhiteMix = 0.2f;
+
+        [Header("REV field glyphs")]
+        [Tooltip("Nominal glyph size in the 640 × 360 gameplay render.")]
+        [Range(6f, 22f)] public float fieldGlyphSize = 12f;
+        [Range(0f, 1f)] public float fieldGlyphOpacity = 0.72f;
+        [Range(0f, 2f)] public float fieldGlyphIntensity = 1.2f;
+        [Tooltip("Opacity mask rasterized from the Burst field glyph SVG.")]
+        public Texture2D burstFieldGlyph;
+        [Tooltip("How strongly the glyph follows the field's existing domain warp.")]
+        [Range(0f, 1f)] public float glyphDistortionStrength = 0.3f;
+        [Range(0f, 1f)] public float glyphBrightnessVariation = 0.15f;
+        [Range(0f, 1f)] public float minimumGlyphBrightness = 0.85f;
+        [Range(1f, 2f)] public float glyphEdgeDistortionMultiplier = 1.5f;
+
+        [Header("REV glyph energy suppression")]
+        [Tooltip("How strongly the moving energy dims behind the glyph. Zero disables suppression.")]
+        [Range(0f, 1f)] public float glyphSuppressionStrength = 0.8f;
+        [Tooltip("Outer radius as a multiple of the nominal glyph size.")]
+        [Range(0.5f, 3f)] public float glyphSuppressionRadius = 1.5f;
+        [Tooltip("Fraction of the radius over which the suppression fades out.")]
+        [Range(0.05f, 1f)] public float glyphSuppressionSoftness = 0.72f;
+
+        internal float FieldSpeed(ReverberationGlyph glyph) => glyph switch
+        {
+            ReverberationGlyph.Amp => ampFieldSpeed,
+            ReverberationGlyph.Burst => burstFieldSpeed,
+            ReverberationGlyph.Encore => encoreFieldSpeed,
+            ReverberationGlyph.Reprise => repriseFieldSpeed,
+            _ => sustainFieldSpeed
+        };
+
+        internal float FlowStrengthMultiplier(ReverberationGlyph glyph) => glyph switch
+        {
+            ReverberationGlyph.Amp => ampFlowStrengthMultiplier,
+            ReverberationGlyph.Burst => burstFlowStrengthMultiplier,
+            ReverberationGlyph.Encore => encoreFlowStrengthMultiplier,
+            ReverberationGlyph.Reprise => repriseFlowStrengthMultiplier,
+            _ => sustainFlowStrengthMultiplier
+        };
+
         [Header("Burst timing / presentation seconds")]
         [Range(.02f, .1f)] public float fillSeconds = .09f;
         [Range(.01f, .07f)] public float transferSeconds = .07f;
@@ -64,8 +127,24 @@ namespace Game50033
         [Range(.02f, .15f)] public float candidateSeconds = .1f;
         [Range(.01f, .3f)] public float candidateSeparationSeconds = .02f;
         public float incomingDiameter = .65f, trailWidth = .22f, trailLength = .8f;
-        [Range(0, .5f)] public float footprintAlpha = .16f;
-        public float footprintWidth = .018f;
+        [Header("REV silhouette and footprint")]
+        [Range(0f, 1f)] public float fieldOutlineOpacity = 0.28f;
+        [Range(1, 4)] public int fieldOutlineWidth = 1;
+        [Range(0.01f, 0.95f)] public float fieldOutlineThreshold = 0.15f;
+        [Range(0f, 1f)] public float footprintAlpha = 0.60f;
+        [Min(0.01f)] public float footprintWidth = 0.035f;
+        public RevFootprintMotion footprintMotion = RevFootprintMotion.OrbitWithSlowFlicker;
+        [Range(4, 40)] public int footprintOrbitCount = 22;
+        [Tooltip("Distance travelled along the perimeter per second in Orbit mode.")]
+        [Min(0f)] public float footprintOrbitSpeed = 0.85f;
+        [Tooltip("Brightness relative to Orbit between pulses in Orbit + Slow Flicker.")]
+        [Range(0f, 1f)] public float footprintOrbitFlickerMinimum = 0.18f;
+        [Tooltip("Peak brightness relative to Orbit in Orbit + Slow Flicker.")]
+        [Range(1f, 2.5f)] public float footprintOrbitFlickerPeak = 1.65f;
+        [Tooltip("Spacing between candidate spark locations in Slow Flicker mode.")]
+        [Min(0.1f)] public float footprintSpacing = 0.27f;
+        [Range(0f, 1f)] public float footprintDensity = 0.58f;
+        public Vector2 footprintLifetime = new(0.75f, 1.5f);
         internal Shape Get(ReverberationGlyph glyph)
         {
             if (shapes != null) foreach (var shape in shapes) if (shape.glyph == glyph) return shape;

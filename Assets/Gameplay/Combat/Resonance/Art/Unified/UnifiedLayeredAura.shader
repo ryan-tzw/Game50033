@@ -1,4 +1,4 @@
-Shader "Game50033/Resonance/Layered Aura With Cutout"
+Shader "Game50033/Resonance/Layered Aura"
 {
     Properties
     {
@@ -24,30 +24,34 @@ Shader "Game50033/Resonance/Layered Aura With Cutout"
         _ShapeGeometry("Inner Radius, Outer Radius, Half Angle", Vector) = (0, 1, 3.14159265, 0)
         _ShapeStretch("Stretch Axis, Factor, Inverse", Vector) = (0, 1, 1, 1)
         _Layer("Layer", Float) = 0
-        _CutoutEnabled("Effect negative space", Float) = 0
-        _CutoutMask("Effect silhouette", 2D) = "white" {}
-        _CutoutBounds("Effect centre and half extents XZ", Vector) = (0,0,1,1)
-        _CutoutDiamond("Analytic burst diamond", Float) = 0
-        _CutoutFill("Successful linear completion", Range(0,1)) = 0
-        _CutoutFillDirection("Fill direction XZ", Vector) = (-0.597,-0.802,0,0)
-        _CutoutGold("White-gold", Color) = (1,0.88,0.62,1)
-        _CutoutPlugOpacity("Distributed completion opacity", Float) = 0.5
-        _CutoutHueRetention("Instrument hue at completion", Float) = 0.68
-        _CutoutCoreWhiteness("Completed energy core", Float) = 0.8
+        [HideInInspector] _RevFieldColour("Field saturation, current white mix and flow multiplier", Vector) = (1,0.38,1,0)
+        [HideInInspector] _RevFlow("REV type, time, strength, distortion", Vector) = (0,0,0,0)
+        [HideInInspector] _RevDischarge("REV discharge progress, hue retention, whiteness", Vector) = (0,0,0,0)
+        [HideInInspector] _RevDischargeGold("REV discharge gold", Color) = (1,0.88,0.62,1)
+        [HideInInspector] _RevGlyph("REV glyph size, opacity, intensity and Burst mask assigned", Vector) = (12,0,1.2,0)
+        [HideInInspector] _RevBurstGlyph("Burst fragment glyph mask", 2D) = "black" {}
+        [HideInInspector] _RevGlyphCenter("REV glyph world centre", Vector) = (0,0,0,0)
+        [HideInInspector] _RevGlyphSuppression("Glyph suppression strength, radius and softness", Vector) = (0,1.5,0.72,0)
+        [HideInInspector] _RevGlyphFlow("Glyph warp, brightness variation, minimum brightness and edge warp", Vector) = (0.3,0.15,0.85,1.5)
+        [HideInInspector] _RevOutline("Silhouette opacity, width and threshold", Vector) = (0,1,0.15,0)
+        [HideInInspector] _RevFootprint("Footprint opacity, half width, spacing and density", Vector) = (0,0.035,0.27,0.58)
+        [HideInInspector] _RevFootprintMotion("Footprint age, min lifetime, max lifetime and seed", Vector) = (0,0.75,1.5,0)
+        [HideInInspector] _RevFootprintOrbit("Orbit count, speed and motion mode", Vector) = (22,0.85,0,0)
+        [HideInInspector] _RevOrbitFlicker("Orbit flicker minimum and peak brightness", Vector) = (0.18,1.65,0,0)
     }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent" }
         HLSLINCLUDE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            TEXTURE2D(_RevBurstGlyph);
+            SAMPLER(sampler_RevBurstGlyph);
 
-            TEXTURE2D(_CutoutMask); SAMPLER(sampler_CutoutMask);
             CBUFFER_START(UnityPerMaterial)
-                half4 _EnergyColor, _BackgroundColor;
-                float4x4 _CutoutWorldToLocal;
-                float4 _CutoutBounds, _CutoutFillDirection;
-                half4 _CutoutGold;
-                float _CutoutEnabled, _CutoutDiamond, _CutoutFill, _CutoutPlugOpacity, _CutoutHueRetention, _CutoutCoreWhiteness;
+                half4 _EnergyColor, _BackgroundColor, _RevDischargeGold;
+                float4 _RevFlow, _RevDischarge, _RevGlyph, _RevGlyphCenter, _RevFieldColour;
+                float4 _RevGlyphSuppression, _RevGlyphFlow;
+                float4 _RevOutline, _RevFootprint, _RevFootprintMotion, _RevFootprintOrbit, _RevOrbitFlicker;
                 float _BackgroundLayerOpacity, _BackgroundVariation, _MidgroundLayerOpacity, _MidgroundWidth;
                 float _Density, _LayerOpacity, _Emission, _BrightnessBands;
                 float _EdgeDistortionStrength, _EdgeDistortionSpeed, _InwardEdgeDistortion;
@@ -57,13 +61,20 @@ Shader "Game50033/Resonance/Layered Aura With Cutout"
                 float _NoiseScale, _FlowSpeed, _Turbulence, _EdgeFalloff, _Layer;
             CBUFFER_END
             struct Attributes { float3 positionOS : POSITION; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float2 uv : TEXCOORD1; };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float2 uv : TEXCOORD1;
+                float4 screenPosition : TEXCOORD2;
+            };
             Varyings Vert(Attributes input)
             {
                 Varyings output;
                 output.positionWS = TransformObjectToWorld(input.positionOS);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.uv = input.uv;
+                output.screenPosition = ComputeScreenPos(output.positionCS);
                 return output;
             }
 
@@ -162,83 +173,406 @@ Shader "Game50033/Resonance/Layered Aura With Cutout"
                 return envelope;
             }
 
-            // All original envelope, edge distortion, world-space flow and layer blending remain above unchanged.
-            // This same camera-projected frame carves every tilted sheet and the boundary-mask pass consistently.
-            float EffectCutout(float3 positionWS, out float occupied, out float shapeRadius)
+            float GlowBand(float offset, float width)
             {
-                occupied=0;shapeRadius=1;
-                if(_CutoutEnabled<0.5)return 0;
-                float2 local=mul(_CutoutWorldToLocal,float4(positionWS,1)).xz;
-                float2 normalized=(local-_CutoutBounds.xy)/max(_CutoutBounds.zw,0.001);
-                float2 uv=normalized*0.5+0.5;
-                float inside=step(0,uv.x)*step(uv.x,1)*step(0,uv.y)*step(uv.y,1);
-                shapeRadius=abs(normalized.x)+abs(normalized.y);
-                float cutout=_CutoutDiamond>0.5?step(shapeRadius,1):step(0.5,SAMPLE_TEXTURE2D(_CutoutMask,sampler_CutoutMask,uv).r)*inside;
-                float extent=max(abs(_CutoutFillDirection.x)*_CutoutBounds.z,abs(_CutoutFillDirection.y)*_CutoutBounds.w);
-                float front=saturate((dot(local,_CutoutFillDirection.xy)+extent)/max(0.001,2*extent));
-                occupied=_CutoutFill>=0.9999?1:(_CutoutFill>0?step(front,_CutoutFill):0);
-                clip(1-cutout+cutout*occupied-0.001);
-                return cutout;
+                float x = offset / width;
+                return exp(-x * x);
+            }
+
+            // radial motion follows the HTML study; it lights the existing warped layers from inside.
+            float RevFlow(float2 uv, float3 positionWS, float2 warp)
+            {
+                if (_RevFlow.z <= 0) return 0;
+
+                float2 local = uv * 2 - 1;
+                if (_FieldShapeKind > 0.5)
+                {
+                    local = mul(_FieldWorldToLocal, float4(positionWS, 1)).xz - _ShapeOriginDirection.xy;
+                    local -= _ShapeStretch.xy * (dot(local, _ShapeStretch.xy) * (1 - _ShapeStretch.w));
+                    local /= max(_ShapeGeometry.y, 0.0001);
+                }
+
+                float angle = atan2(local.y, local.x + 0.000001);
+                float r = max(0, length(local) + (warp.y - 0.5) * _RevFlow.w);
+                float t = _RevFlow.y;
+                float kind = _RevFlow.x;
+                if (kind < 0.5) // amp
+                {
+                    float streams = sin(angle * 6 + r * 10 + t * 0.7);
+                    float inward = 0.58 * GlowBand(frac(r * 2 + t * 0.63) - 0.5, 0.17);
+                    float core = 0.55 * GlowBand(r, 0.30) * (0.65 + 0.35 * sin(t * 3));
+                    return (inward + core) * (0.65 + 0.35 * streams * streams);
+                }
+                if (kind < 1.5) // burst
+                {
+                    float age = 1.65 * frac(t / 1.65);
+                    // Build from zero at the cycle seam. At the authored 1.5x speed this takes 65 ms.
+                    const float buildupDuration = 0.0975;
+                    float buildup = smoothstep(0, buildupDuration, age);
+                    float travel = saturate(age / 0.70);
+                    float radius = 0.05 + 1.1 * travel * travel;
+                    float life = 1 - smoothstep(0.42, 0.73, age - buildupDuration);
+                    float jaggedEdge = 0.06 * sin(angle * 9 + travel * 7) + 0.035 * sin(angle * 17 - travel * 5);
+                    float front = GlowBand(r - radius - jaggedEdge * travel, 0.065 + 0.065 * travel)
+                        * smoothstep(0.03, 0.16, r);
+                    float rays = 0.5 + 0.5 * sin(angle * 11 + sin(angle * 5) * 2.4 + r * 6 - travel * 4);
+                    rays *= rays * rays;
+                    float trail = GlowBand(r - radius * 0.72, 0.24) * rays * smoothstep(0.07, 0.24, r);
+                    return buildup * life * (front * (1.6 + 0.55 * rays) + trail * 1.2);
+                }
+                if (kind < 2.5) // encore
+                {
+                    float phase = frac((r - 0.57 * t) / 0.34 + 0.035 * sin(angle * 3 - r * 2));
+                    float crest = GlowBand(min(phase, 1 - phase), 0.115);
+                    return (0.15 + 1.25 * crest) * smoothstep(0.02, 0.16, r)
+                        * (1 - 0.30 * smoothstep(0.72, 1.12, r));
+                }
+                if (kind < 3.5) // reprise
+                {
+                    float turn = 0.18 + 0.72 * (0.5 - 0.5 * cos(t * 2.4));
+                    return (0.9 * GlowBand(r - turn, 0.1) + 0.28 * GlowBand(r - turn * 0.8, 0.22))
+                        * (0.85 + 0.15 * cos(angle * 3 + t * 2));
+                }
+
+                // sustain: two slow counter-moving harmonics.
+                return 0.27 * (1 + sin(r * 16 - t * 1.5 + sin(angle * 2)))
+                    + 0.22 * (1 + cos(r * 10 + t * 1.1 + angle * 2));
+            }
+
+            float SegmentDistance(float2 p, float2 a, float2 b)
+            {
+                float2 edge = b - a;
+                return length(p - a - edge * saturate(dot(p - a, edge) / dot(edge, edge)));
+            }
+
+            float Chevron(float2 p, float2 a, float2 tip, float2 b)
+            {
+                return min(SegmentDistance(p, a, tip), SegmentDistance(p, tip, b));
+            }
+
+            // the stroke paths use the HTML reference's icon coordinates, with screen Y pointing up.
+            float GlyphDistance(float2 p, float kind)
+            {
+                if (kind < 0.5) // amp: stacked upward chevrons
+                {
+                    return min(Chevron(p, float2(-6,-2), float2(0,5), float2(6,-2)),
+                        Chevron(p, float2(-4,-6), float2(0,-1), float2(4,-6)));
+                }
+                if (kind < 2.5) // encore: paired forward chevrons
+                {
+                    float left = Chevron(p, float2(-6,5), float2(-1,0), float2(-6,-5));
+                    float right = Chevron(p, float2(1,5), float2(6,0), float2(1,-5));
+                    return min(left, right);
+                }
+                if (kind < 3.5) // reprise: loop with a return arrowhead
+                {
+                    float angle = atan2(-p.y, p.x + 0.000001);
+                    if (angle < 0) angle += 6.2831853;
+                    angle = clamp(angle, 0.15, 6.2831853 - 0.65);
+                    float s, c;
+                    sincos(angle, s, c);
+                    float arc = length(p - float2(c, -s) * 5.5);
+                    return min(arc, Chevron(p, float2(6,5), float2(4,1), float2(0,3)));
+                }
+
+                // sustain: a continuous harmonic wave with rounded ends.
+                float x = clamp(p.x, -8, 8);
+                float y = -3 * sin(x * 0.7);
+                float slope = 2.1 * cos(x * 0.7);
+                return length(float2(p.x - x, (p.y - y) * rsqrt(1 + slope * slope)));
+            }
+
+            float BurstGlyphCoverage(float2 p)
+            {
+                if (_RevGlyph.w < 0.5) return 0;
+                const float maskSpan = 21;
+                float2 uv = p / maskSpan + 0.5;
+                if (any(uv < 0) || any(uv > 1)) return 0;
+
+                // sample four subpixel positions so the SVG's thin segments survive the low-res pass.
+                float tap = 0.25 * 14 / (_RevGlyph.x * maskSpan);
+                float coverage = SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(tap, tap), 0).a
+                    + SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(tap, -tap), 0).a
+                    + SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(-tap, tap), 0).a
+                    + SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(-tap, -tap), 0).a;
+                return saturate(coverage * 0.4);
+            }
+
+            float2 GlyphPosition(float4 screenPosition)
+            {
+                float2 screen = screenPosition.xy / screenPosition.w;
+                float4 centre = ComputeScreenPos(TransformWorldToHClip(_RevGlyphCenter.xyz));
+                // screen derivatives measure the pixel size of this pass, including the 640 × 360 target.
+                float2 pixel = max(float2(abs(ddx(screen.x)), abs(ddy(screen.y))), 0.00001);
+                return (screen - centre.xy / centre.w) / pixel * (14 / max(_RevGlyph.x, 1));
+            }
+
+            float GlyphCoverage(float2 glyphPosition)
+            {
+                if (max(abs(glyphPosition.x), abs(glyphPosition.y)) > 11) return 0;
+                if (_RevFlow.x > 0.5 && _RevFlow.x < 1.5) return BurstGlyphCoverage(glyphPosition);
+
+                float distance = GlyphDistance(glyphPosition, _RevFlow.x);
+                float stroke = 1 - smoothstep(0.40, 1.10, distance);
+                float glow = GlowBand(distance, 1.65) * 0.22;
+                return saturate(stroke + glow * (1 - stroke));
+            }
+
+            float OutlineCoverage(Varyings input, float2 warp, float envelope)
+            {
+                if (_RevOutline.x <= 0) return 0;
+                float2 uvX = ddx(input.uv);
+                float2 uvY = ddy(input.uv);
+                float3 worldX = ddx(input.positionWS);
+                float3 worldY = ddy(input.positionWS);
+                if (envelope < _RevOutline.z) return 0;
+
+                float minimum = envelope;
+                int width = (int)clamp(_RevOutline.y, 1, 4);
+                // sample the same warped silhouette at neighbouring pixels, staying inside its visible edge.
+                for (int offset = 1; offset <= width; offset++)
+                {
+                    minimum = min(minimum, FieldEnvelope(input.uv + uvX * offset, warp, input.positionWS + worldX * offset));
+                    minimum = min(minimum, FieldEnvelope(input.uv - uvX * offset, warp, input.positionWS - worldX * offset));
+                    minimum = min(minimum, FieldEnvelope(input.uv + uvY * offset, warp, input.positionWS + worldY * offset));
+                    minimum = min(minimum, FieldEnvelope(input.uv - uvY * offset, warp, input.positionWS - worldY * offset));
+                }
+
+                return (1 - step(_RevOutline.z, minimum)) * _RevOutline.x;
+            }
+
+            float3 FootprintCoordinates(float2 local)
+            {
+                // use the unwarped footprint frame shared by the production geometry and angular reveal.
+                local -= _ShapeStretch.xy * (dot(local, _ShapeStretch.xy) * (1 - _ShapeStretch.w));
+                float outer = _ShapeGeometry.y;
+                float inner = _FieldShapeKind > 1.5 ? _ShapeGeometry.x : 0;
+                float radius = length(local);
+                float halfAngle = _ShapeGeometry.z;
+                if (_FieldShapeKind < 1.5 || halfAngle >= 3.141591)
+                {
+                    float angle = atan2(local.y, local.x + 0.000001);
+                    if (inner > 0 && abs(radius - inner) < abs(radius - outer))
+                        return float3(inner - radius, angle * inner, 1);
+                    return float3(radius - outer, angle * outer, 0);
+                }
+
+                float2 direction = _ShapeOriginDirection.zw;
+                float2 p = float2(dot(local, float2(direction.y, -direction.x)), dot(local, direction));
+                float theta = atan2(p.x, p.y + 0.000001);
+                float side = theta < 0 ? -1 : 1;
+                float2 edge = float2(side * sin(halfAngle), cos(halfAngle));
+                float sideCoordinate = clamp(dot(p, edge), inner, outer);
+                float sideDistance = length(p - edge * sideCoordinate);
+                float arcAngle = clamp(theta, -halfAngle, halfAngle);
+                float2 arc = float2(sin(arcAngle), cos(arcAngle));
+                float outerDistance = length(p - arc * outer);
+                float innerDistance = inner > 0 ? length(p - arc * inner) : 1e6;
+                bool inside = abs(theta) <= halfAngle && radius >= inner && radius <= outer;
+                float signOfDistance = inside ? -1 : 1;
+                if (sideDistance < min(innerDistance, outerDistance))
+                    return float3(sideDistance * signOfDistance, sideCoordinate, 2 + step(0, theta));
+                if (innerDistance < outerDistance)
+                    return float3(innerDistance * signOfDistance, arcAngle * inner, 1);
+                return float3(outerDistance * signOfDistance, arcAngle * outer, 0);
+            }
+
+            float FootprintLifetime(float2 key)
+            {
+                float minimum = max(0.08, min(_RevFootprintMotion.y, _RevFootprintMotion.z));
+                float maximum = max(minimum, max(_RevFootprintMotion.y, _RevFootprintMotion.z));
+                return lerp(minimum, maximum, Hash(key + 8.3));
+            }
+
+            float OrbitCoverage(float3 p, float width, float antialias)
+            {
+                float outer = _ShapeGeometry.y;
+                float inner = _ShapeGeometry.x;
+                float halfAngle = _ShapeGeometry.z;
+                float count = clamp(round(_RevFootprintOrbit.x), 4, 40);
+                float perimeter;
+                float along;
+                if (_FieldShapeKind < 1.5 || halfAngle >= 3.141591)
+                {
+                    // a complete annulus has two closed paths, with no radial edges to connect them.
+                    float radius = p.z < 0.5 ? outer : inner;
+                    along = p.y + 3.14159265 * radius;
+                    perimeter = 6.2831853 * radius;
+                    count = max(4, round(count * radius / outer));
+                }
+                else
+                {
+                    // start on the negative-angle corner, traverse the outer arc, then the
+                    // positive side, the reversed inner arc and the negative side back to the start.
+                    float outerArc = 2 * halfAngle * outer;
+                    float innerArc = 2 * halfAngle * inner;
+                    float sideLength = outer - inner;
+                    perimeter = outerArc + innerArc + 2 * sideLength;
+                    if (p.z < 0.5) along = p.y + halfAngle * outer;
+                    else if (p.z < 1.5) along = outerArc + sideLength + halfAngle * inner - p.y;
+                    else if (p.z < 2.5) along = outerArc + sideLength + innerArc + p.y - inner;
+                    else along = outerArc + outer - p.y;
+                }
+
+                float cellLength = max(perimeter, 0.0001) / count;
+                float advance = _RevFootprintMotion.x * _RevFootprintOrbit.y;
+                float cell = frac((along - advance) / max(perimeter, 0.0001) + _RevFootprintMotion.w) * count;
+                float2 key = float2(floor(cell), _RevFootprintMotion.w * 19);
+                float tangent = (frac(cell) - lerp(0.34, 0.66, Hash(key + 5.9))) * cellLength;
+                float halfLength = min(cellLength * lerp(0.10, 0.19, Hash(key + 12.7)), width * 2.1);
+                float halfWidth = width * lerp(0.65, 1.15, Hash(key + 23.2));
+                float span = 1 - smoothstep(halfLength * 0.48, halfLength, abs(tangent));
+                float stroke = 1 - smoothstep(halfWidth * 0.25, halfWidth + antialias, abs(p.x));
+                float brightness = lerp(0.55, 1, Hash(key + 41.3));
+                if (_RevFootprintOrbit.z > 1.5)
+                {
+                    // the spark keeps its moving slot and stays visible during the trough.
+                    float phase = frac(_RevFootprintMotion.x / FootprintLifetime(key) + Hash(key + 31.7));
+                    float pulse = smoothstep(0.02, 0.10, phase) * (1 - smoothstep(0.14, 0.62, phase));
+                    brightness *= lerp(_RevOrbitFlicker.x, _RevOrbitFlicker.y, pulse);
+                }
+                return saturate(span * stroke * brightness * _RevFootprint.x);
+            }
+
+            float FootprintCoverage(float3 world)
+            {
+                if (_RevFootprint.x <= 0 || _FieldShapeKind < 0.5 || _ShapeGeometry.y <= 0.0001) return 0;
+
+                float2 local = mul(_FieldWorldToLocal, float4(world, 1)).xz - _ShapeOriginDirection.xy;
+                float3 p = FootprintCoordinates(local);
+                float spacing = max(0.1, _RevFootprint.z);
+                float width = max(0.01, _RevFootprint.y);
+                float antialias = min(max(fwidth(p.x) * 0.5, 0.001), width);
+                if (abs(p.x) > width * 3) return 0;
+                if (_RevFootprintOrbit.z != 1) return OrbitCoverage(p, width, antialias);
+
+                float cellPosition = p.y / spacing;
+                float2 key = float2(floor(cellPosition), p.z + _RevFootprintMotion.w * 19);
+                float age = _RevFootprintMotion.x / FootprintLifetime(key) + Hash(key + 31.7);
+                float phase = frac(age);
+                key.y += floor(age) * 7.1;
+
+                if (Hash(key + 4.1) >= _RevFootprint.w) return 0;
+
+                float anchor = lerp(0.27, 0.73, Hash(key + 19.4));
+                float tangent = (frac(cellPosition) - anchor) * spacing + (phase - 0.5) * width * 0.65;
+                float normal = p.x - lerp(-0.50, 0.32, phase) * width;
+                float halfLength = spacing * lerp(0.12, 0.26, Hash(key + 12.7));
+                float halfWidth = width * lerp(0.65, 1.2, Hash(key + 23.2));
+                float shrink = lerp(1, 0.55, phase);
+                float span = 1 - smoothstep(halfLength * 0.65, halfLength, abs(tangent) / shrink);
+                float stroke = 1 - smoothstep(halfWidth * 0.25, halfWidth + antialias, abs(normal));
+                float visibility = smoothstep(0, 0.13, phase) * (1 - smoothstep(0.46, 1, phase));
+                float spawnFlicker = 1 + 0.35 * saturate(1 - _RevFootprintMotion.x / 0.22);
+                float brightness = lerp(0.6, 1, Hash(key + 41.3));
+
+                return saturate(span * stroke * visibility * brightness * spawnFlicker * _RevFootprint.x);
+            }
+
+            void CompositeInk(inout half3 color, inout float alpha, half3 ink, float coverage)
+            {
+                float baseCoverage = alpha * (1 - coverage);
+                alpha = baseCoverage + coverage;
+                color = (color * baseCoverage + ink * coverage) / max(alpha, 0.000001);
+            }
+
+            half3 FieldTint(half3 tint)
+            {
+                half peak = max(tint.r, max(tint.g, tint.b));
+                half minimum = min(tint.r, min(tint.g, tint.b));
+                // preserve hue and peak intensity as saturation approaches the colour limit.
+                half saturation = min(_RevFieldColour.x, peak / max(peak - minimum, 0.0001));
+                return max(0, lerp(peak.xxx, tint, saturation));
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
-                float occupied,shapeRadius;float cutout=EffectCutout(input.positionWS,occupied,shapeRadius);
                 float2 p;
                 float2 warp = FieldWarp(input.positionWS, p);
-                float field = Noise(p + (warp - 0.5) * _Turbulence * 2);
+                float2 domainWarp = (warp - 0.5) * _Turbulence * 2;
+                float field = Noise(p + domainWarp);
                 float ridge = 1 - abs(field * 2 - 1);
                 float width = clamp(_Density * 0.1, 0.015, 0.35);
                 float currents = smoothstep(1 - width * 2, 1 - width * 0.25, ridge);
                 float concentration = smoothstep(0.12, 0.8, warp.x * 0.6 + warp.y * 0.4);
+                float flow = RevFlow(input.uv, input.positionWS, warp) * _RevFieldColour.z;
                 float energy = (currents * 0.9 + 0.08) * concentration;
+                energy = energy * lerp(1, 0.72 + flow * 0.85, _RevFlow.z)
+                    + flow * _RevFlow.z * (0.10 + 0.12 * concentration);
 
                 float envelope = FieldEnvelope(input.uv, warp, input.positionWS);
                 float alpha = saturate(energy * _LayerOpacity * _EnergyColor.a) * envelope;
+                float2 glyphPosition = GlyphPosition(input.screenPosition);
+                float suppressionRadius = 14 * _RevGlyphSuppression.y;
+                float suppression = _RevGlyphSuppression.x * envelope * (1 - smoothstep(
+                    suppressionRadius * (1 - _RevGlyphSuppression.z), suppressionRadius, length(glyphPosition)));
 
                 float bands = max(2, _BrightnessBands) - 1;
-                float brightness = floor(saturate(currents) * bands + 0.5) / bands;
-                half3 color = _EnergyColor.rgb * (0.28 + brightness * 0.85) * _Emission;
+                float brightness = floor(saturate(currents + flow * _RevFlow.z * 0.48) * bands + 0.5) / bands;
+                half3 fieldTint = FieldTint(_EnergyColor.rgb);
+                // settle the energy toward a steady coloured base while retaining each layer's opacity.
+                float emission = lerp(_Emission, 0.60, suppression);
+                float calmBrightness = lerp(brightness, 0.39, suppression);
+                half3 color = fieldTint * (0.28 + calmBrightness * 0.85) * emission;
 
                 // reuse the broad warp for a diffuse base and the contour for softer connecting concentrations.
                 // background colour stays independent of foreground emission, keeping high-emission currents distinct.
                 float ambient = lerp(1, 0.35 + 0.65 * (warp.x * 0.6 + warp.y * 0.4), _BackgroundVariation);
                 float backgroundAlpha = saturate(_BackgroundLayerOpacity * _BackgroundColor.a * ambient) * envelope;
-                half3 backgroundColor = _BackgroundColor.rgb * lerp(1, 0.7 + 0.3 * warp.y, _BackgroundVariation);
+                half3 backgroundColor = FieldTint(_BackgroundColor.rgb) * lerp(1, 0.7 + 0.3 * warp.y, _BackgroundVariation);
                 float broadCurrents = smoothstep(max(0, 1 - width * 2 - _MidgroundWidth), 1 - width * 0.25, ridge);
                 float midgroundAlpha = saturate(broadCurrents * concentration * _MidgroundLayerOpacity * _EnergyColor.a) * envelope;
-                half3 midgroundColor = _EnergyColor.rgb * 0.48 * _Emission;
+                half3 midgroundColor = fieldTint * 0.48 * emission;
 
-                // composite background, midground, then the unchanged foreground within this single draw.
-                // convert back to straight alpha for the existing SrcAlpha blend; zero new opacities restores the old result.
+                // composite the noise layers, then carry the same radial motion through their combined colour and opacity.
                 float underAlpha = midgroundAlpha + backgroundAlpha * (1 - midgroundAlpha);
                 half3 underColor = midgroundColor * midgroundAlpha + backgroundColor * backgroundAlpha * (1 - midgroundAlpha);
                 float combinedAlpha = alpha + underAlpha * (1 - alpha);
                 half3 combinedColor = (color * alpha + underColor * (1 - alpha)) / max(combinedAlpha, 0.000001);
-                if(cutout>0.5 && occupied>0.5)
+                float flowLight = saturate(flow * _RevFlow.z);
+                half3 flowColor = lerp(fieldTint, half3(1, 1, 1), _RevFieldColour.y);
+                combinedColor += flowColor * (flowLight * 0.65 * (1 - suppression));
+                combinedAlpha += (1 - combinedAlpha) * envelope * flowLight * 0.24;
+
+                float discharge = _RevDischarge.x;
+                half3 flashColor = lerp(_RevDischargeGold.rgb, half3(1, 1, 1), brightness * _RevDischarge.z);
+                float dischargeLight = discharge * (1 - suppression);
+                combinedColor = lerp(combinedColor * (1 + dischargeLight * 0.25), flashColor,
+                    dischargeLight * (1 - _RevDischarge.y));
+                combinedAlpha += (1 - combinedAlpha) * envelope * discharge * 0.18;
+                if (_RevGlyph.y > 0 && max(abs(glyphPosition.x), abs(glyphPosition.y)) <= 13)
                 {
-                    float core=1-smoothstep(0.12,0.82,shapeRadius);
-                    float goldAmount=lerp(1-_CutoutHueRetention,1,core);
-                    half3 complete=lerp(_CutoutGold.rgb,half3(1,1,1),core*_CutoutCoreWhiteness)*(1+brightness*0.2);
-                    combinedColor=lerp(combinedColor,complete,_CutoutFill*goldAmount);
-                    combinedAlpha=max(combinedAlpha,_CutoutPlugOpacity*envelope);
+                    // project the same XZ warp used by the energy into the glyph's screen axes.
+                    float2 viewWarp = mul((float3x3)UNITY_MATRIX_V, float3(domainWarp.x, 0, domainWarp.y)).xy;
+                    float2 offset = viewWarp * (14 * _RevGlyphFlow.x);
+                    // Keep the main stroke readable while letting the edges travel further below.
+                    offset *= min(1, 3 / max(length(offset), 0.0001));
+                    float glyph = GlyphCoverage(glyphPosition + offset);
+                    if (_RevGlyphFlow.x > 0 && _RevGlyphFlow.w > 1)
+                    {
+                        float edgeCoverage = GlyphCoverage(glyphPosition + offset * _RevGlyphFlow.w);
+                        glyph = lerp(glyph, edgeCoverage, 0.65 * (1 - smoothstep(0.48, 0.95, glyph)));
+                    }
+
+                    float currentLight = lerp(field, saturate(flow), 0.35);
+                    float glyphLight = max(_RevGlyphFlow.z, 1 - _RevGlyphFlow.y * (1 - currentLight));
+                    half3 glyphColor = lerp(_EnergyColor.rgb, half3(1, 1, 1), 0.65) * (_RevGlyph.z * glyphLight);
+                    glyphColor = lerp(glyphColor, flashColor, discharge);
+                    CompositeInk(combinedColor, combinedAlpha, glyphColor, glyph * _RevGlyph.y * envelope);
                 }
+
+                if (_RevOutline.x > 0 || _RevFootprint.x > 0)
+                {
+                    half3 outlineColor = lerp(_EnergyColor.rgb, half3(1, 1, 1), 0.20) * 1.15;
+                    CompositeInk(combinedColor, combinedAlpha, outlineColor, OutlineCoverage(input, warp, envelope));
+                    half3 sparkColor = lerp(_EnergyColor.rgb, half3(1, 1, 1), 0.18) * 1.45;
+                    CompositeInk(combinedColor, combinedAlpha, sparkColor, FootprintCoverage(input.positionWS));
+                }
+
                 clip(combinedAlpha - 0.001);
                 return half4(combinedColor, combinedAlpha);
             }
 
-            half4 MaskFrag(Varyings input) : SV_Target
-            {
-                float occupied,shapeRadius;EffectCutout(input.positionWS,occupied,shapeRadius);
-                // outline the continuous field envelope, not each luminous current or transparency gap.
-                // max blending unions sheets and separate fields without adding opacity at overlaps.
-                float visible = max(_LayerOpacity * _EnergyColor.a,
-                    max(_MidgroundLayerOpacity * _EnergyColor.a, _BackgroundLayerOpacity * _BackgroundColor.a));
-                clip(visible - 0.000001);
-                float2 p;
-                float2 warp = FieldWarp(input.positionWS, p);
-                return FieldEnvelope(input.uv, warp, input.positionWS).xxxx;
-            }
         ENDHLSL
 
         Pass
@@ -252,23 +586,6 @@ Shader "Game50033/Resonance/Layered Aura With Cutout"
             #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
-            ENDHLSL
-        }
-
-        Pass
-        {
-            Name "FieldBoundaryMask"
-            Tags { "LightMode" = "PixelWorldOutline" }
-            Blend One One
-            BlendOp Max
-            ColorMask R
-            ZWrite Off
-            ZTest LEqual
-            Cull Off
-            HLSLPROGRAM
-            #pragma target 3.0
-            #pragma vertex Vert
-            #pragma fragment MaskFrag
             ENDHLSL
         }
     }

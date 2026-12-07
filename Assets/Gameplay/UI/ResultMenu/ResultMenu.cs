@@ -157,20 +157,20 @@ namespace Game50033
                 var entry = new VisualElement { pickingMode = PickingMode.Ignore, name = $"defeat-award-player-{player.PlayerIndex}" };
                 entry.AddToClassList("defeat-award-player");
 
-                entry.Add(BuildDefeatedPlayerArt(player.Character, player.PlayerColor));
+                entry.Add(BuildDefeatedPlayerArt(player.Character, player.CharacterTint));
                 entry.Add(ResultAwardBadge.Create(player, encounterManager.HealthAwardRecipient,
                     encounterManager.ResonanceAwardRecipient, theme, decorations, defeat: true));
                 awards.Add(entry);
             }
         }
 
-        private VisualElement BuildDefeatedPlayerArt(CharacterDefinition character, Color fallbackTint)
+        private VisualElement BuildDefeatedPlayerArt(CharacterDefinition character, Color tint)
         {
             var art = new VisualElement { pickingMode = PickingMode.Ignore };
             art.AddToClassList("defeat-award-art");
             var seatedPose = playerImage != null && playerImage.Length > SeatedPoseIndex ? playerImage[SeatedPoseIndex] : null;
             var body = seatedPose != null ? seatedPose : character?.Sprite;
-            art.Add(SpriteImage(body, character != null ? character.Tint : fallbackTint, "defeat-player-sprite"));
+            art.Add(SpriteImage(body, tint, "defeat-player-sprite"));
 
             // The original results prefabs are serialized in instrument order.
             var index = character?.DisplayName switch { "Cymbals" => 0, "Guitar" => 1, "Flute" => 2, "Trombone" => 3, _ => -1 };

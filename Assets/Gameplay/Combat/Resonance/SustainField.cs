@@ -81,7 +81,7 @@ namespace Game50033
                     stretchFactor = 1f
                 });
                 // activated sustain is gold so it does not read as an unused REV
-                var color = visuals != null ? visuals.sustain.fieldColor : creator.PlayerColor;
+                var color = visuals != null ? visuals.sustain.fieldColor : creator.CharacterTint;
                 var background = visuals != null ? visuals.sustain.backgroundColor : Color.Lerp(Color.black, color, 0.35f);
                 _visual.ConfigureGameplayAppearance(color, background, Camera.main,
                     _visual.GetSpawnAnimation(Time.time, 0f), _expiresAt);

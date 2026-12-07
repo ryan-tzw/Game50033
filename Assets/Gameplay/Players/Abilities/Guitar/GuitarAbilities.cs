@@ -133,10 +133,10 @@ namespace Game50033
             return ability switch
             {
                 PlayerAbility.Primary => new PlayerAbilityState(PrimaryCooldownRemaining,
-                    _action == GuitarAction.Primary ? _swing.windup + _swing.active + _swing.recovery : tuning.attack.comboCooldown),
-                PlayerAbility.Secondary => new PlayerAbilityState(SecondaryCooldownRemaining, tuning.secondary.cooldown),
-                PlayerAbility.Defensive => new PlayerAbilityState(DefensiveCooldownRemaining, tuning.defensive.cooldown),
-                PlayerAbility.Special => new PlayerAbilityState(SpecialCooldownRemaining, tuning.special.cooldown),
+                    _action == GuitarAction.Primary ? _swing.windup + _swing.active + _swing.recovery : tuning.attack.comboCooldown, cooldownDeadline: _readyAt),
+                PlayerAbility.Secondary => new PlayerAbilityState(SecondaryCooldownRemaining, tuning.secondary.cooldown, cooldownDeadline: _secondaryReadyAt),
+                PlayerAbility.Defensive => new PlayerAbilityState(DefensiveCooldownRemaining, tuning.defensive.cooldown, cooldownDeadline: _defensiveReadyAt),
+                PlayerAbility.Special => new PlayerAbilityState(SpecialCooldownRemaining, tuning.special.cooldown, cooldownDeadline: _specialReadyAt),
                 _ => default
             };
         }

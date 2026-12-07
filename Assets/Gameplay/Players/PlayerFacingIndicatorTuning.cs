@@ -14,7 +14,7 @@ namespace Game50033
 
         [Header("Movement arrow")]
         [ColorUsage(false)] public Color movementColor = Color.white;
-        [InspectorName("Multiply With Player Color")] public bool movementMultiplyWithPlayerColor;
+        [InspectorName("Multiply With Character Tint")] public bool movementMultiplyWithCharacterTint;
         [Min(0.01f)] public float movingRadius = 0.25f;
         [Range(1f, 120f)] public float movementAngle = 30f;
         [Min(0.01f)] public float movementLength = 0.14f;
@@ -23,7 +23,7 @@ namespace Game50033
 
         [Header("Aim arrow")]
         [ColorUsage(false)] public Color aimColor = Color.white;
-        [InspectorName("Multiply With Player Color")] public bool aimMultiplyWithPlayerColor = true;
+        [InspectorName("Multiply With Character Tint")] public bool aimMultiplyWithCharacterTint = true;
         [Range(1f, 120f)] public float aimAngle = 30f;
         [Min(0.01f)] public float aimLength = 0.17f;
         [FormerlySerializedAs("aimOpacity")]

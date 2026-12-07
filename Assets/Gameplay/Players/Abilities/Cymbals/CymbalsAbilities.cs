@@ -67,6 +67,8 @@ namespace Game50033
         private float _crashPhaseStartedAt;
         private float _nextCrashChargeAt;
         private int _crashCharges = -1;
+        private int _crashRestorations;
+        private bool _crashRechargeWasCleared;
         private bool _crashVolumeReady;
 
         // defensive: locked frontal parry, with one reward per press.
@@ -168,10 +170,10 @@ namespace Game50033
             if (tuning == null) return default;
             return ability switch
             {
-                PlayerAbility.Primary => new PlayerAbilityState(_readyAt - Time.time, tuning.combo.comboCooldown),
-                PlayerAbility.Secondary => new PlayerAbilityState(_throwReadyAt - Time.time, tuning.cymbalThrow.cooldown),
-                PlayerAbility.Defensive => new PlayerAbilityState(ParryCooldownRemaining, tuning.parry.cooldown),
-                PlayerAbility.Special => new PlayerAbilityState(CrashRechargeRemaining, tuning.crash.rechargeTime, CrashCharges, MaxCrashCharges),
+                PlayerAbility.Primary => new PlayerAbilityState(_readyAt - Time.time, tuning.combo.comboCooldown, cooldownDeadline: _readyAt),
+                PlayerAbility.Secondary => new PlayerAbilityState(_throwReadyAt - Time.time, tuning.cymbalThrow.cooldown, cooldownDeadline: _throwReadyAt),
+                PlayerAbility.Defensive => new PlayerAbilityState(ParryCooldownRemaining, tuning.parry.cooldown, cooldownDeadline: _parryReadyAt),
+                PlayerAbility.Special => new PlayerAbilityState(CrashRechargeRemaining, tuning.crash.rechargeTime, 0f, CrashCharges, MaxCrashCharges, chargeRestorations: _crashRestorations),
                 _ => default
             };
         }
@@ -238,6 +240,7 @@ namespace Game50033
             _throwReadyAt = 0f;
             _parryReadyAt = 0f;
             _nextCrashChargeAt = Time.time;
+            _crashRechargeWasCleared = true;
         }
 
         public override bool TryUsePrimary()
@@ -769,6 +772,7 @@ namespace Game50033
         {
             if (CrashCharges >= MaxCrashCharges) return;
             _crashCharges++;
+            _crashRestorations++;
         }
 
         private void TickCrashRecharge()
@@ -780,6 +784,8 @@ namespace Game50033
             {
                 _crashCharges++;
                 _nextCrashChargeAt += settings.rechargeTime;
+                if (!IgnoreCooldowns && !_crashRechargeWasCleared) _crashRestorations++;
+                _crashRechargeWasCleared = false;
             }
         }
 
@@ -843,7 +849,11 @@ namespace Game50033
             var combo = tuning.combo;
 
             // the charge is spent on the slam, so a dash-cancelled windup costs nothing.
-            if (_crashCharges >= settings.maxCharges) _nextCrashChargeAt = Time.time + settings.rechargeTime;
+            if (_crashCharges >= settings.maxCharges)
+            {
+                _nextCrashChargeAt = Time.time + settings.rechargeTime;
+                _crashRechargeWasCleared = false;
+            }
             _crashCharges--;
 
             _crashTip = combo.GetHitPoint(transform.position, _crashDirection);

@@ -107,7 +107,7 @@ namespace Game50033
             _movementOpacity = Mathf.Lerp(_movementOpacity, moving ? tuning.movementOpacity : tuning.stationaryOpacity, blend);
             var targetAimOpacity = _player.IsManualAiming ? tuning.manualAimOpacity : 0f;
             _aimOpacity = visible && _wasVisible ? Mathf.Lerp(_aimOpacity, targetAimOpacity, blend) : targetAimOpacity;
-            var playerColor = _player.Character != null ? _player.Character.Tint : _player.PlayerColor;
+            var characterTint = _player.CharacterTint;
             for (var i = 0; i < 2; i++)
             {
                 var renderer = _renderers[i];
@@ -127,8 +127,8 @@ namespace Game50033
                 renderer.transform.SetPositionAndRotation(position, rotation);
                 renderer.transform.localScale = Vector3.one;
                 var color = i == 0 ? tuning.movementColor : tuning.aimColor;
-                var multiplyWithPlayerColor = i == 0 ? tuning.movementMultiplyWithPlayerColor : tuning.aimMultiplyWithPlayerColor;
-                if (multiplyWithPlayerColor) color *= playerColor;
+                var multiplyWithCharacterTint = i == 0 ? tuning.movementMultiplyWithCharacterTint : tuning.aimMultiplyWithCharacterTint;
+                if (multiplyWithCharacterTint) color *= characterTint;
                 color.a = i == 0 ? _movementOpacity : _aimOpacity;
                 _properties.SetColor(ColorId, color);
                 renderer.SetPropertyBlock(_properties);

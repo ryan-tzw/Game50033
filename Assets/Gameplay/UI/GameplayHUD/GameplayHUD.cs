@@ -17,6 +17,11 @@ namespace Game50033
         [SerializeField] private StyleSheet instrumentStyles;
         [SerializeField] private Font musicFont;
         private readonly PlayerHudPanel[] _panels = new PlayerHudPanel[4];
+        private readonly CharacterCombatHud[] _attached = new CharacterCombatHud[4];
+        private Camera _combatCamera;
+        private GameManager _sceneManager;
+        private EncounterManager _encounter;
+        private VisualElement _root;
         private readonly bool[] _present = new bool[4];
         private VisualElement _row;
         private VisualElement _joinHint, _lobbyControls;
@@ -41,6 +46,7 @@ namespace Game50033
             if (session == null) session = GetComponentInParent<GameSession>();
             if (session == null) session = FindFirstObjectByType<GameSession>();
             var root = GetComponent<UIDocument>().rootVisualElement;
+            _root = root;
             root.pickingMode = PickingMode.Ignore;
             _row = root.Q("players");
             _joinHint = root.Q("join-hint");
@@ -69,6 +75,10 @@ namespace Game50033
         private void SceneLoaded(Scene scene, LoadSceneMode mode)
         {
             ClearResultAwards();
+            _sceneManager = FindFirstObjectByType<GameManager>();
+            _encounter = FindFirstObjectByType<EncounterManager>();
+            _combatCamera = null;
+            foreach (var hud in _attached) hud?.Hide();
             _lobby = scene.name == SceneNames.Lobby ? FindFirstObjectByType<LobbyManager>() : null;
             _hidden = scene.name == SceneNames.Cutscene1;
             _row.style.display = _hidden ? DisplayStyle.None : DisplayStyle.Flex;
@@ -131,13 +141,20 @@ namespace Game50033
                         _panels[index] = new PlayerHudPanel(player, tuning, playerPanel, _abilitiesView) { name = "player-panel-" + index };
                         _row.Add(_panels[index]);
                     }
-                    else if (_panels[index].BoundPlayer != player) _panels[index].BindPlayer(player);
+                    else if (_panels[index].BoundPlayer != player)
+                    {
+                        _attached[index]?.Dispose();
+                        _attached[index] = null;
+                        _panels[index].BindPlayer(player);
+                    }
                 }
                 var order = 0;
                 for (var i = 0; i < _panels.Length; i++)
                 {
                     if (!_present[i] && _panels[i] != null)
                     {
+                        _attached[i]?.Dispose();
+                        _attached[i] = null;
                         _panels[i].RemoveFromHierarchy();
                         _panels[i] = null;
                     }
@@ -165,6 +182,26 @@ namespace Game50033
                 hasAnimatedDecoration |= panel.HasAnimatedDecoration;
             }
             if (hasAnimatedDecoration) CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
+
+            var inLobby = _lobby != null && _sceneManager?.State == GameState.Lobby;
+            var inFight = _encounter != null && _encounter.IsFightStarted && _sceneManager?.State == GameState.Encounter;
+            var canShowAttached = (inLobby || inFight) && !_sceneManager.IsGamePaused;
+            if (canShowAttached && (_combatCamera == null || !_combatCamera.isActiveAndEnabled))
+                _combatCamera = Camera.main;
+            for (var i = 0; i < _panels.Length; i++)
+            {
+                var player = _panels[i]?.BoundPlayer;
+                if (!canShowAttached || _combatCamera == null || player == null || !player.isActiveAndEnabled
+                    || !player.HasActiveInput || player.Health.IsDowned
+                    || (inLobby && (!player.TryGetComponent<PlayerCharacterSelect>(out var selector) || !selector.IsSpawned)))
+                {
+                    _attached[i]?.Hide();
+                    continue;
+                }
+
+                if (_attached[i] == null) _attached[i] = new CharacterCombatHud(_root, _row, player, tuning);
+                _attached[i].Refresh(_combatCamera, _root.contentRect.size, _panels[i]);
+            }
         }
 
         private void FitResultHudRow()
@@ -187,7 +224,12 @@ namespace Game50033
                 session.PlayerUnregistered -= RosterChanged;
             }
             SceneManager.sceneLoaded -= SceneLoaded;
-            for (var i = 0; i < _panels.Length; i++) _panels[i] = null;
+            for (var i = 0; i < _panels.Length; i++)
+            {
+                _panels[i] = null;
+                _attached[i]?.Dispose();
+                _attached[i] = null;
+            }
             _row?.Clear();
             _abilitiesView = null;
         }

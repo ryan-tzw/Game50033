@@ -10,7 +10,7 @@ namespace Game50033
         {
             var resonance = player == mostResonances;
             var health = !resonance && player == mostHealth;
-            var accent = player.Character != null ? player.Character.Tint : player.PlayerColor;
+            var accent = player.CharacterTint;
             return Create(accent, health, resonance, theme, decorations, defeat);
         }
 

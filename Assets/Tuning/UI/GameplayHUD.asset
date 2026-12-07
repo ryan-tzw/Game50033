@@ -14,6 +14,105 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.GameplayHudTuning
   theme: {fileID: 11400000, guid: a393f42fde2a81db4890e71160de48cd, type: 2}
   bossDecorations: {fileID: 11400000, guid: 907316164b2e4cfa28ceaf6b44649308, type: 2}
+  characterCombatMeterShader: {fileID: 4800000, guid: eb88b52b4f609526898d0a6b2d3eb67f, type: 3}
+  attachedScale: 1
+  attachedIconSize: 26
+  attachedIconGap: 4
+  attachedAbilityOffset: {x: 0, y: 21}
+  attachedDodgeWidth: 11
+  attachedDodgeHeight: 20
+  attachedDodgeGap: 4
+  attachedResourceWidth: 12
+  attachedResourceHeight: 0
+  attachedDodgeOffset: 30
+  attachedResourceOffset: 48
+  attachedMeterBottom: 7
+  attachedMeterSlant: 3
+  attachedMeterRadius: 2.5
+  attachedMeterOutline: 1.5
+  attachedFollowHalfLife: 0.012
+  attachedFacingHalfLife: 0.015
+  dodgeSilhouetteFlash:
+    duration: 0.25
+    intensity: 0.82
+    decay:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  dodgeMeterFlash:
+    duration: 0.22
+    intensity: 0.85
+    decay:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  abilityIconFlash:
+    duration: 0.22
+    intensity: 0.95
+    decay:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
   bossHealthHeight: 26
   bossDiscordanceHeight: 26
   bossMeterInset: 2

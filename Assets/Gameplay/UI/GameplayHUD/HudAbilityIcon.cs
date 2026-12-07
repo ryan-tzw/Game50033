@@ -12,6 +12,8 @@ namespace Game50033
         private readonly HudAccentGradient _background;
         private readonly Image _border;
         private readonly VisualElement _wipe;
+        private VisualElement _rechargeFlash;
+        private bool _attached;
         private readonly VisualElement _interactionOutline;
         private readonly VisualElement _compactFrame;
         private readonly Label _countdown;
@@ -207,9 +209,40 @@ namespace Game50033
             _interactionOutline.MarkDirtyRepaint();
         }
 
-        public void SetState(PlayerAbilityState state)
+        internal void ConfigureAttached(GameplayHudTuning tuning, float size)
         {
-            var fraction = state.Supported ? Mathf.Clamp01(state.Remaining / state.Duration) : 1f;
+            _attached = true;
+            Configure(tuning, false, size, showPrompt: false, compactFrame: true);
+            _countdown.style.display = _charges.style.display = DisplayStyle.None;
+        }
+
+        internal void SetAttachedState(PlayerAbilityState state, bool canRecast)
+        {
+            var ready = canRecast || state.MaxCharges > 0 && state.Charges > 0;
+            ApplyState(state, ready);
+        }
+
+        internal void SetRechargeFlash(float amount)
+        {
+            if (_rechargeFlash == null)
+            {
+                if (amount <= 0f) return;
+                _rechargeFlash = new VisualElement { pickingMode = PickingMode.Ignore };
+                _rechargeFlash.AddToClassList("hud-wipe");
+                // put the tint over the artwork while leaving the cooldown mask and numbers readable.
+                _face.Insert(_face.IndexOf(_wipe), _rechargeFlash);
+            }
+
+            var tint = _tuning.Foreground;
+            tint.a = amount;
+            _rechargeFlash.style.backgroundColor = tint;
+        }
+
+        public void SetState(PlayerAbilityState state) => ApplyState(state);
+
+        private void ApplyState(PlayerAbilityState state, bool ready = false)
+        {
+            var fraction = state.Supported ? (ready ? 0f : Mathf.Clamp01(state.Remaining / state.Duration)) : 1f;
             var opacity = state.MaxCharges > 0 && state.Charges > 0 ? _tuning.cooldownOpacity * 0.45f : _tuning.cooldownOpacity;
             if (_fraction != fraction || _wipeOpacity != opacity)
             {
@@ -221,6 +254,7 @@ namespace Game50033
                 _compactFrame.style.opacity = _supported ? 1f : 0.45f;
                 _symbol.style.opacity = _border.style.opacity = _background.style.opacity = _supported ? 1f : 0.2f;
             }
+            if (_attached) return;
             var timer = state.Supported && state.Remaining > 0f ? Mathf.FloorToInt(state.Remaining) : -1;
             if (_timer != timer)
             {
@@ -381,8 +415,7 @@ namespace Game50033
                 }
 
                 var ink = _color;
-                if (!_ready) ink.a *= 0.3f;
-                else if (!_opportunity && _kind == AbilityInteraction.Resonance) ink.a *= 0.7f;
+                if (_conditional && !_ready) ink.a *= 0.45f;
                 painter.fillColor = new Color(0.035f, 0.04f, 0.065f);
                 painter.strokeColor = ink;
                 painter.lineWidth = 1.2f;
@@ -390,6 +423,15 @@ namespace Game50033
                 painter.Fill();
                 painter.Stroke();
                 painter.fillColor = ink;
+                if (_kind == AbilityInteraction.Reverberation)
+                {
+                    Circle(painter, center, radius * 0.52f);
+                    painter.Stroke();
+                    Circle(painter, center, radius * 0.16f);
+                    painter.Fill();
+                    return;
+                }
+
                 var tip = radius * 0.7f;
                 var notch = radius * 0.18f;
                 painter.BeginPath();
@@ -402,8 +444,7 @@ namespace Game50033
                 painter.LineTo(center + Vector2.left * tip);
                 painter.LineTo(center + new Vector2(-notch, notch));
                 painter.ClosePath();
-                if (_kind == AbilityInteraction.Reverberation) painter.Stroke();
-                else painter.Fill();
+                painter.Fill();
             }
 
             private static void Circle(Painter2D painter, Vector2 center, float radius)

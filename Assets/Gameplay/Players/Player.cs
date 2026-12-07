@@ -14,15 +14,10 @@ namespace Game50033
 
         private static readonly int PlayerTintId = Shader.PropertyToID("_PlayerTint");
 
-        private static readonly Color[] PlayerColors =
-        {
-            Color.HSVToRGB(0.6f, 0.6f, 0.9f),
-            Color.HSVToRGB(0.0f, 0.6f, 0.9f),
-            Color.HSVToRGB(0.1f, 0.6f, 0.9f),
-            Color.HSVToRGB(0.3f, 0.6f, 0.9f),
-        };
-
         private PlayerInput _playerInput;
+        private PlayerCharacterSelect _characterSelect;
+        private MaterialPropertyBlock _avatarProperties;
+        private Color _appliedAvatarTint;
         private InputActionAsset _boundActions;
         private InputActionAsset _ownedActions;
         private InputAction _moveAction;
@@ -52,8 +47,16 @@ namespace Game50033
         public bool IsHitStunned => HitReaction != null && HitReaction.IsHitStunned;
         public GameSession Session { get; internal set; }
         public int PlayerIndex { get; private set; } = -1;
-        public Color PlayerColor { get; private set; } = Color.white;
         public CharacterDefinition Character { get; private set; }
+        public Color CharacterTint
+        {
+            get
+            {
+                var definition = _characterSelect != null && _characterSelect.State == PlayerCharacterSelect.SelectState.Selecting
+                    ? _characterSelect.PreviewedCharacter : Character;
+                return definition != null ? definition.Tint : Color.white;
+            }
+        }
         public Vector3 AimDirection { get; private set; } = Vector3.forward;
 
         internal void FaceForScriptedMove(Vector3 direction)
@@ -127,7 +130,9 @@ namespace Game50033
             Abilities = GetComponent<PlayerAbilities>();
             Hitstop = GetComponent<PlayerHitstop>();
             HitReaction = GetComponent<PlayerHitReaction>();
+            _characterSelect = GetComponent<PlayerCharacterSelect>();
             if (avatarRenderer == null) avatarRenderer = GetComponentInChildren<SpriteRenderer>(true);
+            RefreshAvatarTint();
             Movement.Initialize();
             Health.Initialize();
             Health.Downed += HandleDowned;
@@ -150,6 +155,7 @@ namespace Game50033
 
         private void Update()
         {
+            RefreshAvatarTint();
             Hitstop.Tick(Time.deltaTime);
             // bind after player input has enabled and created its device-filtered action copy.
             if (_boundActions != _playerInput.actions)
@@ -390,28 +396,28 @@ namespace Game50033
         {
             gameObject.name = $"Player {playerIndex + 1}";
             PlayerIndex = playerIndex;
-            PlayerColor = PlayerColors[playerIndex % PlayerColors.Length];
-            SetTint(Character != null ? Character.Tint : PlayerColor);
         }
 
         public void ApplyCharacter(CharacterDefinition character)
         {
             Character = character;
-            if (character == null) return;
-
-            if (avatarRenderer != null && character.Sprite != null) avatarRenderer.sprite = character.Sprite;
-
-            SetTint(character.Tint);
+            if (avatarRenderer != null && character != null && character.Sprite != null)
+                avatarRenderer.sprite = character.Sprite;
+            RefreshAvatarTint();
         }
 
-        private void SetTint(Color color)
+        private void RefreshAvatarTint()
         {
             if (avatarRenderer == null) return;
 
-            var materialProperties = new MaterialPropertyBlock();
-            avatarRenderer.GetPropertyBlock(materialProperties);
-            materialProperties.SetColor(PlayerTintId, color);
-            avatarRenderer.SetPropertyBlock(materialProperties);
+            var tint = CharacterTint;
+            if (_avatarProperties != null && _appliedAvatarTint.Equals(tint)) return;
+
+            _avatarProperties ??= new MaterialPropertyBlock();
+            avatarRenderer.GetPropertyBlock(_avatarProperties);
+            _avatarProperties.SetColor(PlayerTintId, tint);
+            avatarRenderer.SetPropertyBlock(_avatarProperties);
+            _appliedAvatarTint = tint;
         }
 
         public void SetControlsLocked(bool locked)

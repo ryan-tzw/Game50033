@@ -249,7 +249,7 @@ namespace Game50033
                     renderer.transform.localScale = avatarRenderer.transform.lossyScale;
                     snapshot.bornAt = now;
                     snapshot.lifetime = Mathf.Max(0.01f, tuning.lifetime);
-                    snapshot.color = _player.PlayerColor * tuning.colorMultiplier;
+                    snapshot.color = _player.CharacterTint * tuning.colorMultiplier;
                     snapshot.color.a *= tuning.opacity;
                     _properties.SetColor(SilhouetteColorId, snapshot.color);
                     renderer.SetPropertyBlock(_properties);

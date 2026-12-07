@@ -16,14 +16,14 @@ MonoBehaviour:
   manualAimRadius: 0.4
   groundHeight: 0.025
   movementColor: {r: 1, g: 1, b: 1, a: 1}
-  movementMultiplyWithPlayerColor: 0
+  movementMultiplyWithCharacterTint: 0
   movingRadius: 0.3
   movementAngle: 70
   movementLength: 0.15
   movementOpacity: 0.3
   stationaryOpacity: 0.1
   aimColor: {r: 1, g: 1, b: 1, a: 1}
-  aimMultiplyWithPlayerColor: 1
+  aimMultiplyWithCharacterTint: 1
   aimAngle: 15
   aimLength: 0.28
   autoAimOpacity: 0

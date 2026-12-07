@@ -15,6 +15,49 @@ namespace Game50033
         internal Color Ink => theme != null ? theme.BasePlum : Color.black;
         internal Color Foreground => theme != null ? theme.Cream : Color.white;
 
+        [SerializeField] private Shader characterCombatMeterShader;
+        internal Shader CharacterCombatMeterShader => characterCombatMeterShader;
+
+        [Header("Character Combat HUD (1920 x 1080 reference)")]
+        [Min(0.1f)] public float attachedScale = 1f;
+        [Min(12f)] public float attachedIconSize = 26f;
+        [Min(0f)] public float attachedIconGap = 4f;
+        public Vector2 attachedAbilityOffset = new(0f, 21f);
+        [Min(3f)] public float attachedDodgeWidth = 11f;
+        [Min(4f)] public float attachedDodgeHeight = 20f;
+        [Min(0f)] public float attachedDodgeGap = 4f;
+        [Min(3f)] public float attachedResourceWidth = 12f;
+        [Tooltip("Zero matches the height of the dodge stack.")]
+        [Min(0f)] public float attachedResourceHeight;
+        [Min(0f)] public float attachedDodgeOffset = 30f;
+        [Min(0f)] public float attachedResourceOffset = 48f;
+        public float attachedMeterBottom = 7f;
+        [Min(0f)] public float attachedMeterSlant = 3f;
+        [Min(0f)] public float attachedMeterRadius = 2.5f;
+        [Min(0f)] public float attachedMeterOutline = 1.5f;
+        [Min(0f)] public float attachedFollowHalfLife = 0.012f;
+        [Min(0f)] public float attachedFacingHalfLife = 0.015f;
+        public RechargeFlash dodgeSilhouetteFlash = new(0.25f, 0.82f);
+        public RechargeFlash dodgeMeterFlash = new(0.22f, 0.85f);
+        public RechargeFlash abilityIconFlash = new(0.22f, 0.95f);
+
+        [System.Serializable]
+        public sealed class RechargeFlash
+        {
+            [Min(0f)] public float duration;
+            [Range(0f, 1f)] public float intensity;
+            public AnimationCurve decay = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
+
+            public RechargeFlash(float duration, float intensity)
+            {
+                this.duration = duration;
+                this.intensity = intensity;
+            }
+
+            internal float Evaluate(float elapsed) => elapsed >= 0f && elapsed < duration
+                ? intensity * Mathf.Clamp01(decay.Evaluate(elapsed / duration)) : 0f;
+        }
+
         [Header("Boss meters (1920 x 1080 reference)")]
         [Min(20f)] public float bossHealthHeight = 26f;
         [Min(14f)] public float bossDiscordanceHeight = 26f;

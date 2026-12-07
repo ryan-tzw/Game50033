@@ -122,7 +122,7 @@ namespace Game50033
 
                 for (var i = 0; i < points.Length; i++)
                     accent._hollow.SetPosition(i, centroid + (points[i] - centroid) * 0.8f);
-                accent._hollowColor = attack.SourcePlayer.PlayerColor;
+                accent._hollowColor = attack.SourcePlayer.CharacterTint;
                 accent.ApplyHollowColor(tuning.attackAccent.alpha);
             }
             if (tuning.UnifiedEnabled) return;
@@ -175,10 +175,10 @@ namespace Game50033
                     if (res)
                     {
                         _neutral ??= ResonanceUnifiedVisual.CreateSprite("RES ready energy", transform, _tuning.unified.spriteMaterial);
-                        ResonanceUnifiedVisual.NeutralTrail(_neutral, _tuning.unified, head, _playerCue.AimDirection, _playerCue.PlayerColor, Time.unscaledTime);
+                        ResonanceUnifiedVisual.NeutralTrail(_neutral, _tuning.unified, head, _playerCue.AimDirection, _playerCue.CharacterTint, Time.unscaledTime);
                     }
                     else if (_neutral) _neutral.enabled = false;
-                    DrawCue(res, rev, head, _playerCue.AimDirection, _playerCue.PlayerColor, 0f);
+                    DrawCue(res, rev, head, _playerCue.AimDirection, _playerCue.CharacterTint, 0f);
                     return;
                 }
                 HideCue();
@@ -324,7 +324,7 @@ namespace Game50033
                 var s = body.transform.lossyScale;
                 cueRadius = body.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
             }
-            DrawCue(res, rev, position, _direction, _attack.SourcePlayer ? _attack.SourcePlayer.PlayerColor : _tuning.colors.rev, cueRadius);
+            DrawCue(res, rev, position, _direction, _attack.SourcePlayer ? _attack.SourcePlayer.CharacterTint : _tuning.colors.rev, cueRadius);
 
             if (!res)
             {
@@ -345,7 +345,7 @@ namespace Game50033
             if (_matching)
             {
                 _matching.transform.position = position;
-                _matching.Present(_attack.SourcePlayer.PlayerColor, 1, _tuning.unified.incomingDiameter);
+                _matching.Present(_attack.SourcePlayer.CharacterTint, 1, _tuning.unified.incomingDiameter);
                 _matching.DrawIncoming(_direction);
                 if (_neutral) _neutral.enabled = false;
             }
@@ -356,7 +356,7 @@ namespace Game50033
                 _neutral.enabled = visible;
                 if (visible)
                 {
-                    var hue = _attack.HasPendingSustain ? _tuning.unified.whiteGold : _attack.SourcePlayer.PlayerColor;
+                    var hue = _attack.HasPendingSustain ? _tuning.unified.whiteGold : _attack.SourcePlayer.CharacterTint;
                     ResonanceUnifiedVisual.NeutralTrail(_neutral, _tuning.unified, position, _direction, hue, Time.unscaledTime);
                 }
             }

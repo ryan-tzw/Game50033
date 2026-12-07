@@ -20,20 +20,6 @@ namespace Game50033
         [SerializeField] private TrailRenderer _trail;
         [SerializeField] private Transform abilityCue;
         [SerializeField] private Transform flowNotes;
-        private LineRenderer _flowTrack;
-        private LineRenderer _flowFill;
-        private LineRenderer _flowCost;
-
-        private LineRenderer _occludedFlowTrack;
-        private LineRenderer _occludedFlowFill;
-        private LineRenderer _occludedFlowCost;
-        private MaterialPropertyBlock _flowMeterProperties;
-        private static readonly int MeterCenterId = Shader.PropertyToID("_MeterCenter");
-        private static readonly int OpacityId = Shader.PropertyToID("_Opacity");
-        private static readonly int DashedId = Shader.PropertyToID("_Dashed");
-        private static readonly int DashCountId = Shader.PropertyToID("_DashCount");
-        private static readonly int DashCoverageId = Shader.PropertyToID("_DashCoverage");
-
         private LineRenderer _chargeRing;
         private LineRenderer _chargeProgress;
         private LineRenderer _evasionRing;
@@ -41,9 +27,6 @@ namespace Game50033
         private float _displayedFlow;
         private float _displayedCharge;
         private float _releaseStrength;
-        private float _previousFlow;
-        private bool _losingFlow;
-        private float _successAt = float.NegativeInfinity;
         private bool _placed;
         private MelodyNote[] _notes;
         private int _driftingNoteCount;
@@ -78,15 +61,14 @@ namespace Game50033
             _abilities = GetComponent<FluteAbilities>();
             _flow = GetComponent<FluteFlow>();
             if (tuning == null || tuning.visuals.material == null || tuning.visuals.weaponMaterial == null
-                || tuning.visuals.noteMaterial == null || tuning.flowMeter.visibleMaterial == null
-                || tuning.flowMeter.occludedMaterial == null || _root == null || _weapon == null
+                || tuning.visuals.noteMaterial == null
+                || _root == null || _weapon == null
                 || _tube == null || _tube.sprite == null || _trail == null || abilityCue == null || flowNotes == null)
             {
                 Debug.LogError("FluteWeaponVisual requires Flute tuning and its authored weapon, trail, cue and note references.", this);
                 enabled = false;
                 return;
             }
-            _flowMeterProperties = new MaterialPropertyBlock();
             BuildVisuals();
         }
 
@@ -108,16 +90,6 @@ namespace Game50033
             _trail.shadowCastingMode = ShadowCastingMode.Off;
             _trail.emitting = false;
 
-            var meter = tuning.flowMeter;
-            _flowTrack = CreateLine(abilityCue, "FLOW capacity", meter.visibleMaterial, meter.capacityWidth);
-            _flowFill = CreateLine(abilityCue, "FLOW", meter.visibleMaterial, meter.fillWidth);
-            _flowCost = CreateLine(abilityCue, "Special cost", meter.visibleMaterial, meter.costWidth);
-            _occludedFlowTrack = CreateLine(abilityCue, "Occluded FLOW capacity", meter.occludedMaterial, meter.capacityWidth);
-            _occludedFlowFill = CreateLine(abilityCue, "Occluded FLOW", meter.occludedMaterial, meter.fillWidth);
-            _occludedFlowCost = CreateLine(abilityCue, "Occluded special cost", meter.occludedMaterial, meter.costWidth);
-            // These coplanar lines overlap; keep the fill above its track and the tick above both.
-            _flowFill.sortingOrder = _occludedFlowFill.sortingOrder = 1;
-            _flowCost.sortingOrder = _occludedFlowCost.sortingOrder = 2;
             _chargeRing = CreateLine(abilityCue, "Charge", settings.material, 0.035f);
             _chargeProgress = CreateLine(abilityCue, "Charge progress", settings.material, 0.02f);
             _evasionRing = CreateLine(abilityCue, "Evasive state", settings.material, 0.045f);
@@ -222,8 +194,9 @@ namespace Game50033
                     ScatterNotes(2, false);
                 }
                 _previousAction = action;
+                _displayedFlow = Mathf.Lerp(_displayedFlow, _flow.Normalized, blend);
                 PlaceWeapon(camera, blend);
-                DrawMeters(camera, blend);
+                DrawAbilityCues(camera, blend);
             }
 
             // Let detached notes drift on world time while the weapon holds its hitstop pose.
@@ -295,53 +268,11 @@ namespace Game50033
                 || action == FluteAbilities.Action.Release;
         }
 
-        private void DrawMeters(Camera camera, float blend)
+        private void DrawAbilityCues(Camera camera, float blend)
         {
             var settings = tuning.visuals;
-            if (!Mathf.Approximately(_previousFlow, _flow.Current))
-            {
-                _losingFlow = _flow.Current < _previousFlow;
-                _previousFlow = _flow.Current;
-            }
-            _displayedFlow = Mathf.Lerp(_displayedFlow, _flow.Normalized, blend);
-            var meter = tuning.flowMeter;
-            var ground = Quaternion.Euler(90f, 0f, 0f);
-            var center = transform.position + Vector3.up * meter.groundOffset;
-            // Flow height is independent of the existing evasion cue.
             var evasionCenter = transform.position + Vector3.up * 0.055f;
-            var success = Mathf.Clamp01(1f - (_player.Hitstop.ActionTime - _successAt) / 0.4f);
-            var flowColor = _losingFlow ? settings.losingFlowColor : settings.color;
-            var color = Color.Lerp(flowColor, settings.fullChargeColor, success);
-            DrawArc(_flowTrack, center, ground, settings.flowRadius, 1f, meter.capacityColor);
-            DrawArc(_occludedFlowTrack, center, ground, settings.flowRadius, 1f, meter.capacityColor);
-            DrawArc(_flowFill, center, ground, settings.flowRadius, _displayedFlow, color);
-            DrawArc(_occludedFlowFill, center, ground, settings.flowRadius, _displayedFlow, color);
-            var cost = Mathf.Clamp01(_abilities.SpecialFlowCost / _flow.Maximum);
-            var radial = ground * new Vector3(Mathf.Sin(cost * Mathf.PI * 2f), Mathf.Cos(cost * Mathf.PI * 2f), 0f);
-            _flowCost.positionCount = _occludedFlowCost.positionCount = 2;
-            var costInner = center + radial * (settings.flowRadius - meter.costHalfLength);
-            var costOuter = center + radial * (settings.flowRadius + meter.costHalfLength);
-            _flowCost.SetPosition(0, costInner);
-            _flowCost.SetPosition(1, costOuter);
-            _occludedFlowCost.SetPosition(0, costInner);
-            _occludedFlowCost.SetPosition(1, costOuter);
-            var costColor = _flow.Current >= _abilities.SpecialFlowCost ? settings.fullChargeColor : settings.losingFlowColor;
-            _flowCost.startColor = costColor;
-            _flowCost.endColor = costColor;
-            _occludedFlowCost.startColor = _occludedFlowCost.endColor = costColor;
-
-            _flowMeterProperties.Clear();
-            _flowMeterProperties.SetVector(MeterCenterId, center);
-            _flowMeterProperties.SetFloat(OpacityId, Mathf.Clamp01(meter.occludedOpacity));
-            _flowMeterProperties.SetFloat(DashCountId, Mathf.Clamp(meter.occludedDashCount, 4, 64));
-            _flowMeterProperties.SetFloat(DashCoverageId, Mathf.Clamp(meter.occludedDashCoverage, 0.1f, 0.9f));
-            _flowMeterProperties.SetFloat(DashedId, 1f);
-            _occludedFlowTrack.SetPropertyBlock(_flowMeterProperties);
-            _occludedFlowFill.SetPropertyBlock(_flowMeterProperties);
-            // Keep the short cost tick readable even when it falls in a dash gap.
-            _flowMeterProperties.SetFloat(DashedId, 0f);
-            _occludedFlowCost.SetPropertyBlock(_flowMeterProperties);
-
+            var ground = Quaternion.Euler(90f, 0f, 0f);
             var releasing = _abilities.CurrentAction == FluteAbilities.Action.Release;
             var chargeCenter = transform.position + camera.transform.right * settings.chargeIndicatorOffset.x
                 + Vector3.up * settings.chargeIndicatorOffset.y;
@@ -616,17 +547,13 @@ namespace Game50033
             return _projectileVisualIndex++ % 2 == 0 ? 1f : -1f;
         }
 
-        public void PlayRelease(float charge, bool spentFlow)
+        public void PlayRelease(float charge)
         {
             if (!isActiveAndEnabled)
             {
                 return;
             }
             _releaseStrength = charge;
-            if (spentFlow)
-            {
-                _successAt = _player.Hitstop.ActionTime;
-            }
             PlayAccent(_abilities.ChargePosition, _abilities.ActionDirection);
         }
 
@@ -636,7 +563,6 @@ namespace Game50033
             {
                 return;
             }
-            _successAt = _player.Hitstop.ActionTime;
             ScatterNotes(tuning.melody.scatterCount, true);
             PlayAccent(transform.position + Vector3.up * 0.15f, _abilities.ActionDirection, HitEffectRequest.Type.Big);
         }
@@ -656,7 +582,6 @@ namespace Game50033
             // Keep the current transform so interrupted gestures blend back into idle.
             _displayedCharge = 0f;
             _releaseStrength = 0f;
-            _successAt = float.NegativeInfinity;
             _previousAction = FluteAbilities.Action.None;
             if (_trail != null)
             {

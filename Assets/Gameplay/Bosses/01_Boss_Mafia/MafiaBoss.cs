@@ -25,7 +25,7 @@ namespace Game50033
         {
             //foreach (MinionBehaviour minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             //    minion.gameObject.SetActive(false);
-            foreach(var minion in minions)
+            foreach (var minion in minions)
             {
                 minion.gameObject.SetActive(false);
             }
@@ -69,6 +69,7 @@ namespace Game50033
                 var attack = boundary.GetComponent<TerrainBossBlockage>();
                 attack.Setup(this);
                 attack.Attack();
+                Attacks.BeginRecovery(attack);
             }
 
             PauseBeforeAttacking();

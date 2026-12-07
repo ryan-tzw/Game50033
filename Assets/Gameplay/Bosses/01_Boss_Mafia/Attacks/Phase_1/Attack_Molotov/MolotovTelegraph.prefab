@@ -60,7 +60,7 @@ MonoBehaviour:
   flash: 0
   flashStart: 0.85
   flashInterval: 0.08
-  radius: 1.2
+  radius: 0.7
   snapToGround: 0
   followTarget: 0
   followSmoothing: 15

@@ -22,7 +22,7 @@ namespace Game50033
         private MaterialPropertyBlock _properties;
         private GameSession _boundSession;
 
-        private static readonly int ColorsId = Shader.PropertyToID("_PlayerColors");
+        private static readonly int ColorsId = Shader.PropertyToID("_CharacterTints");
         private static readonly int ScalesId = Shader.PropertyToID("_PlayerScales");
         private static readonly int FadesId = Shader.PropertyToID("_PlayerFades");
         private static readonly int CountId = Shader.PropertyToID("_PlayerCount");
@@ -117,9 +117,7 @@ namespace Game50033
                 var eased = progress * progress * (3f - 2f * progress);
                 scales[count] = Mathf.Lerp(Mathf.Max(1f, tuning.acquireScale), 1f, eased);
                 fades[count] = eased;
-                var overrideColor = tuning.playerColors != null && slot < tuning.playerColors.Length
-                    ? tuning.playerColors[slot] : Color.white;
-                _colors[count] = preview || tuning.overridePlayerColors ? overrideColor : player.PlayerColor;
+                _colors[count] = preview ? Color.white : player.CharacterTint;
                 count++;
             }
             _renderer.enabled = count > 0;

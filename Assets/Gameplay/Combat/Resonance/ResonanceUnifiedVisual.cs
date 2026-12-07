@@ -14,6 +14,7 @@ namespace Game50033
         Vector3 contactPoint;
         ResonanceUnifiedTuning.Shape shape;
         MeshRenderer[] parts;
+        float fieldStartedAt;
         MeshRenderer[] sourceLayers;
         MeshRenderer[] fieldLayers;
         MaterialPropertyBlock[] layerProperties;
@@ -33,6 +34,7 @@ namespace Game50033
         bool _activation;
         bool erupted;
 
+        internal RevFootprintMotion? FootprintMotionOverride { get; set; }
         internal float FillProgress { get; private set; }
         internal float FirstFullFrame { get; private set; } = -1;
         internal int LiveParticles => sparks ? sparks.particleCount : 0;
@@ -174,11 +176,15 @@ namespace Game50033
 
         internal void PresentField(Reverberation field)
         {
-            if (_activation || _filled || field == null || fieldLayers != null || tuning.layeredAuraMaterial == null) return;
+            if (field == null || fieldLayers != null) return;
+            PresentField(field.GetComponentInChildren<Examples.ReverberationEnergyField>(true));
+        }
 
-            var original = field.GetComponentInChildren<Examples.ReverberationEnergyField>(true);
-            if (original == null) return;
+        internal void PresentField(Examples.ReverberationEnergyField original)
+        {
+            if (_activation || _filled || original == null || fieldLayers != null || tuning.layeredAuraMaterial == null) return;
 
+            fieldStartedAt = Time.time;
             sourceLayers = original.GetComponentsInChildren<MeshRenderer>(true);
             fieldLayers = new MeshRenderer[sourceLayers.Length];
             layerProperties = new MaterialPropertyBlock[sourceLayers.Length];
@@ -187,7 +193,7 @@ namespace Game50033
             for (int i = 0; i < sourceLayers.Length; i++)
             {
                 var source = sourceLayers[i];
-                var go = new GameObject("Energy sheet / masked " + i) { layer = source.gameObject.layer };
+                var go = new GameObject("REV energy sheet " + i) { layer = source.gameObject.layer };
                 go.transform.SetParent(transform, false);
                 go.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
 
@@ -249,27 +255,28 @@ namespace Game50033
             if (fieldLayers == null) return;
 
             bool visible = layersCaptured && (!_activation || _elapsed < tuning.structureGoneSeconds);
-            var projection = Matrix4x4.identity;
-            var camera = Camera.main;
-            if (camera && camera.orthographic && Mathf.Abs(camera.transform.forward.y) > .0001f)
-            {
-                var view = camera.transform.forward;
-                float x = view.x / view.y;
-                float z = view.z / view.y;
-                projection.m01 = -x;
-                projection.m21 = -z;
-                projection.m03 = x * transform.position.y;
-                projection.m23 = z * transform.position.y;
-            }
+            var fieldAge = Time.time - fieldStartedAt;
+            var footprintSeed = Mathf.Repeat(GetInstanceID() * 0.0618f, 1f);
+            var footprintMotion = FootprintMotionOverride ?? tuning.footprintMotion;
+            var orbit = new Vector4(tuning.footprintOrbitCount, tuning.footprintOrbitSpeed, (int)footprintMotion, 0f);
+            var orbitFlicker = new Vector4(tuning.footprintOrbitFlickerMinimum, tuning.footprintOrbitFlickerPeak, 0f, 0f);
+            var flow = new Vector4((int)shape.glyph, fieldAge * tuning.FieldSpeed(shape.glyph),
+                tuning.fieldFlowStrength, tuning.fieldFlowDistortion);
+            var discharge = new Vector4(_activation ? FillProgress : 0f, tuning.hueRetention, tuning.coreWhiteness, 0f);
+            var burstGlyph = shape.glyph == ReverberationGlyph.Burst ? tuning.burstFieldGlyph : null;
+            var glyphAvailable = tuning.fieldGlyphOpacity > 0f
+                && (shape.glyph != ReverberationGlyph.Burst || burstGlyph != null);
+            var suppression = new Vector4(glyphAvailable ? tuning.glyphSuppressionStrength * _opacity : 0f,
+                tuning.glyphSuppressionRadius, tuning.glyphSuppressionSoftness, 0f);
+            var glyphFlow = new Vector4(tuning.glyphDistortionStrength, tuning.glyphBrightnessVariation,
+                tuning.minimumGlyphBrightness, tuning.glyphEdgeDistortionMultiplier);
 
-            var maskFrame = transform.worldToLocalMatrix * projection;
-
-            int count = 0;
-            foreach (bool enabled in layerVisible)
+            // composite the glyph, silhouette and footprint once across the stacked sheets.
+            var overlayLayer = -1;
+            for (int i = 0; i < fieldLayers.Length; i++)
             {
-                if (enabled) count++;
+                if (layerVisible[i]) overlayLayer = i;
             }
-            float plugOpacity = 1 - Mathf.Pow(.1f, 1f / Mathf.Max(1, count));
 
             for (int i = 0; i < fieldLayers.Length; i++)
             {
@@ -279,18 +286,28 @@ namespace Game50033
 
                 var block = layerProperties[i];
 
-                // keep every original property, only add the camera aligned cutout and fill
-                block.SetFloat("_CutoutEnabled", 1);
-                block.SetMatrix("_CutoutWorldToLocal", maskFrame);
-                block.SetTexture("_CutoutMask", shape.mask);
-                block.SetVector("_CutoutBounds", new Vector4(shape.bounds.center.x, shape.bounds.center.z, shape.bounds.extents.x, shape.bounds.extents.z));
-                block.SetFloat("_CutoutDiamond", shape.glyph == ReverberationGlyph.Burst ? 1 : 0);
-                block.SetVector("_CutoutFillDirection", new Vector4(-.597f, -.802f, 0, 0));
-                block.SetFloat("_CutoutFill", _activation ? FillProgress : 0);
-                block.SetColor("_CutoutGold", tuning.whiteGold);
-                block.SetFloat("_CutoutPlugOpacity", plugOpacity);
-                block.SetFloat("_CutoutHueRetention", tuning.hueRetention);
-                block.SetFloat("_CutoutCoreWhiteness", tuning.coreWhiteness);
+                float overlayOpacity = i == overlayLayer ? _opacity : 0f;
+                if (sourceLayers[i] != null)
+                    layer.sortingOrder = sourceLayers[i].sortingOrder + (i == overlayLayer ? 1 : 0);
+                block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize, overlayOpacity * tuning.fieldGlyphOpacity,
+                    tuning.fieldGlyphIntensity, burstGlyph != null ? 1f : 0f));
+                block.SetVector("_RevGlyphSuppression", suppression);
+                block.SetVector("_RevGlyphFlow", glyphFlow);
+                if (burstGlyph != null && overlayOpacity > 0f) block.SetTexture("_RevBurstGlyph", burstGlyph);
+                block.SetVector("_RevOutline", new Vector4(overlayOpacity * tuning.fieldOutlineOpacity,
+                    tuning.fieldOutlineWidth, tuning.fieldOutlineThreshold, 0f));
+                block.SetVector("_RevFootprint", new Vector4(_activation ? 0f : overlayOpacity * tuning.footprintAlpha,
+                    tuning.footprintWidth, tuning.footprintSpacing, tuning.footprintDensity));
+                block.SetVector("_RevFootprintOrbit", orbit);
+                block.SetVector("_RevOrbitFlicker", orbitFlicker);
+                block.SetVector("_RevFootprintMotion", new Vector4(fieldAge, tuning.footprintLifetime.x,
+                    tuning.footprintLifetime.y, footprintSeed));
+                block.SetVector("_RevGlyphCenter", transform.position);
+                block.SetVector("_RevFlow", flow);
+                block.SetVector("_RevFieldColour", new Vector4(tuning.fieldSaturation, tuning.fieldFlowWhiteMix,
+                    tuning.FlowStrengthMultiplier(shape.glyph), 0f));
+                block.SetVector("_RevDischarge", discharge);
+                block.SetColor("_RevDischargeGold", tuning.whiteGold);
                 layer.SetPropertyBlock(block);
             }
         }

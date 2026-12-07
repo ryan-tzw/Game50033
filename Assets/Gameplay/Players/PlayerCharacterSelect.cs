@@ -48,6 +48,9 @@ namespace Game50033
         public CharacterDefinition Character { get; private set; }
         public int HighlightIndex => _highlightIndex;
         public bool IsSpawned => State == SelectState.Spawned;
+        internal CharacterDefinition PreviewedCharacter => State == SelectState.Selecting && _lobby != null
+            && _lobby.Roster != null && _highlightIndex >= 0 && _highlightIndex < _lobby.Roster.Count
+            ? _lobby.Roster[_highlightIndex] : null;
 
         private void Awake() => CacheComponents();
 
