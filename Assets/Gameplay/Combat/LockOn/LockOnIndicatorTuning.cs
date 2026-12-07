@@ -6,7 +6,10 @@ namespace Game50033
     public sealed class LockOnIndicatorTuning : ScriptableObject
     {
         [Header("Arcs")]
+        [Tooltip("Minimum automatic radius in world units.")]
         [Min(0.01f)] public float radius = 0.5f;
+        [Tooltip("Extra radius around a target's collider or hurtbox footprint.")]
+        [Min(0f)] public float footprintClearance = 0.12f;
         [Min(0.001f)] public float thickness = 0.035f;
         [Range(1, 8)] public int arcsPerPlayer = 4;
         [Tooltip("Fraction of each evenly spaced slot covered by its arc; the rest is a gap.")]

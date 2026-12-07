@@ -1,6 +1,6 @@
 namespace Game50033
 {
-    using System.Collections.Generic;
+    using System;
     using UnityEngine;
     using UnityEngine.Rendering;
 
@@ -9,18 +9,18 @@ namespace Game50033
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class LockOnIndicator : MonoBehaviour
     {
-        [SerializeField] private Behaviour target;
-        [SerializeField] private Transform groundAnchor;
-        [SerializeField] private GameSession session;
         [SerializeField] private LockOnIndicatorTuning tuning;
 
-        private readonly List<Player> _observed = new(4);
+        private Behaviour _target;
+        private LockOnIndicatorAnchor _anchor;
+        private Collider _collider;
+        private CombatHurtbox _hurtbox;
+        private float _footprintRadius;
         private readonly Player[] _players = new Player[4];
         private readonly float[] _acquiredAt = new float[4];
         private readonly Vector4[] _colors = new Vector4[4];
         private MeshRenderer _renderer;
         private MaterialPropertyBlock _properties;
-        private GameSession _boundSession;
 
         private static readonly int ColorsId = Shader.PropertyToID("_CharacterTints");
         private static readonly int ScalesId = Shader.PropertyToID("_PlayerScales");
@@ -40,48 +40,27 @@ namespace Game50033
             _renderer.shadowCastingMode = ShadowCastingMode.Off;
             _renderer.receiveShadows = false;
             _renderer.enabled = false;
-            if (Application.isPlaying && session != null && session.isActiveAndEnabled) BindSession();
         }
 
-        private void Start()
+        internal void Follow(Behaviour target)
         {
-            if (!Application.isPlaying) return;
-            // encounter visuals can resolve the already-persistent roster once; no per-frame lookup or singleton.
-            if (session == null || !session.isActiveAndEnabled) session = FindFirstObjectByType<GameSession>();
-            if (session != null && _boundSession != session) BindSession();
-            if (session == null) Debug.LogError("LockOnIndicator requires a GameSession reference in the encounter.", this);
+            _target = target;
+            _anchor = target.GetComponent<LockOnIndicatorAnchor>();
+            _collider = target.GetComponent<Collider>();
+            if (_collider && (!_collider.enabled || _collider.isTrigger)) _collider = null;
+            _hurtbox = target.GetComponent<CombatHurtbox>();
+            if (_collider)
+            {
+                var extents = _collider.bounds.extents;
+                _footprintRadius = Mathf.Max(extents.x, extents.z);
+            }
+            else if (_hurtbox && _hurtbox.isActiveAndEnabled)
+                _hurtbox.GetWorldCapsule(out _, out _, out _footprintRadius);
         }
 
-        private void BindSession()
-        {
-            if (_boundSession == session) return;
-            _boundSession = session;
-            session.PlayerRegistered += Observe;
-            session.PlayerUnregistered += Unobserve;
-            foreach (var player in session.Players) Observe(player);
-        }
+        internal bool HasPlayers => Array.Exists(_players, static player => player != null);
 
-        private void Observe(Player player)
-        {
-            if (player == null || _observed.Contains(player)) return;
-            _observed.Add(player);
-            player.AutoTargetChanged += OnTargetChanged;
-            SetPlayer(player, ReferenceEquals(player.AutoTarget, target));
-        }
-
-        private void Unobserve(Player player)
-        {
-            if (player != null) player.AutoTargetChanged -= OnTargetChanged;
-            _observed.Remove(player);
-            SetPlayer(player, false);
-        }
-
-        private void OnTargetChanged(Player player, Behaviour selectedTarget)
-        {
-            SetPlayer(player, ReferenceEquals(selectedTarget, target));
-        }
-
-        private void SetPlayer(Player player, bool selected)
+        internal void SetPlayer(Player player, bool selected)
         {
             if (ReferenceEquals(player, null)) return;
             var slot = player.PlayerIndex;
@@ -97,7 +76,7 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            if (_renderer == null || tuning == null || Application.isPlaying && !AttackTargeting.IsValidTarget(target))
+            if (_renderer == null || tuning == null || Application.isPlaying && !AttackTargeting.IsValidTarget(_target))
             {
                 if (_renderer != null) _renderer.enabled = false;
                 return;
@@ -110,7 +89,7 @@ namespace Game50033
             {
                 var player = _players[slot];
                 var preview = !Application.isPlaying && (tuning.editorPreviewPlayers & (1 << slot)) != 0;
-                if (!preview && (player == null || !ReferenceEquals(player.AutoTarget, target))) continue;
+                if (!preview && (player == null || !ReferenceEquals(player.AutoTarget, _target))) continue;
 
                 var progress = preview || tuning.acquireDuration <= 0f ? 1f
                     : Mathf.Clamp01((Time.time - _acquiredAt[slot]) / tuning.acquireDuration);
@@ -125,12 +104,11 @@ namespace Game50033
 
             // compact active slots in identity order: all arcs are evenly spaced for every player count.
             // the acquisition clock belongs to the identity slot, so redistribution never restarts existing fades.
-            var radius = Mathf.Max(0.01f, tuning.radius);
+            var radius = _anchor && _anchor.WorldRadius > 0f ? _anchor.WorldRadius
+                : Mathf.Max(tuning.radius, _footprintRadius + tuning.footprintClearance);
             var thickness = Mathf.Max(0.001f, tuning.thickness);
             var extent = (radius + thickness) * Mathf.Max(1f, tuning.acquireScale);
-            var position = groundAnchor != null ? groundAnchor.position : target != null ? target.transform.position
-                : new Vector3(transform.position.x, 0f, transform.position.z);
-            transform.SetPositionAndRotation(position + Vector3.up * tuning.groundOffset, Quaternion.Euler(90f, 0f, 0f));
+            transform.SetPositionAndRotation(FeetPosition() + Vector3.up * tuning.groundOffset, Quaternion.Euler(90f, 0f, 0f));
             transform.localScale = Vector3.one * (extent * 2f);
             _properties.SetVectorArray(ColorsId, _colors);
             _properties.SetVector(ScalesId, scales);
@@ -145,18 +123,24 @@ namespace Game50033
             _renderer.SetPropertyBlock(_properties);
         }
 
+        private Vector3 FeetPosition()
+        {
+            if (_anchor && _anchor.Feet) return _anchor.Feet.position;
+            if (_collider && _collider.enabled)
+            {
+                var bounds = _collider.bounds;
+                return new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            }
+            if (_hurtbox && _hurtbox.isActiveAndEnabled)
+            {
+                _hurtbox.GetWorldCapsule(out var bottom, out var top, out var radius);
+                return new Vector3(_hurtbox.WorldCenter.x, Mathf.Min(bottom.y, top.y) - radius, _hurtbox.WorldCenter.z);
+            }
+            return _target ? _target.transform.position : new Vector3(transform.position.x, 0f, transform.position.z);
+        }
+
         private void OnDisable()
         {
-            if (_boundSession != null)
-            {
-                _boundSession.PlayerRegistered -= Observe;
-                _boundSession.PlayerUnregistered -= Unobserve;
-            }
-            foreach (var player in _observed)
-                if (player != null) player.AutoTargetChanged -= OnTargetChanged;
-            _observed.Clear();
-            for (var i = 0; i < 4; i++) _players[i] = null;
-            _boundSession = null;
             if (_renderer != null) _renderer.enabled = false;
         }
     }

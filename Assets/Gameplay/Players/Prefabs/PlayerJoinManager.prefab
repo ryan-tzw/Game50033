@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 3231623736893719659}
   - component: {fileID: 7157861504769892536}
   - component: {fileID: 7157861504769892537}
+  - component: {fileID: 7900000000000000011}
   - component: {fileID: 7900000000000000001}
   - component: {fileID: 7900000000000000010}
   m_Layer: 0
@@ -109,6 +110,19 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.GameSession
   debugMenuPrefab: {fileID: 5095832498984272528, guid: 6aab2c5648e669b6ebb10d17769b5c23, type: 3}
+--- !u!114 &7900000000000000011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8108986738537790486}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08a7ba300cf6db29ebeef5398936be87, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.LockOnIndicators
+  indicatorPrefab: {fileID: 2209102694274054681, guid: dabda7529461ca38e997360288f8afb4, type: 3}
 --- !u!1001 &1170500927869681844
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 7215256996503008410}
   - component: {fileID: 5274911717767265916}
   - component: {fileID: 2209102694274054681}
-  m_Layer: 12
+  m_Layer: 15
   m_Name: LockOnIndicator
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -103,7 +103,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 969fb26b7026a2f5b9e6dbaa65582a5b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.LockOnIndicator
-  target: {fileID: 0}
-  groundAnchor: {fileID: 0}
-  session: {fileID: 0}
   tuning: {fileID: 11400000, guid: 877bac04a2995db0cbee39ebf6924390, type: 2}
