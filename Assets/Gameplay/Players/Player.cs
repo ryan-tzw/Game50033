@@ -76,6 +76,7 @@ namespace Game50033
         public bool SpecialInputEnabled => HasActiveInput && _specialAction != null && _specialAction.enabled;
         public bool SpecialPressedThisFrame => SpecialInputEnabled && _specialAction.WasPressedThisFrame();
         public bool SpecialHeld => SpecialInputEnabled && _specialAction.IsPressed();
+        internal Vector2 ResultsNavigation => HasActiveInput && _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
 
         public bool CanMove => isActiveAndEnabled && HasActiveInput && Movement.isActiveAndEnabled && !Health.IsDowned && !IsHitStunned && !Hitstop.IsStopped
             && (Abilities == null || !Abilities.isActiveAndEnabled || !Abilities.BlocksMovement);

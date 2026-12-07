@@ -15,7 +15,7 @@ namespace Game50033
         }
 
         internal static VisualElement Create(Color accent, bool health, bool resonance,
-            CrescendoUiTheme theme, CrescendoUiPlaygroundTuning decorations, bool defeat = false)
+            CrescendoUiTheme theme, CrescendoUiPlaygroundTuning decorations, bool defeat = false, int encounterNumber = 0)
         {
             var badge = new VisualElement { pickingMode = PickingMode.Ignore };
             badge.AddToClassList("result-award-badge");
@@ -44,6 +44,7 @@ namespace Game50033
             badge.Add(icon);
 
             var title = resonance ? "Most Resonances" : health ? "Most HP left" : "Bandmate";
+            if (encounterNumber > 0) title += $" · {encounterNumber}";
             var label = new Label(title) { pickingMode = PickingMode.Ignore };
             label.AddToClassList("result-award-label");
             CrescendoDecorations.StyleText(label, theme.Label, theme.Cream);

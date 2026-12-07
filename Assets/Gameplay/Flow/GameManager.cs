@@ -16,16 +16,16 @@ namespace Game50033
         Defeat,
     }
 
+    internal enum DefeatAction { RetryEncounter, BackToLobby }
+
     /// <summary>
     /// Scene-local owner of the game's state (lobby, cutscene, encounter, victory, defeat) and of moving
     /// between scenes in the order set by <see cref="GameFlow"/>. Put one in every scene of the flow.
-    /// It resets players at encounter boundaries. After a defeat it freezes players and waits for every
-    /// player to press Special (E / bottom face button); after a victory it stands everyone up and lets
-    /// them move, and the scene's VictoryReadyZone calls <see cref="Continue"/> once everyone is in it.
+    /// It resets players at encounter boundaries. Modal results wait for every player to press Special
+    /// (E / bottom face button). Other victories stand everyone up to use the scene's VictoryReadyZone.
     /// What happens inside a fight belongs to the scene's EncounterManager, which reports the outcome here.
     ///
-    /// Run state stays with the scene and the load guard ends when loading finishes
-    /// Players and device pairing live on the persistent GameSession root, not here.
+    /// Players, device pairing and Full Set run records live on the persistent GameSession root.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class GameManager : MonoBehaviour
@@ -34,7 +34,10 @@ namespace Game50033
 
         private GameSession _session;
         internal IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
+        internal IReadOnlyDictionary<int, RunEncounterResult> RunResults => _session?.RunResults;
         private readonly HashSet<Player> _ready = new();
+        private readonly HashSet<Player> _confirmReleased = new();
+        private readonly HashSet<Player> _navigationHeld = new();
         private float _readyOpensAt;
         private bool _loading;
         private float _cinematicTimeScale = 1f;
@@ -71,14 +74,20 @@ namespace Game50033
         public GameState State { get; private set; }
         public GameFlow Flow => flow;
         public GameMode Mode => _session != null ? _session.Mode : GameMode.BandPractice;
+        internal bool ShowFullSetSummary { get; private set; }
+        internal bool UsesResultReadyUp => State == GameState.Defeat || ShowFullSetSummary;
+        internal bool CanChooseDefeatAction => State == GameState.Defeat && Mode == GameMode.BandPractice;
+        internal DefeatAction SelectedDefeatAction { get; private set; }
 
         /// <summary>Old state, new state.</summary>
         public event Action<GameState, GameState> StateChanged;
 
         /// <summary>Raised after every player was reset for a fresh fight, just before the state becomes Encounter.</summary>
         public event Action EncounterReset;
+        internal event Action<bool> EncounterEnding;
+        internal event Action DefeatActionChanged;
 
-        /// <summary>Raised when a player readies up on the defeat screen.</summary>
+        /// <summary>Raised when the ready count or selected action changes on a modal results screen.</summary>
         public event Action ReadyChanged;
 
         public bool IsShowingResults => State is GameState.Victory or GameState.Defeat;
@@ -125,13 +134,19 @@ namespace Game50033
 
         private void HandlePlayerRegistered(Player player)
         {
-            if (State == GameState.Defeat) ReadyChanged?.Invoke();
+            if (UsesResultReadyUp)
+            {
+                _navigationHeld.Add(player);
+                ReadyChanged?.Invoke();
+            }
         }
 
         private void HandlePlayerUnregistered(Player player)
         {
             _ready.Remove(player);
-            if (State == GameState.Defeat) ReadyChanged?.Invoke();
+            _confirmReleased.Remove(player);
+            _navigationHeld.Remove(player);
+            if (UsesResultReadyUp) ReadyChanged?.Invoke();
         }
 
         private void Start()
@@ -139,6 +154,7 @@ namespace Game50033
             if (State != GameState.Lobby) return;
 
             // back in the lobby: everyone stands up fresh and new players may join again.
+            _session?.ClearRun();
             _session?.Debug.ResetModifiers();
             ResetPlayers();
             if (IsSceneLoading)
@@ -163,17 +179,50 @@ namespace Game50033
             {
                 TogglePauseMenu();
             }
-            if (IsGamePaused || State != GameState.Defeat || _loading || Time.time < _readyOpensAt) return;
+            if (!CanReadResultsInput) return;
 
             var players = Players;
+            var changedAction = false;
+            if (CanChooseDefeatAction)
+            {
+                for (var i = 0; i < players.Count; i++)
+                {
+                    var player = players[i];
+                    if (player == null) continue;
+                    var horizontal = player.ResultsNavigation.x;
+                    if (Mathf.Abs(horizontal) < 0.35f) _navigationHeld.Remove(player);
+                    if (Mathf.Abs(horizontal) >= 0.6f && _navigationHeld.Add(player) && !changedAction)
+                        changedAction = SelectDefeatAction(horizontal < 0f ? DefeatAction.RetryEncounter : DefeatAction.BackToLobby);
+                }
+            }
+            if (changedAction) return;
+
+            var readyChanged = false;
             for (var i = 0; i < players.Count; i++)
             {
                 var player = players[i];
-                if (player == null || !player.SpecialPressedThisFrame || !_ready.Add(player)) continue;
-                ReadyChanged?.Invoke();
+                if (player == null || !player.SpecialInputEnabled) continue;
+                if (!player.SpecialHeld) _confirmReleased.Add(player);
+                else if (_confirmReleased.Contains(player) && player.SpecialPressedThisFrame)
+                    readyChanged |= _ready.Add(player);
             }
+            if (readyChanged) ReadyChanged?.Invoke();
 
             if (players.Count > 0 && _ready.Count >= players.Count) Continue();
+        }
+
+        private bool CanReadResultsInput => UsesResultReadyUp && !IsGamePaused && !_loading && !IsSceneLoading
+            && Time.time >= _readyOpensAt;
+
+        internal bool SelectDefeatAction(DefeatAction action)
+        {
+            if (!CanReadResultsInput || !CanChooseDefeatAction || SelectedDefeatAction == action) return false;
+            SelectedDefeatAction = action;
+            _ready.Clear();
+            _confirmReleased.Clear();
+            DefeatActionChanged?.Invoke();
+            ReadyChanged?.Invoke();
+            return true;
         }
 
         /// <summary>Lobby: start a run from the first run scene.</summary>
@@ -182,6 +231,7 @@ namespace Game50033
             if (State != GameState.Lobby) return;
             if (_loading || IsSceneLoading) return;
             _session?.Debug.ResetModifiers();
+            _session?.ClearRun();
             LoadScene(flow.FirstRunScene);
         }
 
@@ -213,7 +263,12 @@ namespace Game50033
         {
             if (State != GameState.Encounter) return;
 
-            if (victory)
+            EncounterEnding?.Invoke(victory);
+            var encounterIndex = flow.RunIndex(gameObject.scene.name);
+            ShowFullSetSummary = Mode == GameMode.FullSet && (!victory || encounterIndex >= 0
+                && encounterIndex == flow.runScenes.Length - 1 && _session.NextFullSetEncounter == flow.runScenes.Length);
+
+            if (victory && !ShowFullSetSummary)
             {
                 // everyone stands up and keeps moving, so they can walk to the ready circle.
                 ResetPlayers();
@@ -226,15 +281,24 @@ namespace Game50033
             }
 
             _ready.Clear();
+            _confirmReleased.Clear();
+            _navigationHeld.Clear();
+            foreach (var player in Players) if (player != null) _navigationHeld.Add(player);
+            SelectedDefeatAction = !victory && Mode == GameMode.BandPractice ? DefeatAction.RetryEncounter : DefeatAction.BackToLobby;
             _readyOpensAt = Time.time + flow.results.defeatReadyDelay;
             SetState(victory ? GameState.Victory : GameState.Defeat);
         }
 
-        /// <summary>Results: victory goes on with the run (the lobby after the last scene); defeat goes to the lobby.</summary>
+        /// <summary>Continue through the victory zone or execute the unanimously selected results action.</summary>
         public void Continue()
         {
-            if (State == GameState.Victory) LoadNext();
-            else if (State == GameState.Defeat) ReturnToLobby();
+            if (UsesResultReadyUp)
+            {
+                if (PlayerCount == 0 || ReadyCount < PlayerCount) return;
+                if (SelectedDefeatAction == DefeatAction.RetryEncounter) RetryEncounter();
+                else ReturnToLobby();
+            }
+            else if (State == GameState.Victory) LoadNext();
         }
 
         internal bool CanUseEncounterTesting => !_loading && !IsSceneLoading && (State == GameState.Lobby || IsEncounterScene);
@@ -280,6 +344,11 @@ namespace Game50033
             var inputType = IsGamePaused ? "UI" : "Player";
             foreach (var player in PlayerInput.all)
                 player.SwitchCurrentActionMap(inputType);
+            if (UsesResultReadyUp)
+            {
+                _confirmReleased.Clear();
+                foreach (var player in Players) if (player != null) _navigationHeld.Add(player);
+            }
         }
 
         internal void SetCinematicTimeScale(float scale)

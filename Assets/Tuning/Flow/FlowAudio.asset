@@ -34,6 +34,14 @@ MonoBehaviour:
     pitchVariation: 0
     minInterval: 1
     important: 1
+  resultNavigate:
+    clips:
+    - {fileID: 8300000, guid: 83bcc9c1a74c48c2b3fbcea0334db216, type: 3}
+    - {fileID: 8300000, guid: ea3248faec9f428b8dcc60702aae617a, type: 3}
+    volume: 0.52
+    pitchVariation: 0
+    minInterval: 0.06
+    important: 0
   resultsDelay: 0.5
   countdownTick:
     clips:

@@ -11,6 +11,41 @@ namespace Game50033
         FullSet,
     }
 
+    internal readonly struct RunPlayerResult
+    {
+        public readonly int Slot;
+        public readonly CharacterDefinition Character;
+        public readonly bool HealthAward, ResonanceAward;
+
+        public RunPlayerResult(int slot, CharacterDefinition character, bool healthAward, bool resonanceAward)
+        {
+            Slot = slot;
+            Character = character;
+            HealthAward = healthAward;
+            ResonanceAward = resonanceAward;
+        }
+    }
+
+    internal sealed class RunEncounterResult
+    {
+        public readonly int Index;
+        public readonly string BossName, Grade;
+        public readonly bool Victory;
+        public readonly float Duration;
+        public readonly IReadOnlyList<RunPlayerResult> Players;
+
+        public RunEncounterResult(int index, string bossName, bool victory, string grade, float duration,
+            IReadOnlyList<RunPlayerResult> players)
+        {
+            Index = index;
+            BossName = bossName;
+            Victory = victory;
+            Grade = grade;
+            Duration = duration;
+            Players = players;
+        }
+    }
+
     [DefaultExecutionOrder(-1000)]
     [DisallowMultipleComponent]
     public sealed class GameSession : MonoBehaviour
@@ -24,8 +59,11 @@ namespace Game50033
         private LivingPlayerView _livingPlayers;
         private bool _initialized;
         private static GameMode? _modeBeforeSession;
+        private readonly Dictionary<int, RunEncounterResult> _runResults = new();
 
         public GameMode Mode { get; private set; }
+        internal IReadOnlyDictionary<int, RunEncounterResult> RunResults => _runResults;
+        internal int NextFullSetEncounter { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ClearPendingMode() => _modeBeforeSession = null;
@@ -45,7 +83,24 @@ namespace Game50033
             if (session != null) session.SetMode(GameMode.BandPractice);
         }
 
-        private void SetMode(GameMode mode) => Mode = mode;
+        private void SetMode(GameMode mode)
+        {
+            Mode = mode;
+            ClearRun();
+        }
+
+        internal void ClearRun()
+        {
+            _runResults.Clear();
+            NextFullSetEncounter = 0;
+        }
+
+        internal void RecordFullSetEncounter(RunEncounterResult result)
+        {
+            if (Mode != GameMode.FullSet || result.Index < 0) return;
+            _runResults[result.Index] = result;
+            if (result.Index == NextFullSetEncounter && result.Victory) NextFullSetEncounter++;
+        }
 
         public IReadOnlyList<Player> Players => _playersView ??= _players.AsReadOnly();
         public IReadOnlyList<Player> LivingPlayers => _livingPlayers ??= new LivingPlayerView(_players);

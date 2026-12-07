@@ -19,6 +19,10 @@ MonoBehaviour:
   - BossOneScene
   - MafiaTest
   - Boss3
+  fullSetBossNames:
+  - Black Bolt
+  - Mafia
+  - DJ Bot
   results:
     defeatReadyDelay: 0.5
     victoryCountdownSeconds: 3

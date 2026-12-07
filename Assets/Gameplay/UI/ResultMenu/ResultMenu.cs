@@ -20,6 +20,9 @@ namespace Game50033
 
         private Label _continueText;
         private VisualElement _defeatButtons;
+        private GameManager _gameManager;
+        private VisualElement _retryChoice, _lobbyChoice, _choiceNote;
+        private Label _readyCount;
         private bool _victory;
         private string _grade;
         private VisualElement _results;
@@ -36,6 +39,12 @@ namespace Game50033
             if (!TryGetComponent<UIDocument>(out var document) || encounterManager == null || theme == null || decorations == null)
                 return;
 
+            _gameManager = encounterManager.FlowManager;
+            if (_gameManager != null && _gameManager.ShowFullSetSummary)
+            {
+                ShowRunSummary(document.rootVisualElement);
+                return;
+            }
             BindView(document.rootVisualElement, encounterManager.BattleOutcome == "VICTORY",
                 encounterManager.GetBattleScoreGrade(), encounterManager.FightTime);
             if (_results == null) return;
@@ -52,7 +61,11 @@ namespace Game50033
                 if (_victory)
                     _awardHud.ShowResultAwards(encounterManager.HealthAwardRecipient, encounterManager.ResonanceAwardRecipient);
             }
-            if (!_victory) ShowDefeatAwards(_results.Q("defeat-awards"));
+            if (!_victory)
+            {
+                ShowDefeatAwards(_results.Q("defeat-awards"));
+                if (_gameManager != null && _gameManager.CanChooseDefeatAction) BuildDefeatChoices();
+            }
         }
 
         private void BindView(VisualElement root, bool victory, string grade, float fightTime)
@@ -121,11 +134,18 @@ namespace Game50033
 
         private void ShowDefeat(VisualElement results)
         {
+            DecorateModal(results, DefeatAccent);
+            var content = results.Q("result-content");
+            content.Insert(0, _banner);
+        }
+
+        private void DecorateModal(VisualElement results, Color accent)
+        {
             var frame = results.Q("result-frame");
             var content = results.Q("result-content");
-            var accent = DefeatAccent;
             frame.Insert(0, CrescendoDecorations.Backing(decorations.panel, decorations.backing,
-                decorations.backingMaterial, accent, edgeScale: 0.65f, motionScale: decorations.defeatMotionScale));
+                decorations.backingMaterial, accent, edgeScale: 0.65f,
+                motionScale: _victory ? 1f : decorations.defeatMotionScale));
             var surface = CrescendoDecorations.Surface(decorations.panel, theme.BasePlum, theme.Cream);
             surface.AddToClassList("result-surface");
             surface.pickingMode = PickingMode.Ignore;
@@ -133,7 +153,6 @@ namespace Game50033
                 0.34f, animate: false));
             frame.Add(surface);
             surface.Add(content);
-            content.Insert(0, _banner);
 
             var prompt = content.Q("result-continue");
             var highlight = CrescendoDecorations.Strip(new Label { pickingMode = PickingMode.Ignore },
@@ -145,6 +164,176 @@ namespace Game50033
             _continueText = content.Q<Label>("continue");
             CrescendoDecorations.StyleText(_continueText, theme.Label, theme.Cream);
             content.Q("continue-icon").style.unityBackgroundImageTintColor = theme.Cream;
+        }
+
+        private void BuildDefeatChoices()
+        {
+            var choices = _results.Q("defeat-actions");
+            choices.style.display = DisplayStyle.Flex;
+            // The result action is shared. UI Toolkit mouse clicks select it, and paired players cast their own votes.
+            _retryChoice = AddChoice(choices, "Retry Encounter", DefeatAction.RetryEncounter);
+            _lobbyChoice = AddChoice(choices, "Back to Lobby", DefeatAction.BackToLobby);
+            _choiceNote = CrescendoDecorations.FloatingNote(17f, theme.Cream, theme.Coral);
+            _choiceNote.AddToClassList("result-choice-note");
+            var prompt = _results.Q("result-continue");
+            prompt.Q("continue-icon").style.display = DisplayStyle.None;
+            prompt.Insert(1, InputPromptGlyphs.Navigation(theme, true, "Choose"));
+        }
+
+        private Button AddChoice(VisualElement parent, string title, DefeatAction action)
+        {
+            var button = new Button(() => _gameManager.SelectDefeatAction(action)) { focusable = false };
+            button.AddToClassList("crescendo-menu-button");
+            button.style.paddingLeft = 29;
+            var highlight = CrescendoDecorations.Strip(new Label { pickingMode = PickingMode.Ignore },
+                decorations.highlight, CrescendoDecorations.Alpha(theme.Coral, 0.48f));
+            highlight.AddToClassList("crescendo-menu-highlight");
+            button.Add(highlight);
+            var label = new Label(title) { pickingMode = PickingMode.Ignore };
+            CrescendoDecorations.StyleText(label, theme.Label, theme.Cream);
+            button.Add(label);
+            parent.Add(button);
+            return button;
+        }
+
+        private void ShowRunSummary(VisualElement root)
+        {
+            root.pickingMode = PickingMode.Ignore;
+            _results = root.Q("results");
+            if (_results == null) return;
+            _victory = encounterManager.BattleOutcome == "VICTORY";
+            var accent = _victory ? theme.Coral : DefeatAccent;
+            _results.AddToClassList("results--run-summary");
+            _results.Q("victory-banner").style.display = DisplayStyle.None;
+            _results.Q("defeat-awards").style.display = DisplayStyle.None;
+            DecorateModal(_results, accent);
+
+            var summary = new VisualElement { name = "full-set-summary", pickingMode = PickingMode.Ignore };
+            summary.AddToClassList("run-summary");
+            _results.Q("result-content").Insert(0, summary);
+            var heading = RunLettering(_victory ? "Full Set Complete!" : "Full Set Ended", 56f);
+            var headingInk = CrescendoDecorations.BrushStroke(decorations.victoryBanner.durationInk,
+                decorations.backingMaterial, CrescendoDecorations.Alpha(accent, 0.65f));
+            headingInk.style.top = Length.Percent(54f);
+            heading.Insert(0, headingInk);
+            summary.Add(heading);
+            var staffRow = new VisualElement { pickingMode = PickingMode.Ignore };
+            staffRow.AddToClassList("run-summary-staff");
+            var staff = CrescendoDecorations.Staff(decorations.victoryBanner.staff, musicFont, theme.Cream,
+                650f, 58f, accent, noteOverprint: accent);
+            staff.style.left = Length.Percent(50f);
+            staff.style.top = 0;
+            staff.style.translate = new Translate(new Length(-50f, LengthUnit.Percent), 0);
+            staffRow.Add(staff);
+            summary.Add(staffRow);
+
+            var encounters = RunRow(summary);
+            var records = _gameManager.RunResults;
+            var total = 0f;
+            for (var index = 0; index < _gameManager.Flow.runScenes.Length; index++)
+            {
+                records.TryGetValue(index, out var result);
+                var column = RunColumn(encounters);
+                column.name = $"run-encounter-{index + 1}";
+                if (result != null) total += result.Duration;
+                else column.style.opacity = 0.58f;
+                column.Add(RunLabel(result?.BossName ?? _gameManager.Flow.FullSetBossName(index), theme.Heading, 28f));
+
+                var grade = new VisualElement { pickingMode = PickingMode.Ignore };
+                grade.AddToClassList("run-summary-grade");
+                var tune = decorations.victoryBanner;
+                AddVictoryInk(grade, new Vector2(65f, 40f), new Vector2(103f, 68f), tune.splotch,
+                    tune.splotchRadius, accent, tune.edgeDitherWidth);
+                grade.Add(RunLettering(result?.Grade ?? "Not reached", result != null ? 65f : 21f));
+                column.Add(grade);
+                column.Add(RunLabel(result == null ? "—" : FormatDuration(result.Duration), theme.Numbers, 24f));
+            }
+
+            var duration = new VisualElement { name = "run-total-duration", pickingMode = PickingMode.Ignore };
+            duration.AddToClassList("run-summary-total");
+            duration.Add(RunLabel("Total battle duration", theme.Label, 20f));
+            duration.Add(RunLettering(FormatDuration(total), 32f));
+            summary.Add(duration);
+            BuildRunAwards(summary, records.Values.OrderBy(result => result.Index).ToArray());
+
+            _continueText.text = "Return to Lobby";
+            _readyCount = RunLabel(string.Empty, theme.Label, 18f);
+            _readyCount.name = "run-ready-count";
+            _results.Q("result-content").Add(_readyCount);
+            var transitions = decorations.transitions;
+            if (transitions != null)
+                new CrescendoPanelTransition(_results.Q("result-frame"), transitions, accent).SetVisible(true, transitions.resultDuration);
+        }
+
+        private void BuildRunAwards(VisualElement summary, RunEncounterResult[] records)
+        {
+            var players = RunRow(summary);
+            players.AddToClassList("run-summary-players");
+            foreach (var group in records.SelectMany(result => result.Players.Select(player => (result.Index, Player: player)))
+                         .GroupBy(entry => (entry.Player.Slot, entry.Player.Character)).OrderBy(group => group.Key.Slot))
+            {
+                var column = RunColumn(players);
+                column.name = $"run-player-{group.Key.Slot}";
+                var character = group.Key.Character;
+                var tint = character != null ? character.Tint : theme.Cream;
+                var instrument = new VisualElement { pickingMode = PickingMode.Ignore };
+                instrument.AddToClassList("run-summary-instrument");
+                if (character != null)
+                {
+                    var portrait = new Image { image = character.Portrait, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+                    portrait.style.unityMaterial = new StyleMaterialDefinition(character.AbilityPalette);
+                    portrait.AddToClassList("run-summary-portrait");
+                    instrument.Add(portrait);
+                }
+                var name = RunLabel(character != null ? character.DisplayName : $"Player {group.Key.Slot + 1}", theme.Heading, 23f);
+                name.style.color = tint;
+                instrument.Add(name);
+                column.Add(instrument);
+                foreach (var entry in group)
+                {
+                    if (entry.Player.HealthAward)
+                        column.Add(ResultAwardBadge.Create(tint, true, false, theme, decorations, encounterNumber: entry.Index + 1));
+                    if (entry.Player.ResonanceAward)
+                        column.Add(ResultAwardBadge.Create(tint, false, true, theme, decorations, encounterNumber: entry.Index + 1));
+                }
+            }
+        }
+
+        private VisualElement RunLettering(string text, float size)
+        {
+            var group = new VisualElement { pickingMode = PickingMode.Ignore };
+            group.AddToClassList("run-summary-lettering");
+            var ink = RunLabel(text, theme.Heading, size);
+            ink.style.color = theme.BasePlum;
+            ink.style.position = Position.Absolute;
+            ink.style.top = ink.style.bottom = ink.style.left = ink.style.right = 0;
+            var offset = decorations.victoryBanner.overprintOffset;
+            ink.style.translate = new Translate(offset.x, offset.y);
+            ink.style.unityTextOutlineColor = theme.BasePlum;
+            ink.style.unityTextOutlineWidth = decorations.victoryBanner.titleOutline;
+            group.Add(ink);
+            group.Add(RunLabel(text, theme.Heading, size));
+            return group;
+        }
+
+        private Label RunLabel(string text, CrescendoUiTheme.Typography typography, float size)
+        {
+            var label = new Label(text) { pickingMode = PickingMode.Ignore };
+            CrescendoDecorations.StyleText(label, typography, theme.Cream);
+            label.style.fontSize = size;
+            label.style.unityTextAlign = TextAnchor.MiddleCenter;
+            return label;
+        }
+
+        private static VisualElement RunRow(VisualElement parent) => AddGroup(parent, "run-summary-row");
+        private static VisualElement RunColumn(VisualElement parent) => AddGroup(parent, "run-summary-column");
+
+        private static VisualElement AddGroup(VisualElement parent, string className)
+        {
+            var group = new VisualElement { pickingMode = PickingMode.Ignore };
+            group.AddToClassList(className);
+            parent.Add(group);
+            return group;
         }
 
         private void ShowDefeatAwards(VisualElement awards)
@@ -196,7 +385,10 @@ namespace Game50033
             _results?.UnregisterCallback<GeometryChangedEvent>(ResizeBanner);
             _results = _banner = _victoryPrompt = null;
             _continueText = _victoryStatus = null;
+            _readyCount = null;
             _defeatButtons = null;
+            _retryChoice = _lobbyChoice = _choiceNote = null;
+            _gameManager = null;
             _victoryZone = null;
             _awardHud = null;
             _camera = null;
@@ -206,10 +398,12 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            if (_banner == null) return;
+            if (_results == null) return;
             InputPromptGlyphs.RefreshAlternatives(_defeatButtons, "E", "A", theme);
             CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
-            if (_bannerRevision != decorations.Revision) RefreshBanner();
+            if (_choiceNote != null)
+                _choiceNote.style.translate = new Translate(0f, Mathf.Sin(Time.unscaledTime * 6f) * 2f);
+            if (_banner != null && _bannerRevision != decorations.Revision) RefreshBanner();
             if (_victoryZone != null) UpdateVictoryPrompt();
         }
 
@@ -218,8 +412,21 @@ namespace Game50033
             if (_continueText != null) _continueText.text = text;
         }
 
-        internal void SetDefeatReadyCount(int ready, int total) =>
-            SetContinueText($"Return to the lobby  ({ready}/{total} ready)");
+        internal void SetDefeatReadyCount(int ready, int total)
+        {
+            var count = $"{ready}/{total} ready";
+            if (_readyCount != null) _readyCount.text = count;
+            else if (_retryChoice != null)
+            {
+                var retry = _gameManager.SelectedDefeatAction == DefeatAction.RetryEncounter;
+                _retryChoice.EnableInClassList("is-selected", retry);
+                _lobbyChoice.EnableInClassList("is-selected", !retry);
+                var selected = retry ? _retryChoice : _lobbyChoice;
+                if (_choiceNote.parent != selected) selected.Add(_choiceNote);
+                SetContinueText($"Confirm  ({count})");
+            }
+            else SetContinueText($"Return to the lobby  ({count})");
+        }
 
         private void ShowVictory(VisualElement results)
         {
@@ -314,9 +521,14 @@ namespace Game50033
 
         private void SetDuration(Label label, float fightTime)
         {
-            var seconds = Mathf.Max(0f, fightTime);
-            label.text = $"Battle duration  {(int)(seconds / 60f)}:{(int)(seconds % 60f):00}";
+            label.text = $"Battle duration  {FormatDuration(fightTime)}";
             CrescendoDecorations.StyleText(label, theme.Numbers, _victory ? theme.Cream : theme.BasePlum);
+        }
+
+        private static string FormatDuration(float fightTime)
+        {
+            var seconds = Mathf.Max(0f, fightTime);
+            return $"{(int)(seconds / 60f)}:{(int)(seconds % 60f):00}";
         }
 
         private void UpdateVictoryPrompt()
