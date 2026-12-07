@@ -29,28 +29,49 @@ MonoBehaviour:
       frameDuration: 0.1
       scale: 2
       color: {r: 0.85, g: 0.95, b: 1, a: 1}
+    resonance:
+      frameStrip: {fileID: 0}
+      frameCount: 4
+      frameDuration: 0.05
+      scale: 1
+      color: {r: 1, g: 1, b: 1, a: 1}
   particles:
     normalPrefab: {fileID: 0}
     bigPrefab: {fileID: 0}
+    resonancePrefab: {fileID: 0}
   damageNumbers:
     show: 1
-    glyphStrip: {fileID: 2800000, guid: 7799f872d5994614f8afca8bbeeb4bfe, type: 3}
-    glyphOrder: 0123456789.
-    glyphSpacing: -1
+    look: {fileID: 11400000, guid: 4b481c9c8d96b82479ebff233b50984a, type: 2}
     format: 0.#
     heightOffset: 0.35
     jitter: 0.12
     normal:
-      color: {r: 1, g: 0.96, b: 0.7, a: 1}
+      color: {r: 1, g: 1, b: 1, a: 1}
       scale: 1.8
       riseDistance: 0.3
       lifetime: 0.6
     big:
-      color: {r: 1, g: 0.82, b: 0.3, a: 1}
+      color: {r: 1, g: 1, b: 1, a: 1}
       scale: 3
       riseDistance: 0.5
       lifetime: 0.8
+    resonance:
+      color: {r: 1, g: 1, b: 1, a: 1}
+      scale: 2
+      riseDistance: 0.8
+      lifetime: 0.8
   sound:
+    output: {fileID: 0}
     minInterval: 0.06
-    normal: {clips: [], volume: 0, pitch: {x: 1, y: 1}}
-    big: {clips: [], volume: 0, pitch: {x: 1, y: 1}}
+    normal:
+      clips: []
+      volume: 0
+      pitch: {x: 1, y: 1}
+    big:
+      clips: []
+      volume: 0
+      pitch: {x: 1, y: 1}
+    resonance:
+      clips: []
+      volume: 0.85
+      pitch: {x: 0.95, y: 1.05}

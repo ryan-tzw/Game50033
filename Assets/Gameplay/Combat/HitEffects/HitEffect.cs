@@ -49,7 +49,7 @@ namespace Game50033
         [Serializable]
         public sealed class RenderingSettings
         {
-            [Tooltip("Unlit, vertex-coloured sprite material shared by impact sprites and damage numbers.")]
+            [Tooltip("Unlit, vertex-coloured sprite material for impact sprites. Damage numbers use the Damage Number Look instead.")]
             public Material material;
             [Tooltip("Layer the spawned sprites render on. PixelWorldVFX is the project's layer for pixelated transparent effects.")]
             public string layer = "PixelWorldVFX";
@@ -87,6 +87,7 @@ namespace Game50033
         [Serializable]
         public struct DamageNumberStyle
         {
+            [Tooltip("Tint over the look's baked colours. Keep white to show them as authored.")]
             public Color color;
             [Min(0.01f)] public float scale;
             [Min(0f)] public float riseDistance;
@@ -97,19 +98,16 @@ namespace Game50033
         public sealed class DamageNumberSettings
         {
             public bool show = true;
-            [Tooltip("Horizontal strip of equally wide glyphs, in the order given by Glyph Order.")]
-            public Texture2D glyphStrip;
-            public string glyphOrder = "0123456789.";
-            [Tooltip("Pixels between glyphs (can be negative to overlap outlines).")]
-            public int glyphSpacing = -1;
+            [Tooltip("Shared font, colours and REV/RES flourish (Assets/Tuning/Combat/DamageNumberLook).")]
+            public DamageNumberLook look;
             public string format = "0.#";
             [Tooltip("Spawn height above the contact point.")]
             public float heightOffset = 0.35f;
             [Tooltip("Random sideways spread so numbers from simultaneous hits do not stack exactly.")]
             [Min(0f)] public float jitter = 0.12f;
             public DamageNumberStyle normal = new() { color = Color.white, scale = 1f, riseDistance = 0.35f, lifetime = 0.6f };
-            public DamageNumberStyle big = new() { color = new Color(1f, 0.82f, 0.3f), scale = 1.6f, riseDistance = 0.5f, lifetime = 0.8f };
-            public DamageNumberStyle resonance = new() { color = new Color(0.56f, 0.19f, 0.97f), scale = 2f, riseDistance = 0.8f, lifetime = 0.8f };
+            public DamageNumberStyle big = new() { color = Color.white, scale = 1.6f, riseDistance = 0.5f, lifetime = 0.8f };
+            public DamageNumberStyle resonance = new() { color = Color.white, scale = 2f, riseDistance = 0.8f, lifetime = 0.8f };
         }
 
         [Serializable]
@@ -138,7 +136,6 @@ namespace Game50033
         [NonSerialized] private SpriteStripCache _normalFrames;
         [NonSerialized] private SpriteStripCache _bigFrames;
         [NonSerialized] private SpriteStripCache _resonanceFrames;
-        [NonSerialized] private SpriteStripCache _glyphs;
         [NonSerialized] private float _lastSoundAt = float.NegativeInfinity;
 
         public void Play(in HitEffectRequest hit, bool playSound = true)
@@ -163,19 +160,16 @@ namespace Game50033
                 instance.Play(true);
             }
 
-            if (damageNumbers.show && damageNumbers.glyphStrip != null && rendering.material != null)
+            if (damageNumbers.show && damageNumbers.look != null)
             {
                 var style = hit.DamageType switch {
                     HitEffectRequest.Type.Big => damageNumbers.big,
                     HitEffectRequest.Type.Resonance => damageNumbers.resonance,
                     _ => damageNumbers.normal 
                 };
-                //var style = hit.Big ? damageNumbers.big : damageNumbers.normal;
-                var glyphs = Strip(ref _glyphs, damageNumbers.glyphStrip, Mathf.Max(1, damageNumbers.glyphOrder.Length));
                 var jitter = UnityEngine.Random.insideUnitCircle * damageNumbers.jitter;
                 var position = hit.Point + Vector3.up * damageNumbers.heightOffset + new Vector3(jitter.x, 0f, jitter.y);
-                DamageNumber.Spawn(position, hit.Damage.ToString(damageNumbers.format), damageNumbers.glyphOrder, glyphs,
-                    damageNumbers.glyphSpacing / rendering.pixelsPerUnit, style, rendering.material, layer);
+                DamageNumber.Spawn(position, hit.Damage.ToString(damageNumbers.format), hit.DamageType, style, damageNumbers.look);
             }
 
             var sounds = hit.DamageType switch
