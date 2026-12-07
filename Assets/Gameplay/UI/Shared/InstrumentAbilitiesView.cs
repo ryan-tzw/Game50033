@@ -41,15 +41,15 @@ namespace Game50033
             AddMechanic(panel, "Reverb", "Leaves a field allies can trigger.", false);
             AddMechanic(panel, "Resonance", "Triggers an ally’s field.", true);
             if ((effects & RevPreviewType.Reprise) != 0)
-                AddMechanic(panel, "Reprise", "Replays the attack that created it.", false);
+                AddMechanic(panel, "Reprise", "Replays the attack that created it.", false, RevPreviewType.Reprise);
             if ((effects & RevPreviewType.Encore) != 0)
-                AddMechanic(panel, "Encore", "Replays the triggering attack.", false);
+                AddMechanic(panel, "Encore", "Replays the triggering attack.", false, RevPreviewType.Encore);
             if ((effects & RevPreviewType.Burst) != 0)
-                AddMechanic(panel, "Burst", "Releases a burst of damage when triggered.", false);
+                AddMechanic(panel, "Burst", "Releases a burst of damage when triggered.", false, RevPreviewType.Burst);
             if ((effects & RevPreviewType.Amp) != 0)
-                AddMechanic(panel, "Amp", "Boosts the triggering attack's damage.", false);
+                AddMechanic(panel, "Amp", "Boosts the triggering attack's damage.", false, RevPreviewType.Amp);
             if ((effects & RevPreviewType.Sustain) != 0)
-                AddMechanic(panel, "Sustain", "Creates a lingering damaging field.", false);
+                AddMechanic(panel, "Sustain", "Creates a lingering damaging field.", false, RevPreviewType.Sustain);
             return panel;
         }
 
@@ -158,7 +158,7 @@ namespace Game50033
         {
             if ((preview.interactions & AbilityInteraction.Reverberation) != 0)
                 tags.Add(BuildMechanicTag(AbilityInteraction.Reverberation, preview.conditionalInteractions,
-                    preview.revType == RevPreviewType.None ? null : preview.revType.ToString()));
+                    preview.revType));
             if ((preview.interactions & AbilityInteraction.Resonance) != 0)
                 tags.Add(BuildMechanicTag(AbilityInteraction.Resonance, preview.conditionalInteractions));
         }
@@ -180,16 +180,28 @@ namespace Game50033
             return category;
         }
 
-        private VisualElement BuildMechanicTag(AbilityInteraction kind, AbilityInteraction conditionalInteractions, string effect = null)
+        private VisualElement BuildMechanicTag(AbilityInteraction kind, AbilityInteraction conditionalInteractions, RevPreviewType effect = RevPreviewType.None)
         {
             var tag = Element(null, "instrument-card-effect");
             tag.style.backgroundColor = CrescendoDecorations.Alpha(Color.Lerp(theme.SecondarySurface, theme.Coral, 0.28f), 0.88f);
-            var badge = HudAbilityIcon.CreatePreviewBadge(hud, kind, 18f);
+            const float badgeSize = 18f;
+            var badge = HudAbilityIcon.CreatePreviewBadge(hud, kind, badgeSize);
             if ((conditionalInteractions & kind) != 0) badge.style.opacity = 0.45f;
             tag.Add(badge);
-            var title = kind == AbilityInteraction.Resonance ? "Resonating" : effect == null ? "Reverb" : "Reverb:";
+            var title = kind == AbilityInteraction.Resonance ? "Resonating" : effect == RevPreviewType.None ? "Reverb" : "Reverb:";
             tag.Add(Type(title, theme.Subheading, theme.Cream, tuning.typography.mechanicTagLabel));
-            if (effect != null) tag.Add(Type(effect, theme.Body, theme.Cream, tuning.typography.mechanicTagEffect));
+            if (effect != RevPreviewType.None)
+            {
+                var effectLabel = Type(effect.ToString(), theme.Body, theme.Cream, tuning.typography.mechanicTagEffect);
+                var typeBadge = CreateRevTypeBadge(effect, badgeSize);
+                if (typeBadge != null)
+                {
+                    typeBadge.AddToClassList("instrument-card-effect-type");
+                    effectLabel.style.marginLeft = 0;
+                    tag.Add(typeBadge);
+                }
+                tag.Add(effectLabel);
+            }
             return tag;
         }
 
@@ -262,10 +274,40 @@ namespace Game50033
             }
         }
 
-        private void AddMechanic(VisualElement parent, string title, string description, bool resonance)
+        private VisualElement CreateRevTypeBadge(RevPreviewType effect, float size)
+        {
+            var glyph = effect switch
+            {
+                RevPreviewType.Amp => ReverberationGlyph.Amp,
+                RevPreviewType.Burst => ReverberationGlyph.Burst,
+                RevPreviewType.Encore => ReverberationGlyph.Encore,
+                RevPreviewType.Reprise => ReverberationGlyph.Reprise,
+                RevPreviewType.Sustain => ReverberationGlyph.Sustain,
+                _ => (ReverberationGlyph?)null
+            };
+            if (!glyph.HasValue || tuning.resonanceGlyphs == null) return null;
+            var mask = tuning.resonanceGlyphs.GlyphMask(glyph.Value, out var uv);
+            if (mask == null) return null;
+
+            var badge = Element("rev-type-badge", "instrument-card-rev-type-badge", PickingMode.Ignore);
+            badge.style.width = badge.style.height = size;
+            var image = new Image
+            {
+                image = mask, uv = uv, scaleMode = ScaleMode.StretchToFill,
+                tintColor = new Color32(193, 248, 243, 255), pickingMode = PickingMode.Ignore
+            };
+            image.style.width = image.style.height = Length.Percent(100f);
+            badge.Add(image);
+            return badge;
+        }
+
+        private void AddMechanic(VisualElement parent, string title, string description, bool resonance,
+            RevPreviewType effect = RevPreviewType.None)
         {
             var row = Element(null, "instrument-card-mechanic");
-            row.Add(HudAbilityIcon.CreatePreviewBadge(hud, resonance ? AbilityInteraction.Resonance : AbilityInteraction.Reverberation, 22f));
+            const float badgeSize = 22f;
+            var kind = resonance ? AbilityInteraction.Resonance : AbilityInteraction.Reverberation;
+            row.Add(CreateRevTypeBadge(effect, badgeSize) ?? HudAbilityIcon.CreatePreviewBadge(hud, kind, badgeSize));
             var name = Type(title, theme.Heading, theme.Cream, tuning.typography.mechanicName);
             name.AddToClassList("instrument-card-mechanic-name");
             row.Add(name);

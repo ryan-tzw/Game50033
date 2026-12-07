@@ -8,6 +8,7 @@ namespace Game50033
     public sealed class CrescendoUiPlaygroundTuning : ScriptableObject
     {
         [SerializeField] internal CrescendoTransitionTuning transitions;
+        [SerializeField] internal ResonanceUnifiedTuning resonanceGlyphs;
 
         [Serializable]
         internal struct TextStyle

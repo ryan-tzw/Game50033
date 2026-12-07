@@ -2,18 +2,17 @@
      viewBox="0 0 80 80">
   <defs>
     <g id="fragment">
-      <path d="M26 24 Q34 17 45 19"
-            stroke-width="4.2"/>
-      <path d="M51 15 L55 12"
-            stroke-width="3.2"/>
-      <rect x="25" y="13" width="3.5"
-            height="3.5" fill="#92d2ff"
-            stroke="none"/>
+      <path d="M26 29 Q32 20 44 23"
+            stroke-width="7"/>
+      <path d="M51 21 L54 17"
+            stroke-width="5.46"/>
     </g>
   </defs>
-  <g stroke="#92d2ff" fill="none"
+
+  <g stroke="#b5e4ff"
+     fill="none"
      stroke-linecap="round"
-     transform="translate(40 40) scale(0.82) translate(-40 -40)">
+     transform="rotate(25 40 40)">
     <use href="#fragment"/>
     <use href="#fragment" transform="rotate(90 40 40)"/>
     <use href="#fragment" transform="rotate(180 40 40)"/>

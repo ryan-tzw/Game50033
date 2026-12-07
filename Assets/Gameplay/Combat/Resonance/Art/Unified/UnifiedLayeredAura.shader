@@ -28,8 +28,9 @@ Shader "Game50033/Resonance/Layered Aura"
         [HideInInspector] _RevFlow("REV type, time, strength, distortion", Vector) = (0,0,0,0)
         [HideInInspector] _RevDischarge("REV discharge progress, hue retention, whiteness", Vector) = (0,0,0,0)
         [HideInInspector] _RevDischargeGold("REV discharge gold", Color) = (1,0.88,0.62,1)
-        [HideInInspector] _RevGlyph("REV glyph size, opacity, intensity and Burst mask assigned", Vector) = (12,0,1.2,0)
-        [HideInInspector] _RevBurstGlyph("Burst fragment glyph mask", 2D) = "black" {}
+        [HideInInspector] _RevGlyph("REV glyph size, opacity, intensity and Burst sampling", Vector) = (12,0,1.2,0)
+        [HideInInspector] _RevGlyphMask("Shared REV glyph mask", 2D) = "black" {}
+        [HideInInspector] _RevGlyphUV("Glyph mask UV offset and size", Vector) = (0,0,1,1)
         [HideInInspector] _RevGlyphCenter("REV glyph world centre", Vector) = (0,0,0,0)
         [HideInInspector] _RevGlyphSuppression("Glyph suppression strength, radius and softness", Vector) = (0,1.5,0.72,0)
         [HideInInspector] _RevGlyphFlow("Glyph warp, brightness variation, minimum brightness and edge warp", Vector) = (0.3,0.15,0.85,1.5)
@@ -44,13 +45,13 @@ Shader "Game50033/Resonance/Layered Aura"
         Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent" }
         HLSLINCLUDE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            TEXTURE2D(_RevBurstGlyph);
-            SAMPLER(sampler_RevBurstGlyph);
+            TEXTURE2D(_RevGlyphMask);
+            SAMPLER(sampler_RevGlyphMask);
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _EnergyColor, _BackgroundColor, _RevDischargeGold;
                 float4 _RevFlow, _RevDischarge, _RevGlyph, _RevGlyphCenter, _RevFieldColour;
-                float4 _RevGlyphSuppression, _RevGlyphFlow;
+                float4 _RevGlyphSuppression, _RevGlyphFlow, _RevGlyphUV;
                 float4 _RevOutline, _RevFootprint, _RevFootprintMotion, _RevFootprintOrbit, _RevOrbitFlicker;
                 float _BackgroundLayerOpacity, _BackgroundVariation, _MidgroundLayerOpacity, _MidgroundWidth;
                 float _Density, _LayerOpacity, _Emission, _BrightnessBands;
@@ -239,65 +240,6 @@ Shader "Game50033/Resonance/Layered Aura"
                     + 0.22 * (1 + cos(r * 10 + t * 1.1 + angle * 2));
             }
 
-            float SegmentDistance(float2 p, float2 a, float2 b)
-            {
-                float2 edge = b - a;
-                return length(p - a - edge * saturate(dot(p - a, edge) / dot(edge, edge)));
-            }
-
-            float Chevron(float2 p, float2 a, float2 tip, float2 b)
-            {
-                return min(SegmentDistance(p, a, tip), SegmentDistance(p, tip, b));
-            }
-
-            // the stroke paths use the HTML reference's icon coordinates, with screen Y pointing up.
-            float GlyphDistance(float2 p, float kind)
-            {
-                if (kind < 0.5) // amp: stacked upward chevrons
-                {
-                    return min(Chevron(p, float2(-6,-2), float2(0,5), float2(6,-2)),
-                        Chevron(p, float2(-4,-6), float2(0,-1), float2(4,-6)));
-                }
-                if (kind < 2.5) // encore: paired forward chevrons
-                {
-                    float left = Chevron(p, float2(-6,5), float2(-1,0), float2(-6,-5));
-                    float right = Chevron(p, float2(1,5), float2(6,0), float2(1,-5));
-                    return min(left, right);
-                }
-                if (kind < 3.5) // reprise: loop with a return arrowhead
-                {
-                    float angle = atan2(-p.y, p.x + 0.000001);
-                    if (angle < 0) angle += 6.2831853;
-                    angle = clamp(angle, 0.15, 6.2831853 - 0.65);
-                    float s, c;
-                    sincos(angle, s, c);
-                    float arc = length(p - float2(c, -s) * 5.5);
-                    return min(arc, Chevron(p, float2(6,5), float2(4,1), float2(0,3)));
-                }
-
-                // sustain: a continuous harmonic wave with rounded ends.
-                float x = clamp(p.x, -8, 8);
-                float y = -3 * sin(x * 0.7);
-                float slope = 2.1 * cos(x * 0.7);
-                return length(float2(p.x - x, (p.y - y) * rsqrt(1 + slope * slope)));
-            }
-
-            float BurstGlyphCoverage(float2 p)
-            {
-                if (_RevGlyph.w < 0.5) return 0;
-                const float maskSpan = 21;
-                float2 uv = p / maskSpan + 0.5;
-                if (any(uv < 0) || any(uv > 1)) return 0;
-
-                // sample four subpixel positions so the SVG's thin segments survive the low-res pass.
-                float tap = 0.25 * 14 / (_RevGlyph.x * maskSpan);
-                float coverage = SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(tap, tap), 0).a
-                    + SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(tap, -tap), 0).a
-                    + SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(-tap, tap), 0).a
-                    + SAMPLE_TEXTURE2D_LOD(_RevBurstGlyph, sampler_RevBurstGlyph, uv + float2(-tap, -tap), 0).a;
-                return saturate(coverage * 0.4);
-            }
-
             float2 GlyphPosition(float4 screenPosition)
             {
                 float2 screen = screenPosition.xy / screenPosition.w;
@@ -310,12 +252,21 @@ Shader "Game50033/Resonance/Layered Aura"
             float GlyphCoverage(float2 glyphPosition)
             {
                 if (max(abs(glyphPosition.x), abs(glyphPosition.y)) > 11) return 0;
-                if (_RevFlow.x > 0.5 && _RevFlow.x < 1.5) return BurstGlyphCoverage(glyphPosition);
+                bool burst = _RevGlyph.w > 0.5;
+                float maskSpan = burst ? 21 : 22;
+                float2 uv = glyphPosition / maskSpan + 0.5;
+                if (any(uv < 0) || any(uv > 1)) return 0;
+                uv = _RevGlyphUV.xy + uv * _RevGlyphUV.zw;
+                if (!burst)
+                    return SAMPLE_TEXTURE2D_LOD(_RevGlyphMask, sampler_RevGlyphMask, uv, 0).a;
 
-                float distance = GlyphDistance(glyphPosition, _RevFlow.x);
-                float stroke = 1 - smoothstep(0.40, 1.10, distance);
-                float glow = GlowBand(distance, 1.65) * 0.22;
-                return saturate(stroke + glow * (1 - stroke));
+                // keep the Burst mask's four subpixel taps for low-resolution field rendering.
+                float tap = 0.25 * 14 / (_RevGlyph.x * maskSpan);
+                float coverage = SAMPLE_TEXTURE2D_LOD(_RevGlyphMask, sampler_RevGlyphMask, uv + float2(tap, tap), 0).a
+                    + SAMPLE_TEXTURE2D_LOD(_RevGlyphMask, sampler_RevGlyphMask, uv + float2(tap, -tap), 0).a
+                    + SAMPLE_TEXTURE2D_LOD(_RevGlyphMask, sampler_RevGlyphMask, uv + float2(-tap, tap), 0).a
+                    + SAMPLE_TEXTURE2D_LOD(_RevGlyphMask, sampler_RevGlyphMask, uv + float2(-tap, -tap), 0).a;
+                return saturate(coverage * 0.4);
             }
 
             float OutlineCoverage(Varyings input, float2 warp, float envelope)

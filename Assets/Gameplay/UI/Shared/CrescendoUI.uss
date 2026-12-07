@@ -143,6 +143,21 @@
     margin-left: 6px;
 }
 
+.instrument-card-rev-type-badge {
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border-width: 1px;
+    border-color: #79dfdf;
+    background-color: #235052;
+}
+
+.instrument-card-effect-type {
+    margin-left: 4px;
+    margin-right: 4px;
+}
+
 .instrument-card-medallions {
     flex-direction: row;
     align-items: center;

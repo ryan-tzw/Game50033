@@ -263,9 +263,8 @@ namespace Game50033
             var flow = new Vector4((int)shape.glyph, fieldAge * tuning.FieldSpeed(shape.glyph),
                 tuning.fieldFlowStrength, tuning.fieldFlowDistortion);
             var discharge = new Vector4(_activation ? FillProgress : 0f, tuning.hueRetention, tuning.coreWhiteness, 0f);
-            var burstGlyph = shape.glyph == ReverberationGlyph.Burst ? tuning.burstFieldGlyph : null;
-            var glyphAvailable = tuning.fieldGlyphOpacity > 0f
-                && (shape.glyph != ReverberationGlyph.Burst || burstGlyph != null);
+            var glyph = tuning.GlyphMask(shape.glyph, out var glyphUv);
+            var glyphAvailable = tuning.fieldGlyphOpacity > 0f && glyph != null;
             var suppression = new Vector4(glyphAvailable ? tuning.glyphSuppressionStrength * _opacity : 0f,
                 tuning.glyphSuppressionRadius, tuning.glyphSuppressionSoftness, 0f);
             var glyphFlow = new Vector4(tuning.glyphDistortionStrength, tuning.glyphBrightnessVariation,
@@ -289,11 +288,15 @@ namespace Game50033
                 float overlayOpacity = i == overlayLayer ? _opacity : 0f;
                 if (sourceLayers[i] != null)
                     layer.sortingOrder = sourceLayers[i].sortingOrder + (i == overlayLayer ? 1 : 0);
-                block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize, overlayOpacity * tuning.fieldGlyphOpacity,
-                    tuning.fieldGlyphIntensity, burstGlyph != null ? 1f : 0f));
+                block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize, glyphAvailable ? overlayOpacity * tuning.fieldGlyphOpacity : 0f,
+                    tuning.fieldGlyphIntensity, shape.glyph == ReverberationGlyph.Burst ? 1f : 0f));
                 block.SetVector("_RevGlyphSuppression", suppression);
                 block.SetVector("_RevGlyphFlow", glyphFlow);
-                if (burstGlyph != null && overlayOpacity > 0f) block.SetTexture("_RevBurstGlyph", burstGlyph);
+                if (glyphAvailable && overlayOpacity > 0f)
+                {
+                    block.SetTexture("_RevGlyphMask", glyph);
+                    block.SetVector("_RevGlyphUV", new Vector4(glyphUv.x, glyphUv.y, glyphUv.width, glyphUv.height));
+                }
                 block.SetVector("_RevOutline", new Vector4(overlayOpacity * tuning.fieldOutlineOpacity,
                     tuning.fieldOutlineWidth, tuning.fieldOutlineThreshold, 0f));
                 block.SetVector("_RevFootprint", new Vector4(_activation ? 0f : overlayOpacity * tuning.footprintAlpha,

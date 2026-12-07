@@ -58,6 +58,29 @@ namespace Game50033
         [Range(0f, 2f)] public float fieldGlyphIntensity = 1.2f;
         [Tooltip("Opacity mask rasterized from the Burst field glyph SVG.")]
         public Texture2D burstFieldGlyph;
+        [Tooltip("Shared alpha mask atlas containing Amp, Encore, Reprise and Sustain, left to right.")]
+        public Texture2D fieldGlyphAtlas;
+
+        internal Texture2D GlyphMask(ReverberationGlyph glyph, out Rect uv)
+        {
+            if (glyph == ReverberationGlyph.Burst)
+            {
+                uv = new Rect(0f, 0f, 1f, 1f);
+                return burstFieldGlyph;
+            }
+
+            int column = glyph switch
+            {
+                ReverberationGlyph.Amp => 0,
+                ReverberationGlyph.Encore => 1,
+                ReverberationGlyph.Reprise => 2,
+                ReverberationGlyph.Sustain => 3,
+                _ => -1
+            };
+            uv = new Rect(column * .25f, 0f, .25f, 1f);
+            return column >= 0 ? fieldGlyphAtlas : null;
+        }
+
         [Tooltip("How strongly the glyph follows the field's existing domain warp.")]
         [Range(0f, 1f)] public float glyphDistortionStrength = 0.3f;
         [Range(0f, 1f)] public float glyphBrightnessVariation = 0.15f;

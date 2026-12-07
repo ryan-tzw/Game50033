@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: CrescendoUiPlayground
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.CrescendoUiPlaygroundTuning
   transitions: {fileID: 11400000, guid: 18708b59cd6311557bc3b18c5598de4c, type: 2}
+  resonanceGlyphs: {fileID: 11400000, guid: 5c0f0a4ca8ce04afa975e2e57f10a3fa, type: 2}
   panel:
     opacity: 0.92
     radius: 32

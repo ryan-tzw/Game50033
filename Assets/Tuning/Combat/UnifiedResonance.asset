@@ -4276,6 +4276,7 @@ MonoBehaviour:
   fieldGlyphOpacity: 1
   fieldGlyphIntensity: 2
   burstFieldGlyph: {fileID: 2800000, guid: 76c1a43a7dfb511cba05ad5d697fa149, type: 3}
+  fieldGlyphAtlas: {fileID: 2800000, guid: e182e37e764be7f79aed6b44ddbe8449, type: 3}
   glyphDistortionStrength: 0.3
   glyphBrightnessVariation: 0.15
   minimumGlyphBrightness: 0.85
