@@ -23,10 +23,34 @@ namespace Game50033
         public Shape[] shapes;
         public Mesh fillMesh;
         public Material auraMaterial, spriteMaterial, combustionMaterial, sparkMaterial;
-        [Tooltip("Copy of the field aura material with the cutout shader, sheet tuning is inherited live")]
+        [Tooltip("REV sheet material. The original field still supplies the shape, noise and colour.")]
         public Material layeredAuraMaterial;
         [Tooltip("hit/electric are legacy frames and no longer drawn. beam is the in-flight RES tail, ring is the aura shockwave")]
         public Sprite[] hit, beam, ring, electric;
+        [Header("REV field animation")]
+        [Range(0f, 1f)] public float fieldFlowStrength = 0.85f;
+        [Range(0f, 0.15f)] public float fieldFlowDistortion = 0.045f;
+        [Min(0f)] public float ampFieldSpeed = 1f;
+        [Min(0f)] public float burstFieldSpeed = 1f;
+        [Min(0f)] public float encoreFieldSpeed = 1f;
+        [Min(0f)] public float repriseFieldSpeed = 1f;
+        [Min(0f)] public float sustainFieldSpeed = 1f;
+
+        [Header("REV field glyphs")]
+        [Tooltip("Nominal glyph size in the 640 × 360 gameplay render.")]
+        [Range(6f, 22f)] public float fieldGlyphSize = 12f;
+        [Range(0f, 1f)] public float fieldGlyphOpacity = 0.72f;
+        [Range(0f, 2f)] public float fieldGlyphIntensity = 1.2f;
+
+        internal float FieldSpeed(ReverberationGlyph glyph) => glyph switch
+        {
+            ReverberationGlyph.Amp => ampFieldSpeed,
+            ReverberationGlyph.Burst => burstFieldSpeed,
+            ReverberationGlyph.Encore => encoreFieldSpeed,
+            ReverberationGlyph.Reprise => repriseFieldSpeed,
+            _ => sustainFieldSpeed
+        };
+
         [Header("Burst timing / presentation seconds")]
         [Range(.02f, .1f)] public float fillSeconds = .09f;
         [Range(.01f, .07f)] public float transferSeconds = .07f;

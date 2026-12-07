@@ -14,6 +14,7 @@ namespace Game50033
         Vector3 contactPoint;
         ResonanceUnifiedTuning.Shape shape;
         MeshRenderer[] parts;
+        float fieldStartedAt;
         MeshRenderer[] sourceLayers;
         MeshRenderer[] fieldLayers;
         MaterialPropertyBlock[] layerProperties;
@@ -174,11 +175,15 @@ namespace Game50033
 
         internal void PresentField(Reverberation field)
         {
-            if (_activation || _filled || field == null || fieldLayers != null || tuning.layeredAuraMaterial == null) return;
+            if (field == null || fieldLayers != null) return;
+            PresentField(field.GetComponentInChildren<Examples.ReverberationEnergyField>(true));
+        }
 
-            var original = field.GetComponentInChildren<Examples.ReverberationEnergyField>(true);
-            if (original == null) return;
+        internal void PresentField(Examples.ReverberationEnergyField original)
+        {
+            if (_activation || _filled || original == null || fieldLayers != null || tuning.layeredAuraMaterial == null) return;
 
+            fieldStartedAt = Time.time;
             sourceLayers = original.GetComponentsInChildren<MeshRenderer>(true);
             fieldLayers = new MeshRenderer[sourceLayers.Length];
             layerProperties = new MaterialPropertyBlock[sourceLayers.Length];
@@ -187,7 +192,7 @@ namespace Game50033
             for (int i = 0; i < sourceLayers.Length; i++)
             {
                 var source = sourceLayers[i];
-                var go = new GameObject("Energy sheet / masked " + i) { layer = source.gameObject.layer };
+                var go = new GameObject("REV energy sheet " + i) { layer = source.gameObject.layer };
                 go.transform.SetParent(transform, false);
                 go.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
 
@@ -249,27 +254,16 @@ namespace Game50033
             if (fieldLayers == null) return;
 
             bool visible = layersCaptured && (!_activation || _elapsed < tuning.structureGoneSeconds);
-            var projection = Matrix4x4.identity;
-            var camera = Camera.main;
-            if (camera && camera.orthographic && Mathf.Abs(camera.transform.forward.y) > .0001f)
-            {
-                var view = camera.transform.forward;
-                float x = view.x / view.y;
-                float z = view.z / view.y;
-                projection.m01 = -x;
-                projection.m21 = -z;
-                projection.m03 = x * transform.position.y;
-                projection.m23 = z * transform.position.y;
-            }
+            var flow = new Vector4((int)shape.glyph, (Time.time - fieldStartedAt) * tuning.FieldSpeed(shape.glyph),
+                tuning.fieldFlowStrength, tuning.fieldFlowDistortion);
+            var discharge = new Vector4(_activation ? FillProgress : 0f, tuning.hueRetention, tuning.coreWhiteness, 0f);
 
-            var maskFrame = transform.worldToLocalMatrix * projection;
-
-            int count = 0;
-            foreach (bool enabled in layerVisible)
+            // draw one glyph per field, rather than accumulating the same stroke on every sheet.
+            var glyphLayer = -1;
+            for (int i = 0; i < fieldLayers.Length; i++)
             {
-                if (enabled) count++;
+                if (layerVisible[i]) glyphLayer = i;
             }
-            float plugOpacity = 1 - Mathf.Pow(.1f, 1f / Mathf.Max(1, count));
 
             for (int i = 0; i < fieldLayers.Length; i++)
             {
@@ -279,18 +273,12 @@ namespace Game50033
 
                 var block = layerProperties[i];
 
-                // keep every original property, only add the camera aligned cutout and fill
-                block.SetFloat("_CutoutEnabled", 1);
-                block.SetMatrix("_CutoutWorldToLocal", maskFrame);
-                block.SetTexture("_CutoutMask", shape.mask);
-                block.SetVector("_CutoutBounds", new Vector4(shape.bounds.center.x, shape.bounds.center.z, shape.bounds.extents.x, shape.bounds.extents.z));
-                block.SetFloat("_CutoutDiamond", shape.glyph == ReverberationGlyph.Burst ? 1 : 0);
-                block.SetVector("_CutoutFillDirection", new Vector4(-.597f, -.802f, 0, 0));
-                block.SetFloat("_CutoutFill", _activation ? FillProgress : 0);
-                block.SetColor("_CutoutGold", tuning.whiteGold);
-                block.SetFloat("_CutoutPlugOpacity", plugOpacity);
-                block.SetFloat("_CutoutHueRetention", tuning.hueRetention);
-                block.SetFloat("_CutoutCoreWhiteness", tuning.coreWhiteness);
+                float glyphOpacity = i == glyphLayer ? _opacity * tuning.fieldGlyphOpacity : 0f;
+                block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize, glyphOpacity, tuning.fieldGlyphIntensity, 0f));
+                block.SetVector("_RevGlyphCenter", transform.position);
+                block.SetVector("_RevFlow", flow);
+                block.SetVector("_RevDischarge", discharge);
+                block.SetColor("_RevDischargeGold", tuning.whiteGold);
                 layer.SetPropertyBlock(block);
             }
         }

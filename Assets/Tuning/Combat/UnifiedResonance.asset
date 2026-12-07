@@ -4258,6 +4258,16 @@ MonoBehaviour:
   - {fileID: -3154005281423492248, guid: 28bfb07bce09340e79be239b910a3585, type: 3}
   - {fileID: -5178427361753363784, guid: 28bfb07bce09340e79be239b910a3585, type: 3}
   - {fileID: -1159439343002165362, guid: 28bfb07bce09340e79be239b910a3585, type: 3}
+  fieldFlowStrength: 0.85
+  fieldFlowDistortion: 0.045
+  ampFieldSpeed: 1
+  burstFieldSpeed: 1
+  encoreFieldSpeed: 1
+  repriseFieldSpeed: 1
+  sustainFieldSpeed: 1
+  fieldGlyphSize: 12
+  fieldGlyphOpacity: 0.72
+  fieldGlyphIntensity: 1.2
   fillSeconds: 0.09
   transferSeconds: 0.07
   eruptionSeconds: 0.105

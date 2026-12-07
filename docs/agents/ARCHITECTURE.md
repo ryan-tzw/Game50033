@@ -240,6 +240,9 @@ Coordinate edits to CharacterDefinition preview data, LobbyManager, PlayerCharac
 
 ### Reverberation energy field
 
+Open `Assets/Scenes/TestScenes/ReverberationPlayground.unity` and press Play to compare all five production REV fields with their animated currents and glyphs. **Circle** and **Annular sector** switch the footprint of every sample. The scene uses the production shaders and `Assets/Tuning/Combat/UnifiedResonance.asset`. The preview feeds the shared layered visual from source sheets without spawning gameplay fields or requiring players to join.
+
+
 `Assets/Examples/ReverberationEnergyField/` contains the presentation prefab shared by gameplay and the standalone visual test. Its component and tuning type use `Game50033.Examples`, and the authored asset is `Assets/Tuning/Experiments/ReverberationEnergyFieldTuning.asset`. `Scenes/TestScenes/ReverberationEnergyFieldTest.unity` has a gameplay-angle camera, static environment references and mutually selectable 1/4/8-instance hierarchy groups. See the feature README for its use, measured CPU/draw-call baseline and limitations.
 
 The prefab has eight reusable quad slots, four enabled by default, at staggered shallow heights and tilts. A shared unlit shader and per-renderer property blocks supply broad domain-warped contour noise, banded brightness and soft opacity. The component reapplies static layout and parameters when its inputs change, and time-dependent flow stays on the GPU. Layers use the existing PixelWorldVFX low-resolution transparency pass with ordinary alpha blending and depth tests. Gameplay instances use the creator's player colour and a darker background override. Their sheets sample the boundary along the orthographic camera's view rays so the grounded footprint stays aligned across all heights.
