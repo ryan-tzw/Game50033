@@ -8,6 +8,7 @@ namespace Game50033
     {
 
         [Min(0.01f)] public float actionDuration = 0.25f;
+        [Range(0f, 1f)] public float normalMovementSpeedMultiplier = 1f;
         [Header("Primary")]
         public PrimarySettings primary = new();
 
@@ -47,6 +48,7 @@ namespace Game50033
             [Min(0f)] public float minimumDamage = 8f;
             [Min(0f)] public float maximumDamage = 40f;
             public ProjectileSettings projectile = new() { speed = 40f };
+            [Range(0f, 1f)] public float movementSpeedMultiplier = .15f;
         }
 
         [Serializable]
@@ -54,7 +56,7 @@ namespace Game50033
         {
 
             [Min(0.01f)] public float windup = 1f;
-            [Tooltip("Movement, dodge and other abilities remain blocked after release for this long.")]
+            [Tooltip("Recovery after release. Movement uses the recovery multiplier and dodge and other attacks remain blocked.")]
             [Min(0.01f)] public float recovery = 1.15f;
 
             [Min(0.01f)] public float cooldown;
@@ -64,6 +66,8 @@ namespace Game50033
             public ProjectileSettings projectile = new();
             [Min(.01f)] public float beamWidth = 1f;
             [Min(.01f)] public float beamVisualDuration = .32f;
+            [Range(0f, 1f)] public float windupMovementSpeedMultiplier = .10f;
+            [Range(0f, 1f)] public float recoveryMovementSpeedMultiplier = .15f;
         }
 
         [Serializable]
@@ -82,10 +86,11 @@ namespace Game50033
             [Tooltip("Cooldown starts when the Command Zone ends.")]
             [Min(0.01f)] public float cooldown = 5f;
             [Min(0.01f)] public float radius = 1.5f;
-            [Min(1f)] public float pressureAccumulationMultiplier = 1.75f;
+            [Min(1f)] public float pressureAccumulationMultiplier = 2f;
             [Tooltip("Damage multiplier for Sustain created by consuming Command Zone with Pressure Blast.")]
             [Min(1f)] public float specialSustainDamageMultiplier = 1.5f;
-            [Range(0f, 1f)] public float pressureDecayMultiplier = .2f;
+            [Range(0f, 1f)] public float pressureDecayMultiplier = .1f;
+            [Range(0f, 1f)] public float movementSpeedMultiplier = 1f;
         }
 
         [Serializable]
@@ -95,11 +100,11 @@ namespace Game50033
             [Tooltip("Pressure gained per second while planted. Zero means Pressure comes only from shots. Command Zone multiplies this and the shot gain.")]
             [Min(0f)] public float stationaryGainPerSecond = 0f;
             [Tooltip("Pressure gained per accepted Primary shot, Command Zone multiplies it. Special does not add or spend Pressure.")]
-            [Min(0f)] public float gainPerAttack = 20f;
+            [Min(0f)] public float gainPerAttack = 12f;
             [Tooltip("Slow Pressure lost per second while planted. Command Zone reduces this rate.")]
-            [Min(0f)] public float idleDecayPerSecond = 5f;
+            [Min(0f)] public float idleDecayPerSecond = 20f;
             [Tooltip("Faster Pressure lost per second while moving. Command Zone reduces this rate.")]
-            [Min(0f)] public float decayPerSecond = 15f;
+            [Min(0f)] public float decayPerSecond = 70f;
             [Min(0.01f)] public float minimumMovementSpeed = 0.1f;
             [Tooltip("Larger XZ jumps are treated as teleports and do not gain or drain Pressure.")]
             [Min(0.1f)] public float teleportDistance = 3f;
@@ -120,6 +125,7 @@ namespace Game50033
             [Min(0.01f)] public float cooldown = 2f;
             [Min(0f)] public float windup = .35f;
             [Min(0.01f)] public float guardLifespan = 3f;
+            [Range(0f, 1f)] public float windupMovementSpeedMultiplier = .25f;
             [Range(0f, 1f)] public float movementSpeedMultiplier = 0.5f;
         }
 

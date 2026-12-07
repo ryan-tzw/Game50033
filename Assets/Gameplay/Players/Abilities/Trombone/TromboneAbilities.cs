@@ -42,6 +42,7 @@ namespace Game50033
         private float _specialReadyAt;
 
         private float _activeUntil;
+        private float _actionMovementMultiplier = 1f;
         private float _guardUntil;
         private float _guardBracesAt = float.PositiveInfinity;
         private float _pressure;
@@ -86,7 +87,15 @@ namespace Game50033
         public float SpecialWindupProgress => _specialPending
             ? 1f - Mathf.Clamp01((_specialReleaseAt - ActionTime) / _specialWindupDuration) : 0f;
 
-        public override float MovementSpeedMultiplier => IsGuarding ? tuning.defensive.movementSpeedMultiplier : 1f;
+        public override float MovementSpeedMultiplier
+        {
+            get
+            {
+                var speed = Mathf.Min(tuning.normalMovementSpeedMultiplier, _actionMovementMultiplier);
+                if (IsPreparingGuard) return Mathf.Min(speed, tuning.defensive.windupMovementSpeedMultiplier);
+                return IsGuarding ? Mathf.Min(speed, tuning.defensive.movementSpeedMultiplier) : speed;
+            }
+        }
         public override bool BlocksDefensive => IsGuarding || IsPreparingGuard;
         internal override bool CanInterruptAttack => _activeUntil > 0f && !IsGuarding && !IsPreparingGuard;
 
@@ -162,7 +171,8 @@ namespace Game50033
             if (Player.Hitstop.IsStopped || deltaTime <= 0f
                 || movement.sqrMagnitude > settings.teleportDistance * settings.teleportDistance) return;
 
-            var moving = Player.Movement.IsDodging
+            // input still counts while an attack slows the player or terrain blocks travel.
+            var moving = Player.Movement.IsDodging || Player.Movement.MoveDirection.sqrMagnitude > .001f
                 || movement.magnitude / deltaTime >= settings.minimumMovementSpeed;
             var inZone = IsInCommandZone;
             var decayScale = inZone ? tuning.commandZone.pressureDecayMultiplier : 1f;
@@ -207,7 +217,7 @@ namespace Game50033
             var cooldown = Mathf.Lerp(tuning.primary.cooldown,
                 Mathf.Min(tuning.primary.cooldown, tuning.primary.maximumPressureCooldown), pressure);
             _primaryCooldownDuration = Mathf.Max(0.01f, cooldown);
-            BeginAction(ref _primaryReadyAt, _primaryCooldownDuration, blockMovement: true);
+            BeginAction(ref _primaryReadyAt, _primaryCooldownDuration, tuning.primary.movementSpeedMultiplier);
             AccumulatePressure();
 
             if (_weaponVisual != null) _weaponVisual.PlayShot(direction, ProjectilePosition, special: false,
@@ -227,7 +237,7 @@ namespace Game50033
             _commandZone.Initialize(Player);
             Play(audioTuning?.zonePlace);
             if (audioTuning != null) _commandZone.StartHum(audioTuning.zoneHum, sfxSource);
-            BeginAction(blockMovement: false);
+            BeginAction(tuning.commandZone.movementSpeedMultiplier);
             if (_weaponVisual != null) _weaponVisual.PlayZone(Player.AimDirection);
 
             return true;
@@ -239,7 +249,7 @@ namespace Game50033
 
             if (_specialPending) InterruptAttack();
             _guardBracesAt = ActionTime + tuning.defensive.windup;
-            BeginAction(ref _defensiveReadyAt, tuning.defensive.cooldown, blockMovement: false, blockDodge: true);
+            BeginAction(ref _defensiveReadyAt, tuning.defensive.cooldown, blockDodge: true);
             _activeUntil = Mathf.Max(_activeUntil, _guardBracesAt);
             _weaponVisual?.PlayGuard(Player.AimDirection);
             if (tuning.defensive.windup <= 0f) ActivateGuard();
@@ -273,7 +283,7 @@ namespace Game50033
             _specialReleaseAt = ActionTime + _specialWindupDuration;
             _specialPending = true;
 
-            BeginAction(ref _specialReadyAt, tuning.special.cooldown, blockMovement: true, blockDodge: true);
+            BeginAction(ref _specialReadyAt, tuning.special.cooldown, tuning.special.windupMovementSpeedMultiplier, blockDodge: true);
             _activeUntil = _specialReleaseAt + _specialRecoveryDuration;
             Play(audioTuning?.blastWindup);
 
@@ -285,6 +295,7 @@ namespace Game50033
         private void ReleaseSpecial()
         {
             _specialPending = false;
+            _actionMovementMultiplier = tuning.special.recoveryMovementSpeedMultiplier;
 
             var origin = ProjectilePosition;
             var beam = tuning.special;
@@ -330,16 +341,16 @@ namespace Game50033
 
         private bool CooldownReady(float readyAt) => IgnoreCooldowns || Time.time >= readyAt;
 
-        private void BeginAction(ref float readyAt, float cooldown, bool blockMovement, bool blockDodge = false)
+        private void BeginAction(ref float readyAt, float cooldown, float movementMultiplier = 1f, bool blockDodge = false)
         {
             readyAt = IgnoreCooldowns ? 0f : Time.time + cooldown;
-            BeginAction(blockMovement, blockDodge);
+            BeginAction(movementMultiplier, blockDodge);
         }
 
-        private void BeginAction(bool blockMovement, bool blockDodge = false)
+        private void BeginAction(float movementMultiplier, bool blockDodge = false)
         {
             _activeUntil = ActionTime + Mathf.Max(0.01f, tuning.actionDuration);
-            BlocksMovement = blockMovement;
+            _actionMovementMultiplier = movementMultiplier;
             BlocksDodge = blockDodge || IsGuarding;
             BlocksAbilities = true;
         }
@@ -374,7 +385,7 @@ namespace Game50033
         private void EndAction()
         {
             _activeUntil = 0f;
-            BlocksMovement = false;
+            _actionMovementMultiplier = 1f;
             BlocksDodge = IsGuarding;
             BlocksAbilities = false;
         }
