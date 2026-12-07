@@ -52,6 +52,8 @@ namespace Game50033
         private InputActionAsset _inspectInputAsset;
         private InputAction _inspectHold, _inspectPrevious, _inspectNext;
         private bool _inspecting;
+        private bool _inspectingAward, _awardVerticalHeld;
+        private ResultAwardBadge _victoryAward;
         private int _inspectSlot;
         private int _renderedInspectSlot = -1;
 
@@ -101,7 +103,11 @@ namespace Game50033
                 _icons[i].Insert(0, marker);
                 _icons[i].RegisterCallback<PointerEnterEvent>(_ =>
                 {
-                    if (_inspecting && _scheme == "Keyboard&Mouse") _inspectSlot = slot;
+                    if (_inspecting && _scheme == "Keyboard&Mouse")
+                    {
+                        _inspectSlot = slot;
+                        SelectAward(false);
+                    }
                 });
             }
 
@@ -132,14 +138,19 @@ namespace Game50033
             _renderedInspectSlot = -1;
         }
 
-        internal void AddVictoryAward(VisualElement award)
+        internal void AddVictoryAward(ResultAwardBadge award)
         {
+            _victoryAward = award;
             _victoryAwards.Add(award);
             _victoryAwards.style.display = DisplayStyle.Flex;
         }
 
         internal void ClearVictoryAwards()
         {
+            SelectAward(false);
+            _victoryAward = null;
+            _awardVerticalHeld = false;
+            if (_player != null) _player.AwardInspectionOwnsVerticalInput = false;
             _victoryAwards.Clear();
             _victoryAwards.style.display = DisplayStyle.None;
         }
@@ -490,10 +501,23 @@ namespace Game50033
             var open = available && (_tuning.toggleAbilityInspection
                 ? _inspecting ^ _inspectHold.WasPressedThisFrame()
                 : _inspectHold.IsPressed());
+            _player.AwardInspectionOwnsVerticalInput = open && _victoryAward != null;
+            if (!open) SelectAward(false);
+            else if (_victoryAward != null)
+            {
+                if (!_inspecting) _awardVerticalHeld = true;
+                var vertical = _player.ReadInspectionVertical();
+                if (Mathf.Abs(vertical) < .35f) _awardVerticalHeld = false;
+                if (!_awardVerticalHeld && Mathf.Abs(vertical) >= .6f)
+                {
+                    _awardVerticalHeld = true;
+                    SelectAward(vertical > 0f);
+                }
+            }
             if (open != _inspecting || open && _renderedInspectSlot < 0)
             {
                 _inspecting = open;
-                _inspectionTransition.SetVisible(open);
+                _inspectionTransition.SetVisible(open && !_inspectingAward);
                 _renderedInspectSlot = -1;
                 for (var i = 0; i < _inspectMarkers.Length; i++)
                 {
@@ -502,7 +526,7 @@ namespace Game50033
                 }
             }
 
-            if (!open) return;
+            if (!open || _inspectingAward) return;
 
             if (!keyboard)
             {
@@ -511,6 +535,17 @@ namespace Game50033
             }
 
             RenderInspection(_player.Character, _player.PlayerIndex);
+        }
+
+        private void SelectAward(bool select)
+        {
+            if (_inspectingAward == select) return;
+            _inspectingAward = select;
+            _victoryAward?.Inspect(select);
+            _inspectionTransition.SetVisible(_inspecting && !select);
+            if (_player != null)
+                for (var i = 0; i < _inspectMarkers.Length; i++)
+                    _inspectMarkers[i].style.display = !select && _inspecting && i == _inspectSlot ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void RenderInspection(CharacterDefinition character, int playerIndex, PlayerAbilityStats? sampleStats = null)

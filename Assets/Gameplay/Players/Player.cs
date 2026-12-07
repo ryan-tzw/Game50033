@@ -77,6 +77,21 @@ namespace Game50033
         public bool SpecialPressedThisFrame => SpecialInputEnabled && _specialAction.WasPressedThisFrame();
         public bool SpecialHeld => SpecialInputEnabled && _specialAction.IsPressed();
         internal Vector2 ResultsNavigation => HasActiveInput && _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
+        internal bool AwardInspectionOwnsVerticalInput { get; set; }
+        internal InputAction InspectionAction => HasActiveInput ? _playerInput.actions?.FindAction("Player/InspectAbilities") : null;
+
+        internal float ReadInspectionVertical()
+        {
+            if (!HasActiveInput) return 0f;
+            foreach (var device in _playerInput.devices)
+            {
+                if (device is Gamepad gamepad && gamepad.dpad.up.isPressed != gamepad.dpad.down.isPressed)
+                    return gamepad.dpad.up.isPressed ? 1f : -1f;
+                if (device is Keyboard keyboard && keyboard.upArrowKey.isPressed != keyboard.downArrowKey.isPressed)
+                    return keyboard.upArrowKey.isPressed ? 1f : -1f;
+            }
+            return ResultsNavigation.y;
+        }
 
         public bool CanMove => isActiveAndEnabled && HasActiveInput && Movement.isActiveAndEnabled && !Health.IsDowned && !IsHitStunned && !Hitstop.IsStopped
             && (Abilities == null || !Abilities.isActiveAndEnabled || !Abilities.BlocksMovement);
@@ -178,6 +193,7 @@ namespace Game50033
             // update movement facing before abilities acquire aim or dodge reads its direction.
             var acceptsInput = HasActiveInput && !Health.IsDowned;
             var moveInput = acceptsInput ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
+            if (AwardInspectionOwnsVerticalInput) moveInput.y = 0f;
             Movement.ReadInput(moveInput);
 
             if (acceptsInput)

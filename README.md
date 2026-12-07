@@ -100,6 +100,9 @@ Cheats also apply to newly joined players. Closing the panel or changing scenes 
 
 After picking a class, press **Tab** or **LT** to toggle ability inspection in the lobby or during an encounter. Hover an icon with the mouse or press D-pad left/right to browse. Press Tab/LT again to close. Disable **Toggle Ability Inspection** in `Assets/Tuning/UI/GameplayHUD.asset` to use hold-to-inspect instead. Each player controls their own card. Damage, cooldowns, and charge capacity reflect the instrument's tuning. The compact icons still show live cooldowns and charges.
 
+On results screens, hover an award to read its tooltip. On Victory, open the usual **Tab / LT** inspection and press up to select your award or down to return to abilities. On Defeat and Full Set results, **Tab / LT** inspects your awards, and up/down cycles through them when you have more than one. While inspecting a modal result, that player's choose and confirm inputs are reserved for the inspection.
+
+
 
 Start from **Lobby**. `PlayerJoinManager.prefab` owns one persistent `Assets/Gameplay/UI/GameplayHUD/GameplayHUD.prefab`, supplying 1–4 bottom-centred player panels as players join. Each panel expands upward while selecting, showing the roster and four ability previews; KB/M can hover a portrait to preview it and click to confirm. Confirming switches that same panel to a compact class portrait and live abilities/hearts. Mouse selection affects only the KB/M player’s panel; gamepads retain stick browsing and face-button confirmation. Other players can keep browsing independently. Standing in the unready ring restores selection in the same panel. The HUD hides during Cutscene1 and returns in Game, preserving panel identity and device prompts. Game has no separate HUD instance; its existing fallback session root inherits the same HUD. Opening Game directly with no joined players shows no cards. No additive scene loading is required.
 

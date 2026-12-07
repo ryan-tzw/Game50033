@@ -15,14 +15,13 @@ namespace Game50033
     {
         public readonly int Slot;
         public readonly CharacterDefinition Character;
-        public readonly bool HealthAward, ResonanceAward;
+        public readonly EncounterAward Award;
 
-        public RunPlayerResult(int slot, CharacterDefinition character, bool healthAward, bool resonanceAward)
+        public RunPlayerResult(int slot, CharacterDefinition character, EncounterAward award)
         {
             Slot = slot;
             Character = character;
-            HealthAward = healthAward;
-            ResonanceAward = resonanceAward;
+            Award = award;
         }
     }
 

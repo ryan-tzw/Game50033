@@ -22,6 +22,7 @@ namespace Game50033
         private Label _continueText;
         private VisualElement _defeatButtons;
         private GameManager _gameManager;
+        private readonly Dictionary<int, List<ResultAwardBadge>> _modalAwards = new();
         private VisualElement _retryChoice, _lobbyChoice, _choiceNote;
         private Label _readyCount;
         private bool _victory;
@@ -45,6 +46,8 @@ namespace Game50033
                 return;
 
             _gameManager = encounterManager.FlowManager;
+            _awardHud = FindFirstObjectByType<GameplayHUD>();
+            if (_gameManager != null && _awardHud != null) _gameManager.ToggleResultInspection = _awardHud.ToggleInspection;
             if (_gameManager != null && _gameManager.ShowFullSetSummary)
             {
                 ShowRunSummary(document.rootVisualElement, _gameManager.Flow, _gameManager.RunResults,
@@ -60,12 +63,11 @@ namespace Game50033
                 if (_victoryZone != null) _victoryZone.SetToolkitPromptVisible(true);
             }
 
-            _awardHud = FindFirstObjectByType<GameplayHUD>();
             if (_awardHud != null)
             {
                 _awardHud.EnableResultsLayout();
                 if (_victory)
-                    _awardHud.ShowResultAwards(encounterManager.HealthAwardRecipient, encounterManager.ResonanceAwardRecipient);
+                    _awardHud.ShowResultAwards(encounterManager);
             }
             if (!_victory)
             {
@@ -130,7 +132,7 @@ namespace Game50033
                 var entry = new VisualElement { pickingMode = PickingMode.Ignore };
                 entry.AddToClassList("result-player");
                 entry.Add(BuildPlayerArt(character, character.Tint));
-                entry.Add(ResultAwardBadge.Create(character.Tint, i == 0, i == 1, theme, decorations, defeat: true));
+                entry.Add(ResultAwardBadge.Create(character.Tint, SampleAward(i), theme, decorations, i, defeat: true));
                 awards.Add(entry);
             }
             BuildDefeatChoices();
@@ -154,13 +156,15 @@ namespace Game50033
                 var players = new List<RunPlayerResult>();
                 for (var slot = 0; slot < roster.Length; slot++)
                     if (roster[slot] != null)
-                        players.Add(new RunPlayerResult(slot, roster[slot], slot == index % roster.Length, slot == 1));
+                        players.Add(new RunPlayerResult(slot, roster[slot], SampleAward(slot + index)));
                 results.Add(index, new RunEncounterResult(index, flow.FullSetBossName(index), won,
                     won ? index == 0 ? "A" : "S" : "F", 154f + index * 44f, players));
             }
             ShowRunSummary(root, flow, results, victory);
             SetDefeatReadyCount(2, roster.Count(character => character != null));
         }
+
+        internal static EncounterAward SampleAward(int index) => (EncounterAward)(index % 11);
 
         private Color DefeatAccent => Color.Lerp(theme.Coral, theme.MutedText, 0.35f);
 
@@ -358,10 +362,8 @@ namespace Game50033
                 column.Add(BuildPlayerArt(character, tint, celebrate: _victory));
                 foreach (var entry in group)
                 {
-                    if (entry.Player.HealthAward)
-                        column.Add(ResultAwardBadge.Create(tint, true, false, theme, decorations, encounterNumber: entry.Index + 1));
-                    if (entry.Player.ResonanceAward)
-                        column.Add(ResultAwardBadge.Create(tint, false, true, theme, decorations, encounterNumber: entry.Index + 1));
+                    AddModalAward(column, group.Key.Slot, ResultAwardBadge.Create(tint, entry.Player.Award, theme,
+                        decorations, group.Key.Slot, encounterNumber: entry.Index + 1));
                 }
             }
         }
@@ -420,10 +422,17 @@ namespace Game50033
                 entry.AddToClassList("result-player");
 
                 entry.Add(BuildPlayerArt(player.Character, player.CharacterTint));
-                entry.Add(ResultAwardBadge.Create(player, encounterManager.HealthAwardRecipient,
-                    encounterManager.ResonanceAwardRecipient, theme, decorations, defeat: true));
+                AddModalAward(entry, player.PlayerIndex, ResultAwardBadge.Create(player.CharacterTint,
+                    encounterManager.AwardFor(player.PlayerIndex), theme, decorations, player.PlayerIndex, defeat: true));
                 awards.Add(entry);
             }
+        }
+
+        private void AddModalAward(VisualElement column, int slot, ResultAwardBadge badge)
+        {
+            if (!_modalAwards.TryGetValue(slot, out var awards)) _modalAwards.Add(slot, awards = new());
+            awards.Add(badge);
+            column.Add(badge);
         }
 
         private VisualElement BuildPlayerArt(CharacterDefinition character, Color tint, bool celebrate = false)
@@ -466,6 +475,7 @@ namespace Game50033
             _runStaffRow = null;
             _runTotalTime = null;
             _victoryPlayerImages.Clear();
+            _modalAwards.Clear();
             _defeatButtons = null;
             _retryChoice = _lobbyChoice = _choiceNote = null;
             _gameManager = null;
@@ -492,6 +502,14 @@ namespace Game50033
             }
             if (_choiceNote != null)
                 _choiceNote.style.translate = new Translate(0f, Mathf.Sin(Time.unscaledTime * 6f) * 2f);
+            if (_gameManager != null && _gameManager.UsesResultReadyUp)
+                foreach (var player in _gameManager.Players)
+                {
+                    if (player == null || !_modalAwards.TryGetValue(player.PlayerIndex, out var awards)) continue;
+                    var step = _gameManager.InspectedAwardStep(player);
+                    var index = step.HasValue ? (step.Value % awards.Count + awards.Count) % awards.Count : -1;
+                    for (var i = 0; i < awards.Count; i++) awards[i].Inspect(i == index);
+                }
             if (_banner != null && _bannerRevision != decorations.Revision) RefreshBanner();
             if (_runStaffRow != null && _bannerRevision != decorations.Revision)
             {

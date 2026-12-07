@@ -34,7 +34,8 @@ namespace Game50033
         public float PostHitInvulnerabilityRemaining => Mathf.Max(0f, _postHitImmuneUntil - Time.time);
         public float RevivalImmunityRemaining => Mathf.Max(0f, _immuneUntil - Time.time);
         public float AbilityInvulnerabilityRemaining => Mathf.Max(0f, _abilityImmuneUntil - (_hitstop != null ? _hitstop.ActionTime : Time.time));
-        public bool IsInvulnerable => (_player != null && _player.Session != null && _player.Session.Debug.ForPlayer(_player).Invincibility)
+        private bool DebugInvulnerable => _player != null && _player.Session != null && _player.Session.Debug.ForPlayer(_player).Invincibility;
+        public bool IsInvulnerable => DebugInvulnerable
             || PostHitInvulnerabilityRemaining > 0f || RevivalImmunityRemaining > 0f || AbilityInvulnerabilityRemaining > 0f
             || (_movement != null && _movement.IsInvulnerable);
 
@@ -46,6 +47,7 @@ namespace Game50033
         public event Action Revived;
         // Report real hit attempts rejected specifically by ability immunity.
         public event Action AbilityHitAvoided;
+        internal event Action DodgeHitAvoided;
 
         private void Awake()
         {
@@ -126,11 +128,15 @@ namespace Game50033
         {
             if (damage > 0 && !IsDowned && AbilityInvulnerabilityRemaining > 0f
                 && PostHitInvulnerabilityRemaining <= 0f && RevivalImmunityRemaining <= 0f && (_movement == null || !_movement.IsInvulnerable)
-                && !(_player != null && _player.Session != null && _player.Session.Debug.ForPlayer(_player).Invincibility))
+                && !DebugInvulnerable)
             {
                 AbilityHitAvoided?.Invoke();
                 return false;
             }
+            if (damage > 0 && CurrentHealth > 0 && !IsDowned && !DebugInvulnerable
+                && PostHitInvulnerabilityRemaining <= 0f && RevivalImmunityRemaining <= 0f
+                && AbilityInvulnerabilityRemaining <= 0f && _movement != null && _movement.ReportDodgeAvoidance())
+                DodgeHitAvoided?.Invoke();
             if (damage <= 0 || CurrentHealth <= 0 || IsDowned || IsInvulnerable) return false;
             if (incomingFrom != Vector3.zero && _player != null && _player.isActiveAndEnabled
                 && _player.Abilities != null && _player.Abilities.TryParryHit(incomingFrom)) return false;

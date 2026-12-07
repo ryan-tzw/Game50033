@@ -32,6 +32,7 @@ namespace Game50033
         public float DodgeRechargeTime => Mathf.Max(0.01f, dodgeTuning.rechargeTime);
 
         public event Action<Vector3> DodgeStarted;
+        private bool _dodgeAvoidanceReported;
         public event Action<float> GroundDistanceWalked;
         public event Action<bool> DodgeEnded;
 
@@ -96,7 +97,15 @@ namespace Game50033
             _dodgeDirection = FacingDirection;
             _dodgeElapsed = 0f;
             IsDodging = true;
+            _dodgeAvoidanceReported = false;
             DodgeStarted?.Invoke(_dodgeDirection);
+            return true;
+        }
+
+        internal bool ReportDodgeAvoidance()
+        {
+            if (!IsInvulnerable || _dodgeAvoidanceReported) return false;
+            _dodgeAvoidanceReported = true;
             return true;
         }
 

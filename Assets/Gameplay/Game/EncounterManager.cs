@@ -49,10 +49,10 @@ namespace Game50033
         private GameSession _session;
         private readonly Dictionary<Player, int> _damage = new();
         private readonly Dictionary<Player, int> _lastHealth = new();
-        private readonly Dictionary<Player, int> _knockdowns = new();
-        private readonly Dictionary<Player, int> _resRevActivation = new();
-        [Tooltip("Most DMG, HP left, Knockdowns, Res-Rev activated.")]
-        private readonly Dictionary<int, Player> _achievements = new();
+        // Keep the original grading inputs. Awards track actual downings separately.
+        private readonly Dictionary<Player, int> _legacyGradeDownedTicks = new();
+        private readonly EncounterAwardStats _awardStats = new();
+        private Dictionary<int, EncounterAward> _awards = new();
         public string BattleOutcome { get; private set; }
         private float _startedAt = -1f;
         private float _endedAt = -1f;
@@ -160,6 +160,7 @@ namespace Game50033
 
         private void OnDisable()
         {
+            _awardStats.Stop();
             if (gameManager == null) return;
             gameManager.StateChanged -= HandleStateChanged;
             gameManager.EncounterEnding -= CaptureResults;
@@ -232,7 +233,7 @@ namespace Game50033
                 players++;
                 if (player.Health.IsDowned)
                 {
-                    _knockdowns[player] = _knockdowns[player] + 1;
+                    _legacyGradeDownedTicks[player] = _legacyGradeDownedTicks[player] + 1;
                     downed++;
                 }
                 deathAnimationPlaying |= player.Health.LifeState == PlayerLifeState.Dying;
@@ -300,6 +301,7 @@ namespace Game50033
                 case GameState.Encounter:
                     // the encounter has begun, but the fight waits for StartFight (an intro, or start on load).
                     _defeatPending = false;
+                    _awards.Clear();
                     IsFightStarted = false;
                     foreach (var boss in _bosses) boss.SetTargets(LivingPlayers);
                     ResetDictionary();
@@ -327,16 +329,15 @@ namespace Game50033
         {
             _endedAt = Time.time;
             BattleOutcome = victory ? "VICTORY" : "DEFEAT";
-            SetPlayerAchievements();
+            _awardStats.Finish(victory);
+            _awards = EncounterAwards.Assign(_awardStats.Entries, victory);
             if (_session == null || _session.Mode != GameMode.FullSet) return;
 
             var index = gameManager.Flow.RunIndex(gameObject.scene.name);
             if (index < 0) return;
             var bossName = _bosses.OfType<BaseBoss>().FirstOrDefault()?.DisplayName ?? gameManager.Flow.FullSetBossName(index);
-            var health = HealthAwardRecipient;
-            var resonance = ResonanceAwardRecipient;
             var participants = Players.Where(player => player != null).Select(player => new RunPlayerResult(player.PlayerIndex,
-                player.Character, player == health, player == resonance)).ToArray();
+                player.Character, AwardFor(player.PlayerIndex))).ToArray();
             _session.RecordFullSetEncounter(new RunEncounterResult(index, bossName, victory, GetBattleScoreGrade(), FightTime, participants));
         }
 
@@ -350,6 +351,7 @@ namespace Game50033
             if (IsFightStarted || gameManager == null || gameManager.State != GameState.Encounter) return;
             IsFightStarted = true;
             _startedAt = Time.time;
+            _awardStats.Start(Players);
             foreach (var boss in _bosses) boss.StartEncounter();
             if (UsesLegacyDiscordance) StartDiscordance();
             foreach (var meter in _bossMeters)
@@ -381,7 +383,6 @@ namespace Game50033
             if (discordance == null || gameManager.State != GameState.Encounter) return;
             var scale = discordance.referencePlayers / (float)Mathf.Max(1, _startingPlayers);
             AddDiscordance(-discordance.reductionPerResonance * scale);
-            _resRevActivation[activation.Resonator] += 1;
         }
 
         // every encounter starts the meter at 0, in the boss's current phase, with the team at fight start.
@@ -474,71 +475,14 @@ namespace Game50033
             {
                 _damage[player] = 0;
                 _lastHealth[player] = 5;
-                _knockdowns[player] = 0;
-                _resRevActivation[player] = 0;
+                _legacyGradeDownedTicks[player] = 0;
             }
         }
         public int GetPlayerTotalDMG(Player player)
         {
             return Mathf.RoundToInt(_damage.TryGetValue(player, out var damage) ? damage : 0f);
         }
-        private void SetPlayerAchievements()
-        {
-            // Determine most dmg, need to fix this
-            Player playerDMG = GetHighestStatPlayer(_damage);
-            if (playerDMG != null)
-            {
-                _achievements[0] = playerDMG;
-            }
-            // Determine most hp left
-            Player playerHP = GetHighestStatPlayer(_lastHealth);
-            if (playerHP != null)
-            {
-                _achievements[1] = playerHP;
-            }
-            // Determine most knockdowns, need to fix this
-            Player playerKD = GetHighestStatPlayer(_knockdowns);
-            if (playerKD != null)
-            {
-                _achievements[2] = playerKD;
-            }
-            // Determine most res-rev activated
-            Player playerRSRV = GetHighestStatPlayer(_resRevActivation);
-            if (playerRSRV != null)
-            {
-                _achievements[3] = playerRSRV;
-            }
-        }
-        private Player GetHighestStatPlayer(Dictionary<Player, int> dict)
-        {
-            if (dict.Count == 0) return null;
-            int highest = dict.Values.Max();
-            int count = 0;
-            Player player = null;
-            foreach (var keyValue in dict)
-            {
-                if (keyValue.Value == highest)
-                {
-                    count++;
-                    player = keyValue.Key;
-                }
-                if (count > 1) return null;
-            }
-            return player;
-        }
-        public int GetPlayerAchievements(Player player)
-        {
-            foreach (var keyValue in _achievements)
-            {
-                if ( keyValue.Value == player)
-                {
-                    return keyValue.Key;
-                }
-            }
-            return -1;
-        }
-        internal Player HealthAwardRecipient => _achievements.GetValueOrDefault(1);
-        internal Player ResonanceAwardRecipient => _achievements.GetValueOrDefault(3);
+        internal EncounterAward AwardFor(int playerSlot) => _awards.GetValueOrDefault(playerSlot);
 
         private int CalculateBattleScore()
         {
@@ -547,8 +491,8 @@ namespace Game50033
             float healthScore = (100 * (TotalHealthLeft / 5 * Players.Count()));
             return (int)(0.5*timeScore + 0.1*knockdownScore + 0.4*healthScore);
         }
-        private int UniqueKnockdown => _knockdowns.Values.Distinct().Count();
-        private int TotalKnockdown => _knockdowns.Values.Sum();
+        private int UniqueKnockdown => _legacyGradeDownedTicks.Values.Distinct().Count();
+        private int TotalKnockdown => _legacyGradeDownedTicks.Values.Sum();
         private int TotalHealthLeft => _lastHealth.Values.Sum();
         public string GetBattleScoreGrade()
         {

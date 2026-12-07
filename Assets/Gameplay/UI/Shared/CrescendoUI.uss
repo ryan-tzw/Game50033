@@ -213,8 +213,41 @@
     margin-right: 8px;
     flex-shrink: 0;
 }
-.result-award-icon--resonance { background-image: url("Art/Lucide/audio-waveform.svg"); }
-.result-award-icon--bandmate { background-image: url("Art/Lucide/zap.svg"); }
+.result-award-icon--shield-alert { background-image: url("Art/Lucide/shield-alert.svg"); }
+.result-award-icon--shield-check { background-image: url("Art/Lucide/shield-check.svg"); }
+.result-award-icon--handshake { background-image: url("Art/Lucide/handshake.svg"); }
+.result-award-icon--layers { background-image: url("Art/Lucide/layers.svg"); }
+.result-award-icon--music { background-image: url("Art/Lucide/music.svg"); }
+.result-award-icon--audio-waveform { background-image: url("Art/Lucide/audio-waveform.svg"); }
+.result-award-icon--repeat-2 { background-image: url("Art/Lucide/repeat-2.svg"); }
+.result-award-icon--chevrons-right { background-image: url("Art/Lucide/chevrons-right.svg"); }
+.result-award-icon--heart-pulse { background-image: url("Art/Lucide/heart-pulse.svg"); }
+.result-award-icon--heart { background-image: url("Art/Lucide/heart.svg"); }
+.result-award-icon--music-2 { background-image: url("Art/Lucide/music-2.svg"); }
+
+.result-award-marker {
+    position: absolute;
+    left: -4px;
+    right: -4px;
+    top: -3px;
+    bottom: -3px;
+    border-width: 1.5px;
+    border-radius: 7px;
+}
+.result-award-tooltip {
+    position: absolute;
+    width: 220px;
+    left: 50%;
+    translate: -50% 0;
+    bottom: 100%;
+    margin-bottom: 8px;
+}
+.result-award-tooltip Label {
+    margin: 0;
+    padding: 0;
+    font-size: 17px;
+    white-space: normal;
+}
 
 .input-prompt-options {
     flex-direction: row;

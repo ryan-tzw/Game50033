@@ -38,6 +38,10 @@ namespace Game50033
         private readonly HashSet<Player> _ready = new();
         private readonly HashSet<Player> _confirmReleased = new();
         private readonly HashSet<Player> _navigationHeld = new();
+        private readonly Dictionary<Player, int> _awardInspectionSteps = new();
+        private readonly HashSet<Player> _awardInspectionNavigationHeld = new();
+        private readonly HashSet<Player> _awardInspectionReleased = new();
+        private readonly HashSet<Player> _awardInspectionConsumed = new();
         private float _readyOpensAt;
         private bool _loading;
         private float _cinematicTimeScale = 1f;
@@ -78,6 +82,8 @@ namespace Game50033
         internal bool UsesResultReadyUp => State == GameState.Defeat || ShowFullSetSummary;
         internal bool CanChooseDefeatAction => State == GameState.Defeat && Mode == GameMode.BandPractice;
         internal DefeatAction SelectedDefeatAction { get; private set; }
+        internal bool ToggleResultInspection { get; set; } = true;
+        internal int? InspectedAwardStep(Player player) => _awardInspectionSteps.TryGetValue(player, out var step) ? step : null;
 
         /// <summary>Old state, new state.</summary>
         public event Action<GameState, GameState> StateChanged;
@@ -146,6 +152,9 @@ namespace Game50033
             _ready.Remove(player);
             _confirmReleased.Remove(player);
             _navigationHeld.Remove(player);
+            _awardInspectionSteps.Remove(player);
+            _awardInspectionNavigationHeld.Remove(player);
+            _awardInspectionReleased.Remove(player);
             if (UsesResultReadyUp) ReadyChanged?.Invoke();
         }
 
@@ -182,13 +191,14 @@ namespace Game50033
             if (!CanReadResultsInput) return;
 
             var players = Players;
+            UpdateAwardInspection(players);
             var changedAction = false;
             if (CanChooseDefeatAction)
             {
                 for (var i = 0; i < players.Count; i++)
                 {
                     var player = players[i];
-                    if (player == null) continue;
+                    if (player == null || _awardInspectionConsumed.Contains(player)) continue;
                     var horizontal = player.ResultsNavigation.x;
                     if (Mathf.Abs(horizontal) < 0.35f) _navigationHeld.Remove(player);
                     if (Mathf.Abs(horizontal) >= 0.6f && _navigationHeld.Add(player) && !changedAction)
@@ -201,7 +211,7 @@ namespace Game50033
             for (var i = 0; i < players.Count; i++)
             {
                 var player = players[i];
-                if (player == null || !player.SpecialInputEnabled) continue;
+                if (player == null || !player.SpecialInputEnabled || _awardInspectionConsumed.Contains(player)) continue;
                 if (!player.SpecialHeld) _confirmReleased.Add(player);
                 else if (_confirmReleased.Contains(player) && player.SpecialPressedThisFrame)
                     readyChanged |= _ready.Add(player);
@@ -209,6 +219,48 @@ namespace Game50033
             if (readyChanged) ReadyChanged?.Invoke();
 
             if (players.Count > 0 && _ready.Count >= players.Count) Continue();
+        }
+
+        private void UpdateAwardInspection(IReadOnlyList<Player> players)
+        {
+            _awardInspectionConsumed.Clear();
+            foreach (var player in players)
+            {
+                if (player == null) continue;
+                var action = player.InspectionAction;
+                if (action == null || !action.enabled)
+                {
+                    _awardInspectionSteps.Remove(player);
+                    _awardInspectionReleased.Remove(player);
+                    _awardInspectionNavigationHeld.Remove(player);
+                    continue;
+                }
+                if (!action.IsPressed()) _awardInspectionReleased.Add(player);
+                var wasOpen = _awardInspectionSteps.TryGetValue(player, out var step);
+                var canOpen = _awardInspectionReleased.Contains(player);
+                var open = canOpen && (ToggleResultInspection ? wasOpen ^ action.WasPressedThisFrame() : action.IsPressed());
+                if (!open && !wasOpen) continue;
+
+                _awardInspectionConsumed.Add(player);
+                _confirmReleased.Remove(player);
+                _navigationHeld.Add(player);
+                if (!open)
+                {
+                    _awardInspectionSteps.Remove(player);
+                    _awardInspectionNavigationHeld.Remove(player);
+                    continue;
+                }
+
+                if (!wasOpen)
+                {
+                    _awardInspectionNavigationHeld.Add(player);
+                    if (_ready.Remove(player)) ReadyChanged?.Invoke();
+                }
+                var vertical = player.ReadInspectionVertical();
+                if (Mathf.Abs(vertical) < .35f) _awardInspectionNavigationHeld.Remove(player);
+                if (Mathf.Abs(vertical) >= .6f && _awardInspectionNavigationHeld.Add(player)) step += vertical < 0 ? 1 : -1;
+                _awardInspectionSteps[player] = step;
+            }
         }
 
         private bool CanReadResultsInput => UsesResultReadyUp && !IsGamePaused && !_loading && !IsSceneLoading
@@ -283,6 +335,10 @@ namespace Game50033
             _ready.Clear();
             _confirmReleased.Clear();
             _navigationHeld.Clear();
+            _awardInspectionSteps.Clear();
+            _awardInspectionNavigationHeld.Clear();
+            _awardInspectionReleased.Clear();
+            _awardInspectionConsumed.Clear();
             foreach (var player in Players) if (player != null) _navigationHeld.Add(player);
             SelectedDefeatAction = !victory && Mode == GameMode.BandPractice ? DefeatAction.RetryEncounter : DefeatAction.BackToLobby;
             _readyOpensAt = Time.time + flow.results.defeatReadyDelay;
@@ -294,7 +350,7 @@ namespace Game50033
         {
             if (UsesResultReadyUp)
             {
-                if (PlayerCount == 0 || ReadyCount < PlayerCount) return;
+                if (PlayerCount == 0 || ReadyCount < PlayerCount || _awardInspectionSteps.Count > 0) return;
                 if (SelectedDefeatAction == DefeatAction.RetryEncounter) RetryEncounter();
                 else ReturnToLobby();
             }

@@ -88,8 +88,9 @@ namespace Game50033
         }
 
         internal void EnableResultsLayout() => _resultsLayout = true;
+        internal bool ToggleInspection => tuning == null || tuning.toggleAbilityInspection;
 
-        internal void ShowResultAwards(Player mostHealth, Player mostResonances)
+        internal void ShowResultAwards(EncounterManager encounter)
         {
             foreach (var panel in _panels)
             {
@@ -97,8 +98,8 @@ namespace Game50033
                 if (player == null) continue;
 
                 panel.ClearVictoryAwards();
-                panel.AddVictoryAward(ResultAwardBadge.Create(player, mostHealth, mostResonances,
-                    instrumentTheme, instrumentTuning));
+                panel.AddVictoryAward(ResultAwardBadge.Create(player.CharacterTint, encounter.AwardFor(player.PlayerIndex),
+                    instrumentTheme, instrumentTuning, player.PlayerIndex));
             }
         }
 
