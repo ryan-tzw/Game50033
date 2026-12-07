@@ -37,6 +37,7 @@ namespace Game50033
         private Vector3 _world, _anchor;
         private float _rear;
         private bool _visible;
+        internal static int VisibleMeterCount { get; private set; }
         private int _revision = -1;
         private Color _accent;
 
@@ -60,8 +61,7 @@ namespace Game50033
                 _abilityRow.Add(_icons[i]);
             }
 
-            // the resting-weapon pass draws at full resolution before the avatars.
-            // the meter shader ignores scene depth, including floors authored as ordinary scenery.
+            // capture in the resting-weapon order; composite the surviving ink after scene post-processing.
             _meters = new GameObject("Rear combat meters", typeof(MeshFilter), typeof(MeshRenderer));
             _meters.transform.SetParent(player.transform, false);
             _meters.layer = LayerMask.NameToLayer("WeaponVisual");
@@ -153,7 +153,11 @@ namespace Game50033
             _revision = _tuning.Revision;
             _accent = accent;
             _character = character;
-            if (!_visible) _abilityRow.style.display = DisplayStyle.Flex;
+            if (!_visible)
+            {
+                _abilityRow.style.display = DisplayStyle.Flex;
+                VisibleMeterCount++;
+            }
             _abilityRow.style.left = point.x * panelSize.x + _tuning.attachedAbilityOffset.x * scale
                 - (iconSize * _icons.Length + iconGap * (_icons.Length - 1)) * 0.5f;
             _abilityRow.style.top = (1f - point.y) * panelSize.y + _tuning.attachedAbilityOffset.y * scale - iconSize * 0.5f;
@@ -305,6 +309,7 @@ namespace Game50033
 
         internal void Hide()
         {
+            if (_visible) VisibleMeterCount--;
             _visible = false;
             _abilityRow.style.display = DisplayStyle.None;
             if (_meters != null) _meters.SetActive(false);

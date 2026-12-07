@@ -2,15 +2,15 @@ Shader "Hidden/Crescendo/CharacterCombatMeter"
 {
     SubShader
     {
-        Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "AlphaTest" }
+        Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "AlphaTest" "CrescendoMeter" = "Ink" }
         Cull Off
         ZWrite Off
         ZTest Always
-        Blend SrcAlpha OneMinusSrcAlpha
 
         Pass
         {
-            Tags { "LightMode" = "UniversalForward" }
+            Tags { "LightMode" = "CrescendoMeter" }
+            Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
 
             HLSLPROGRAM
             #pragma vertex Vert
@@ -40,6 +40,25 @@ Shader "Hidden/Crescendo/CharacterCombatMeter"
             half4 Frag(Varyings input) : SV_Target
             {
                 return input.color;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Tags { "LightMode" = "CrescendoMeterComposite" }
+            Blend One OneMinusSrcAlpha, Zero One
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                return SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, input.texcoord);
             }
             ENDHLSL
         }

@@ -3,6 +3,7 @@ namespace Game50033
     using System.Collections.Generic;
     using Unity.Collections;
     using UnityEngine;
+    using UnityEngine.Experimental.Rendering;
     using UnityEngine.Rendering;
     using UnityEngine.Rendering.RenderGraphModule;
     using UnityEngine.Rendering.RenderGraphModule.Util;
@@ -24,13 +25,23 @@ namespace Game50033
         [SerializeField] private Material edgeDetectMat;
         [SerializeField] private Material worldOutlineMat;
         [SerializeField] private PixelWorldOutlineTuning worldOutlineTuning;
+        [SerializeField] private Shader combatMeterShader;
 
         public Vector2Int Resolution => resolution;
 
         private PixelArtPass _pass;
+        private CombatMeterCompositePass _meterComposite;
+        private Material _meterMaterial;
 
         public override void Create()
         {
+            CoreUtils.Destroy(_meterMaterial);
+            _meterMaterial = combatMeterShader != null ? CoreUtils.CreateEngineMaterial(combatMeterShader) : null;
+            _meterComposite = new CombatMeterCompositePass(_meterMaterial)
+            {
+                // urp resolves the scene and final post pass before drawing the screen overlay ui.
+                renderPassEvent = RenderPassEvent.AfterRendering
+            };
             _pass = new PixelArtPass
             {
                 renderPassEvent = RenderPassEvent.BeforeRenderingTransparents
@@ -40,7 +51,58 @@ namespace Game50033
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
             _pass.Setup(resolution, worldLayers, toonLayers, spriteLayers, weaponLayers, floorLayers, transparentWorldLayers, toonOverrideShader, edgeDetectMat, worldOutlineMat, worldOutlineTuning);
+            _pass.CaptureCombatMeters = _meterMaterial != null && renderingData.cameraData.cameraType == CameraType.Game
+                && CharacterCombatHud.VisibleMeterCount > 0;
             renderer.EnqueuePass(_pass);
+            if (_pass.CaptureCombatMeters) renderer.EnqueuePass(_meterComposite);
+        }
+
+        protected override void Dispose(bool disposing) => CoreUtils.Destroy(_meterMaterial);
+
+        // ==================================================
+        // combat meter composite
+        // ==================================================
+
+        private sealed class CombatMeterFrame : ContextItem
+        {
+            internal TextureHandle Ink;
+            public override void Reset() => Ink = TextureHandle.nullHandle;
+        }
+
+        private sealed class CombatMeterCompositePass : ScriptableRenderPass
+        {
+            private readonly Material _material;
+
+            private sealed class PassData
+            {
+                internal TextureHandle Ink;
+                internal TextureHandle Destination;
+                internal Material Material;
+            }
+
+            internal CombatMeterCompositePass(Material material) => _material = material;
+
+            public override void RecordRenderGraph(RenderGraph graph, ContextContainer frameData)
+            {
+                var ink = frameData.GetOrCreate<CombatMeterFrame>().Ink;
+                if (!ink.IsValid()) return;
+
+                using var builder = graph.AddRasterRenderPass<PassData>("Composite Combat Meters", out var pass);
+                pass.Ink = ink;
+                pass.Destination = frameData.Get<UniversalResourceData>().activeColorTexture;
+                pass.Material = _material;
+                builder.UseTexture(ink, AccessFlags.Read);
+                builder.SetRenderAttachment(pass.Destination, 0, AccessFlags.ReadWrite);
+                builder.SetRenderFunc(static (PassData data, RasterGraphContext context) =>
+                {
+                    RTHandle source = data.Ink;
+                    var scale = source.useScaling ? (Vector2)source.rtHandleProperties.rtHandleScale : Vector2.one;
+                    var flipY = context.GetTextureUVOrigin(data.Ink) != context.GetTextureUVOrigin(data.Destination);
+                    var scaleBias = flipY ? new Vector4(scale.x, -scale.y, 0f, scale.y)
+                        : new Vector4(scale.x, scale.y, 0f, 0f);
+                    Blitter.BlitTexture(context.cmd, source, scaleBias, data.Material, 1);
+                });
+            }
         }
 
         // ================================================== 
@@ -60,6 +122,7 @@ namespace Game50033
             private Material _edgeDetectMat;
             private Material _worldOutlineMat;
             private PixelWorldOutlineTuning _worldOutlineTuning;
+            internal bool CaptureCombatMeters { get; set; }
 
             // ==================================================  
             // shader pass tags
@@ -67,6 +130,14 @@ namespace Game50033
 
             private static readonly List<ShaderTagId> ForwardShaderTags = new()
             {
+                new("SRPDefaultUnlit"),
+                new("UniversalForward"),
+                new("UniversalForwardOnly")
+            };
+
+            private static readonly List<ShaderTagId> MeterCoverageShaderTags = new()
+            {
+                new("CrescendoMeter"),
                 new("SRPDefaultUnlit"),
                 new("UniversalForward"),
                 new("UniversalForwardOnly")
@@ -188,6 +259,47 @@ namespace Game50033
                 RendererListParams rendererListParams = new(renderingData.cullResults, drawingSettings, filteringSettings);
 
                 return renderGraph.CreateRendererList(rendererListParams);
+            }
+
+            private static void RecordMeterCoverage(RenderGraph graph, UniversalRenderingData renderingData,
+                UniversalCameraData cameraData, UniversalLightData lightData, string name,
+                TextureHandle ink, TextureHandle depth, int layers, RenderQueueRange queue, bool includesMeters)
+            {
+                var drawing = RenderingUtils.CreateDrawingSettings(includesMeters ? MeterCoverageShaderTags : ForwardShaderTags,
+                    renderingData, cameraData, lightData, cameraData.defaultOpaqueSortFlags);
+                var filtering = new FilteringSettings(queue, layers);
+                var blend = BlendState.defaultValue;
+                blend.blendState0 = new RenderTargetBlendState(ColorWriteMask.All, BlendMode.Zero,
+                    BlendMode.OneMinusSrcAlpha, BlendMode.Zero, BlendMode.OneMinusSrcAlpha);
+                var tags = new NativeArray<ShaderTagId>(2, Allocator.Temp);
+                var blocks = new NativeArray<RenderStateBlock>(2, Allocator.Temp);
+                tags[0] = new ShaderTagId("Ink");
+                tags[1] = ShaderTagId.none;
+                blocks[0] = new RenderStateBlock(RenderStateMask.Nothing);
+                // preserve shader clipping and culling, using the completed sprite or obstacle depth read-only.
+                blocks[1] = new RenderStateBlock(RenderStateMask.Blend | RenderStateMask.Depth)
+                {
+                    blendState = blend,
+                    depthState = new DepthState(false, CompareFunction.LessEqual)
+                };
+                var list = new RendererListParams(renderingData.cullResults, drawing, filtering)
+                {
+                    tagName = new ShaderTagId("CrescendoMeter"),
+                    isPassTagName = false,
+                    tagValues = tags,
+                    stateBlocks = blocks
+                };
+
+                using var builder = graph.AddRasterRenderPass<RendererPassData>(name, out var pass);
+                pass.Renderers = graph.CreateRendererList(list);
+                builder.UseAllGlobalTextures(true);
+                builder.UseRendererList(pass.Renderers);
+                builder.SetRenderAttachment(ink, 0, AccessFlags.ReadWrite);
+                builder.SetRenderAttachmentDepth(depth, AccessFlags.Read);
+                builder.SetRenderFunc(static (RendererPassData data, RasterGraphContext context) =>
+                {
+                    context.cmd.DrawRendererList(data.Renderers);
+                });
             }
 
             private static RendererListHandle CreateDepthNormalRendererList(
@@ -530,12 +642,31 @@ namespace Game50033
                     passName: "Pixel Art Upscale"
                 );
 
+                var restingWeaponMask = _spriteLayers.value & _weaponLayers.value;
+                var characterMask = _spriteLayers.value & ~_weaponLayers.value;
+                var restingQueue = new RenderQueueRange(0, 2499);
+                var frontQueue = new RenderQueueRange(2500, 2500);
+                var meterInk = TextureHandle.nullHandle;
+                if (CaptureCombatMeters && restingWeaponMask != 0)
+                {
+                    var inkDesc = fullResDesc;
+                    inkDesc.name = "Character Combat Meter Ink";
+                    inkDesc.format = QualitySettings.activeColorSpace == ColorSpace.Linear
+                        ? GraphicsFormat.R8G8B8A8_SRGB : GraphicsFormat.R8G8B8A8_UNorm;
+                    inkDesc.msaaSamples = MSAASamples.None;
+                    inkDesc.bindTextureMS = false;
+                    inkDesc.clearBuffer = true;
+                    inkDesc.clearColor = Color.clear;
+                    meterInk = renderGraph.CreateTexture(inkDesc);
+                    frameData.GetOrCreate<CombatMeterFrame>().Ink = meterInk;
+                }
+
                 // resting weapons use obstacle depth, then characters cover them as before.
-                if ((_spriteLayers.value & _weaponLayers.value) != 0)
+                if (restingWeaponMask != 0)
                 {
                     using var builder = renderGraph.AddRasterRenderPass<RendererPassData>("Pixel Art Resting Weapons", out var passData);
                     passData.Renderers = CreateRendererList(renderGraph, renderingData, cameraData, lightData,
-                        _spriteLayers.value & _weaponLayers.value, queueRange: new RenderQueueRange(0, 2499));
+                        restingWeaponMask, queueRange: restingQueue);
                     builder.UseAllGlobalTextures(true);
                     builder.UseRendererList(passData.Renderers);
                     builder.SetRenderAttachment(fullRes, 0, AccessFlags.ReadWrite);
@@ -570,7 +701,7 @@ namespace Game50033
                 using (var builder = renderGraph.AddRasterRenderPass<RendererPassData>("Pixel Art Front Weapons", out var passData))
                 {
                     passData.Renderers = CreateRendererList(renderGraph, renderingData, cameraData, lightData, _spriteLayers.value,
-                        queueRange: new RenderQueueRange(2500, 2500));
+                        queueRange: frontQueue);
 
                     // opted-in materials use ordinary depth testing with depth writes disabled.
                     builder.UseAllGlobalTextures(true);
@@ -581,6 +712,16 @@ namespace Game50033
                     {
                         context.cmd.DrawRendererList(data.Renderers);
                     });
+                }
+
+                if (meterInk.IsValid())
+                {
+                    RecordMeterCoverage(renderGraph, renderingData, cameraData, lightData, "Capture Combat Meter Ink",
+                        meterInk, fullResDepth, restingWeaponMask, restingQueue, includesMeters: true);
+                    RecordMeterCoverage(renderGraph, renderingData, cameraData, lightData, "Combat Meter Character Coverage",
+                        meterInk, characterDepth, characterMask, restingQueue, includesMeters: false);
+                    RecordMeterCoverage(renderGraph, renderingData, cameraData, lightData, "Combat Meter Front Weapon Coverage",
+                        meterInk, fullResDepth, _spriteLayers.value, frontQueue, includesMeters: false);
                 }
 
                 // all subsequent URP passes will use these
