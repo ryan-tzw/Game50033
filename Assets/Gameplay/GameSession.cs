@@ -5,6 +5,12 @@ namespace Game50033
     using System.Collections.Generic;
     using UnityEngine;
 
+    public enum GameMode
+    {
+        BandPractice,
+        FullSet,
+    }
+
     [DefaultExecutionOrder(-1000)]
     [DisallowMultipleComponent]
     public sealed class GameSession : MonoBehaviour
@@ -17,6 +23,29 @@ namespace Game50033
         private IReadOnlyList<Player> _playersView;
         private LivingPlayerView _livingPlayers;
         private bool _initialized;
+        private static GameMode? _modeBeforeSession;
+
+        public GameMode Mode { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearPendingMode() => _modeBeforeSession = null;
+
+        internal static void SelectMode(GameMode mode)
+        {
+            // The story intro precedes the first lobby, which owns creation of the session root.
+            var session = FindFirstObjectByType<GameSession>();
+            if (session != null) session.SetMode(mode);
+            else _modeBeforeSession = mode;
+        }
+
+        internal static void ResetForMainMenu()
+        {
+            ClearPendingMode();
+            var session = FindFirstObjectByType<GameSession>();
+            if (session != null) session.SetMode(GameMode.BandPractice);
+        }
+
+        private void SetMode(GameMode mode) => Mode = mode;
 
         public IReadOnlyList<Player> Players => _playersView ??= _players.AsReadOnly();
         public IReadOnlyList<Player> LivingPlayers => _livingPlayers ??= new LivingPlayerView(_players);
@@ -37,6 +66,8 @@ namespace Game50033
             }
 
             _initialized = true;
+            Mode = _modeBeforeSession ?? GameMode.BandPractice;
+            ClearPendingMode();
             transform.SetParent(null, true);
             DontDestroyOnLoad(gameObject);
             if (debugMenuPrefab != null) Instantiate(debugMenuPrefab, transform).Initialize(this);
