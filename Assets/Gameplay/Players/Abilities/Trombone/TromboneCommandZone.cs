@@ -114,7 +114,9 @@ namespace Game50033
             if (!IsActive) return;
             // Prevent owner removal or scene cleanup from creating Sustain REV.
             var createReverberation = OwnerCanPlay();
-            CancelZone();
+            var visual = createReverberation && visualRoot != null ? visualRoot.GetComponent<TromboneZoneVisual>() : null;
+            EndZone(keepVisual: visual != null);
+            Destroy(gameObject, visual != null ? visual.PlayConsumption() : 0f);
 
             if (!createReverberation)
             {
@@ -139,12 +141,12 @@ namespace Game50033
             EndZone();
         }
 
-        private void EndZone()
+        private void EndZone(bool keepVisual = false)
         {
             if (_ended || ReferenceEquals(_owner, null)) return;
             _ended = true;
             StopHum();
-            SetVisualActive(false);
+            if (!keepVisual) SetVisualActive(false);
             Ended?.Invoke(this);
         }
 

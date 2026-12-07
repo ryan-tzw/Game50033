@@ -133,8 +133,9 @@ namespace Game50033
                 outerRadius = radius,
                 stretchFactor = 1f
             };
-            if (shape.kind != ReverberationFieldShapeKind.Circle && shape.kind != ReverberationFieldShapeKind.AnnularSector)
-                throw new ArgumentException("A gameplay REV needs a circle or annular-sector footprint.", nameof(footprint));
+            if (shape.kind != ReverberationFieldShapeKind.Circle && shape.kind != ReverberationFieldShapeKind.AnnularSector
+                && shape.kind != ReverberationFieldShapeKind.Capsule)
+                throw new ArgumentException("A gameplay REV needs a circle, annular-sector or capsule footprint.", nameof(footprint));
 
             var ground = _volume.transform.TransformPoint(_volume.center);
             ground.y = 0f;
@@ -149,7 +150,7 @@ namespace Game50033
             if (energyFieldPrefab != null)
             {
                 var sweepSign = shape.kind == ReverberationFieldShapeKind.AnnularSector ? revealSweepSign : 0f;
-                _spawn = energyFieldPrefab.GetSpawnAnimation(startedAt, sweepSign);
+                _spawn = energyFieldPrefab.GetSpawnAnimation(startedAt, sweepSign, shape.kind == ReverberationFieldShapeKind.Capsule);
                 // the footprint is authored in world units even if the legacy trigger has a scaled prefab root.
                 _energyField = Instantiate(energyFieldPrefab, ground, Quaternion.identity);
                 _energyField.transform.SetParent(transform, true);

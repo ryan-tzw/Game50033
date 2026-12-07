@@ -16,6 +16,25 @@ namespace Game50033
             var stretch = Mathf.Max(1f, shape.stretchFactor);
             reach = outer * stretch;
             aimOffset = Vector3.zero;
+            if (shape.kind == ReverberationFieldShapeKind.Capsule && shape.halfLength > 0f)
+            {
+                const int capSegments = 45;
+                const int boundaryPoints = 2 * (capSegments + 1);
+                var capsule = new Vector3[(boundaryPoints + 1) * 2];
+                var side = new Vector2(direction.y, -direction.x);
+                reach = shape.halfLength + outer;
+                for (int i = 0; i < boundaryPoints; i++)
+                {
+                    int cap = i / (capSegments + 1);
+                    float r = ((float)(i % (capSegments + 1)) / capSegments + cap - .5f) * Mathf.PI;
+                    var point = direction * (Mathf.Cos(r) * outer + (cap == 0 ? shape.halfLength : -shape.halfLength))
+                        + side * (Mathf.Sin(r) * outer);
+                    capsule[i * 2 + 1] = new Vector3(point.x, 0f, point.y);
+                }
+                capsule[^1] = capsule[1];
+                return capsule;
+            }
+
             if (angle <= 0f || inner >= outer) return System.Array.Empty<Vector3>();
 
             // tessellate once at spawn; pairing inner and outer edges keeps the hole and reflex arcs intact.

@@ -89,6 +89,12 @@ Shader "Game50033/Resonance/Reprise Centre Energy"
             {
                 // undo Guitar's fixed-axis stretch before radial/angular tests, rather than stretching along aim.
                 offset -= _ShapeStretch.xy * (dot(offset, _ShapeStretch.xy) * (1 - _ShapeStretch.w));
+                if (_FieldShapeKind > 2.5)
+                {
+                    float2 axis = _ShapeOriginDirection.zw;
+                    return length(offset - axis * clamp(dot(offset, axis), -_ShapeGeometry.w, _ShapeGeometry.w))
+                        - _ShapeGeometry.y;
+                }
                 float radius = length(offset);
                 if (_FieldShapeKind < 1.5) return radius - _ShapeGeometry.y;
 

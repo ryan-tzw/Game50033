@@ -48,6 +48,7 @@ MonoBehaviour:
   damagePerTick: 14
   tickInterval: 0.5
   duration: 3
+  debuffDuration: 3
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295

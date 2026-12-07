@@ -75,9 +75,9 @@ namespace Game50033.Examples
             _appliedRevision = -1;
         }
 
-        internal ReverberationFieldSpawn GetSpawnAnimation(float startedAt, float sweepSign)
+        internal ReverberationFieldSpawn GetSpawnAnimation(float startedAt, float sweepSign, bool keepFullSize = false)
         {
-            return tuning != null ? new ReverberationFieldSpawn(startedAt, tuning.spawnDuration, tuning.spawnStartScale, sweepSign) : default;
+            return tuning != null ? new ReverberationFieldSpawn(startedAt, tuning.spawnDuration, keepFullSize ? 1f : tuning.spawnStartScale, sweepSign) : default;
         }
 
         internal float GameplayLifetime => tuning != null
@@ -191,7 +191,8 @@ namespace Game50033.Examples
             _properties.SetMatrix(RootInverseId, toGround * rootInverse);
             _fullShapeFrame = new Vector4(shape.origin.x, shape.origin.y, direction.x, direction.y);
             _fullSizeGeometry = new Vector4(Mathf.Clamp(shape.innerRadius, 0f, radius), radius,
-                Mathf.Clamp(shape.sweepAngle, 0f, 360f) * Mathf.Deg2Rad * 0.5f, 0f);
+                Mathf.Clamp(shape.sweepAngle, 0f, 360f) * Mathf.Deg2Rad * 0.5f,
+                shape.kind == ReverberationFieldShapeKind.Capsule ? shape.halfLength : 0f);
             _properties.SetVector(ShapeStretchId, new Vector4(stretchAxis.x, stretchAxis.y, stretch, 1f / stretch));
 
             // bound the complete stretched circle conservatively, including maximum outward boundary motion.
@@ -200,6 +201,9 @@ namespace Game50033.Examples
             var stretchSquared = stretch * stretch - 1f;
             var extentX = paddedRadius * Mathf.Sqrt(1f + stretchSquared * stretchAxis.x * stretchAxis.x);
             var extentZ = paddedRadius * Mathf.Sqrt(1f + stretchSquared * stretchAxis.y * stretchAxis.y);
+
+            extentX += Mathf.Abs(direction.x) * _fullSizeGeometry.w;
+            extentZ += Mathf.Abs(direction.y) * _fullSizeGeometry.w;
 
             // ==================================================
             // static sheet placement; flow itself runs entirely on the gpu
@@ -246,6 +250,7 @@ namespace Game50033.Examples
             var frame = _fullShapeFrame;
             geometry.x *= scale;
             geometry.y *= scale;
+            geometry.w *= scale;
             if (_spawn.SweepSign != 0f && spawnProgress < 1f)
             {
                 // keep the first edge fixed as the sector opens in the swing direction.

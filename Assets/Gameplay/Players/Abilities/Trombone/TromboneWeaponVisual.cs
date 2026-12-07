@@ -44,7 +44,7 @@ namespace Game50033
         private float _startedAt;
         private float _duration;
         private float _anticipation;
-        private float _guardAt = float.NegativeInfinity;
+        private float _guardFadeAt = float.NegativeInfinity;
         private float _blockedAt = float.NegativeInfinity;
 
         private float _impactAt = float.NegativeInfinity;
@@ -179,7 +179,6 @@ namespace Game50033
             _gesture = Gesture.None;
             _anticipation = 0f;
             _direction = direction;
-            _guardAt = Clock;
             _guardFrom = weaponPivot.position - transform.position;
             _guardRotation = weaponPivot.rotation;
             _impacted = false;
@@ -187,9 +186,23 @@ namespace Game50033
             ClearCues();
         }
 
+        internal void PlayGuardBrace()
+        {
+            if (!isActiveAndEnabled) return;
+            _impacted = true;
+            _impactAt = Clock;
+            _impactPoint = GroundUnder(weaponPivot.position);
+        }
+
+        internal void PlayGuardExpiry()
+        {
+            _guardFadeAt = Clock;
+        }
+
         internal void PlayGuardImpact(bool resonates)
         {
             if (!isActiveAndEnabled) return;
+            PlayGuardBrace();
             _blockedAt = Clock;
             _resonatingBlock = resonates;
             _blockOffset = weaponPivot.position - transform.position;
@@ -216,8 +229,8 @@ namespace Game50033
                 || (_gesture == Gesture.Zone && !_abilities.IsInCommandZone)) _gesture = Gesture.None;
 
             var preparingSpecial = _abilities.IsPreparingSpecial;
-            var bracing = _abilities.IsGuarding && _gesture == Gesture.None;
-            var aiming = _gesture != Gesture.None || _abilities.IsGuarding || preparingSpecial;
+            var bracing = (_abilities.IsGuarding || _abilities.IsPreparingGuard) && _gesture == Gesture.None;
+            var aiming = _gesture != Gesture.None || bracing || preparingSpecial;
             var direction = aiming ? _direction : _player.AimDirection;
 
             // Project XZ gameplay aim into the camera plane where the weapon sprite rotates.
@@ -243,6 +256,8 @@ namespace Game50033
             }
             if (!bracing && _wasBracing) _releaseUntil = Clock + 0.3f;
             DrawShockwave();
+            var guardFade = 1f - Mathf.Clamp01((Clock - _guardFadeAt) / .3f);
+            if (!bracing && guardFade > 0f) DrawGuardBoundary(guardFade);
 
             if (_gesture == Gesture.Zone)
             {
@@ -328,7 +343,6 @@ namespace Game50033
             var settings = tuning.presentation;
             if (!_wasBracing)
             {
-                _guardAt = Clock;
                 _guardFrom = weaponPivot.position - transform.position;
                 _guardRotation = weaponPivot.rotation;
             }
@@ -340,42 +354,37 @@ namespace Game50033
             var raisedPosition = plantedPosition + Vector3.up * (settings.anticipationLift * 1.2f * settings.guardImpactScale)
                 - direction * (settings.anticipationPullback * 0.2f);
             var raisedRotation = CameraPlaneRotation(guardAngle + side * settings.anticipationTilt * 0.5f);
-            var elapsed = Clock - _guardAt;
-            var windup = settings.guardWindupTime;
-            var slam = settings.guardRaiseTime;
-            if (elapsed < windup)
+            var progress = _abilities.GuardWindupProgress;
+            if (progress < .72f)
             {
-                var raiseProgress = Mathf.SmoothStep(0f, 1f, elapsed / windup);
-                position = Vector3.Lerp(transform.position + _guardFrom, raisedPosition, raiseProgress);
-                rotation = Quaternion.Slerp(_guardRotation, raisedRotation, raiseProgress);
+                float rise = Mathf.SmoothStep(0f, 1f, progress / .72f);
+                position = Vector3.Lerp(transform.position + _guardFrom, raisedPosition, rise);
+                rotation = Quaternion.Slerp(_guardRotation, raisedRotation, rise);
             }
             else
             {
-                var slamProgress = Mathf.Clamp01((elapsed - windup) / slam);
-                var fall = slamProgress * slamProgress;
+                float fall = Mathf.Pow(Mathf.InverseLerp(.72f, 1f, progress), 2f);
                 position = Vector3.Lerp(raisedPosition, plantedPosition, fall);
                 rotation = Quaternion.Slerp(raisedRotation, plantedRotation, fall);
-                if (slamProgress >= 1f && !_impacted)
-                {
-                    _impacted = true;
-                    _impactAt = Clock;
-                    _impactPoint = GroundUnder(plantedPosition
-                        + plantedRotation * Vector3.Scale(_restScale, BellOffset(side)));
-                }
             }
-            if (_impacted)
+            if (_abilities.IsGuarding && _impacted)
             {
                 var settle = 1f - Mathf.SmoothStep(0f, 1f, (Clock - _impactAt) / 0.16f);
                 position += Vector3.down * (0.05f * settings.guardImpactScale * settle);
                 var squash = settings.recoilSquash * 2.5f * settings.guardImpactScale * settle;
                 poseScale = new Vector3(1f - squash, 1f + squash * 0.5f, 1f);
-                var hold = settings.gold;
-                hold.a *= 0.22f + 0.06f * Mathf.Sin(Clock * 3f);
-                DrawFloorRing(_hold, GroundUnder(plantedPosition
-                    + plantedRotation * Vector3.Scale(_restScale, BellOffset(side))),
-                    settings.guardCueRadius * 0.8f, settings.cueWidth, hold);
+                DrawGuardBoundary(1f);
             }
             return rotation;
+        }
+
+        private void DrawGuardBoundary(float visibility)
+        {
+            var settings = tuning.presentation;
+            var tint = _player.CharacterTint;
+            tint.a *= visibility * (0.42f + 0.06f * Mathf.Sin(Clock * 3f));
+            DrawFloorRing(_hold, transform.position + Vector3.up * .03f,
+                settings.guardCueRadius * Mathf.Lerp(1.65f, 1.35f, visibility), settings.cueWidth * 1.7f, tint);
         }
 
         private float UpdateZonePose(float age, float aimAngle, float side, ref Vector3 position)
@@ -474,10 +483,34 @@ namespace Game50033
             var settings = tuning.presentation;
             var tension = Mathf.SmoothStep(0f, 1f, _anticipation);
             var bell = weaponPivot.TransformPoint(BellOffset(side));
-            var color = settings.gold;
+            var color = _player.CharacterTint;
             color.a *= tension * 0.6f;
             DrawRing(specialCue, bell, settings.flashRadius * settings.specialFlashScale
                 * Mathf.Lerp(1.5f, 0.65f, tension), Mathf.Lerp(0.5f, 1f, tension), color);
+            muzzleCue.enabled = true;
+            muzzleCue.positionCount = 2;
+            muzzleCue.SetPosition(0, bell);
+            muzzleCue.SetPosition(1, bell + _direction * Mathf.Lerp(.6f, 2f, tension));
+            muzzleCue.startWidth = settings.cueWidth;
+            muzzleCue.endWidth = 0f;
+            muzzleCue.startColor = color;
+            muzzleCue.endColor = new Color(color.r, color.g, color.b, 0f);
+            for (var i = 0; i < _bellSparks.Length; i++)
+            {
+                var phase = Mathf.Repeat(Clock * 2f + i / (float)_bellSparks.Length, 1f);
+                var angle = i * 2.39996f;
+                var radial = _camera.transform.right * Mathf.Cos(angle) + _camera.transform.up * Mathf.Sin(angle);
+                var point = bell + radial * Mathf.Lerp(.55f, .06f, phase * phase);
+                var spark = _bellSparks[i];
+                spark.enabled = true;
+                spark.positionCount = 2;
+                spark.SetPosition(0, point);
+                spark.SetPosition(1, point - radial * .09f);
+                spark.startWidth = 0f;
+                spark.endWidth = settings.cueWidth;
+                color.a = tension * Mathf.Sin(Mathf.PI * phase);
+                spark.startColor = spark.endColor = color;
+            }
         }
 
         private Quaternion CameraPlaneRotation(float angle) =>
@@ -488,7 +521,7 @@ namespace Game50033
             var settings = tuning.presentation;
             var bell = weaponPivot.TransformPoint(BellOffset(side));
             var flash = 1f - Mathf.Clamp01(age / settings.flashDuration);
-            var hot = _resonatingShot ? settings.resonatingColor : Color.Lerp(settings.gold, Color.white, 0.8f);
+            var hot = _resonatingShot ? settings.resonatingColor : Color.Lerp(_player.CharacterTint, Color.white, 0.8f);
             var power = 1f + (special ? 0.8f : 0.5f) * _shotPressure;
             var scale = (special ? settings.specialFlashScale : 1f) * power;
             if (flash > 0f)
@@ -545,7 +578,7 @@ namespace Game50033
                 var u = Mathf.Clamp01(age / 0.55f);
                 if (u < 1f)
                 {
-                    var ring = Color.Lerp(Color.white, settings.gold, u);
+                    var ring = Color.Lerp(Color.white, _player.CharacterTint, u);
                     ring.a = (1f - u) * (1f - u);
                     DrawFloorRing(_waves[1], _shotGround + Vector3.up * 0.02f,
                         settings.guardWaveRadius * 1.5f * (1f - Mathf.Pow(1f - u, 3f)),
@@ -553,7 +586,7 @@ namespace Game50033
                 }
             }
             if (age >= settings.flashDuration * 2f) return;
-            var glint = settings.gold;
+            var glint = _player.CharacterTint;
             glint.a *= 1f - age / (settings.flashDuration * 2f);
             specialCue.enabled = true;
             specialCue.positionCount = 2;
@@ -594,7 +627,7 @@ namespace Game50033
             var bell = BellPosition;
             var bank = 1f + 0.3f * _abilities.PressureNormalized * settings.pressureGlow;
             var breath = ready ? 1f + 0.06f * Mathf.Sin(Clock * 1.4f) : 1f;
-            var colour = Color.Lerp(settings.gold, new Color(1f, 0.95f, 0.7f, 1f), energy * energy * 0.7f + pulse * 0.5f);
+            var colour = Color.Lerp(_player.CharacterTint, new Color(1f, 0.95f, 0.7f, 1f), energy * energy * 0.7f + pulse * 0.5f);
             colour.a = Mathf.Lerp(0.1f, 0.65f, energy);
             _bellGlow.enabled = true;
             _bellGlow.positionCount = 2;
@@ -615,7 +648,7 @@ namespace Game50033
                 var a = i * 2.39996f;
                 var dir = _camera.transform.right * Mathf.Cos(a) + _camera.transform.up * Mathf.Sin(a);
                 var distance = Mathf.Lerp(0.3f, 0.03f, phase * phase) * bank;
-                var spark = settings.gold;
+                var spark = _player.CharacterTint;
                 spark.a = Mathf.Sin(phase * Mathf.PI) * Mathf.Lerp(0.3f, 0.7f, energy);
                 var line = _bellSparks[i];
                 line.enabled = true;
@@ -644,7 +677,7 @@ namespace Game50033
             var high = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 1f, heat));
             var throb = 0.5f + 0.5f * Mathf.Sin(Clock * Mathf.Lerp(0.9f, 1.8f, heat));
             var pulse = 1f - Mathf.Clamp01((Clock - _maxPulseAt) / 1f);
-            var tint = Color.Lerp(Color.white, Color.Lerp(settings.gold, Color.white, 0.25f), heat * 0.85f);
+            var tint = Color.Lerp(Color.white, Color.Lerp(_player.CharacterTint, Color.white, 0.25f), heat * 0.85f);
             weaponSprite.color = Color.Lerp(tint, Color.white, high * throb * 0.35f + 0.5f * pulse * pulse);
         }
 
@@ -684,7 +717,7 @@ namespace Game50033
             var radius = settings.guardWaveRadius * scale;
             var u = Mathf.Clamp01(age / duration);
             var lead = radius * (1f - Mathf.Pow(1f - u, 4f));
-            var edge = Color.Lerp(Color.white, settings.gold, Mathf.Sqrt(u));
+            var edge = Color.Lerp(Color.white, _player.CharacterTint, Mathf.Sqrt(u));
             edge.a = Mathf.Pow(1f - u, 1.5f);
             DrawFloorRing(_waves[0], _impactPoint, lead,
                 settings.guardWaveWidth * scale * Mathf.Lerp(1.8f, 0.15f, u), edge);
@@ -692,7 +725,7 @@ namespace Game50033
             var u2 = Mathf.Clamp01((age - duration * 0.14f) / (duration * 1.25f));
             if (age > duration * 0.14f && u2 < 1f)
             {
-                var wave = settings.gold;
+                var wave = _player.CharacterTint;
                 wave.a = 0.55f * (1f - u2) * (1f - u2);
                 DrawFloorRing(_waves[1], _impactPoint, radius * 0.6f * (1f - Mathf.Pow(1f - u2, 3f)),
                     settings.guardWaveWidth * scale * Mathf.Lerp(1.1f, 0.15f, u2), wave);
@@ -704,7 +737,7 @@ namespace Game50033
                 var a = (i + 0.5f * (i & 1)) * Mathf.PI * 2f / _dust.Length;
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 var line = _dust[i];
-                var color = settings.gold;
+                var color = _player.CharacterTint;
                 color.a = 0.75f * (1f - u) * (1f - u);
                 line.enabled = true;
                 line.positionCount = 2;
@@ -721,7 +754,7 @@ namespace Game50033
                 var a = (i + 0.3f) * Mathf.PI * 2f / _chips.Length;
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 var line = _chips[i];
-                var colour = Color.Lerp(settings.gold, Color.white, 0.4f);
+                var colour = Color.Lerp(_player.CharacterTint, Color.white, 0.4f);
                 colour.a = 1f - airborne;
                 var from = _impactPoint + dir * (radius * 0.4f * (1f - Mathf.Pow(1f - airborne, 2f)))
                     + Vector3.up * (0.3f * scale * 4f * airborne * (1f - airborne) * 0.5f);
@@ -785,7 +818,7 @@ namespace Game50033
             weaponPivot.localScale = _restScale;
             _placed = false;
             _wasBracing = false;
-            _guardAt = _blockedAt = _impactAt = _maxPulseAt = float.NegativeInfinity;
+            _guardFadeAt = _blockedAt = _impactAt = _maxPulseAt = float.NegativeInfinity;
             _impacted = _maxed = _consumedZone = _reloading = false;
             _readyAt = float.NegativeInfinity;
             _charge = _releaseUntil = 0f;

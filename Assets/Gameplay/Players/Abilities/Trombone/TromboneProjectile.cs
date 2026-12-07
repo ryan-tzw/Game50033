@@ -46,6 +46,7 @@ namespace Game50033
 
         public float MaximumTravelDistance => Mathf.Min(maximumDistance, speed * lifetime);
         public LayerMask CollisionMask => collisionMask;
+        internal Color SourceTint => _sourcePlayer != null ? _sourcePlayer.CharacterTint : Color.cyan;
         public SphereCollider HitVolume => GetComponent<SphereCollider>();
         public ResonatingAttack ResonatingAttack => GetComponent<ResonatingAttack>();
 

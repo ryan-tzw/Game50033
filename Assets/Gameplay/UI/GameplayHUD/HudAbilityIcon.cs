@@ -30,6 +30,7 @@ namespace Game50033
         private float _wipeOpacity;
         private int _timer = -1;
         private int _chargeCount = -1;
+        private bool _deployed;
         private int _maxCharges = -1;
         private bool _supported = true;
         private bool _spacePrompt;
@@ -242,6 +243,11 @@ namespace Game50033
 
         private void ApplyState(PlayerAbilityState state, bool ready = false)
         {
+            if (_deployed != state.Deployed)
+            {
+                _deployed = state.Deployed;
+                _symbol.style.opacity = _deployed ? .55f : state.Supported ? 1f : .2f;
+            }
             var fraction = state.Supported ? (ready ? 0f : Mathf.Clamp01(state.Remaining / state.Duration)) : 1f;
             var opacity = state.MaxCharges > 0 && state.Charges > 0 ? _tuning.cooldownOpacity * 0.45f : _tuning.cooldownOpacity;
             if (_fraction != fraction || _wipeOpacity != opacity)
@@ -252,14 +258,15 @@ namespace Game50033
             {
                 _supported = state.Supported;
                 _compactFrame.style.opacity = _supported ? 1f : 0.45f;
-                _symbol.style.opacity = _border.style.opacity = _background.style.opacity = _supported ? 1f : 0.2f;
+                _border.style.opacity = _background.style.opacity = _supported ? 1f : 0.2f;
+                _symbol.style.opacity = _supported ? (_deployed ? .55f : 1f) : .2f;
             }
             if (_attached) return;
             var timer = state.Supported && state.Remaining > 0f ? Mathf.FloorToInt(state.Remaining) : -1;
-            if (_timer != timer)
+            if (_timer != timer || _countdown.text == "SET" || _deployed)
             {
                 _timer = timer;
-                _countdown.text = timer < 0 ? string.Empty : timer.ToString(CultureInfo.InvariantCulture);
+                _countdown.text = _deployed ? "SET" : timer < 0 ? string.Empty : timer.ToString(CultureInfo.InvariantCulture);
             }
             // keep zero legible through most of the final second, then fade faster near the end.
             _countdown.style.opacity = timer == 0 ? Mathf.Sqrt(state.Remaining) : 1f;

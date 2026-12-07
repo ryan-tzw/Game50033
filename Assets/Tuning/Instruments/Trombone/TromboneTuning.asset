@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.TromboneTuning
   actionDuration: 0.25
   primary:
-    cooldown: 2
-    maximumPressureCooldown: 1
+    cooldown: 1.25
+    maximumPressureCooldown: 0.65
     minimumDamage: 8
     maximumDamage: 40
     projectile:
-      speed: 8
+      speed: 40
       maximumDistance: 16
       lifetime: 3
       collisionMask:
@@ -27,7 +27,7 @@ MonoBehaviour:
         m_Bits: 4294967295
       radius: 0.1
   special:
-    windup: 0.45
+    windup: 1
     recovery: 1.15
     cooldown: 6
     minimumDamage: 24
@@ -40,22 +40,25 @@ MonoBehaviour:
         serializedVersion: 2
         m_Bits: 4294967295
       radius: 0.08
+    beamWidth: 1
+    beamVisualDuration: 0.32
   commandZone:
-    cooldown: 10
-    radius: 1
-    pressureAccumulationMultiplier: 1.5
-    pressureDecayMultiplier: 0.5
+    cooldown: 5
+    radius: 1.5
+    pressureAccumulationMultiplier: 1.75
+    pressureDecayMultiplier: 0.2
   pressure:
     maximum: 100
     stationaryGainPerSecond: 0
-    gainPerAttack: 15
-    idleDecayPerSecond: 3
-    decayPerSecond: 8
+    gainPerAttack: 20
+    idleDecayPerSecond: 5
+    decayPerSecond: 15
     minimumMovementSpeed: 0.1
     teleportDistance: 3
   defensive:
     cooldown: 2
-    guardLifespan: 5
+    windup: 0.35
+    guardLifespan: 3
     movementSpeedMultiplier: 0.5
   placeholder:
     material: {fileID: 2100000, guid: 8db1f0ea6c2ef4de486ced4a7275f957, type: 2}
@@ -75,15 +78,15 @@ MonoBehaviour:
     gold: {r: 1, g: 0.72, b: 0.18, a: 1}
     resonatingColor: {r: 0.55, g: 0.95, b: 1, a: 1}
     pressureGlow: 1
-    anticipationTime: 1.1
+    anticipationTime: 0.35
     anticipationPullback: 0.34
     anticipationLift: 0.16
     anticipationTilt: 55
     shotSquash: 0.12
     anticipationTremble: 0.014
     recoilSquash: 0.03
-    primaryRecovery: 1.5
-    primaryRecoilBuild: 0.18
+    primaryRecovery: 0.38
+    primaryRecoilBuild: 0.045
     primaryRecoil: 0.18
     primaryKick: 8
     flashDuration: 0.11
@@ -92,6 +95,7 @@ MonoBehaviour:
     zoneWeaponReach: 0.4
     zoneLineWidth: 0.035
     zoneOpacity: 0.65
+    zoneInteriorOpacity: 0.16
     zoneHeight: 0.035
     zoneDeployDuration: 0.32
     zoneShakeDistance: 0.045
@@ -111,15 +115,15 @@ MonoBehaviour:
     guardShockwaveDuration: 0.45
     guardWaveWidth: 0.05
     specialRecovery: 1.6
-    specialRecoilBuild: 0.45
+    specialRecoilBuild: 0.08
     specialRecoil: 0.5
     specialKick: 16
     specialFlashScale: 2.6
     primaryShotWidth: 0.045
     specialShotWidth: 0.095
-    primaryShotLength: 0.18
+    primaryShotLength: 0.65
     specialShotLength: 0.65
-    primaryTrailTime: 0.055
+    primaryTrailTime: 0.03
     specialTrailTime: 0.12
   pressureVisuals:
     radius: 0.55

@@ -1,109 +1,109 @@
 namespace Game50033
 {
     using UnityEngine;
+    using UnityEngine.Rendering;
 
-    // Lives under the zone's visualRoot, so the gameplay lifecycle owns its visibility.
     [DisallowMultipleComponent]
     public sealed class TromboneZoneVisual : MonoBehaviour
     {
         [SerializeField] private TromboneTuning tuning;
         [SerializeField] private LineRenderer boundary;
         [SerializeField] private LineRenderer sweep;
-        private readonly LineRenderer[] _markers = new LineRenderer[4];
-        private float _startedAt;
-        private Player _owner;
-        private float _startAngle;
-        private float Clock => _owner.Hitstop.ActionTime;
+
+        private const int Samples = 72;
+        private const int Rings = 7;
+        private readonly Vector3[] _vertices = new Vector3[Samples * Rings];
+        private readonly Color[] _colors = new Color[Samples * Rings];
+        private readonly Vector3[] _directions = new Vector3[Samples];
+        private Mesh _mesh;
+        private float _startedAt, _consumedAt;
+        private const float ConsumeDuration = .3f;
+        private Color _tint;
 
         private void Awake()
         {
-            for (var i = 0; i < _markers.Length; i++)
+            var surface = new GameObject("Command Zone energy") { layer = boundary.gameObject.layer };
+            surface.transform.SetParent(transform, false);
+            var renderer = surface.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = tuning.presentation.effectMaterial;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.sortingLayerID = boundary.sortingLayerID;
+            renderer.sortingOrder = boundary.sortingOrder;
+            _mesh = new Mesh { name = "Command Zone energy" };
+            _mesh.MarkDynamic();
+            surface.AddComponent<MeshFilter>().sharedMesh = _mesh;
+            var indices = new int[6 * Samples * (Rings - 1)];
+            for (int i = 0; i < Samples; i++)
             {
-                var marker = new GameObject("Command Marker " + i).AddComponent<LineRenderer>();
-                marker.transform.SetParent(transform, false);
-                marker.gameObject.layer = boundary.gameObject.layer;
-                marker.sharedMaterial = tuning.presentation.effectMaterial;
-                marker.sortingLayerID = boundary.sortingLayerID;
-                marker.sortingOrder = boundary.sortingOrder;
-                marker.alignment = boundary.alignment;
-                marker.useWorldSpace = false;
-                marker.positionCount = 3;
-                marker.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                marker.receiveShadows = false;
-                _markers[i] = marker;
+                var angle = i * Mathf.PI * 2f / Samples;
+                _directions[i] = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                for (int ring = 0; ring < Rings - 1; ring++)
+                {
+                    int a = ring * Samples + i;
+                    int b = ring * Samples + (i + 1) % Samples;
+                    int index = (ring * Samples + i) * 6;
+                    indices[index] = a;
+                    indices[index + 1] = a + Samples;
+                    indices[index + 2] = b;
+                    indices[index + 3] = b;
+                    indices[index + 4] = a + Samples;
+                    indices[index + 5] = b + Samples;
+                }
             }
+            _mesh.vertices = _vertices;
+            _mesh.triangles = indices;
+            boundary.enabled = sweep.enabled = false;
         }
 
         private void OnEnable()
         {
-            var zone = GetComponentInParent<TromboneCommandZone>();
-            _owner = zone.PresentationOwner;
-            if (_owner == null) return;
-            _startedAt = Clock;
-            var direction = _owner.AimDirection;
-            _startAngle = Mathf.Atan2(direction.x, direction.z);
-            boundary.sharedMaterial = sweep.sharedMaterial = tuning.presentation.effectMaterial;
+            _startedAt = Time.time;
+            _consumedAt = float.PositiveInfinity;
+            var owner = GetComponentInParent<TromboneCommandZone>().PresentationOwner;
+            _tint = owner ? owner.CharacterTint : Color.cyan;
             Draw();
         }
 
-        private void LateUpdate()
+        internal float PlayConsumption()
         {
-            if (_owner == null) return;
-            Draw();
+            _consumedAt = Time.time;
+            return ConsumeDuration;
         }
+
+        private void LateUpdate() => Draw();
+        private void OnDestroy() => Destroy(_mesh);
 
         private void Draw()
         {
+            if (_mesh == null) return;
             var settings = tuning.presentation;
-            var age = Clock - _startedAt;
-            var progress = Mathf.Clamp01(age / settings.zoneSweepDuration);
-            var deploy = 1f - Mathf.Clamp01(age / settings.zoneDeployDuration);
-            var stamp = deploy * deploy;
-            var color = Color.Lerp(settings.gold, Color.white, stamp);
-            color.a *= settings.zoneOpacity;
-            var width = Mathf.Lerp(1f, settings.zoneDeployWidthMultiplier, stamp);
-            DrawArc(boundary, 1f, color, settings.zoneLineWidth * width);
-            DrawMarkers(color, stamp);
-
-            color = Color.Lerp(settings.gold, Color.white, 0.5f + stamp * 0.5f);
-            color.a *= 1f - Mathf.SmoothStep(0.75f, 1f, progress);
-            DrawArc(sweep, Mathf.SmoothStep(0f, 1f, progress), color, settings.zoneLineWidth * 1.5f * width);
-            sweep.enabled = progress < 1f;
-        }
-
-        private void DrawMarkers(Color color, float stamp)
-        {
-            var settings = tuning.presentation;
-            var reach = settings.zoneMarkerReach * (1f + stamp);
-            for (var i = 0; i < _markers.Length; i++)
+            var age = Time.time - _startedAt;
+            var deploy = Mathf.Clamp01(age / settings.zoneDeployDuration);
+            var consume = Mathf.Clamp01((Time.time - _consumedAt) / ConsumeDuration);
+            float pulse = Mathf.SmoothStep(0f, 1f, deploy);
+            float radius = tuning.commandZone.radius * (1f - .65f * consume * consume);
+            Color tint = Color.Lerp(_tint, Color.white, consume * .65f);
+            for (int ring = 0; ring < Rings; ring++)
             {
-                var angle = _startAngle + (i + 0.5f) * Mathf.PI * 0.5f;
-                var radial = new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle));
-                var tangent = new Vector3(radial.z, 0f, -radial.x);
-                var tip = radial * tuning.commandZone.radius + Vector3.up * settings.zoneHeight;
-                var heel = tip - radial * reach;
-                var marker = _markers[i];
-                marker.widthMultiplier = settings.zoneMarkerWidth * (1f + stamp);
-                marker.startColor = marker.endColor = color;
-                marker.SetPosition(0, heel + tangent * (reach * 0.5f));
-                marker.SetPosition(1, tip);
-                marker.SetPosition(2, heel - tangent * (reach * 0.5f));
+                float u = ring switch { 0 => 0f, 1 => .28f, 2 => .52f, 3 => .74f, 4 => .91f, 5 => .978f, _ => 1f };
+                float rim = ring == 5 ? settings.zoneOpacity : 0f;
+                for (int i = 0; i < Samples; i++)
+                {
+                    int index = ring * Samples + i;
+                    _vertices[index] = _directions[i] * (u * radius) + Vector3.up * settings.zoneHeight;
+                    float ripple = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Abs(u - pulse) * 5f);
+                    float current = .66f + .25f * Mathf.Sin(i * .262f + ring * 2.1f - age * 2.8f);
+                    float accent = ring == 5 ? .75f + .25f * Mathf.Sin(i * .524f - age * 3f) : 1f;
+                    var ink = Color.Lerp(tint, Color.white, rim * .33f + ripple * (1f - deploy) * .5f);
+                    ink.a = ring == Rings - 1 ? 0f : (rim * accent + settings.zoneInteriorOpacity * current
+                        + ripple * (1f - deploy) * .52f) * (1f - consume);
+                    _colors[index] = ink;
+                }
             }
-        }
-
-        private void DrawArc(LineRenderer line, float fraction, Color color, float width)
-        {
-            const int segments = 64;
-            line.useWorldSpace = false;
-            line.positionCount = segments + 1;
-            line.widthMultiplier = width;
-            line.startColor = line.endColor = color;
-            for (var i = 0; i <= segments; i++)
-            {
-                var angle = _startAngle + fraction * i / segments * Mathf.PI * 2f;
-                line.SetPosition(i, new Vector3(Mathf.Sin(angle) * tuning.commandZone.radius,
-                    tuning.presentation.zoneHeight, Mathf.Cos(angle) * tuning.commandZone.radius));
-            }
+            _mesh.SetVertices(_vertices);
+            _mesh.SetColors(_colors);
+            _mesh.RecalculateBounds();
         }
     }
 }

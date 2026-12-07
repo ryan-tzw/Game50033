@@ -40,27 +40,30 @@ namespace Game50033
         public sealed class PrimarySettings
         {
             [Tooltip("Shot interval at zero Pressure, in seconds")]
-            [Min(0.01f)] public float cooldown = 2f;
+            [Min(0.01f)] public float cooldown = 1.25f;
             [Tooltip("Shot interval at maximum Pressure, in seconds. Use a lower value for faster firing. Cast duration still applies.")]
-            [Min(0.01f)] public float maximumPressureCooldown = 1f;
+            [Min(0.01f)] public float maximumPressureCooldown = .65f;
 
             [Min(0f)] public float minimumDamage = 8f;
             [Min(0f)] public float maximumDamage = 40f;
-            public ProjectileSettings projectile = new();
+            public ProjectileSettings projectile = new() { speed = 40f };
         }
 
         [Serializable]
         public sealed class AttackSettings
         {
 
-            [Min(0.01f)] public float windup = 0.45f;
+            [Min(0.01f)] public float windup = 1f;
             [Tooltip("Movement, dodge and other abilities remain blocked after release for this long.")]
             [Min(0.01f)] public float recovery = 1.15f;
 
             [Min(0.01f)] public float cooldown;
             [Min(0f)] public float minimumDamage;
             [Min(0f)] public float maximumDamage;
+            [Tooltip("Pressure Blast uses Maximum Distance and Collision Mask. The other values apply to the legacy projectile prefab.")]
             public ProjectileSettings projectile = new();
+            [Min(.01f)] public float beamWidth = 1f;
+            [Min(.01f)] public float beamVisualDuration = .32f;
         }
 
         [Serializable]
@@ -77,10 +80,10 @@ namespace Game50033
         public sealed class CommandZoneSettings
         {
             [Tooltip("Cooldown starts when the Command Zone ends.")]
-            [Min(0.01f)] public float cooldown = 10f;
-            [Min(0.01f)] public float radius = 1f;
-            [Min(1f)] public float pressureAccumulationMultiplier = 1.5f;
-            [Range(0f, 1f)] public float pressureDecayMultiplier = 0.5f;
+            [Min(0.01f)] public float cooldown = 5f;
+            [Min(0.01f)] public float radius = 1.5f;
+            [Min(1f)] public float pressureAccumulationMultiplier = 1.75f;
+            [Range(0f, 1f)] public float pressureDecayMultiplier = .2f;
         }
 
         [Serializable]
@@ -90,11 +93,11 @@ namespace Game50033
             [Tooltip("Pressure gained per second while planted. Zero means Pressure comes only from shots. Command Zone multiplies this and the shot gain.")]
             [Min(0f)] public float stationaryGainPerSecond = 0f;
             [Tooltip("Pressure gained per accepted Primary shot, Command Zone multiplies it. Special does not add or spend Pressure.")]
-            [Min(0f)] public float gainPerAttack = 15f;
+            [Min(0f)] public float gainPerAttack = 20f;
             [Tooltip("Slow Pressure lost per second while planted. Command Zone reduces this rate.")]
-            [Min(0f)] public float idleDecayPerSecond = 3f;
+            [Min(0f)] public float idleDecayPerSecond = 5f;
             [Tooltip("Faster Pressure lost per second while moving. Command Zone reduces this rate.")]
-            [Min(0f)] public float decayPerSecond = 8f;
+            [Min(0f)] public float decayPerSecond = 15f;
             [Min(0.01f)] public float minimumMovementSpeed = 0.1f;
             [Tooltip("Larger XZ jumps are treated as teleports and do not gain or drain Pressure.")]
             [Min(0.1f)] public float teleportDistance = 3f;
@@ -113,7 +116,8 @@ namespace Game50033
         public sealed class DefensiveSettings
         {
             [Min(0.01f)] public float cooldown = 2f;
-            [Min(0.01f)] public float guardLifespan = 5f;
+            [Min(0f)] public float windup = .35f;
+            [Min(0.01f)] public float guardLifespan = 3f;
             [Range(0f, 1f)] public float movementSpeedMultiplier = 0.5f;
         }
 
@@ -169,7 +173,7 @@ namespace Game50033
             [Header("Shot anticipation and weight")]
 
             [Tooltip("Time to settle into the ready pose")]
-            [Min(0.01f)] public float anticipationTime = 1.1f;
+            [Min(0.01f)] public float anticipationTime = .35f;
             [Min(0f)] public float anticipationPullback = 0.34f;
             [Min(0f)] public float anticipationLift = 0.16f;
             [Range(0f, 75f)] public float anticipationTilt = 55f;
@@ -184,9 +188,9 @@ namespace Game50033
             [Range(0f, 0.2f)] public float recoilSquash = 0.03f;
 
             [Header("Primary recoil")]
-            [Min(0.01f)] public float primaryRecovery = 1.5f;
+            [Min(0.01f)] public float primaryRecovery = .38f;
 
-            [Min(0.01f)] public float primaryRecoilBuild = 0.18f;
+            [Min(0.01f)] public float primaryRecoilBuild = .045f;
             [Min(0f)] public float primaryRecoil = 0.18f;
             [Min(0f)] public float primaryKick = 8f;
             [Min(0.01f)] public float flashDuration = 0.11f;
@@ -197,6 +201,7 @@ namespace Game50033
             [Min(0f)] public float zoneWeaponReach = 0.4f;
             [Min(0.001f)] public float zoneLineWidth = 0.035f;
             [Range(0f, 1f)] public float zoneOpacity = 0.65f;
+            [Range(0f, 1f)] public float zoneInteriorOpacity = .16f;
             [Min(0f)] public float zoneHeight = 0.035f;
 
             [Header("Command Zone deployment")]
@@ -238,7 +243,7 @@ namespace Game50033
             [Min(0.01f)] public float specialRecovery = 1.6f;
 
             [Tooltip("Time for the recoil to build to its peak.")]
-            [Min(0.01f)] public float specialRecoilBuild = 0.45f;
+            [Min(0.01f)] public float specialRecoilBuild = .08f;
             [Min(0f)] public float specialRecoil = 0.5f;
             [Min(0f)] public float specialKick = 16f;
             [Min(1f)] public float specialFlashScale = 2.6f;
@@ -246,9 +251,9 @@ namespace Game50033
             [Header("Travelling shot visuals")]
             [Min(0.001f)] public float primaryShotWidth = 0.045f;
             [Min(0.001f)] public float specialShotWidth = 0.095f;
-            [Min(0.01f)] public float primaryShotLength = 0.18f;
+            [Min(0.01f)] public float primaryShotLength = .65f;
             [Min(0.01f)] public float specialShotLength = 0.65f;
-            [Min(0.01f)] public float primaryTrailTime = 0.055f;
+            [Min(0.01f)] public float primaryTrailTime = .03f;
             [Min(0.01f)] public float specialTrailTime = 0.12f;
         }
     }

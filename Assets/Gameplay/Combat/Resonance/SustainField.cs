@@ -9,24 +9,22 @@ namespace Game50033
     public sealed class SustainField : MonoBehaviour
     {
         [SerializeField, Min(0.01f)] private float radius = 1f;
-        [SerializeField, Min(0f)] private float damagePerTick = 0.25f;
+        [SerializeField, Min(0f)] private float damagePerTick = 14f;
         [SerializeField, Min(0.01f)] private float tickInterval = 0.5f;
         [SerializeField, Min(0.01f)] private float duration = 3f;
+        [SerializeField, Min(.01f)] private float debuffDuration = 3f;
         [SerializeField] private LayerMask hitMask = ~0;
         // Previous visual reference
-        /*
-        [Tooltip("Optional child GameObject displaying the lingering damage area.")]
-        [SerializeField] private GameObject visualRoot;
-        */
         [SerializeField] private ReverberationEnergyField energyFieldPrefab;
 
         private ReverberationEnergyField _visual;
         private ReverberationReceptor _marker;
         private ResonanceVisualTuning _visuals;
-        private readonly HashSet<IHittable> _hitThisTick = new();
+        private readonly HashSet<IHittable> _overlapping = new();
+        private Collider[] _overlaps = new Collider[16];
+        private GameManager _flow;
         private float _strength;
         private float _expiresAt;
-        private float _nextTickAt;
         private bool _finished;
 
         public Player Creator { get; private set; }
@@ -63,11 +61,12 @@ namespace Game50033
             }
 
             _visuals = visuals;
+            _flow = FindFirstObjectByType<GameManager>();
             Creator = creator;
             SourcePlayer = resonator;
             _strength = strength;
             _expiresAt = Time.time + Mathf.Max(0.01f, duration);
-            _nextTickAt = Time.time + Mathf.Max(0.01f, tickInterval);
+
             if (energyFieldPrefab != null)
             {
                 var ground = transform.position;
@@ -93,6 +92,7 @@ namespace Game50033
                 }
             }
             SetVisualActive(true);
+            ApplyDebuffs();
         }
 
         private void OnEnable()
@@ -102,7 +102,6 @@ namespace Game50033
                 return;
             }
 
-            _nextTickAt = Time.time + Mathf.Max(0.01f, tickInterval);
             SetVisualActive(Time.time < _expiresAt);
         }
 
@@ -118,7 +117,7 @@ namespace Game50033
                 return;
             }
 
-            if (SourcePlayer == null || Time.time >= _expiresAt)
+            if (SourcePlayer == null || _flow != null && _flow.IsShowingResults || Time.time >= _expiresAt)
             {
                 _finished = true;
                 SetVisualActive(false);
@@ -126,54 +125,38 @@ namespace Game50033
                 return;
             }
 
-            if (Time.time < _nextTickAt)
-            {
-                return;
-            }
-
-            _nextTickAt = Time.time + Mathf.Max(0.01f, tickInterval);
-            ApplyDamageTick();
+            ApplyDebuffs();
         }
 
-        private void ApplyDamageTick()
+        private void ApplyDebuffs()
         {
-            if (damagePerTick <= 0f)
-            {
-                return;
-            }
-
-            var attacker = SourcePlayer.gameObject;
-            _hitThisTick.Clear();
+            if (damagePerTick <= 0f || (_flow != null && _flow.IsShowingResults)) return;
+            _overlapping.Clear();
             var centre = transform.position;
             var damageRadius = radius * _strength;
-            SourcePlayer.Session?.Debug.RecordAttack(
-                DebugAttackSnapshot.Capsule(centre, centre, damageRadius, reverberation: true));
-            var hits = Physics.OverlapSphere(
-                centre,
-                damageRadius,
-                hitMask,
-                QueryTriggerInteraction.Ignore);
+            if (SourcePlayer.Session?.Debug.ShowHitboxes == true)
+                SourcePlayer.Session.Debug.RecordAttack(DebugAttackSnapshot.Capsule(centre, centre, damageRadius,
+                    live: true, reverberation: true));
 
-            foreach (var hit in hits)
+            int count;
+            while ((count = Physics.OverlapSphereNonAlloc(centre, damageRadius, _overlaps, hitMask,
+                QueryTriggerInteraction.Ignore)) == _overlaps.Length)
+                Array.Resize(ref _overlaps, _overlaps.Length * 2);
+
+            for (int i = 0; i < count; i++)
             {
-                if (hit == null)
-                {
-                    continue;
-                }
-
+                var hit = _overlaps[i];
                 var target = hit.GetComponentInParent<IHittable>();
+                if (target is not Behaviour owner || !owner.isActiveAndEnabled || !_overlapping.Add(target)
+                    || owner is BossHealth boss && (boss.IsDead || !boss.AcceptsHits)) continue;
 
-                if (target == null || !_hitThisTick.Add(target))
-                {
-                    continue;
-                }
-
-                var direction = hit.bounds.center - transform.position;
+                var direction = hit.bounds.center - centre;
                 direction.y = 0f;
-                direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
-                var dealt = damagePerTick * _strength;
-                var landed = target.TakeHit(new HitInfo(attacker, dealt, direction, resonanceDamage: dealt, resonanceKind: ResonanceHitKind.SustainField));
-                _visuals?.PlayDamage(hit.bounds.center, direction, landed);
+                var debuff = owner.GetComponent<SustainDebuff>();
+                if (debuff == null) debuff = owner.gameObject.AddComponent<SustainDebuff>();
+                debuff.Refresh(target, owner, hit.transform, hit.transform.InverseTransformPoint(hit.bounds.center),
+                    SourcePlayer, direction.sqrMagnitude > .0001f ? direction.normalized : Vector3.forward,
+                    _strength, damagePerTick, tickInterval, debuffDuration, _visuals, _flow, GetInstanceID());
             }
         }
 
@@ -188,17 +171,6 @@ namespace Game50033
                 _marker.gameObject.SetActive(active);
             }
         }
-
-        // Previous sustain visual
-        /*
-        private void SetVisualActive(bool active)
-        {
-            if (visualRoot != null && visualRoot != gameObject && visualRoot.transform.IsChildOf(transform))
-            {
-                visualRoot.SetActive(active);
-            }
-        }
-        */
 
     }
 }

@@ -26,5 +26,6 @@ namespace Game50033
 
         [Header("Special: Pressure Blast")]
         public SoundCue blastWindup = new();
+        public SoundCue blastRelease = new();
     }
 }

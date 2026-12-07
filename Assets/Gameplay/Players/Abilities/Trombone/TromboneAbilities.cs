@@ -1,5 +1,6 @@
 namespace Game50033
 {
+    using Game50033.Examples;
     using static PlayerAbilityStats;
     using UnityEngine;
     using UnityEngine.SceneManagement;
@@ -11,7 +12,6 @@ namespace Game50033
         [SerializeField] private TromboneTuning tuning;
         [SerializeField] private Transform projectileOrigin;
         [SerializeField] private TromboneProjectile primaryProjectilePrefab;
-        [SerializeField] private TromboneProjectile specialProjectilePrefab;
         [SerializeField] private Reverberation specialReverberationPrefab;
         [SerializeField] private TromboneCommandZone commandZonePrefab;
 
@@ -25,6 +25,13 @@ namespace Game50033
             cue?.PlayEcho(sfxSource);
         }
 
+        internal void PlayLaserRelease(bool replay)
+        {
+            var cue = audioTuning?.blastRelease;
+            if (replay) cue?.PlayEcho(sfxSource);
+            else Play(cue);
+        }
+
         private TromboneCommandZone _commandZone;
         private TromboneWeaponVisual _weaponVisual;
 
@@ -36,6 +43,7 @@ namespace Game50033
 
         private float _activeUntil;
         private float _guardUntil;
+        private float _guardBracesAt = float.PositiveInfinity;
         private float _pressure;
         private bool _primaryResonates;
 
@@ -64,6 +72,9 @@ namespace Game50033
         public float PressureNormalized => _pressure / tuning.pressure.maximum;
 
         public bool IsInCommandZone => _commandZone != null && _commandZone.IsOwnerInside;
+        internal bool IsPreparingGuard => !float.IsPositiveInfinity(_guardBracesAt);
+        internal float GuardWindupProgress => IsPreparingGuard
+            ? 1f - Mathf.Clamp01((_guardBracesAt - ActionTime) / Mathf.Max(.001f, tuning.defensive.windup)) : 1f;
         public bool IsGuarding => _guardUntil > ActionTime;
         internal override (float Elapsed, float Remaining) DefensiveWindow => IsGuarding
             ? (tuning.defensive.guardLifespan - (_guardUntil - ActionTime), _guardUntil - ActionTime) : default;
@@ -76,8 +87,8 @@ namespace Game50033
             ? 1f - Mathf.Clamp01((_specialReleaseAt - ActionTime) / _specialWindupDuration) : 0f;
 
         public override float MovementSpeedMultiplier => IsGuarding ? tuning.defensive.movementSpeedMultiplier : 1f;
-        public override bool BlocksDefensive => IsGuarding;
-        internal override bool CanInterruptAttack => _activeUntil > 0f && !IsGuarding;
+        public override bool BlocksDefensive => IsGuarding || IsPreparingGuard;
+        internal override bool CanInterruptAttack => _activeUntil > 0f && !IsGuarding && !IsPreparingGuard;
 
         internal override void InterruptAttack()
         {
@@ -116,9 +127,14 @@ namespace Game50033
                 return;
             }
 
+            if (IsPreparingGuard && ActionTime >= _guardBracesAt) ActivateGuard();
             if (_specialPending && ActionTime >= _specialReleaseAt) ReleaseSpecial();
             if (_activeUntil > 0f && ActionTime >= _activeUntil) EndAction();
-            if (_guardUntil > 0f && !IsGuarding) EndGuard();
+            if (_guardUntil > 0f && !IsGuarding)
+            {
+                _weaponVisual?.PlayGuardExpiry();
+                EndGuard();
+            }
         }
 
         private void LateUpdate()
@@ -221,15 +237,22 @@ namespace Game50033
         {
             if (!Player.CanUseDefensive || !CooldownReady(_defensiveReadyAt)) return false;
 
-            _guardUntil = ActionTime + tuning.defensive.guardLifespan;
-            Play(audioTuning?.guardRaise);
-
-            Player.Health.GrantAbilityInvulnerability(tuning.defensive.guardLifespan);
+            if (_specialPending) InterruptAttack();
+            _guardBracesAt = ActionTime + tuning.defensive.windup;
             BeginAction(ref _defensiveReadyAt, tuning.defensive.cooldown, blockMovement: false, blockDodge: true);
-
-            if (_weaponVisual != null) _weaponVisual.PlayGuard(Player.AimDirection);
-
+            _activeUntil = Mathf.Max(_activeUntil, _guardBracesAt);
+            _weaponVisual?.PlayGuard(Player.AimDirection);
+            if (tuning.defensive.windup <= 0f) ActivateGuard();
             return true;
+        }
+
+        private void ActivateGuard()
+        {
+            _guardBracesAt = float.PositiveInfinity;
+            _guardUntil = ActionTime + tuning.defensive.guardLifespan;
+            Player.Health.GrantAbilityInvulnerability(tuning.defensive.guardLifespan);
+            _weaponVisual?.PlayGuardBrace();
+            Play(audioTuning?.guardRaise);
         }
 
         // Lock in Special's aim and damage, start its cooldown, then wind up before firing.
@@ -240,7 +263,9 @@ namespace Game50033
 
             EndGuard();
 
-            _specialDirection = GetDirection(specialProjectilePrefab);
+            var aim = Player.GetAttackDirection(ProjectilePosition, tuning.special.projectile.maximumDistance);
+            _specialDirection = Vector3.ProjectOnPlane(aim, Vector3.up).normalized;
+            if (_specialDirection.sqrMagnitude < .001f) _specialDirection = Player.Movement.FacingDirection;
             _specialPressure = PressureNormalized;
             _specialDamage = Mathf.Lerp(tuning.special.minimumDamage, tuning.special.maximumDamage, _specialPressure);
             _specialWindupDuration = tuning.special.windup;
@@ -261,10 +286,11 @@ namespace Game50033
         {
             _specialPending = false;
 
-            var projectile = Instantiate(specialProjectilePrefab, ProjectilePosition, Quaternion.LookRotation(_specialDirection));
-            projectile.InitializeSpecial(Player, _specialDirection, _specialDamage, specialReverberationPrefab,
-                _specialDamage * tuning.specialReverberationStrengthMultiplier, specialProjectilePrefab, _specialPressure);
-
+            var origin = ProjectilePosition;
+            var beam = tuning.special;
+            var width = Mathf.Max(.01f, beam.beamWidth);
+            var length = TromboneLaser.ResolvePath(origin, _specialDirection, beam.projectile.maximumDistance,
+                width * .5f, beam.projectile.collisionMask, out var sweep, out var initial, out var hitTerrain);
 
             var consumedZone = IsInCommandZone;
             if (consumedZone)
@@ -273,7 +299,29 @@ namespace Game50033
                 _commandZone = null;
             }
 
-            if (_weaponVisual != null) _weaponVisual.PlayShot(_specialDirection, ProjectilePosition, special: true,
+            PlayLaserRelease(replay: false);
+            if (specialReverberationPrefab != null)
+            {
+                var centre = origin + _specialDirection * (length * .5f);
+                centre.y = 0f;
+                var footprint = new ReverberationFieldShape
+                {
+                    kind = ReverberationFieldShapeKind.Capsule,
+                    direction = new Vector2(_specialDirection.x, _specialDirection.z),
+                    outerRadius = width * .5f,
+                    halfLength = length * .5f,
+                    stretchFactor = 1f
+                };
+                var replay = new TromboneLaser.LaserReplay(Player, tuning, origin, _specialDirection, length,
+                    width, _specialDamage, _specialPressure, hitTerrain);
+                var field = Instantiate(specialReverberationPrefab, centre, Quaternion.identity);
+                field.Initialize(Player, Mathf.Max(.01f, _specialDamage * tuning.specialReverberationStrengthMultiplier),
+                    footprint, replay);
+            }
+            TromboneLaser.Fire(Player, tuning, origin, _specialDirection, length, width, _specialDamage,
+                _specialPressure, false, hitTerrain, sweep, initial);
+
+            if (_weaponVisual != null) _weaponVisual.PlayShot(_specialDirection, origin, special: true,
                 resonates: false, interval: _specialRecoveryDuration,
                 pressure: _specialPressure,
                 consumedZone: consumedZone);
@@ -319,6 +367,7 @@ namespace Game50033
 
         private void EndGuard()
         {
+            _guardBracesAt = float.PositiveInfinity;
             _guardUntil = 0f;
             BlocksDodge = false;
             Player.Health.ClearAbilityInvulnerability();
@@ -385,8 +434,8 @@ namespace Game50033
             {
                 PlayerAbility.Secondary => new(Cooldown(tuning.commandZone.cooldown)),
                 PlayerAbility.Special => new(("DMG", Range(tuning.special.minimumDamage, tuning.special.maximumDamage)),
-                    Cooldown(tuning.special.cooldown)),
-                PlayerAbility.Defensive => new(("Guard duration", Seconds(tuning.defensive.guardLifespan)),
+                    ("Windup", Seconds(tuning.special.windup)), Cooldown(tuning.special.cooldown)),
+                PlayerAbility.Defensive => new(("Windup", Seconds(tuning.defensive.windup)), ("Guard duration", Seconds(tuning.defensive.guardLifespan)),
                     Cooldown(tuning.defensive.cooldown)),
                 _ => default
             };
@@ -397,7 +446,7 @@ namespace Game50033
             PlayerAbility.Primary
                 => new PlayerAbilityState(_primaryReadyAt - Time.time, _primaryCooldownDuration, cooldownDeadline: _primaryReadyAt),
             PlayerAbility.Secondary
-                => new PlayerAbilityState(_secondaryReadyAt - Time.time, tuning.commandZone.cooldown, cooldownDeadline: _secondaryReadyAt),
+                => new PlayerAbilityState(_secondaryReadyAt - Time.time, tuning.commandZone.cooldown, cooldownDeadline: _secondaryReadyAt, deployed: _commandZone != null),
             PlayerAbility.Defensive
                 => new PlayerAbilityState(_defensiveReadyAt - Time.time, tuning.defensive.cooldown, cooldownDeadline: _defensiveReadyAt),
             PlayerAbility.Special

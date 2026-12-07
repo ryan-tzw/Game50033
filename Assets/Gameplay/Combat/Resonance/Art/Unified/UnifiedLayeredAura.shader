@@ -112,6 +112,12 @@ Shader "Game50033/Resonance/Layered Aura"
             {
                 // undo Guitar's fixed-axis stretch before radial/angular tests, rather than stretching along aim.
                 offset -= _ShapeStretch.xy * (dot(offset, _ShapeStretch.xy) * (1 - _ShapeStretch.w));
+                if (_FieldShapeKind > 2.5)
+                {
+                    float2 axis = _ShapeOriginDirection.zw;
+                    return length(offset - axis * clamp(dot(offset, axis), -_ShapeGeometry.w, _ShapeGeometry.w))
+                        - _ShapeGeometry.y;
+                }
                 float radius = length(offset);
                 if (_FieldShapeKind < 1.5) return radius - _ShapeGeometry.y;
 
@@ -297,6 +303,21 @@ Shader "Game50033/Resonance/Layered Aura"
                 // use the unwarped footprint frame shared by the production geometry and angular reveal.
                 local -= _ShapeStretch.xy * (dot(local, _ShapeStretch.xy) * (1 - _ShapeStretch.w));
                 float outer = _ShapeGeometry.y;
+                if (_FieldShapeKind > 2.5)
+                {
+                    float2 axis = _ShapeOriginDirection.zw;
+                    float axial = dot(local, axis);
+                    float lateral = dot(local, float2(axis.y, -axis.x));
+                    float halfLength = _ShapeGeometry.w;
+                    float straight = 2 * halfLength;
+                    float cap = PI * outer;
+                    float2 tip = float2(lateral, axial - clamp(axial, -halfLength, halfLength));
+                    float along;
+                    if (axial > halfLength) along = (atan2(lateral, tip.y) + PI * 0.5) * outer;
+                    else if (axial < -halfLength) along = cap + straight + (atan2(-lateral, -tip.y) + PI * 0.5) * outer;
+                    else along = lateral >= 0 ? cap + halfLength - axial : 2 * cap + straight + halfLength + axial;
+                    return float3(length(tip) - outer, along, 0);
+                }
                 float inner = _FieldShapeKind > 1.5 ? _ShapeGeometry.x : 0;
                 float radius = length(local);
                 float halfAngle = _ShapeGeometry.z;
@@ -343,7 +364,12 @@ Shader "Game50033/Resonance/Layered Aura"
                 float count = clamp(round(_RevFootprintOrbit.x), 4, 40);
                 float perimeter;
                 float along;
-                if (_FieldShapeKind < 1.5 || halfAngle >= 3.141591)
+                if (_FieldShapeKind > 2.5)
+                {
+                    along = p.y;
+                    perimeter = 4 * _ShapeGeometry.w + 6.2831853 * outer;
+                }
+                else if (_FieldShapeKind < 1.5 || halfAngle >= 3.141591)
                 {
                     // a complete annulus has two closed paths, with no radial edges to connect them.
                     float radius = p.z < 0.5 ? outer : inner;
@@ -446,7 +472,8 @@ Shader "Game50033/Resonance/Layered Aura"
                 float width = clamp(_Density * 0.1, 0.015, 0.35);
                 float currents = smoothstep(1 - width * 2, 1 - width * 0.25, ridge);
                 float concentration = smoothstep(0.12, 0.8, warp.x * 0.6 + warp.y * 0.4);
-                float flow = RevFlow(input.uv, input.positionWS, warp) * _RevFieldColour.z;
+                float lingeringEnergy = _FieldShapeKind > 2.5 ? 0.65 : 1;
+                float flow = RevFlow(input.uv, input.positionWS, warp) * _RevFieldColour.z * lingeringEnergy;
                 float energy = (currents * 0.9 + 0.08) * concentration;
                 energy = energy * lerp(1, 0.72 + flow * 0.85, _RevFlow.z)
                     + flow * _RevFlow.z * (0.10 + 0.12 * concentration);
@@ -462,7 +489,7 @@ Shader "Game50033/Resonance/Layered Aura"
                 float brightness = floor(saturate(currents + flow * _RevFlow.z * 0.48) * bands + 0.5) / bands;
                 half3 fieldTint = FieldTint(_EnergyColor.rgb);
                 // settle the energy toward a steady coloured base while retaining each layer's opacity.
-                float emission = lerp(_Emission, 0.60, suppression);
+                float emission = lerp(_Emission * lingeringEnergy, 0.60, suppression);
                 float calmBrightness = lerp(brightness, 0.39, suppression);
                 half3 color = fieldTint * (0.28 + calmBrightness * 0.85) * emission;
 

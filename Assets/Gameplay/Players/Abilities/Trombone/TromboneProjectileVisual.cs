@@ -41,10 +41,10 @@ namespace Game50033
         private void Draw()
         {
             var settings = tuning.presentation;
-            var color = !special && _resonating.enabled ? settings.resonatingColor : settings.gold;
+            var color = !special && _resonating.enabled ? settings.resonatingColor : _projectile.SourceTint;
             var width = special ? settings.specialShotWidth : settings.primaryShotWidth;
 
-            width *= 1f + (special ? 0.8f : 0.5f) * _projectile.ShotPressureNormalized;
+            width *= 1f + (special ? 0.8f : 0.95f) * _projectile.ShotPressureNormalized;
 
             var distance = Vector3.Distance(_origin, transform.position);
             var length = Mathf.Min(distance, special ? settings.specialShotLength : settings.primaryShotLength);
@@ -53,6 +53,7 @@ namespace Game50033
             color.a *= special ? 0.5f : 0.35f;
             DrawLine(halo, length, width * 2.4f, color);
             color.a = 0.8f;
+            trail.startWidth = width;
             trail.startColor = color;
             color.a = 0f;
             trail.endColor = color;
