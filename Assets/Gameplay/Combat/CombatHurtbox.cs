@@ -1,5 +1,6 @@
 namespace Game50033
 {
+    using System;
     using System.Collections.Generic;
     using UnityEngine;
 
@@ -48,8 +49,21 @@ namespace Game50033
         public bool TryOverlapSector(Camera camera, Vector3 origin, Vector3 direction,
             float innerRadius, float outerRadius, float angle, Vector3 stretchAxis, float stretch,
             out Vector3 contact)
+            => QuerySector(camera, origin, direction, innerRadius, outerRadius, angle, stretchAxis, stretch,
+                measureArea: false, out contact, out _);
+
+        internal bool TryMeasureSectorOverlap(Camera camera, Vector3 origin, Vector3 direction,
+            float innerRadius, float outerRadius, float angle, Vector3 stretchAxis, float stretch,
+            out Vector3 contact, out double area)
+            => QuerySector(camera, origin, direction, innerRadius, outerRadius, angle, stretchAxis, stretch,
+                measureArea: true, out contact, out area);
+
+        private bool QuerySector(Camera camera, Vector3 origin, Vector3 direction,
+            float innerRadius, float outerRadius, float angle, Vector3 stretchAxis, float stretch,
+            bool measureArea, out Vector3 contact, out double area)
         {
             contact = default;
+            area = 0d;
             if (!isActiveAndEnabled || tuning == null || camera == null || !camera.orthographic
                 || outerRadius <= innerRadius || Mathf.Abs(camera.transform.forward.y) < 0.0001f) return false;
 
@@ -65,10 +79,19 @@ namespace Game50033
             var centre = (bottom + top) * 0.5f;
             if (centre.magnitude > outerRadius * Mathf.Max(1f, stretch) + Vector2.Distance(bottom, top) * 0.5f + radius) return false;
 
+            // only area queries need the polygon. The analytic capsule still decides contact.
+            const int capSegments = 16;
+            const int vertices = (capSegments + 1) * 2;
+            Span<Vector2> capsule = measureArea ? stackalloc Vector2[vertices] : Span<Vector2>.Empty;
+            Span<Vector2> clipA = measureArea ? stackalloc Vector2[vertices + 6] : Span<Vector2>.Empty;
+            Span<Vector2> clipB = measureArea ? stackalloc Vector2[vertices + 6] : Span<Vector2>.Empty;
+            if (measureArea) BuildCapsulePolygon(bottom, top, radius, capSegments, capsule);
+
             // use the initial crescent's four-degree tessellation, including its hole and stretched edges.
             var segments = Mathf.Max(2, Mathf.CeilToInt(angle / 4f));
             var previousInner = Vector2.zero;
             var previousOuter = Vector2.zero;
+            var hit = false;
             for (var i = 0; i <= segments; i++)
             {
                 var radial = Quaternion.AngleAxis(Mathf.Lerp(-angle * 0.5f, angle * 0.5f, (float)i / segments), Vector3.up) * direction;
@@ -76,19 +99,89 @@ namespace Game50033
                 var projected = new Vector2(Vector3.Dot(radial, right), Vector3.Dot(radial, up));
                 var inside = projected * innerRadius;
                 var outside = projected * outerRadius;
-                if (i > 0 && (OverlapsTriangle(bottom, top, radius, previousInner, inside, previousOuter, out var point)
-                    || OverlapsTriangle(bottom, top, radius, previousOuter, inside, outside, out point)))
+                if (i > 0)
                 {
-                    // map the accepted screen-plane point back onto the attack plane for impact feedback.
-                    contact = origin + right * point.x + up * point.y;
-                    contact -= camera.transform.forward * ((contact.y - origin.y) / camera.transform.forward.y);
-                    return true;
+                    var first = OverlapsTriangle(bottom, top, radius, previousInner, inside, previousOuter, out var point);
+                    var secondPoint = Vector2.zero;
+                    var second = (!first || measureArea)
+                        && OverlapsTriangle(bottom, top, radius, previousOuter, inside, outside, out secondPoint);
+                    if (!hit && (first || second))
+                    {
+                        // map the first accepted point back to the attack plane, as in the binary query.
+                        if (!first) point = secondPoint;
+                        contact = origin + right * point.x + up * point.y;
+                        contact -= camera.transform.forward * ((contact.y - origin.y) / camera.transform.forward.y);
+                        if (!measureArea) return true;
+                        hit = true;
+                    }
+
+                    if (measureArea && first)
+                        area += ClippedTriangleArea(capsule, previousInner, inside, previousOuter, clipA, clipB);
+                    if (measureArea && second)
+                        area += ClippedTriangleArea(capsule, previousOuter, inside, outside, clipA, clipB);
                 }
                 previousInner = inside;
                 previousOuter = outside;
             }
-            return false;
+            return hit;
         }
+
+        private static void BuildCapsulePolygon(Vector2 bottom, Vector2 top, float radius, int capSegments,
+            Span<Vector2> polygon)
+        {
+            var axis = (top - bottom).normalized;
+            if (axis == Vector2.zero) axis = Vector2.up;
+            var side = new Vector2(-axis.y, axis.x);
+            for (var i = 0; i <= capSegments; i++)
+            {
+                var angle = i * (Mathf.PI / capSegments);
+                var offset = (side * Mathf.Cos(angle) - axis * Mathf.Sin(angle)) * radius;
+                polygon[i] = bottom + offset;
+                polygon[capSegments + 1 + i] = top - offset;
+            }
+        }
+
+        private static double ClippedTriangleArea(ReadOnlySpan<Vector2> capsule, Vector2 a, Vector2 b, Vector2 c,
+            Span<Vector2> clipA, Span<Vector2> clipB)
+        {
+            var winding = Mathf.Sign(Cross(b - a, c - a));
+            int count = ClipAgainstEdge(capsule, clipA, a, b, winding);
+            if (count < 3) return 0d;
+            count = ClipAgainstEdge(clipA[..count], clipB, b, c, winding);
+            if (count < 3) return 0d;
+            count = ClipAgainstEdge(clipB[..count], clipA, c, a, winding);
+            if (count < 3) return 0d;
+
+            double twiceArea = 0d;
+            var origin = clipA[0];
+            for (var i = 1; i < count - 1; i++)
+            {
+                var u = clipA[i] - origin;
+                var v = clipA[i + 1] - origin;
+                twiceArea += (double)u.x * v.y - (double)u.y * v.x;
+            }
+            return Math.Abs(twiceArea) * 0.5d;
+        }
+
+        private static int ClipAgainstEdge(ReadOnlySpan<Vector2> input, Span<Vector2> output,
+            Vector2 a, Vector2 b, float winding)
+        {
+            int count = 0;
+            var edge = b - a;
+            var previous = input[^1];
+            float previousDistance = winding * Cross(edge, previous - a);
+            foreach (var current in input)
+            {
+                float distance = winding * Cross(edge, current - a);
+                if ((previousDistance < 0f) != (distance < 0f))
+                    output[count++] = previous + (current - previous) * (previousDistance / (previousDistance - distance));
+                if (distance >= 0f) output[count++] = current;
+                previous = current;
+                previousDistance = distance;
+            }
+            return count;
+        }
+
 
         private static bool OverlapsTriangle(Vector2 bottom, Vector2 top, float radius,
             Vector2 a, Vector2 b, Vector2 c, out Vector2 contact)

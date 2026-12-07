@@ -359,23 +359,36 @@ namespace Game50033
                     if (target == null || _hitThisSwing.Contains(target)
                         || target is Behaviour behaviour && !behaviour.isActiveAndEnabled) continue;
 
-                    // a hurtbox spanning both bands takes normal damage, matching near-surface classification.
-                    var boundary = Mathf.Clamp(_swingSweetSpotRadius, innerRadius, _swingReach);
-                    var normalHit = hurtbox.TryOverlapSector(camera, origin, _direction, innerRadius, boundary,
-                        _swing.angle, _swingStretchAxis, _swingDepthStretch, out var contact);
-                    if (!normalHit && !hurtbox.TryOverlapSector(camera, origin, _direction, boundary, _swingReach,
-                        _swing.angle, _swingStretchAxis, _swingDepthStretch, out contact)) continue;
+                    bool sweetSpot = false;
+                    Vector3 contact;
+                    if (IsDefending)
+                    {
+                        if (!hurtbox.TryOverlapSector(camera, origin, _direction, innerRadius, _swingReach,
+                            _swing.angle, _swingStretchAxis, _swingDepthStretch, out contact)) continue;
+                    }
+                    else
+                    {
+                        var boundary = Mathf.Clamp(_swingSweetSpotRadius, innerRadius, _swingReach);
+                        var normalHit = hurtbox.TryMeasureSectorOverlap(camera, origin, _direction, innerRadius, boundary,
+                            _swing.angle, _swingStretchAxis, _swingDepthStretch, out var normalContact, out var normalArea);
+                        var sweetHit = hurtbox.TryMeasureSectorOverlap(camera, origin, _direction, boundary, _swingReach,
+                            _swing.angle, _swingStretchAxis, _swingDepthStretch, out var sweetContact, out var sweetArea);
+                        if (!normalHit && !sweetHit) continue;
+
+                        sweetSpot = IsProjectedSweetSpot(normalArea, sweetArea, normalHit, attack.sweetSpotOverlapThreshold);
+                        contact = !normalHit || (sweetSpot && sweetHit) ? sweetContact : normalContact;
+                    }
 
                     var hitDirection = contact - origin;
                     hitDirection.y = 0f;
                     hitDirection = hitDirection.sqrMagnitude > 0.0001f ? hitDirection.normalized : _direction;
                     _hitThisSwing.Add(target);
-                    var dealt = damage * _damageMultiplier * (normalHit ? 1f : sweetMultiplier);
+                    var dealt = damage * _damageMultiplier * (sweetSpot ? sweetMultiplier : 1f);
                     var landed = target.TakeHit(new HitInfo(gameObject, dealt, hitDirection));
-                    PlayHitSplat(contact, hitDirection, landed, normalHit ? HitEffectRequest.Type.Normal : HitEffectRequest.Type.Big);
+                    PlayHitSplat(contact, hitDirection, landed, sweetSpot ? HitEffectRequest.Type.Big : HitEffectRequest.Type.Normal);
                     if (!IsAttacking || !isActiveAndEnabled) return;
-                    hitstopDuration = Mathf.Max(hitstopDuration, normalHit ? _swing.hitstopDuration : _swing.sweetSpotHitstopDuration);
-                    if (vfx != null) vfx.PlayImpact(contact, !normalHit);
+                    hitstopDuration = Mathf.Max(hitstopDuration, sweetSpot ? _swing.sweetSpotHitstopDuration : _swing.hitstopDuration);
+                    if (vfx != null) vfx.PlayImpact(contact, sweetSpot);
                 }
 
                 // overlapping radial capsules cover the sector without a physics-step-dependent trigger.
@@ -478,6 +491,13 @@ namespace Game50033
                 if (!IgnoreCooldowns) _readyAt += attack.comboCooldown;
                 if (weaponVisual != null) weaponVisual.Cancel();
             }
+        }
+
+        private static bool IsProjectedSweetSpot(double normalArea, double sweetArea, bool normalHit, float threshold)
+        {
+            double overlap = normalArea + sweetArea;
+            // a tangent can connect in the analytic query with no measurable polygon area.
+            return overlap > 1e-8d ? (float)(sweetArea / overlap) >= Mathf.Clamp01(threshold) : !normalHit;
         }
 
         private void UpdateSecondary(float elapsed)

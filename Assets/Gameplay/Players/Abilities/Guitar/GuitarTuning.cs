@@ -51,6 +51,8 @@ namespace Game50033
             [Min(0.01f)] public float reach = 1.05f;
             [Min(0f)] public float innerRadius = 0.12f;
             [Min(0f)] public float sweetSpotRadius = 0.7f;
+            [Tooltip("Minimum share of the projected hurtbox intersection in the sweet band for a Primary sweet spot.")]
+            [Range(0f, 1f)] public float sweetSpotOverlapThreshold = 0.4f;
             [Tooltip("Fixed world XZ axis to stretch. (0, 1) follows world Z, the current arena's depth direction.")]
             public Vector2 stretchAxis = Vector2.up;
             [Tooltip("Scales the attack, inner hole and sweet-spot boundary along Stretch Axis. 1 keeps a circular sector.")]
