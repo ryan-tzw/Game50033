@@ -17,7 +17,7 @@ MonoBehaviour:
     count: 3
     positioning:
       mode: 1
-      preferredDistance: 4
+      preferredDistance: 3
       minimumCastDistance: 0
       maximumCastDistance: 0
       resumeBuffer: 0.35
