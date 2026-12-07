@@ -13,6 +13,7 @@ namespace Game50033
         private readonly Image _border;
         private readonly VisualElement _wipe;
         private VisualElement _rechargeFlash;
+        private bool _attached;
         private readonly VisualElement _interactionOutline;
         private readonly VisualElement _compactFrame;
         private readonly Label _countdown;
@@ -210,20 +211,30 @@ namespace Game50033
 
         internal void ConfigureAttached(GameplayHudTuning tuning, float size)
         {
+            _attached = true;
             Configure(tuning, false, size, showPrompt: false, compactFrame: true);
             _countdown.style.display = _charges.style.display = DisplayStyle.None;
-            if (_rechargeFlash != null) return;
-            _rechargeFlash = new VisualElement { pickingMode = PickingMode.Ignore };
-            _rechargeFlash.AddToClassList("hud-wipe");
-            _face.Insert(_face.IndexOf(_wipe), _rechargeFlash);
         }
 
-        internal void SetAttachedState(PlayerAbilityState state, bool canRecast, float flash)
+        internal void SetAttachedState(PlayerAbilityState state, bool canRecast)
         {
             var ready = canRecast || state.MaxCharges > 0 && state.Charges > 0;
             ApplyState(state, ready);
+        }
+
+        internal void SetRechargeFlash(float amount)
+        {
+            if (_rechargeFlash == null)
+            {
+                if (amount <= 0f) return;
+                _rechargeFlash = new VisualElement { pickingMode = PickingMode.Ignore };
+                _rechargeFlash.AddToClassList("hud-wipe");
+                // put the tint over the artwork while leaving the cooldown mask and numbers readable.
+                _face.Insert(_face.IndexOf(_wipe), _rechargeFlash);
+            }
+
             var tint = _tuning.Foreground;
-            tint.a = flash;
+            tint.a = amount;
             _rechargeFlash.style.backgroundColor = tint;
         }
 
@@ -243,7 +254,7 @@ namespace Game50033
                 _compactFrame.style.opacity = _supported ? 1f : 0.45f;
                 _symbol.style.opacity = _border.style.opacity = _background.style.opacity = _supported ? 1f : 0.2f;
             }
-            if (_rechargeFlash != null) return;
+            if (_attached) return;
             var timer = state.Supported && state.Remaining > 0f ? Mathf.FloorToInt(state.Remaining) : -1;
             if (_timer != timer)
             {

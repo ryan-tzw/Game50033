@@ -35,11 +35,11 @@ namespace Game50033
         [Min(0f)] public float attachedMeterSlant = 3f;
         [Min(0f)] public float attachedMeterRadius = 2.5f;
         [Min(0f)] public float attachedMeterOutline = 1.5f;
-        [Min(0f)] public float attachedFollowHalfLife = 0.065f;
-        [Min(0f)] public float attachedFacingHalfLife = 0.055f;
+        [Min(0f)] public float attachedFollowHalfLife = 0.012f;
+        [Min(0f)] public float attachedFacingHalfLife = 0.015f;
         public RechargeFlash dodgeSilhouetteFlash = new(0.25f, 0.82f);
         public RechargeFlash dodgeMeterFlash = new(0.22f, 0.85f);
-        public RechargeFlash abilityIconFlash = new(0.22f, 0.72f);
+        public RechargeFlash abilityIconFlash = new(0.22f, 0.95f);
 
         [System.Serializable]
         public sealed class RechargeFlash

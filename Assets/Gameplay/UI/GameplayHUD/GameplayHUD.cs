@@ -183,14 +183,17 @@ namespace Game50033
             }
             if (hasAnimatedDecoration) CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
 
-            var inCombat = _encounter != null && _encounter.IsFightStarted &&
-                _sceneManager != null && _sceneManager.State == GameState.Encounter && !_sceneManager.IsGamePaused;
-            if (inCombat && (_combatCamera == null || !_combatCamera.isActiveAndEnabled)) _combatCamera = Camera.main;
+            var inLobby = _lobby != null && _sceneManager?.State == GameState.Lobby;
+            var inFight = _encounter != null && _encounter.IsFightStarted && _sceneManager?.State == GameState.Encounter;
+            var canShowAttached = (inLobby || inFight) && !_sceneManager.IsGamePaused;
+            if (canShowAttached && (_combatCamera == null || !_combatCamera.isActiveAndEnabled))
+                _combatCamera = Camera.main;
             for (var i = 0; i < _panels.Length; i++)
             {
                 var player = _panels[i]?.BoundPlayer;
-                if (!inCombat || _combatCamera == null || player == null || !player.isActiveAndEnabled
-                    || !player.HasActiveInput || player.Health.IsDowned)
+                if (!canShowAttached || _combatCamera == null || player == null || !player.isActiveAndEnabled
+                    || !player.HasActiveInput || player.Health.IsDowned
+                    || (inLobby && (!player.TryGetComponent<PlayerCharacterSelect>(out var selector) || !selector.IsSpawned)))
                 {
                     _attached[i]?.Hide();
                     continue;

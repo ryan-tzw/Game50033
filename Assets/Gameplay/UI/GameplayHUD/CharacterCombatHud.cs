@@ -29,6 +29,8 @@ namespace Game50033
         private readonly Mesh _mesh;
         private readonly Material _material;
         private CharacterDefinition _character;
+        private PlayerHudPanel _bottomHud;
+        private float _lastDodgeRestoreAt = float.NegativeInfinity;
         private Camera _camera;
         private Vector3 _world, _anchor;
         private float _rear;
@@ -99,6 +101,7 @@ namespace Game50033
                 return;
             }
 
+            _bottomHud = bottomHud;
             var now = Time.time;
             var scale = _tuning.attachedScale;
             var iconSize = _tuning.attachedIconSize * scale;
@@ -138,8 +141,12 @@ namespace Game50033
 
                 var recast = slot == PlayerAbility.Secondary && _cymbals != null && !_cymbals.RecastUsed &&
                     _cymbals.CurrentThrow is CymbalsAbilities.ThrowState.Outbound or CymbalsAbilities.ThrowState.Returning;
-                _icons[i].SetAttachedState(state, recast, _tuning.abilityIconFlash.Evaluate(now - _abilityFlashAt[index]));
+                var flash = _tuning.abilityIconFlash.Evaluate(now - _abilityFlashAt[index]);
+                _icons[i].SetAttachedState(state, recast);
+                _icons[i].SetRechargeFlash(flash);
+                bottomHud.SetRechargeFlash(i, flash);
             }
+            bottomHud.SetDodgeRechargeFlash(_tuning.dodgeMeterFlash.Evaluate(now - _lastDodgeRestoreAt));
             _revision = _tuning.Revision;
             _character = character;
             if (!_visible) _abilityRow.style.display = DisplayStyle.Flex;
@@ -172,7 +179,7 @@ namespace Game50033
                 var fraction = i < movement.DodgeCharges ? 1f : i == movement.DodgeCharges ? recharge : 0f;
                 var flash = _tuning.dodgeMeterFlash.Evaluate(now - _dodgeFlashAt[i]);
                 var fill = i < movement.DodgeCharges ? cream : mutedCream;
-                AddMeter(_rear * _tuning.attachedDodgeOffset, bottom + (count - 1 - i) * step,
+                AddMeter(_rear * _tuning.attachedDodgeOffset, bottom + i * step,
                     _tuning.attachedDodgeWidth, height, fraction, fill, flash);
             }
 
@@ -280,7 +287,7 @@ namespace Game50033
         {
             if (!_visible || _player.Health.IsDowned || !_player.HasActiveInput) return;
             while (_dodgeFlashAt.Count <= charge) _dodgeFlashAt.Add(float.NegativeInfinity);
-            _dodgeFlashAt[charge] = Time.time;
+            _lastDodgeRestoreAt = _dodgeFlashAt[charge] = Time.time;
             if (_hitReaction != null) _hitReaction.PlayDodgeRecharge(_tuning);
         }
 
@@ -290,6 +297,9 @@ namespace Game50033
             _abilityRow.style.display = DisplayStyle.None;
             if (_meters != null) _meters.SetActive(false);
             _dodgeFlashAt.Clear();
+            _lastDodgeRestoreAt = float.NegativeInfinity;
+            _bottomHud?.ClearRechargeFlashes();
+            _bottomHud = null;
             if (_hitReaction != null) _hitReaction.ClearDodgeRecharge();
         }
 

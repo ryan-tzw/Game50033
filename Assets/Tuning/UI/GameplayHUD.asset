@@ -30,8 +30,8 @@ MonoBehaviour:
   attachedMeterSlant: 3
   attachedMeterRadius: 2.5
   attachedMeterOutline: 1.5
-  attachedFollowHalfLife: 0.065
-  attachedFacingHalfLife: 0.055
+  attachedFollowHalfLife: 0.012
+  attachedFacingHalfLife: 0.015
   dodgeSilhouetteFlash:
     duration: 0.25
     intensity: 0.82
@@ -88,7 +88,7 @@ MonoBehaviour:
       m_RotationOrder: 4
   abilityIconFlash:
     duration: 0.22
-    intensity: 0.72
+    intensity: 0.95
     decay:
       serializedVersion: 2
       m_Curve:

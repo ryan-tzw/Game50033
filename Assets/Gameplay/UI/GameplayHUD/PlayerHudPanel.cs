@@ -18,6 +18,14 @@ namespace Game50033
         private int _cardTuningRevision = -1;
         private readonly PlayerAbility[] _slots = new PlayerAbility[4];
         internal PlayerAbility AbilityAt(int slot) => _slots[slot];
+        internal void SetRechargeFlash(int slot, float amount) => _icons[slot].SetRechargeFlash(amount);
+        internal void SetDodgeRechargeFlash(float amount) => _icons[4].SetRechargeFlash(amount);
+
+        internal void ClearRechargeFlashes()
+        {
+            foreach (var icon in _icons) icon.SetRechargeFlash(0f);
+        }
+
         private readonly VisualElement _selection, _gameplay, _rosterRow, _victoryAwards;
         private readonly HudHealthBar _hearts;
         private readonly Label _selectionStatus;
