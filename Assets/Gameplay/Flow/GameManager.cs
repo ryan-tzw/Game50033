@@ -70,6 +70,7 @@ namespace Game50033
 
         public GameState State { get; private set; }
         public GameFlow Flow => flow;
+        public GameMode Mode => _session != null ? _session.Mode : GameMode.BandPractice;
 
         /// <summary>Old state, new state.</summary>
         public event Action<GameState, GameState> StateChanged;
@@ -189,6 +190,13 @@ namespace Game50033
 
         public void ReturnToLobby() => LoadScene(flow.lobbyScene);
         public void ReturnToMainMenu() => LoadScene(flow.homeScene);
+
+        internal bool CanRetryEncounter => Mode == GameMode.BandPractice && IsEncounterScene;
+
+        internal void RetryEncounter()
+        {
+            if (CanRetryEncounter) LoadScene(SceneManager.GetActiveScene().path);
+        }
 
         /// <summary>Encounter scene start: reset every player and begin the fight.</summary>
         public void BeginEncounter()
