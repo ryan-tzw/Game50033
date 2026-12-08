@@ -13,28 +13,8 @@ MonoBehaviour:
   m_Name: CymbalsHitEffect
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.HitEffect
   rendering:
-    material: {fileID: 2100000, guid: 2705fdc5afc3abb4eab950b8bb786d09, type: 2}
     layer: PixelWorldVFX
-    pixelsPerUnit: 50
-  impactSprite:
-    normal:
-      frameStrip: {fileID: 2800000, guid: 4fa0be2e43d9b6d4f8974abfb4dda06d, type: 3}
-      frameCount: 4
-      frameDuration: 0.04
-      scale: 1
-      color: {r: 1, g: 0.95, b: 0.75, a: 1}
-    big:
-      frameStrip: {fileID: 2800000, guid: 18d763ddfe7823545a53233fb7ee6356, type: 3}
-      frameCount: 4
-      frameDuration: 0.1
-      scale: 2
-      color: {r: 0.85, g: 0.95, b: 1, a: 1}
-    resonance:
-      frameStrip: {fileID: 0}
-      frameCount: 4
-      frameDuration: 0.05
-      scale: 1
-      color: {r: 1, g: 1, b: 1, a: 1}
+  proceduralImpact: {fileID: 11400000, guid: 83df3c93d30345538adbf16874648c0a, type: 2}
   particles:
     normalPrefab: {fileID: 0}
     bigPrefab: {fileID: 0}
