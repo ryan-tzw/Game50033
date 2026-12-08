@@ -100,9 +100,9 @@ Cheats also apply to newly joined players. Closing the panel or changing scenes 
 
 ### Gameplay HUD
 
-After picking a class, press **Tab** or **LT** to toggle ability inspection in the lobby or during an encounter. Hover an icon with the mouse or press D-pad left/right to browse. Press Tab/LT again to close. Disable **Toggle Ability Inspection** in `Assets/Tuning/UI/GameplayHUD.asset` to use hold-to-inspect instead. Each player controls their own card. Damage, cooldowns, and charge capacity reflect the instrument's tuning. The compact icons still show live cooldowns and charges.
+After picking a class, hold **Tab** or **LT** to inspect abilities in the lobby or during an encounter. Hover an icon with the mouse or press D-pad left/right to browse. Release Tab/LT to close. Enable **Toggle Ability Inspection** in `Assets/Tuning/UI/GameplayHUD.asset` to use press-to-toggle. Each player controls their own card. Damage, cooldowns, and charge capacity reflect the instrument's tuning. The compact icons still show live cooldowns and charges.
 
-On results screens, hover an award to read its tooltip. On Victory, open the usual **Tab / LT** inspection and press up to select your award or down to return to abilities. On Defeat and Full Set results, **Tab / LT** inspects your awards, and up/down cycles through them when you have more than one. While inspecting a modal result, that player's choose and confirm inputs are reserved for the inspection.
+On results screens, hover an award to read its tooltip. On Victory, hold **Tab / LT** to open inspection and press up to select your award or down to return to abilities. On Defeat and Full Set results, hold **Tab / LT** to inspect your awards. Use up/down to cycle through them when you have more than one. While inspecting a modal result, that player's choose and confirm inputs are reserved for the inspection.
 
 
 

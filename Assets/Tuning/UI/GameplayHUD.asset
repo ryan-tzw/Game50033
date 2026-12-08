@@ -242,7 +242,7 @@ MonoBehaviour:
   portraitSize: 68
   portraitHighlightScale: 1.14
   portraitHighlightDuration: 0.22
-  toggleAbilityInspection: 1
+  toggleAbilityInspection: 0
   inspectBackingScale: 0.42
   inspectDitherStrength: 0.38
   inspectGap: 12

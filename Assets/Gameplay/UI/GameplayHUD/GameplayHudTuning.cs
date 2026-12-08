@@ -144,7 +144,7 @@ namespace Game50033
         [Range(1f, 1.25f)] public float portraitHighlightScale = 1.14f;
         [Min(0f)] public float portraitHighlightDuration = 0.22f;
         [Header("Ability Inspection")]
-        public bool toggleAbilityInspection = true;
+        public bool toggleAbilityInspection;
         [Range(0f, 1f)] public float inspectBackingScale = 0.42f;
         [Range(0f, 1f)] public float inspectDitherStrength = 0.38f;
         [Min(0f)] public float inspectGap = 12f;
