@@ -28,6 +28,8 @@ namespace Game50033
         private SpriteRenderer _sr;
         private Vector3 _shakeRestPosition;
         private Vector3 _shakeDirection;
+        private FinalStrikeTuning _fatalFeedback;
+        internal HitInfo FinalHit { get; private set; }
 
         public event Action<float, float> HealthChanged;
         public event Action Dead;
@@ -67,17 +69,20 @@ namespace Game50033
             if (float.IsNegativeInfinity(_lastHitTime)) return;
 
             var elapsed = Time.time - _lastHitTime;
-            var flashDuration = Mathf.Max(0.01f, hitFeedback ? hitFeedback.flashDuration : hitFlashDuration);
+            var flashDuration = Mathf.Max(0.01f, _fatalFeedback ? _fatalFeedback.fatalFlashDuration
+                : hitFeedback ? hitFeedback.flashDuration : hitFlashDuration);
             SetHitFlash(Mathf.Clamp01(1f - elapsed / flashDuration));
 
-            var shakeDuration = hitFeedback && hitShakePivot ? hitFeedback.shakeDuration : 0f;
-            if (hitShakePivot && hitFeedback)
+            var shakeDuration = _fatalFeedback ? _fatalFeedback.spriteShakeDuration : hitFeedback ? hitFeedback.shakeDuration : 0f;
+            if (hitShakePivot && (_fatalFeedback || hitFeedback))
             {
                 // the pivot moves the whole visual without overwriting the animator's jump height.
                 var decay = shakeDuration > 0f ? Mathf.Clamp01(1f - elapsed / shakeDuration) : 0f;
-                var wobble = Mathf.Sin(elapsed * 60f) * decay * hitFeedback.shakeDistance;
+                var shakeDistance = _fatalFeedback ? _fatalFeedback.spriteShakeDistance : hitFeedback.shakeDistance;
+                var wobble = Mathf.Sin(elapsed * 60f) * decay * shakeDistance;
                 hitShakePivot.localPosition = _shakeRestPosition + _shakeDirection * wobble;
             }
+            else shakeDuration = 0f;
 
             if (elapsed >= Mathf.Max(flashDuration, shakeDuration))
                 _lastHitTime = float.NegativeInfinity;
@@ -85,8 +90,27 @@ namespace Game50033
 
         private void OnDisable()
         {
+            _fatalFeedback = null;
             if (float.IsNegativeInfinity(_lastHitTime)) return;
 
+            _lastHitTime = float.NegativeInfinity;
+            SetHitFlash(0f);
+            if (hitShakePivot) hitShakePivot.localPosition = _shakeRestPosition;
+        }
+
+        internal void BeginFatalFeedback(FinalStrikeTuning tuning, Vector3 direction)
+        {
+            _fatalFeedback = tuning;
+            _lastHitTime = Time.time;
+            if (hitShakePivot && hitShakePivot.parent)
+                _shakeDirection = hitShakePivot.parent.InverseTransformDirection(direction);
+            SetHitFlash(1f);
+        }
+
+        internal void EndFatalFeedback()
+        {
+            if (!_fatalFeedback) return;
+            _fatalFeedback = null;
             _lastHitTime = float.NegativeInfinity;
             SetHitFlash(0f);
             if (hitShakePivot) hitShakePivot.localPosition = _shakeRestPosition;
@@ -151,6 +175,7 @@ namespace Game50033
 
             if (_bossCurrentHealth <= 0f)
             {
+                FinalHit = hit;
                 IsDead = true;
                 Dead?.Invoke();
             }

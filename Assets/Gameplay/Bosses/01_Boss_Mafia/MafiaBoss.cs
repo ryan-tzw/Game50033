@@ -106,7 +106,7 @@ namespace Game50033
 
             if (State != BossState.Dying) return;
             EncounterManager.ClearHostileEffects(gameObject.scene);
-            _finalStrike = new FinalStrikePresentation(transform.position, _sr, _attackAnimator, finalStrikeTuning);
+            _finalStrike = new FinalStrikePresentation(this, _sr, _attackAnimator, finalStrikeTuning);
         }
 
         private IEnumerator PresentDefeat(float clipDuration)
@@ -114,7 +114,6 @@ namespace Game50033
             var shot = _finalStrike;
             var animationDuration = clipDuration / Mathf.Max(0.1f, finalStrikeTuning.animationSpeed);
             var holdUntil = animationDuration + finalStrikeTuning.poseHoldDuration;
-            var returning = false;
             while (!shot.Interrupted)
             {
                 if (!shot.IsPaused)
@@ -122,13 +121,7 @@ namespace Game50033
                     _attackAnimator.Play(DeathId, 0, Mathf.Clamp01(shot.GameplayAge / animationDuration));
                     _attackAnimator.Update(0f);
 
-                    if (!returning && shot.GameplayAge >= holdUntil)
-                    {
-                        returning = true;
-                        shot.ReturnCamera();
-                    }
-                    shot.UpdateShot(transform.position);
-                    if (returning && shot.CameraReturned && shot.TimeRecovered) break;
+                    if (shot.UpdateDefeat(holdUntil)) yield break;
                 }
 
                 do { yield return null; }

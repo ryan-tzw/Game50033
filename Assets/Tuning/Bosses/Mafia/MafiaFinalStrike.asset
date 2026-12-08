@@ -20,7 +20,25 @@ MonoBehaviour:
   cameraReturnDuration: 0.35
   cameraShakeDuration: 0.18
   cameraShakeAmplitude: 0.12
-  spriteShakeDuration: 0.16
-  spriteShakeDistance: 0.08
+  fatalFlashDuration: 0.22
+  spriteShakeDuration: 0.22
+  spriteShakeDistance: 0.15
   poseHoldDuration: 0.35
   animationSpeed: 1
+  knockbackDistance: 0.55
+  knockbackDuration: 0.2
+  ashParticleShader: {fileID: 4800000, guid: be49ec14103a42ed916b26f5575346f6, type: 3}
+  dissolveDuration: 1.3
+  erosionNoiseScale: 0.29
+  erosionNoiseWeight: 0.28
+  erosionGrain: 0.14
+  erosionEdgeDuration: 0.115
+  erosionEdgeColor: {r: 0.843, g: 0.788, b: 0.659, a: 1}
+  fineAshParticlesPerPixel: 2
+  ashParticleSize: 1
+  minAshLifetime: 0.55
+  maxAshLifetime: 1.42
+  ashWindDirection: {x: 1, y: 0.4}
+  ashWindStrength: 1
+  ashTurbulence: 1
+  ashDispersalSpeed: 1

@@ -2,10 +2,13 @@ using UnityEngine;
 
 namespace Game50033
 {
-    // Owns the camera, clock and temporary sprite offset for one boss's final strike.
+    // Owns the camera, clock and ash effect for one boss's final strike.
     internal sealed class FinalStrikePresentation
     {
         private readonly FinalStrikeTuning _tuning;
+        private readonly BaseBoss _boss;
+        private readonly Vector3 _origin;
+        private readonly Vector3 _destination;
         private readonly GameManager _game;
         private readonly Camera _camera;
         private readonly CameraMovement _follow;
@@ -18,7 +21,8 @@ namespace Game50033
         private readonly float _animatorSpeed;
         private readonly AnimatorUpdateMode _animatorUpdateMode;
         private readonly SpriteRenderer _sprite;
-        private readonly Vector3 _spritePosition;
+        private BossAshDissolve _ash;
+        private float _ashStartedAt;
         private readonly float _focusHeight;
         private Vector3 _focus;
         private float _returnAt = float.PositiveInfinity;
@@ -31,11 +35,31 @@ namespace Game50033
         internal bool CameraReturned => !_camera || RealAge - _returnAt >= _tuning.cameraReturnDuration;
         internal bool TimeRecovered => RealAge >= _tuning.slowHoldDuration + _tuning.slowRecoveryDuration;
 
-        internal FinalStrikePresentation(Vector3 bossPosition, SpriteRenderer sprite, Animator animator, FinalStrikeTuning tuning)
+        internal FinalStrikePresentation(BaseBoss boss, SpriteRenderer sprite, Animator animator, FinalStrikeTuning tuning)
         {
+            _boss = boss;
             _tuning = tuning;
             _sprite = sprite;
-            if (_sprite) _spritePosition = _sprite.transform.localPosition;
+            _origin = boss.Movement.Position;
+            var hit = boss.Health.FinalHit;
+            var attacker = hit.Attacker ? hit.Attacker.GetComponentInParent<Player>() : null;
+            var away = attacker ? _origin - attacker.transform.position : hit.Direction;
+            away.y = 0f;
+            away = away.sqrMagnitude > 0.0001f ? away.normalized : sprite && sprite.flipX ? Vector3.left : Vector3.right;
+
+            var distance = tuning.knockbackDistance;
+            if (distance > 0f && boss.TryGetComponent<Rigidbody>(out var body))
+            {
+                var boundaryLayer = LayerMask.NameToLayer("PlayerMovementWall");
+                foreach (var contact in body.SweepTestAll(away, distance, QueryTriggerInteraction.Ignore))
+                {
+                    var obstacle = contact.collider;
+                    if (!obstacle || (!obstacle.CompareTag("Wall") && obstacle.gameObject.layer != boundaryLayer)) continue;
+                    distance = Mathf.Min(distance, Mathf.Max(0f, contact.distance - Physics.defaultContactOffset));
+                }
+            }
+            _destination = _origin + away * distance;
+            boss.Health.BeginFatalFeedback(tuning, away);
             _focusHeight = _sprite ? _sprite.bounds.extents.y : 0.5f;
             _animator = animator;
             _animatorSpeed = animator.speed;
@@ -49,7 +73,7 @@ namespace Game50033
             _game = Object.FindFirstObjectByType<GameManager>();
             _originalTimeScale = _game ? _game.CinematicTimeScale : Time.timeScale;
             _camera = Camera.main;
-            _focus = FocusPoint(bossPosition);
+            _focus = FocusPoint(_origin);
             if (_camera)
             {
                 _cameraPosition = _camera.transform.position;
@@ -69,25 +93,41 @@ namespace Game50033
             RealAge += Time.unscaledDeltaTime;
         }
 
-        internal void ReturnCamera() => _returnAt = RealAge;
+        internal bool UpdateDefeat(float poseDuration)
+        {
+            var knockbackEnd = Mathf.Max(0.01f, _tuning.knockbackDuration);
+            if (_ash == null)
+            {
+                var travel = Mathf.Clamp01(GameplayAge / knockbackEnd);
+                _boss.SetPosition(Vector3.Lerp(_origin, _destination, 1f - Mathf.Pow(1f - travel, 3f)));
 
-        internal void UpdateShot(Vector3 bossPosition)
+                var impactEnd = Mathf.Max(knockbackEnd, _tuning.fatalFlashDuration, _tuning.spriteShakeDuration);
+                if (GameplayAge >= Mathf.Max(poseDuration, impactEnd))
+                {
+                    _boss.Health.EndFatalFeedback();
+                    _ash = new BossAshDissolve(_sprite, _tuning, _camera);
+                    _ashStartedAt = GameplayAge;
+                }
+            }
+
+            var ashAge = GameplayAge - _ashStartedAt;
+            if (_ash != null)
+            {
+                _ash.Draw(ashAge);
+                if (ashAge >= _ash.Duration && float.IsPositiveInfinity(_returnAt)) _returnAt = RealAge;
+            }
+
+            UpdateShot(_boss.transform.position);
+            return _ash != null && ashAge >= _ash.EndTime && CameraReturned && TimeRecovered;
+        }
+
+        private void UpdateShot(Vector3 bossPosition)
         {
             var slowHold = _tuning.slowHoldDuration;
             var slowRecovery = _tuning.slowRecoveryDuration;
             var recovery = RealAge < slowHold ? 0f
                 : slowRecovery > 0f ? Mathf.Clamp01((RealAge - slowHold) / slowRecovery) : 1f;
             ApplyTimeScale(_originalTimeScale * Mathf.Lerp(_tuning.slowTimeScale, 1f, recovery));
-
-            if (_sprite)
-            {
-                var decay = _tuning.spriteShakeDuration > 0f
-                    ? 1f - Mathf.Clamp01(GameplayAge / _tuning.spriteShakeDuration) : 0f;
-                var wobble = Mathf.Sin(GameplayAge * 60f) * decay * _tuning.spriteShakeDistance;
-                var parent = _sprite.transform.parent;
-                var offset = parent ? parent.InverseTransformVector(Vector3.right * wobble) : Vector3.right * wobble;
-                _sprite.transform.localPosition = _spritePosition + offset;
-            }
 
             if (!_camera) return;
             if (float.IsPositiveInfinity(_returnAt)) _focus = FocusPoint(bossPosition);
@@ -111,23 +151,13 @@ namespace Game50033
             _camera.orthographicSize = _cameraSize * Mathf.Lerp(1f, _tuning.cameraSizeScale, blend);
         }
 
-        internal bool IsBeyondRightEdge(float retreatDistance)
-        {
-            if (!_camera || !_sprite) return retreatDistance >= 12f;
-
-            // Test the sprite's leftmost projected point, not just its root.
-            var bounds = _sprite.bounds;
-            var right = _camera.transform.right;
-            var extents = bounds.extents;
-            var width = Vector3.Dot(new Vector3(Mathf.Abs(right.x), Mathf.Abs(right.y), Mathf.Abs(right.z)), extents);
-            return _camera.WorldToViewportPoint(bounds.center - right * width).x > 1f;
-        }
-
         internal void Restore()
         {
             if (_restored) return;
             _restored = true;
-            if (_sprite) _sprite.transform.localPosition = _spritePosition;
+            _ash?.Dispose();
+            _ash = null;
+            if (_boss && _boss.Health) _boss.Health.EndFatalFeedback();
             if (_animator)
             {
                 _animator.speed = _animatorSpeed;

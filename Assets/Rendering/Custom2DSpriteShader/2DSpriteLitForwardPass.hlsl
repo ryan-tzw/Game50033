@@ -357,6 +357,15 @@ void LitPassFragment(
     
     float dissolveThreshold = lerp(-0.001, 1.0, _DissolveAmount);
     clip(dissolveNoise - dissolveThreshold);  // discards fragment
+    half ashEdge = 0.0;
+    if (_BossAshProgress >= 0)
+    {
+        float2 ashUV = (dissolveUV - _NoiseOffset.xy) * _BossAshUV.xy + _BossAshUV.zw;
+        float remaining = SAMPLE_TEXTURE2D(_BossAshMask, sampler_BossAshMask, ashUV).r - _BossAshProgress;
+        clip(remaining - 0.00001);
+        if (_BossAshProgress > 0 && _BossAshEdgeWidth > 0)
+            ashEdge = step(remaining, _BossAshEdgeWidth * 0.55);
+    }
     
     SurfaceData surfaceData;
     InitializeStandardLitSurfaceData(input.uv, surfaceData);
@@ -416,6 +425,7 @@ void LitPassFragment(
     dissolveEdge = AdjustSaturation(dissolveEdge, _EdgeSaturation);
     
     color.rgb = lerp(color.rgb, dissolveEdge, edgeMask);
+    color.rgb = lerp(color.rgb, _BossAshEdgeColor.rgb, ashEdge);
     color.rgb = lerp(color.rgb, _FlashColor.rgb, _FlashAmount);
     
     color.a = OutputAlpha(color.a, IsSurfaceTypeTransparent(_Surface));
