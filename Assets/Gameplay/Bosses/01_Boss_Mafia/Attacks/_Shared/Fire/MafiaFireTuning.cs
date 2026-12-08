@@ -78,12 +78,22 @@ namespace Game50033
         [Min(.05f)] public float ringHeight = .85f;
         [Min(0f)] public float ringDensity = 1.15f;
         [Min(0f)] public float ringEmission = .63f;
-        [Range(0f, 1f)] public float scorchStrength = .57f;
-        [Min(0f)] public float scorchBeyondArena = 4f;
-        [Min(0f)] public float scorchFadeSeconds = 1.5f;
         [Range(0f, 1f)] public float exteriorEmbers = .7f;
         [Min(0f)] public float damageGrace = .15f;
         [Min(.02f)] public float damageInterval = .65f;
         [Min(1)] public int damage = 1;
+
+        [Header("Ground Scorch")]
+        [InspectorName("Scorch Opacity"), Range(0f, 1f)] public float scorchStrength = .68f;
+        public Color scorchCharcoal = new(.16f, .14f, .14f);
+        public Color scorchAsh = new(.37f, .34f, .31f);
+        [Min(.01f)] public float scorchNoiseScale = .8f;
+        [Range(.25f, 4f)] public float scorchPatchContrast = 1.7f;
+        [Range(0f, 2f)] public float scorchHeatIntensity = .75f;
+        [Min(.01f)] public float scorchCoolingSeconds = 1.6f;
+        [Range(0f, 1f)] public float scorchEmberDensity = .09f;
+        [Range(0f, 1f)] public float scorchFissureDensity = .18f;
+        [Min(0f)] public float scorchBeyondArena = 4f;
+        [Min(0f)] public float scorchFadeSeconds = 1.5f;
     }
 }

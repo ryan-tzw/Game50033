@@ -19,6 +19,9 @@ Shader "Crescendo/Mafia Fire Boundary"
             float4 _Boundary; // rim width, fill, warning progress, outline-only
             float4 _Arena, _Scorch;
             float _ScorchOpacity;
+            float4 _ScorchCharcoal, _ScorchAsh;
+            float4 _ScorchSurface; // noise scale, contrast, heat intensity, cooling in contraction units
+            float4 _ScorchDetails; // ember density, fissure density
             float4 _TelegraphColor;
             float4 _FireSweepShape, _FireSweepTiming, _FireSweepTrail;
         CBUFFER_END
@@ -79,11 +82,58 @@ Shader "Crescendo/Mafia Fire Boundary"
             return BossWarningEdge(across);
         }
 
-        float3 ScorchColor(Varyings input, out float fresh)
+        float ScorchHash(float2 cell)
+        {
+            float3 p = frac(cell.xyx * float3(.1031, .1030, .0973));
+            p += dot(p, p.yzx + 33.33);
+            return frac((p.x + p.y) * p.z);
+        }
+
+        float ScorchNoise(float2 p)
+        {
+            float2 cell = floor(p);
+            float2 f = frac(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return lerp(lerp(ScorchHash(cell), ScorchHash(cell + float2(1, 0)), f.x),
+                lerp(ScorchHash(cell + float2(0, 1)), ScorchHash(cell + 1.0), f.x), f.y);
+        }
+
+        float ScorchAge(float radius)
         {
             // Linear contraction makes the radial crossing time independent of frame rate.
-            float crossing = saturate((_Scorch.x - length(input.footprint)) / max(.001, _Scorch.x - _Scorch.y));
-            fresh = 1.0 - smoothstep(0.0, .38, _Scorch.z - crossing);
+            float crossing = saturate((_Scorch.x - radius) / max(.001, _Scorch.x - _Scorch.y));
+            return _Scorch.z - crossing;
+        }
+
+        float3 ScorchColor(float2 world, float fresh)
+        {
+            // Anchor every octave and detail to the pavement. Time only changes their brightness.
+            float2 p = world * _ScorchSurface.x;
+            float broad = ScorchNoise(p);
+            float detail = ScorchNoise(p * 3.3 + 19.2);
+            float grit = ScorchHash(floor(world * 17.0));
+            float ash = saturate((broad * .70 + detail * .24 + grit * .06 - .5) * _ScorchSurface.y + .5);
+            float3 burnt = lerp(_ScorchCharcoal.rgb, _ScorchAsh.rgb, ash);
+
+            float fissureNoise = ScorchNoise(p * 5.5 + detail * .65);
+            float fissure = 1.0 - smoothstep(.012, .045, abs(fissureNoise - .5));
+            fissure *= smoothstep(1.0 - _ScorchDetails.y, 1.04 - _ScorchDetails.y, ScorchNoise(p * 2.4 + 57.1));
+
+            float2 emberGrid = world * 5.0;
+            float2 cell = floor(emberGrid);
+            float seed = ScorchHash(cell + 11.2);
+            float2 centre = .22 + .56 * float2(ScorchHash(cell + 2.7), ScorchHash(cell + 6.4));
+            float ember = (1.0 - smoothstep(.07, .14, length(frac(emberGrid) - centre))) * (seed < _ScorchDetails.x);
+            float flicker = .7 + .3 * sin(_Time.y * (3.0 + seed * 2.0) + seed * 37.0);
+            float3 heat = fresh * lerp(.25, 1.0, detail) * float3(.13, .033, .009)
+                + fresh * fissure * float3(.38, .10, .016)
+                + lerp(.12, 1.0, fresh) * ember * flicker * float3(.66, .17, .021);
+            return burnt + heat * _ScorchSurface.z;
+        }
+
+        float3 ShowcaseScorchColor(Varyings input, out float fresh)
+        {
+            fresh = 1.0 - smoothstep(0.0, .38, ScorchAge(length(input.footprint)));
             float2 cell = floor(input.world * 17.0);
             float fleck = frac(sin(dot(cell, float2(91.27, 23.43))) * 43758.55);
             float3 charred = lerp(float3(.025, .020, .016), float3(.073, .051, .033), fleck);
@@ -104,14 +154,16 @@ Shader "Crescendo/Mafia Fire Boundary"
             {
                 if (_Footprint.x > 2.5)
                 {
-                    float behind = length(input.footprint) - _Footprint.z;
+                    float radius = length(input.footprint);
+                    float behind = radius - _Footprint.z;
                     clip(behind);
                     float2 outside = max(0.0, max(_Arena.xy - input.world, input.world - _Arena.zw));
                     float feather = 1.0 - smoothstep(0.0, max(.001, _Footprint.w), length(outside));
-                    float fresh;
-                    float3 color = ScorchColor(input, fresh);
+                    clip(feather - .0001);
+                    float fresh = 1.0 - smoothstep(0.0, max(.001, _ScorchSurface.w), ScorchAge(radius));
+                    float3 color = ScorchColor(input.world, fresh);
                     float alpha = _ScorchOpacity * feather * smoothstep(0.0, .12, behind)
-                        * _Scorch.w * (.54 + fresh * .17);
+                        * saturate(_Scorch.w * (1.0 + fresh * .147));
                     return half4(color, alpha);
                 }
 
@@ -143,7 +195,7 @@ Shader "Crescendo/Mafia Fire Boundary"
                     // The showcase combines scorch and the ring in one mesh.
                     clip(_Scorch.w - .0001);
                     float fresh;
-                    float3 ash = ScorchColor(input, fresh);
+                    float3 ash = ShowcaseScorchColor(input, fresh);
                     return half4(ash, _Scorch.w * (.54 + fresh * .17));
                 }
                 float band = floor(saturate(edge / (_Boundary.x * 8.0)) * 5.0) / 5.0;

@@ -62,6 +62,11 @@ namespace Game50033
             _properties.SetVector("_Footprint", shape);
             _properties.SetVector("_Scorch", cooling);
             _properties.SetFloat("_ScorchOpacity", opacity);
+            _properties.SetColor("_ScorchCharcoal", _tuning.scorchCharcoal);
+            _properties.SetColor("_ScorchAsh", _tuning.scorchAsh);
+            _properties.SetVector("_ScorchSurface", new Vector4(_tuning.scorchNoiseScale, _tuning.scorchPatchContrast,
+                _tuning.scorchHeatIntensity, _tuning.scorchCoolingSeconds / _tuning.spreadSeconds));
+            _properties.SetVector("_ScorchDetails", new Vector4(_tuning.scorchEmberDensity, _tuning.scorchFissureDensity, 0f, 0f));
             _renderer.SetPropertyBlock(_properties);
         }
 

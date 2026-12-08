@@ -62,7 +62,15 @@ MonoBehaviour:
   ringHeight: 0.85
   ringDensity: 1.15
   ringEmission: 0.63
-  scorchStrength: 0.57
+  scorchStrength: 0.68
+  scorchCharcoal: {r: 0.16, g: 0.14, b: 0.14, a: 1}
+  scorchAsh: {r: 0.37, g: 0.34, b: 0.31, a: 1}
+  scorchNoiseScale: 0.8
+  scorchPatchContrast: 1.7
+  scorchHeatIntensity: 0.75
+  scorchCoolingSeconds: 1.6
+  scorchEmberDensity: 0.09
+  scorchFissureDensity: 0.18
   scorchBeyondArena: 4
   scorchFadeSeconds: 1.5
   exteriorEmbers: 0.7
