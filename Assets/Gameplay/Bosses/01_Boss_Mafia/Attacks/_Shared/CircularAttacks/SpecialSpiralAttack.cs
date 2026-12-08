@@ -19,6 +19,7 @@ namespace Game50033
         private bool _running, _released;
         private Mesh _warningMesh;
         private MeshRenderer _warning;
+        private RotatingTelegraphArrow _directionArrow;
         private MaterialPropertyBlock _warningProperties;
         private Vector3[] _vertices;
         private Vector2[] _laneData;
@@ -141,6 +142,8 @@ namespace Game50033
             _warning.shadowCastingMode = ShadowCastingMode.Off;
             _warning.receiveShadows = false;
             _warningProperties = new MaterialPropertyBlock();
+            if (tuning.rotationSpeed != 0f && tuning.warningAppearance.RotatingArrowMaterial)
+                _directionArrow = new RotatingTelegraphArrow(visual.transform, tuning.warningAppearance.RotatingArrowMaterial);
         }
 
         private void PresentWarning(float age)
@@ -165,6 +168,9 @@ namespace Game50033
             _warningProperties.SetVector("_TelegraphColor", tuning.warningAppearance.Pulse(age));
             _warningProperties.SetVector("_Tracer", new Vector4(age, tuning.tracersPerLane, tuning.tracerLength, tuning.tracerSpeed));
             _warning.SetPropertyBlock(_warningProperties);
+            var angle = _initialAngle + Mathf.Sign(tuning.rotationSpeed) * Mathf.InverseLerp(0f, windUpTime, age) * 360f;
+            _directionArrow?.Present(_origin + Vector3.up * .02f, angle, 1.4f,
+                tuning.rotationSpeed, tuning.warningAppearance.Pulse(age));
         }
 
         private void HideWarning()
@@ -185,6 +191,7 @@ namespace Game50033
             if (_warning) Destroy(_warning.gameObject);
             if (_warningMesh) Destroy(_warningMesh);
             _warning = null;
+            _directionArrow = null;
             _warningMesh = null;
             if (_running) Finish();
             base.Cancel();

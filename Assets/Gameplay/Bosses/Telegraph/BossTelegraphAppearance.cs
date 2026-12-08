@@ -6,6 +6,7 @@ namespace Game50033
     public sealed class BossTelegraphAppearance : ScriptableObject
     {
         [SerializeField] private Material material;
+        [SerializeField] private Material rotatingArrowMaterial;
         [SerializeField] private Vector2 brightness = new(1.7f, 3.4f);
         [SerializeField, Min(0f)] private float pulseFrequency = 3.6f;
         [SerializeField, Range(0f, 1f)] private float opacity = .90f;
@@ -32,6 +33,7 @@ namespace Game50033
         [SerializeField, Min(0f)] private float coneLeadingArcWidth = .075f;
 
         internal Material Material => material;
+        internal Material RotatingArrowMaterial => rotatingArrowMaterial;
         internal float PeakRed => Mathf.Max(brightness.x, brightness.y);
         internal Vector4 ConeOpacity(float elapsed) => new(coneInteriorOpacity, coneSideOpacity,
             coneArcOpacity, PulseAmount(elapsed, 1f));

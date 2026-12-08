@@ -11,6 +11,7 @@ namespace Game50033
         private readonly Vector4 _shape;
         private readonly MafiaFireTuning _tuning;
         private readonly float _warningStartedAt;
+        private RotatingTelegraphArrow _directionArrow;
 
         internal const int ScorchKind = 3;
         internal Transform Transform => _renderer.transform;
@@ -67,16 +68,27 @@ namespace Game50033
         internal void PresentSweep(VolumetricFireSweep sweep, float progress, float now)
         {
             _properties.SetVector("_FireSweepShape", sweep.Shape);
-            _properties.SetVector("_FireSweepTiming", sweep.Timing(now));
+            var timing = sweep.Timing(now);
+            _properties.SetVector("_FireSweepTiming", timing);
             _properties.SetVector("_FireSweepTrail", sweep.Trail);
             Present(progress);
+
+            var appearance = _tuning.warningAppearance;
+            if (progress >= 0f && timing.z != 0f && appearance && appearance.RotatingArrowMaterial)
+            {
+                _directionArrow ??= new RotatingTelegraphArrow(Transform, appearance.RotatingArrowMaterial);
+                var angle = timing.y * Mathf.Rad2Deg + Mathf.Sign(timing.z) * progress * 360f;
+                _directionArrow.Present(sweep.Centre + Vector3.up * .02f, angle, Mathf.Min(1.4f, sweep.Shape.x * .5f),
+                    timing.z, appearance.Pulse(now - _warningStartedAt));
+            }
+            else _directionArrow?.Hide();
         }
 
         internal void Remove()
         {
             if (_renderer)
             {
-                _renderer.enabled = false;
+                _renderer.gameObject.SetActive(false);
                 Object.Destroy(_renderer.gameObject);
             }
             Object.Destroy(_mesh);
