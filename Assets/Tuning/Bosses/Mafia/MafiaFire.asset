@@ -19,7 +19,7 @@ MonoBehaviour:
   bottle: {fileID: 308145959380911688, guid: 917dc08e66360ac4d9ad41ded3121e4f, type: 3}
   bottleMaterial: {fileID: 2100000, guid: e39654694528a45dc8b49632520197a4, type: 2}
   poolAudio: {fileID: 11400000, guid: 9026a6b3648f34673a7a7375df8a8fe7, type: 2}
-  outlineWidth: 0.11
+  outlineWidth: 0.075
   activeFill: 0.11
   heightScale: 0.42
   densityScale: 0.48

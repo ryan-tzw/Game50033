@@ -73,6 +73,12 @@ Shader "Crescendo/Mafia Fire Boundary"
             }
             return float2(edge, order);
         }
+        float RimCoverage(float edge)
+        {
+            float across = abs(edge * 2 / _Boundary.x - 1);
+            return BossWarningEdge(across);
+        }
+
         float3 ScorchColor(Varyings input, out float fresh)
         {
             // Linear contraction makes the radial crossing time independent of frame rate.
@@ -118,7 +124,7 @@ Shader "Crescendo/Mafia Fire Boundary"
                     clip(frac(angle * (44.0 / TWO_PI)) - .32);
                     clip(_Boundary.x - edge);
                     float4 ink = BossWarningInk(_TelegraphColor, .74);
-                    return half4(ink.rgb / max(.001, ink.a), ink.a);
+                    return half4(ink.rgb / max(.001, ink.a), ink.a * RimCoverage(edge));
                 }
 
                 bool warning = _Boundary.z >= 0.0;
@@ -131,7 +137,7 @@ Shader "Crescendo/Mafia Fire Boundary"
                     float alpha = ink.a * (edge < _Boundary.x ? 1.0 : interior);
                     return half4(_TelegraphColor.rgb, alpha);
                 }
-                if (edge < _Boundary.x) return half4(1, .18, .23, .95);
+                if (edge < _Boundary.x) return half4(1, .12, .17, .76 * RimCoverage(edge));
                 if (IsExterior() && !warning)
                 {
                     // The showcase combines scorch and the ring in one mesh.
@@ -172,7 +178,8 @@ Shader "Crescendo/Mafia Fire Boundary"
                 #else
                     clip(depth - input.positionCS.z);
                 #endif
-                return half4(.84, .10, .14, .84);
+                float alpha = .68 * RimCoverage(edge);
+                return half4(alpha * float3(1, .12, .17), alpha);
             }
             ENDHLSL
         }
