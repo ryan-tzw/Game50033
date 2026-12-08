@@ -18,6 +18,7 @@ namespace Game50033
         private Camera _camera;
         private Vector3 _start, _landing;
         private float _apex, _riseRoot, _arcSpan;
+        private float _spinDirection;
         private SpriteRenderer _bottle;
         private TrailRenderer _trail;
         private Transform _groundArt;
@@ -36,6 +37,8 @@ namespace Game50033
             _camera = Camera.main;
             _start = start;
             _landing = landing;
+            var screenRight = _camera ? _camera.transform.right : Vector3.right;
+            _spinDirection = Vector3.Dot(landing - start, screenRight) > 0f ? -1f : 1f;
             _apex = Mathf.Max(tuning.flightApex, start.y - landing.y);
             _riseRoot = Mathf.Sqrt(_apex - (start.y - landing.y));
             _arcSpan = _riseRoot + Mathf.Sqrt(_apex);
@@ -93,7 +96,7 @@ namespace Game50033
             var parabola = _arcSpan * u - _riseRoot;
             var height = Mathf.Max(0f, _apex - parabola * parabola);
             var facing = _camera ? _camera.transform.rotation : Quaternion.identity;
-            var spin = timeFraction * 360f * _tuning.flightRevolutions;
+            var spin = timeFraction * 360f * _tuning.flightRevolutions * _spinDirection;
             _bottle.transform.SetPositionAndRotation(ground + Vector3.up * height,
                 facing * Quaternion.AngleAxis(spin, Vector3.forward));
             // the sprite shader builds the visible billboard independently of the depth mesh.
