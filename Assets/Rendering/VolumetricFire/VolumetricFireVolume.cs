@@ -19,9 +19,17 @@ namespace Game50033
         private static readonly List<VolumetricFireVolume> Active = new();
         private MeshRenderer _renderer;
         private MaterialPropertyBlock _properties;
+        private Vector4 _groundClip;
+        private Vector2 _jetWave;
+        private float _jetStartRadius = -1f;
+        private float _heightScale = 1f;
+        private float _densityScale = 1f;
+        internal float ExtinguishSeconds => tuning ? tuning.extinguishSeconds : 0f;
+
         private float _ignitedAt;
         private float _extinguishedAt;
         private float _strengthAtExtinguish;
+        private float _fadeDuration;
 
         internal static Material CompositeMaterial
         {
@@ -59,23 +67,46 @@ namespace Game50033
             innerRadius = Mathf.Clamp(safeRadius, 0f, radius);
         }
 
+        internal void SetReadability(float heightMultiplier, float densityMultiplier)
+        {
+            _heightScale = heightMultiplier;
+            _densityScale = densityMultiplier;
+        }
+
+        internal void SetGroundClip(Vector4 worldRect) => _groundClip = worldRect;
+
+        internal void SetJetProfile(float startRadius, Vector2 wave)
+        {
+            _jetStartRadius = startRadius;
+            _jetWave = wave;
+        }
+
         public void Ignite()
         {
             _ignitedAt = Time.time;
             _extinguishedAt = float.PositiveInfinity;
         }
 
-        public void Extinguish()
+        internal void IgniteImmediately()
+        {
+            _ignitedAt = Time.time - tuning.ignitionSeconds;
+            _extinguishedAt = float.PositiveInfinity;
+        }
+
+        public void Extinguish() => ExtinguishOver(ExtinguishSeconds);
+
+        internal void ExtinguishOver(float seconds)
         {
             if (!float.IsPositiveInfinity(_extinguishedAt) || !tuning) return;
             _strengthAtExtinguish = Strength();
+            _fadeDuration = seconds;
             _extinguishedAt = Time.time;
         }
 
         private float Strength()
         {
             if (!float.IsPositiveInfinity(_extinguishedAt))
-                return _strengthAtExtinguish * (1f - Ease(Time.time - _extinguishedAt, tuning.extinguishSeconds));
+                return _strengthAtExtinguish * (1f - Ease(Time.time - _extinguishedAt, _fadeDuration));
             return float.IsPositiveInfinity(_ignitedAt) ? 0f : Ease(Time.time - _ignitedAt, tuning.ignitionSeconds);
         }
 
@@ -88,8 +119,8 @@ namespace Game50033
             _renderer.enabled = strength > .001f && tuning.density > 0f;
             if (!_renderer.enabled) return;
 
-            var height = Mathf.Max(.1f, tuning.height);
-            var horizontal = radius + tuning.boundsPadding;
+            var height = Mathf.Max(.1f, tuning.height * _heightScale);
+            var horizontal = radius + tuning.boundsPadding + (shape == Shape.Jet ? Mathf.Abs(_jetWave.x) : 0f);
             var top = shape switch
             {
                 Shape.Pool => height * .56f * 1.45f,
@@ -112,10 +143,11 @@ namespace Game50033
             _properties.SetMatrix("_FireLocalToWorld", pose);
             _properties.SetVector("_FireBoundsMin", min);
             _properties.SetVector("_FireBoundsMax", max);
+            _properties.SetVector("_FireGroundClip", _groundClip);
             _properties.SetVector("_FireShape", new Vector4((int)shape, height, radius, length));
-            _properties.SetVector("_FireFlow", new Vector4(Time.time * tuning.speed + seed, tuning.turbulence, tuning.noiseScale, tuning.density));
-            _properties.SetVector("_FireLife", new Vector4(strength, innerRadius, 0, 0));
-            _properties.SetVector("_FireQuality", new Vector4(tuning.raySamples, tuning.colorBands, tuning.emission, 0));
+            _properties.SetVector("_FireFlow", new Vector4(Time.time * tuning.speed + seed, tuning.turbulence, tuning.noiseScale, tuning.density * _densityScale));
+            _properties.SetVector("_FireLife", new Vector4(strength, innerRadius, _jetWave.x, _jetWave.y));
+            _properties.SetVector("_FireQuality", new Vector4(tuning.raySamples, tuning.colorBands, tuning.emission, _jetStartRadius));
             _properties.SetVector("_Cool", tuning.cool);
             _properties.SetVector("_Warm", tuning.warm);
             _properties.SetVector("_Hot", tuning.hot);

@@ -30,7 +30,7 @@ Shader "Crescendo/Volumetric Fire"
             CBUFFER_START(UnityPerMaterial)
                 float4x4 _FireWorldToLocal, _FireLocalToWorld;
                 float4 _FireBoundsMin, _FireBoundsMax;
-                float4 _FireShape, _FireFlow, _FireLife, _FireQuality;
+                float4 _FireGroundClip, _FireShape, _FireFlow, _FireLife, _FireQuality;
                 float4 _Cool, _Warm, _Hot, _Core;
             CBUFFER_END
 
@@ -91,9 +91,12 @@ Shader "Crescendo/Volumetric Fire"
                     if (mode < 2.5)
                     {
                         float s = saturate(along / jetLength);
-                        float width = radius * lerp(0.113, 1.0, s);
+                        float width = lerp(_FireQuality.w >= 0.0 ? _FireQuality.w : radius * 0.113, radius, s);
+                        p.x -= sin(s * _FireLife.w * PI) * _FireLife.z;
                         float centerY = height * lerp(0.213, 0.338, s);
-                        float radial = distance(float2(p.x, y * 1.05), float2(0, centerY * 1.05));
+                        // Height controls the vertical jet profile independently of lane width.
+                        float vertical = (y - centerY) * (2.25 * 1.05 / height);
+                        float radial = length(float2(p.x, vertical));
                         float n = Fbm(float3(along * 1.1 - time * 8.0, y * 2.0 - time * 0.9, p.x * 1.7) * noiseScale);
                         edge = (width - radial) / max(0.28, width) + (n - 0.5) * turbulence * 1.25;
                         edge -= max(0.0, s - 0.867) * jetLength * 1.8;
@@ -159,6 +162,17 @@ Shader "Crescendo/Volumetric Fire"
                 float3 exit = max(a, b);
                 float start = max(0.0, max(max(entry.x, entry.y), entry.z));
                 float end = min(dot(occluder - worldStart, worldDirection), min(min(exit.x, exit.y), exit.z));
+                if (_FireGroundClip.z > _FireGroundClip.x)
+                {
+                    float2 clipDirection = worldDirection.xz;
+                    clipDirection = lerp(clipDirection, float2(1e-6, 1e-6), step(abs(clipDirection), 1e-6));
+                    float2 clipA = (_FireGroundClip.xy - worldStart.xz) / clipDirection;
+                    float2 clipB = (_FireGroundClip.zw - worldStart.xz) / clipDirection;
+                    float2 clipEntry = min(clipA, clipB);
+                    float2 clipExit = max(clipA, clipB);
+                    start = max(start, max(clipEntry.x, clipEntry.y));
+                    end = min(end, min(clipExit.x, clipExit.y));
+                }
                 if (end <= start || _FireLife.x <= 0.001) discard;
 
                 float stepLength = (end - start) / _FireQuality.x;

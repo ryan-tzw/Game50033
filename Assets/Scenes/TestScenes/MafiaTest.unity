@@ -10123,6 +10123,22 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4947165805252426711, guid: 79d8fb81d6b8bcc1db1574b58c3cd803, type: 3}
+      propertyPath: fireWestWall
+      value:
+      objectReference: {fileID: 807367206}
+    - target: {fileID: 4947165805252426711, guid: 79d8fb81d6b8bcc1db1574b58c3cd803, type: 3}
+      propertyPath: fireSouthWall
+      value:
+      objectReference: {fileID: 681688347}
+    - target: {fileID: 4947165805252426711, guid: 79d8fb81d6b8bcc1db1574b58c3cd803, type: 3}
+      propertyPath: fireEastWall
+      value:
+      objectReference: {fileID: 1374760412}
+    - target: {fileID: 4947165805252426711, guid: 79d8fb81d6b8bcc1db1574b58c3cd803, type: 3}
+      propertyPath: fireNorthWall
+      value:
+      objectReference: {fileID: 863094836}
+    - target: {fileID: 4947165805252426711, guid: 79d8fb81d6b8bcc1db1574b58c3cd803, type: 3}
       propertyPath: minions.Array.size
       value: 4
       objectReference: {fileID: 0}

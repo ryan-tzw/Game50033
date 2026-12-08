@@ -7,9 +7,49 @@ namespace Game50033
     public class MafiaBoss : BaseBoss
     {
         [Header("Phase Changes")]
-        public GameObject terrainBossBlockage;
+        [SerializeField] private MafiaFireTuning fireTuning;
+        [SerializeField] private float fireGroundY;
+        [SerializeField] private BoxCollider fireWestWall, fireSouthWall, fireEastWall, fireNorthWall;
+        [SerializeField] private List<GameObject> minions = new();
 
-        [SerializeField] private List<GameObject> minions;
+        private MafiaFireHazards _fire;
+
+        internal MafiaFireTuning FireTuning => fireTuning;
+        internal float FireGroundY => fireGroundY;
+        internal MafiaFireHazards ExistingFire => _fire;
+        internal MafiaFireHazards Fire
+        {
+            get
+            {
+                if (_fire) return _fire;
+                var root = new GameObject("Valentino fire hazards");
+                root.transform.position = new Vector3(0f, fireGroundY, 0f);
+                _fire = root.AddComponent<MafiaFireHazards>();
+                _fire.Initialize(this, fireTuning, FireArenaRect());
+                return _fire;
+            }
+        }
+
+        private Vector4 FireArenaRect()
+        {
+            var half = fireTuning.fallbackArenaHalfSize;
+            return new Vector4(
+                fireWestWall ? WallInnerEdge(fireWestWall, Vector3.right) : -half.x,
+                fireSouthWall ? WallInnerEdge(fireSouthWall, Vector3.forward) : -half.y,
+                fireEastWall ? -WallInnerEdge(fireEastWall, Vector3.left) : half.x,
+                fireNorthWall ? -WallInnerEdge(fireNorthWall, Vector3.back) : half.y);
+        }
+
+        private static float WallInnerEdge(BoxCollider wall, Vector3 inward)
+        {
+            // Read the authored box even if the entrance still has this wall disabled.
+            var basis = wall.transform;
+            var half = wall.size * .5f;
+            return Vector3.Dot(basis.TransformPoint(wall.center), inward)
+                + Mathf.Abs(Vector3.Dot(basis.TransformVector(Vector3.right * half.x), inward))
+                + Mathf.Abs(Vector3.Dot(basis.TransformVector(Vector3.up * half.y), inward))
+                + Mathf.Abs(Vector3.Dot(basis.TransformVector(Vector3.forward * half.z), inward));
+        }
 
         protected override IEnumerator PreparePhaseTransition()
         {
@@ -19,68 +59,39 @@ namespace Game50033
             while (Time.time < deadline && new Vector2(transform.position.x, transform.position.z).sqrMagnitude > 0.04f)
                 yield return null;
             Movement.StopMovement();
+
+            if (fireTuning)
+            {
+                Fire.StartExterior();
+                yield return new WaitForSeconds(fireTuning.warningSeconds + fireTuning.spreadSeconds);
+            }
         }
 
         protected override void Die()
         {
-            //foreach (MinionBehaviour minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-            //    minion.gameObject.SetActive(false);
             foreach (var minion in minions)
-            {
                 minion.gameObject.SetActive(false);
-            }
-            var ringOfFire = FindFirstObjectByType<TerrainBossBlockage>();
-            if (ringOfFire != null)
-            {
-                foreach (Transform fireChild in ringOfFire.transform)
-                {
-                    var animator = fireChild.GetComponentInChildren<Animator>();
-                    if (animator != null) animator.Play("Hit");
-                    Destroy(fireChild.gameObject);
-                }
-                Destroy(ringOfFire.gameObject);
-            }
-
+            ClearFire();
             base.Die();
+        }
+
+        protected override void OnDisable()
+        {
+            ClearFire();
+            base.OnDisable();
+        }
+
+        private void ClearFire()
+        {
+            if (_fire) _fire.Shutdown();
+            _fire = null;
         }
 
         protected override void HandlePhaseChange(int phaseNumber)
         {
-            var players = new List<Player>(_session.Players);
-
-            for (int i = 0; i < players.Count; i++)
-            {
-                float sideOffset = (i - (players.Count - 1) / 2f) * 1.5f;
-                Vector3 spot = new Vector3(0f + 1f * sideOffset, 0f, -2f);
-                players[i].transform.position = spot;
-            }
-
-            //foreach (var minion in FindObjectsByType<MinionBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            //    minion.gameObject.SetActive(true);
-
             foreach (var minion in minions)
-            {
                 minion.gameObject.SetActive(true);
-            }
-
-            if (terrainBossBlockage)
-            {
-                var boundary = Instantiate(terrainBossBlockage, Vector3.zero, Quaternion.identity);
-                var attack = boundary.GetComponent<TerrainBossBlockage>();
-                attack.Setup(this);
-                attack.Attack();
-                Attacks.BeginRecovery(attack);
-            }
-
-            PauseBeforeAttacking();
             base.HandlePhaseChange(phaseNumber);
-        }
-
-        IEnumerator PauseBeforeAttacking()
-        {
-            Attacks.enabled = false;
-            yield return new WaitForSeconds(5.0f);
-            Attacks.enabled = true;
         }
     }
 }

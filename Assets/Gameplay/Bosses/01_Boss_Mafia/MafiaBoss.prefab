@@ -330,7 +330,8 @@ MonoBehaviour:
   _bossName: Valentino
   _healthBar: {fileID: 0}
   _bossText: {fileID: 0}
-  terrainBossBlockage: {fileID: 573678811361676751, guid: 88c7576ec64cc9d49be87a2a5d3d0edc, type: 3}
+  fireTuning: {fileID: 11400000, guid: b71243770ee637e63ac27364227f01cc, type: 2}
+  fireGroundY: 0
 --- !u!114 &7583376022568589219
 MonoBehaviour:
   m_ObjectHideFlags: 0

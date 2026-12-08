@@ -159,6 +159,12 @@ Tune minimum radius, footprint clearance, thickness, coverage, arc count, rotati
 
 The shared session prefab creates indicators from player auto-target events. No scene setup is needed. The indicator starts from the selected target’s collider or combat hurtbox, with its own world-space scale. Add **Lock On Indicator Anchor** to the target only if it needs a specific feet transform or world-unit radius.
 
+### Valentino’s fire attacks
+
+Use F1 Encounter Testing to load Valentino. Queue **MolotovAttack** in Phase 1 to see the locked warning and bottle arc. In Phase 2, queue **SpecialSpiralAttack_P2** to test the four rotating streams and the ground fire they leave behind. During the phase change, move into the marked safe circle before the fire reaches it.
+
+Tune the cast’s volume height and density, Molotov flight and pool, flame-sweep geometry, and exterior warning, spread and damage in `Assets/Tuning/Bosses/Mafia/MafiaFire.asset`. The scene’s arena wall references bound the exterior hazard and flame sweep.
+
 ### Volumetric fire showcase
 
 Open `Assets/Scenes/TestScenes/VolumetricFireShowcase.unity` in Play Mode. Pick a preset or use **Overlap** to show the five volumes together. **Replay** restarts ignition, **Extinguish** fades the current fire, and **Pause** freezes its clock. Use **Rotate Camera** and **Toggle Occluders** to check the same volumes against props and character sprites from different angles.
