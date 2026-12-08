@@ -7,7 +7,7 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
   - **Main menu:** Play opens the mode picker. Use W/S, the arrow keys, the controller stick or the mouse. Select with E or the bottom face button. Settings saves Master, Music and SFX volumes.
   - **Story intro:** Press the confirm input to finish a line or advance dialogue. Hold it to skip to the Lobby.
   - Players carry their instruments and device pairings into every encounter. Fresh encounters reset health, charges and cooldowns.
-  - **Victory:** The team grade and fight time appear over the arena. Stand together in the glowing circle to continue. Final Full Set victories use the run summary and ready-up instead.
+  - **Victory:** The team grade and fight time appear over the arena. Stand together in the glowing circle to continue. After the final Full Set victory, the circle leads to the run summary and lobby ready-up.
   - **Defeat:** The results panel opens once the whole team has been downed and their death animations have finished. Each player confirms the selected action.
   - **Discordance** starts at 0 every fight, rises over time and when players are hit, and drops with each successful Resonance. The boss HUD shows the meter and active buffs. At 33%, conventional damage is reduced. At 66%, the boss waits less between attacks. At 100%, Overcharge strengthens the resistance, further shortens the attack interval, cuts mandatory recovery to one quarter, and removes optional post-attack idle time. These effects lift as Discordance drops. Telegraphs, active attacks and projectile speeds keep their authored timing. Each boss has its own tuning asset in `Assets/Tuning/Encounters/`.
   - Back in the Lobby, everyone keeps their character and stands at their spawn point, ready. Stand in the cyan ring to pick again; new players can join.
@@ -20,7 +20,7 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
 
 Choose a mode after selecting **Play**. **Band Practice** lets the team retry the current encounter after defeat or restart it from pause. On defeat, use left/right to choose Retry Encounter or Back to Lobby, then have everyone confirm with E or the controller's bottom face button. Changing the choice clears all votes.
 
-**Full Set** runs through the three encounters in order. A team defeat or the final victory shows the run summary. Everyone confirms to return to the lobby. The selected mode stays active in the lobby until you go back to the main menu.
+**Full Set** runs through the three encounters in order. A team defeat opens the run summary immediately. After the final victory, stand together in the glowing circle to open it. Everyone confirms to return to the lobby. The selected mode stays active in the lobby until you go back to the main menu.
 
 ## 1. One-time setup on each machine
 

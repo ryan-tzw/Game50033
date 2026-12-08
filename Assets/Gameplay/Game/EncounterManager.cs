@@ -490,7 +490,9 @@ namespace Game50033
                 text = $"Press A / E to {action}  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
             }
             else if (gameManager.State == GameState.Victory)
-                text = "Everyone stand in the glowing circle to continue.";
+                text = gameManager.VictoryLeadsToFullSetSummary
+                    ? "Everyone stand in the glowing circle to view the run summary."
+                    : "Everyone stand in the glowing circle to continue.";
             else return;
             if (resultMenu != null && resultMenu.TryGetComponent<ResultMenu>(out var view))
             {

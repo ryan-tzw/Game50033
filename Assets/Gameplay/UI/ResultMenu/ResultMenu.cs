@@ -46,6 +46,7 @@ namespace Game50033
                 return;
 
             _gameManager = encounterManager.FlowManager;
+            if (_gameManager != null) _gameManager.FullSetSummaryOpened += ShowCompletedRun;
             _awardHud = FindFirstObjectByType<GameplayHUD>();
             if (_gameManager != null && _awardHud != null) _gameManager.ToggleResultInspection = _awardHud.ToggleInspection;
             if (_gameManager != null && _gameManager.ShowFullSetSummary)
@@ -73,6 +74,20 @@ namespace Game50033
                 ShowDefeatAwards(_results.Q("defeat-awards"));
                 if (_gameManager != null && _gameManager.CanChooseDefeatAction) BuildDefeatChoices();
             }
+        }
+
+        private void ShowCompletedRun()
+        {
+            if (_results == null || !TryGetComponent<UIDocument>(out var document)) return;
+            if (_victoryZone != null) _victoryZone.SetToolkitPromptVisible(false);
+            _victoryZone = null;
+            _victoryPrompt.style.display = DisplayStyle.None;
+            _awardHud?.ClearResultAwards();
+            _results.UnregisterCallback<GeometryChangedEvent>(ResizeBanner);
+            _results.RemoveFromClassList("results--victory");
+            _banner = null;
+            ShowRunSummary(document.rootVisualElement, _gameManager.Flow, _gameManager.RunResults, victory: true);
+            SetDefeatReadyCount(_gameManager.ReadyCount, _gameManager.PlayerCount);
         }
 
         private void BindView(VisualElement root, EncounterScore score)
@@ -480,6 +495,7 @@ namespace Game50033
 
         private void OnDisable()
         {
+            if (_gameManager != null) _gameManager.FullSetSummaryOpened -= ShowCompletedRun;
             if (_victoryZone != null) _victoryZone.SetToolkitPromptVisible(false);
             if (_awardHud != null) _awardHud.ClearResultAwards();
             _results?.UnregisterCallback<GeometryChangedEvent>(ResizeBanner);
