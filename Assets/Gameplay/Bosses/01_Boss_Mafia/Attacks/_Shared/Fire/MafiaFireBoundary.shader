@@ -10,6 +10,8 @@ Shader "Crescendo/Mafia Fire Boundary"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Assets/Rendering/VolumetricFire/FireSweep.hlsl"
 
+        #include "Assets/Rendering/BossWarningShading.hlsl"
+
         TEXTURE2D_X_FLOAT(_CrescendoFireDepth);
         float4 _CrescendoFireGrid;
         CBUFFER_START(UnityPerMaterial)
@@ -17,6 +19,7 @@ Shader "Crescendo/Mafia Fire Boundary"
             float4 _Boundary; // rim width, fill, warning progress, outline-only
             float4 _Arena, _Scorch;
             float _ScorchOpacity;
+            float4 _TelegraphColor;
             float4 _FireSweepShape, _FireSweepTiming, _FireSweepTrail;
         CBUFFER_END
 
@@ -114,12 +117,21 @@ Shader "Crescendo/Mafia Fire Boundary"
                     float angle = atan2(input.footprint.x, input.footprint.y);
                     clip(frac(angle * (44.0 / TWO_PI)) - .32);
                     clip(_Boundary.x - edge);
-                    return half4(1, .57, .57, .95);
+                    float4 ink = BossWarningInk(_TelegraphColor, .74);
+                    return half4(ink.rgb / max(.001, ink.a), ink.a);
                 }
 
                 bool warning = _Boundary.z >= 0.0;
-                float flash = warning ? smoothstep(.89, 1.0, _Boundary.z) : 0.0;
-                if (edge < _Boundary.x) return half4(1, .18 + .16 * flash, .23 + .16 * flash, .95);
+                if (warning)
+                {
+                    float across = 1 - saturate(edge / (_Boundary.x * 4.0));
+                    float4 ink = BossWarningInk(_TelegraphColor, across);
+                    float flash = smoothstep(.89, 1.0, _Boundary.z);
+                    float interior = _Boundary.y + (boundary.y <= _Boundary.z ? .15 + flash * .13 : 0);
+                    float alpha = ink.a * (edge < _Boundary.x ? 1.0 : interior);
+                    return half4(_TelegraphColor.rgb, alpha);
+                }
+                if (edge < _Boundary.x) return half4(1, .18, .23, .95);
                 if (IsExterior() && !warning)
                 {
                     // The showcase combines scorch and the ring in one mesh.
@@ -130,7 +142,6 @@ Shader "Crescendo/Mafia Fire Boundary"
                 }
                 float band = floor(saturate(edge / (_Boundary.x * 8.0)) * 5.0) / 5.0;
                 float alpha = _Boundary.y * (1.0 - band * .32);
-                if (warning && boundary.y <= _Boundary.z) alpha += .15 + flash * .13;
 
                 float3 color = lerp(float3(.86,.12,.19), float3(.64,.035,.065), band);
                 return half4(color, alpha);

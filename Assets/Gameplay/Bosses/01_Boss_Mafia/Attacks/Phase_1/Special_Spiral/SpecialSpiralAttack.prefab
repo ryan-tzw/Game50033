@@ -80,6 +80,7 @@ MonoBehaviour:
   _rotating: 0
   rotationSpeed: 10
   newMaterial: {fileID: 2100000, guid: b44b6b1b0af3f9e4da1d09f37d7bc2c9, type: 2}
+  warningAppearance: {fileID: 11400000, guid: 7591cc6b826908365b15ec4fb338ff69, type: 2}
   pointsOnLine: 30
   amplitude: 1.5
   frequency: 2

@@ -28,17 +28,7 @@ namespace Game50033
                 transform.rotation = Quaternion.LookRotation(flat.normalized, Vector3.up);
         }
 
-        protected override bool Sample(Vector2 local, out float edgeDistance, out float fillOrder)
-        {
-            float halfWidth = _width * 0.5f;
-            float toSide = halfWidth - Mathf.Abs(local.x);
-            float toEnd = Mathf.Min(local.y, _length - local.y);
+        protected override Vector4 WarningShape => new(1f, _width, _length, bordersOnSidesOnly ? 1f : 0f);
 
-            edgeDistance = bordersOnSidesOnly ? toSide : Mathf.Min(toSide, toEnd);
-            fillOrder = local.y / _length;   // fills from the boss to the end
-
-            // still inside the rectangle on all four sides, even when the ends have no border
-            return toSide >= 0f && toEnd >= 0f;
-        }
     }
 }

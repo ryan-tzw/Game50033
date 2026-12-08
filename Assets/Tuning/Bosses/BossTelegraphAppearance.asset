@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db11d3d76e5ae6364be8c7a6d5bb2ec3, type: 3}
+  m_Name: BossTelegraphAppearance
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossTelegraphAppearance
+  material: {fileID: 2100000, guid: 2dfbb9e21ff61cda79daa7aab3a143b9, type: 2}
+  brightness: {x: 1.7, y: 3.4}
+  pulseFrequency: 3.6
+  opacity: 0.9
+  greenRatio: 0.035
+  blueRatio: 0.055

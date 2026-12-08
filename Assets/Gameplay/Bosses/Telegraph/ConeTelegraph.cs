@@ -33,24 +33,8 @@ namespace Game50033
                 transform.rotation = Quaternion.LookRotation(flat.normalized, Vector3.up);
         }
 
-        protected override bool Sample(Vector2 local, out float edgeDistance, out float fillOrder)
-        {
-            float r = local.magnitude;
-            float halfAngle = _angle * 0.5f;
-            float angleFromAim = Mathf.Abs(Mathf.Atan2(local.x, local.y) * Mathf.Rad2Deg);
+        protected override Vector4 WarningShape => new(3f, _radius, _angle * .5f * Mathf.Deg2Rad,
+            _angle < 359f ? 1f : 0f);
 
-            edgeDistance = _radius - r;
-            fillOrder = r / _radius;   // fills from the boss outward
-            if (r > _radius || angleFromAim > halfAngle) return false;
-
-            // the two straight sides (unless it's a full circle)
-            if (_angle < 359f)
-            {
-                float toSide = (halfAngle - angleFromAim) * Mathf.Deg2Rad;
-                float sideDistance = toSide < Mathf.PI * 0.5f ? r * Mathf.Sin(toSide) : r;
-                edgeDistance = Mathf.Min(edgeDistance, sideDistance);
-            }
-            return true;
-        }
     }
 }

@@ -8,6 +8,7 @@ namespace Game50033
         [Header("Presentation")]
         public VolumetricFireVolume volumePrefab;
         public Material boundaryMaterial;
+        public BossTelegraphAppearance warningAppearance;
         public BaseTelegraphEffect molotovWarning;
         public Sprite bottle;
         public Material bottleMaterial;

@@ -10,6 +10,7 @@ namespace Game50033
         private readonly MaterialPropertyBlock _properties = new();
         private readonly Vector4 _shape;
         private readonly MafiaFireTuning _tuning;
+        private readonly float _warningStartedAt;
 
         internal const int ScorchKind = 3;
         internal Transform Transform => _renderer.transform;
@@ -20,6 +21,7 @@ namespace Game50033
         {
             _shape = new Vector4(kind, extent, innerRadius, 0f);
             _tuning = tuning;
+            _warningStartedAt = Time.time;
             var go = new GameObject(kind == ScorchKind ? "Ground scorch" : "Fire damage boundary") { layer = LayerMask.NameToLayer("PixelWorldVFX") };
             go.transform.SetParent(parent, true);
             go.transform.position = position + Vector3.up * .025f;
@@ -46,6 +48,8 @@ namespace Game50033
             _properties.SetVector("_Scorch", scorch);
             _properties.SetVector("_Boundary", new Vector4(_tuning.outlineWidth,
                 progress >= 0f ? .28f : _tuning.activeFill, progress, outlineOnly ? 1f : 0f));
+            if ((progress >= 0f || outlineOnly) && _tuning.warningAppearance)
+                _properties.SetVector("_TelegraphColor", _tuning.warningAppearance.Pulse(Time.time - _warningStartedAt));
             _renderer.SetPropertyBlock(_properties);
         }
 
