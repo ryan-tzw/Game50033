@@ -63,7 +63,8 @@ namespace Game50033
             if (fireTuning)
             {
                 Fire.StartExterior();
-                yield return new WaitForSeconds(fireTuning.warningSeconds + fireTuning.spreadSeconds);
+                yield return new WaitForSeconds(fireTuning.warningSeconds + fireTuning.damageGrace
+                    + fireTuning.spreadSeconds + fireTuning.settleSeconds);
             }
         }
 

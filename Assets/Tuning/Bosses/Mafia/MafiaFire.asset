@@ -22,9 +22,8 @@ MonoBehaviour:
   activeFill: 0.11
   heightScale: 0.42
   densityScale: 0.48
-  jetDensityScale: 0.12
-  exteriorDensityScale: 0.085
-  jetFadeSeconds: 0.25
+  jetDensityScale: 0.22
+  exteriorDensityScale: 0.12
   poolFadeSeconds: 0.65
   throwPoseLead: 0.16666667
   flightSeconds: 0.62
@@ -34,18 +33,23 @@ MonoBehaviour:
   burstSeconds: 0.18
   arms: 4
   armLength: 15
-  startWidth: 0.5
-  endWidth: 5
-  armBend: 1.5
-  armWaves: 2
+  jetHalfWidth: 0.42
+  travelSpeed: 8
   rotationSpeed: 17.5
-  depositInterval: 0.8
-  depositRadius: 0.5
-  depositSeconds: 2
+  jetHeight: 0.85
+  trailHeight: 0.36
+  trailDensity: 2.15
+  trailSeconds: 1.2
+  trailFadeSeconds: 0.3
   fallbackArenaHalfSize: {x: 8.4, y: 7.1}
   safeRadius: 5.5
   warningSeconds: 3
-  spreadSeconds: 2
+  spreadSeconds: 3.5
+  settleSeconds: 1
+  ringWidth: 0.75
+  ringHeight: 0.85
+  scorchStrength: 0.57
+  exteriorEmbers: 0.7
   damageGrace: 0.15
   damageInterval: 0.65
   damage: 1

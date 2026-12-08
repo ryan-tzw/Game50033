@@ -13972,6 +13972,47 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1154655029
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 303097264752561467, guid: ce7f1d2fbcd6d933cac9d7984fb05e52, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -1.6630975
+      objectReference: {fileID: 0}
+    - target: {fileID: 303097264752561467, guid: ce7f1d2fbcd6d933cac9d7984fb05e52, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.16445571
+      objectReference: {fileID: 0}
+    - target: {fileID: 303097264752561467, guid: ce7f1d2fbcd6d933cac9d7984fb05e52, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -3.274301
+      objectReference: {fileID: 0}
+    - target: {fileID: 2562833323674172220, guid: ce7f1d2fbcd6d933cac9d7984fb05e52, type: 3}
+      propertyPath: m_Name
+      value: Bonfire Flames
+      objectReference: {fileID: 0}
+    - target: {fileID: 4978544637202600830, guid: ce7f1d2fbcd6d933cac9d7984fb05e52, type: 3}
+      propertyPath: radius
+      value: 0.46203846
+      objectReference: {fileID: 0}
+    - target: {fileID: 4978544637202600830, guid: ce7f1d2fbcd6d933cac9d7984fb05e52, type: 3}
+      propertyPath: _heightScale
+      value: 0.62
+      objectReference: {fileID: 0}
+    - target: {fileID: 4978544637202600830, guid: ce7f1d2fbcd6d933cac9d7984fb05e52, type: 3}
+      propertyPath: _densityScale
+      value: 0.65
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: ce7f1d2fbcd6d933cac9d7984fb05e52, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -13992,3 +14033,4 @@ SceneRoots:
   - {fileID: 3000000002}
   - {fileID: 1044876248}
   - {fileID: 1814278727}
+  - {fileID: 1154655029}

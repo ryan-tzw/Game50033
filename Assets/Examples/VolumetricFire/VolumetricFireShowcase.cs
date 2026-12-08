@@ -9,9 +9,10 @@ namespace Game50033.Examples
         [SerializeField] private Camera previewCamera;
         [SerializeField] private VolumetricFireVolume[] presets;
         [SerializeField] private GameObject occluders;
+        [SerializeField] private MafiaFireTuning mafiaFire;
 
-        private static readonly string[] Names = { "Campfire", "Molotov Pool", "Directional Jet", "Lingering Trail", "Arena Exterior" };
-        private static readonly float[] Sizes = { 3.8f, 4.3f, 5.1f, 5.1f, 9f };
+        private static readonly string[] Names = { "Campfire", "Molotov Pool", "Propagating Jets", "Inspect Trail", "Closing Ring" };
+        private static readonly float[] Sizes = { 3.8f, 4.3f, 9f, 9f, 9f };
         private VisualElement _toolbar;
         private int _preset;
         private bool _stress;
@@ -19,6 +20,10 @@ namespace Game50033.Examples
         private float _yaw = 35f;
         private float _startedAt;
         private bool _extinguishing;
+        private MafiaFireBoundary _sweepBoundary, _trailBoundary, _ringBoundary, _safeOutline;
+        private VolumetricFireSweep _sweep, _trailSweep;
+        private Vector4 _ringArena;
+        private float _ringStart, _ringSafe;
 
         private void OnEnable()
         {
@@ -63,33 +68,97 @@ namespace Game50033.Examples
                 presets[i].gameObject.SetActive(i == index || stress);
                 if (presets[i].isActiveAndEnabled) presets[i].Ignite();
             }
+            RemoveBoundaries();
+            if (mafiaFire) StartMafiaPreviews();
             FrameCamera();
         }
 
         private void Extinguish()
         {
             _extinguishing = true;
+            RemoveBoundaries();
             foreach (var preset in presets)
                 if (preset.isActiveAndEnabled) preset.Extinguish();
         }
 
+        private void StartMafiaPreviews()
+        {
+            if (presets[2].isActiveAndEnabled)
+                _sweep = StartSweepPreview(2, 4f, 0f, out _sweepBoundary);
+            if (presets[3].isActiveAndEnabled)
+                _trailSweep = StartSweepPreview(3, 4f, 0f, out _trailBoundary);
+            if (!presets[4].isActiveAndEnabled) return;
+
+            var ring = presets[4];
+            var centre = ring.transform.position;
+            _ringArena = new Vector4(centre.x - 8.4f, centre.z - 7.1f, centre.x + 8.4f, centre.z + 7.1f);
+            _ringStart = new Vector2(8.4f, 7.1f).magnitude;
+            _ringSafe = mafiaFire.safeRadius;
+            ring.SetShape(VolumetricFireVolume.Shape.ClosingRing, _ringStart);
+            ring.SetGroundClip(_ringArena);
+            ring.SetReadability(1f, mafiaFire.exteriorDensityScale);
+            ring.SetRing(_ringStart, _ringSafe, mafiaFire.ringWidth, mafiaFire.ringHeight, mafiaFire.exteriorEmbers, 0f);
+            _ringBoundary = new MafiaFireBoundary(mafiaFire, transform, centre, _ringArena, 1, _ringStart, _ringSafe);
+            _safeOutline = new MafiaFireBoundary(mafiaFire, transform, centre, _ringArena, 0, _ringSafe);
+            _safeOutline.Present(-1f, outlineOnly: true);
+            _ringBoundary.Present(0f);
+        }
+
+        private VolumetricFireSweep StartSweepPreview(int index, float duration, float angle, out MafiaFireBoundary boundary)
+        {
+            var preset = presets[index];
+            var centre = preset.transform.position;
+            var sweep = mafiaFire.CreateSweep(centre, _startedAt + 1f, angle, duration, 11f);
+            var arena = new Vector4(centre.x - 8.4f, centre.z - 7.1f, centre.x + 8.4f, centre.z + 7.1f);
+            preset.SetShape(VolumetricFireVolume.Shape.Sweep, 11f);
+            preset.SetGroundClip(arena);
+            preset.SetReadability(1f, mafiaFire.jetDensityScale);
+            preset.SetSweep(sweep, index == 3 ? 0f : mafiaFire.jetHeight);
+            boundary = new MafiaFireBoundary(mafiaFire, transform, centre, arena, 2, 11f);
+            return sweep;
+        }
+
         private void Update()
         {
-            var age = Time.time - _startedAt;
-            if (_preset == 4 && !_extinguishing)
+            if (_extinguishing) return;
+            var now = Time.time;
+            var age = now - _startedAt;
+            _sweepBoundary?.PresentSweep(_sweep, age < 1f ? age : -1f, now);
+            _trailBoundary?.PresentSweep(_trailSweep, age < 1f ? age : -1f, now);
+            if (_ringBoundary != null)
             {
-                var front = Mathf.SmoothStep(7f, 2.9f, Mathf.InverseLerp(1.6f, 4.6f, age));
-                presets[4].SetShape(VolumetricFireVolume.Shape.Exterior, 7f, safeRadius: front);
+                var elapsed = age - 2f;
+                if (elapsed < 0f) _ringBoundary.Present(age / 2f);
+                else
+                {
+                    var front = Mathf.Lerp(_ringStart, _ringSafe, elapsed / mafiaFire.spreadSeconds);
+                    var settled = Mathf.InverseLerp(mafiaFire.spreadSeconds, mafiaFire.spreadSeconds + mafiaFire.settleSeconds, elapsed);
+                    presets[4].SetRing(front, _ringSafe, mafiaFire.ringWidth, mafiaFire.ringHeight, mafiaFire.exteriorEmbers, settled);
+                    _ringBoundary.Present(-1f, front, scorch: new Vector4(_ringStart, _ringSafe,
+                        elapsed / mafiaFire.spreadSeconds, mafiaFire.scorchStrength));
+                    if (front <= _ringSafe && _safeOutline != null)
+                    {
+                        _safeOutline.Remove();
+                        _safeOutline = null;
+                    }
+                }
             }
-            if (!_stress && !_extinguishing && (_preset == 1 && age >= 4.5f
-                || _preset == 2 && age >= 4.2f || _preset == 3 && age >= 7f))
-                Extinguish();
+            if (!_stress && _preset == 1 && age >= 4.5f) Extinguish();
+        }
+
+        private void RemoveBoundaries()
+        {
+            _sweepBoundary?.Remove();
+            _trailBoundary?.Remove();
+            _ringBoundary?.Remove();
+            _safeOutline?.Remove();
+            _sweepBoundary = _trailBoundary = _ringBoundary = _safeOutline = null;
         }
 
         private void FrameCamera()
         {
             var target = Vector3.up * 0.55f;
-            if (_preset is 2 or 3) target += Vector3.forward * 2.5f;
+
             var rotation = Quaternion.Euler(45f, _yaw, 0f);
             previewCamera.transform.SetPositionAndRotation(target - rotation * Vector3.forward * 18f, rotation);
             previewCamera.orthographicSize = Sizes[_preset];
@@ -97,6 +166,7 @@ namespace Game50033.Examples
 
         private void OnDisable()
         {
+            RemoveBoundaries();
             _toolbar?.RemoveFromHierarchy();
             if (_paused) Time.timeScale = 1f;
         }

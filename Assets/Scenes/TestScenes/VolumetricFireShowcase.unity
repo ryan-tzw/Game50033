@@ -1284,6 +1284,7 @@ MonoBehaviour:
   - {fileID: 1085433749}
   - {fileID: 1386276562}
   occluders: {fileID: 1015925845}
+  mafiaFire: {fileID: 11400000, guid: b71243770ee637e63ac27364227f01cc, type: 2}
 --- !u!114 &2029118594
 MonoBehaviour:
   m_ObjectHideFlags: 0

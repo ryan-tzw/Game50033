@@ -22,6 +22,8 @@ Shader "Crescendo/Volumetric Fire"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            #include "FireSweep.hlsl"
+
             TEXTURE3D(_Noise);
             SAMPLER(sampler_Noise);
             TEXTURE2D_X_FLOAT(_CrescendoFireDepth);
@@ -31,6 +33,8 @@ Shader "Crescendo/Volumetric Fire"
                 float4x4 _FireWorldToLocal, _FireLocalToWorld;
                 float4 _FireBoundsMin, _FireBoundsMax;
                 float4 _FireGroundClip, _FireShape, _FireFlow, _FireLife, _FireQuality;
+                float4 _FireSweepShape, _FireSweepTiming, _FireSweepTrail, _FireRing;
+                float _FireJetHeight, _FireEmbers;
                 float4 _Cool, _Warm, _Hot, _Core;
             CBUFFER_END
 
@@ -58,9 +62,70 @@ Shader "Crescendo/Volumetric Fire"
                     + Noise(p * 4.1 + float3(4.7, 19.1, 8.3)) * 0.15;
             }
 
+            float2 SweptFire(float3 p)
+            {
+                float radius = length(p.xz);
+                if (radius > _FireSweepShape.x || p.y < 0.0) return 0;
+                float angle = radius < .0001 ? 0 : atan2(p.x, p.z);
+                float4 fadingTrail = _FireSweepTrail;
+                fadingTrail.x += fadingTrail.y;
+                float3 footprint = EvaluateFireSweep(radius, angle, _FireSweepShape, _FireSweepTiming, fadingTrail);
+                float remaining = fadingTrail.x - footprint.z;
+                float fade = smoothstep(0.0, _FireSweepTrail.y, remaining);
+                float time = _FireFlow.x;
+                float2 jet = 0;
+                float2 trail = 0;
+                if (footprint.x > 0.0 && p.y < _FireJetHeight)
+                {
+                    float fy = p.y / _FireJetHeight;
+                    float2 direction = p.xz / max(.0001, radius);
+                    float2 advected = p.xz - direction * time * _FireSweepShape.w;
+                    float noise = Fbm(float3(advected.x, p.y * 1.6 - time * .5, advected.y) * _FireFlow.z);
+                    float edge = 1.14 - abs(fy - .37) * 2.35 + (noise - .53) * _FireFlow.y;
+                    jet.x = smoothstep(0.0, .16, footprint.x) * smoothstep(.08, .72, edge) * 1.7;
+                    jet.y = saturate(.42 + edge * .38 + noise * .25 - fy * .22);
+                }
+                if (fade > 0.0 && footprint.y > 0.0 && p.y < _FireSweepTrail.z * 1.3)
+                {
+                    float clump = Fbm(float3(p.xz * 3.8, 9.7));
+                    float height = _FireSweepTrail.z * (.44 + 1.15 * clump) * lerp(.12, 1.0, fade);
+                    float fy = p.y / max(.02, height);
+                    float noise = Fbm(p * _FireFlow.z * float3(1.4, 1.65, 1.4) - float3(0, time * 2.8, 0));
+                    float edge = .48 + (clump - .5) * 1.6 + (noise - .5) * _FireFlow.y * 1.65 - fy * 1.12;
+                    trail.x = fade * _FireSweepTrail.w * smoothstep(.03, .42, edge)
+                        * smoothstep(0.0, .13, footprint.y) * .56;
+                    trail.y = saturate(.40 + edge * .54 + noise * .22 - fy * .19);
+                }
+                float2 field = jet.x >= trail.x ? jet : trail;
+                field.x *= _FireLife.x * _FireFlow.w;
+                return field;
+            }
+
+            float2 RingFire(float3 p)
+            {
+                float radius = length(p.xz);
+                float height = _FireRing.z * lerp(1.28, .66, _FireRing.w);
+                float behind = radius - _FireRing.x;
+                if (behind < 0.0 || p.y < 0.0 || p.y > height) return 0;
+
+                // Environmental flames occupy a narrow front. Outside it, only rare low plumes survive.
+                float band = 1.0 - smoothstep(0.0, _FireRing.y, behind);
+                float patch = p.y < .21 && behind > _FireRing.y
+                    ? smoothstep(.77, .93, Noise(float3(p.xz * 2.15, 15.2))) * _FireEmbers : 0.0;
+                if (max(band, patch) <= .001) return 0;
+
+                float noise = Fbm(p * _FireFlow.z * float3(1, 1.6, 1) - float3(0, _FireFlow.x * 3.1, 0));
+                float edge = band - p.y / height * .98 + (noise - .59) * _FireFlow.y;
+                float plume = patch * (1.0 - p.y / .21) * smoothstep(.21, .71, noise);
+                float density = smoothstep(.06, .68, edge) * lerp(1.2, .72, _FireRing.w) + plume;
+                return float2(density * _FireLife.x * _FireFlow.w, saturate(.31 + edge * .63 + noise * .28));
+            }
+
             float2 FireField(float3 p)
             {
                 float mode = _FireShape.x;
+                if (mode > 5.5) return RingFire(p);
+                if (mode > 4.5) return SweptFire(p);
                 float height = _FireShape.y;
                 float radius = _FireShape.z;
                 float time = _FireFlow.x;

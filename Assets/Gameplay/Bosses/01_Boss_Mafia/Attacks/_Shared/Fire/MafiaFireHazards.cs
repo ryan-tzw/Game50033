@@ -9,9 +9,16 @@ namespace Game50033
         {
             public Vector3 Centre;
             public float Radius, EndsAt, ExtinguishedAt;
-            public bool ClipToArena;
             public MafiaFireBoundary Boundary;
             public VolumetricFireVolume Volume;
+        }
+
+        internal sealed class Sweep
+        {
+            internal VolumetricFireSweep Geometry;
+            internal float WarningSeconds;
+            internal MafiaFireBoundary Boundary;
+            internal VolumetricFireVolume Volume;
         }
 
         private sealed class Throw
@@ -24,6 +31,7 @@ namespace Game50033
         }
 
         private readonly List<Patch> _patches = new();
+        private readonly List<Sweep> _sweeps = new(2);
         private readonly List<Throw> _throws = new(4);
         private readonly Dictionary<Player, float> _nextHit = new(4);
         private MafiaFireBoundary _exteriorBoundary, _safeOutline;
@@ -39,36 +47,95 @@ namespace Game50033
             _boss = owner;
             _tuning = tuning;
             Arena = arena;
-            var x = Mathf.Max(Mathf.Abs(arena.x), Mathf.Abs(arena.z));
-            var z = Mathf.Max(Mathf.Abs(arena.y), Mathf.Abs(arena.w));
-            _arenaRadius = new Vector2(x, z).magnitude;
+            _arenaRadius = ArenaRadius(transform.position);
         }
 
-        internal VolumetricFireVolume MakeVolume(VolumetricFireVolume.Shape shape, Vector3 position, Quaternion rotation,
-            float radius, float length = 6f)
+        private float ArenaRadius(Vector3 centre)
         {
-            var volume = Instantiate(_tuning.volumePrefab, position, rotation, transform);
-            volume.SetShape(shape, radius, length);
-            var density = shape switch
-            {
-                VolumetricFireVolume.Shape.Exterior => _tuning.exteriorDensityScale,
-                VolumetricFireVolume.Shape.Jet => _tuning.jetDensityScale,
-                _ => _tuning.densityScale
-            };
-            if (shape is VolumetricFireVolume.Shape.Exterior or VolumetricFireVolume.Shape.Jet)
-                volume.SetGroundClip(Arena);
-            volume.SetReadability(_tuning.heightScale, density);
+            var x = Mathf.Max(Mathf.Abs(Arena.x - centre.x), Mathf.Abs(Arena.z - centre.x));
+            var z = Mathf.Max(Mathf.Abs(Arena.y - centre.z), Mathf.Abs(Arena.w - centre.z));
+            return new Vector2(x, z).magnitude;
+        }
+
+        private VolumetricFireVolume MakeVolume(VolumetricFireVolume.Shape shape, Vector3 position, float radius,
+            float height, float density)
+        {
+            var volume = Instantiate(_tuning.volumePrefab, position, Quaternion.identity, transform);
+            volume.SetShape(shape, radius);
+            volume.SetReadability(height, density);
             volume.Ignite();
             return volume;
         }
 
+        internal Sweep StartSweep(Vector3 centre, float angle, float warning, float duration)
+        {
+            var geometry = _tuning.CreateSweep(centre, Time.time + warning, angle, duration, ArenaRadius(centre));
+            var sweep = new Sweep
+            {
+                Geometry = geometry,
+                WarningSeconds = warning,
+                Boundary = new MafiaFireBoundary(_tuning, transform, centre, Arena, 2, geometry.Shape.x),
+            };
+            sweep.Boundary.PresentSweep(geometry, warning > 0f ? 0f : -1f, Time.time);
+            _sweeps.Add(sweep);
+            return sweep;
+        }
+
+        internal void EndEmission(Sweep sweep)
+        {
+            if (!_sweeps.Contains(sweep)) return;
+            if (Time.time <= sweep.Geometry.StartsAt)
+            {
+                CancelSweep(sweep);
+                return;
+            }
+            sweep.Geometry = sweep.Geometry.StopEmitting(Time.time);
+            if (sweep.Volume) sweep.Volume.SetSweep(sweep.Geometry, _tuning.jetHeight);
+        }
+
+        private void CancelSweep(Sweep sweep)
+        {
+            sweep.Boundary.Remove();
+            if (sweep.Volume)
+            {
+                sweep.Volume.gameObject.SetActive(false);
+                Destroy(sweep.Volume.gameObject);
+            }
+            _sweeps.Remove(sweep);
+        }
+
+        private void UpdateSweeps(float now)
+        {
+            for (var i = _sweeps.Count - 1; i >= 0; i--)
+            {
+                var sweep = _sweeps[i];
+                var geometry = sweep.Geometry;
+                if (now >= geometry.EndsAt)
+                {
+                    CancelSweep(sweep);
+                    continue;
+                }
+                var age = now - geometry.StartsAt;
+                if (age >= 0f && !sweep.Volume)
+                {
+                    sweep.Volume = MakeVolume(VolumetricFireVolume.Shape.Sweep, geometry.Centre,
+                        geometry.Shape.x, 1f, _tuning.jetDensityScale);
+                    sweep.Volume.SetGroundClip(Arena);
+                    sweep.Volume.SetSweep(geometry, _tuning.jetHeight);
+                }
+
+                sweep.Boundary.PresentSweep(geometry,
+                    age < 0f ? Mathf.InverseLerp(-sweep.WarningSeconds, 0f, age) : -1f, now);
+            }
+        }
+
         internal void StartExterior()
         {
-            _spreadAt = Time.time + _tuning.warningSeconds;
+            _spreadAt = Time.time + _tuning.warningSeconds + _tuning.damageGrace;
             _front = _arenaRadius;
-            _exteriorBoundary = new MafiaFireBoundary(_tuning, transform, transform.position, Quaternion.identity,
+            _exteriorBoundary = new MafiaFireBoundary(_tuning, transform, transform.position,
                 Arena, 1, _arenaRadius, _tuning.safeRadius);
-            _safeOutline = new MafiaFireBoundary(_tuning, transform, transform.position, Quaternion.identity,
+            _safeOutline = new MafiaFireBoundary(_tuning, transform, transform.position,
                 Arena, 0, _tuning.safeRadius);
             _exteriorBoundary.Present(0f);
             _safeOutline.Present(-1f, outlineOnly: true);
@@ -127,12 +194,12 @@ namespace Game50033
 
                 RemoveWarning(flight);
                 Destroy(flight.Bottle.gameObject);
-                var burst = MakeVolume(VolumetricFireVolume.Shape.Campfire, flight.Landing, Quaternion.identity, _tuning.poolRadius);
-                burst.SetReadability(_tuning.heightScale * 1.45f, _tuning.densityScale);
+                var burst = MakeVolume(VolumetricFireVolume.Shape.Campfire, flight.Landing, _tuning.poolRadius,
+                    _tuning.heightScale * 1.45f, _tuning.densityScale);
                 burst.IgniteImmediately();
                 burst.ExtinguishOver(_tuning.burstSeconds);
                 Destroy(burst.gameObject, _tuning.burstSeconds);
-                AddPatch(flight.Landing, _tuning.poolRadius, _tuning.poolSeconds, trail: false);
+                AddPool(flight.Landing);
                 StartPoolAudio();
                 _throws.RemoveAt(i);
             }
@@ -149,28 +216,19 @@ namespace Game50033
             audio.fireLoop.PlayOn(_fireLoop, 0f, true);
         }
 
-        internal void AddPatch(Vector3 centre, float radius, float seconds, bool trail)
+        private void AddPool(Vector3 centre)
         {
-            if (trail)
-            {
-                foreach (var existing in _patches)
-                    if (existing.Boundary != null && (existing.Centre - centre).sqrMagnitude < radius * radius * .8f)
-                        return;
-            }
-            if (trail && !ContainsArena(centre)) return;
-            var clip = trail ? Arena : default;
-            var boundary = new MafiaFireBoundary(_tuning, transform, centre, Quaternion.identity, clip, 0, radius);
+            var radius = _tuning.poolRadius;
+            var boundary = new MafiaFireBoundary(_tuning, transform, centre, default, 0, radius);
             boundary.Present(-1f);
-            var volume = MakeVolume(VolumetricFireVolume.Shape.Pool, centre, Quaternion.identity, radius * .94f);
-            volume.SetGroundClip(clip);
             _patches.Add(new Patch
             {
                 Centre = centre,
                 Radius = radius,
-                ClipToArena = trail,
-                EndsAt = Time.time + seconds,
+                EndsAt = Time.time + _tuning.poolSeconds,
                 Boundary = boundary,
-                Volume = volume
+                Volume = MakeVolume(VolumetricFireVolume.Shape.Pool, centre, radius * .94f,
+                    _tuning.heightScale, _tuning.densityScale)
             });
         }
 
@@ -183,6 +241,8 @@ namespace Game50033
             }
             UpdateThrows();
             UpdateExterior();
+            var now = Time.time;
+            UpdateSweeps(now);
             var hasActivePools = false;
             for (var i = _patches.Count - 1; i >= 0; i--)
             {
@@ -212,14 +272,23 @@ namespace Game50033
                 if (!player || !player.Hurtbox || !player.Hurtbox.IsAvailable) continue;
                 var position = player.transform.position;
                 var insideArena = ContainsArena(position);
-                if (_exterior && insideArena && Time.time >= _spreadAt + _tuning.damageGrace && InExterior(position))
+                if (_exterior && insideArena && InExterior(position))
                 {
                     TryDamage(player, transform.position);
                     continue;
                 }
+                if (insideArena)
+                {
+                    foreach (var sweep in _sweeps)
+                    {
+                        if (!sweep.Geometry.Contains(position, now)) continue;
+                        TryDamage(player, sweep.Geometry.Centre);
+                        break;
+                    }
+                }
                 foreach (var patch in _patches)
                 {
-                    if (patch.Boundary == null || patch.ClipToArena && !insideArena
+                    if (patch.Boundary == null
                         || DistanceSquaredXZ(position, patch.Centre) > patch.Radius * patch.Radius) continue;
                     TryDamage(player, patch.Centre);
                     break;
@@ -236,11 +305,18 @@ namespace Game50033
                 return;
             }
             if (!_exterior)
-                _exterior = MakeVolume(VolumetricFireVolume.Shape.Exterior, transform.position, Quaternion.identity, _arenaRadius);
-            _front = Mathf.Lerp(_arenaRadius, _tuning.safeRadius,
-                Mathf.SmoothStep(0f, 1f, (Time.time - _spreadAt) / _tuning.spreadSeconds));
-            _exterior.SetShape(VolumetricFireVolume.Shape.Exterior, _arenaRadius, safeRadius: _front);
-            _exteriorBoundary.Present(-1f, _front);
+            {
+                _exterior = MakeVolume(VolumetricFireVolume.Shape.ClosingRing, transform.position,
+                    _arenaRadius, 1f, _tuning.exteriorDensityScale);
+                _exterior.SetGroundClip(Arena);
+            }
+            var elapsed = Time.time - _spreadAt;
+            _front = Mathf.Lerp(_arenaRadius, _tuning.safeRadius, elapsed / _tuning.spreadSeconds);
+            var settled = Mathf.InverseLerp(_tuning.spreadSeconds, _tuning.spreadSeconds + _tuning.settleSeconds, elapsed);
+            _exterior.SetRing(_front, _tuning.safeRadius, _tuning.ringWidth, _tuning.ringHeight,
+                _tuning.exteriorEmbers, settled);
+            _exteriorBoundary.Present(-1f, _front,
+                scorch: new Vector4(_arenaRadius, _tuning.safeRadius, elapsed / _tuning.spreadSeconds, _tuning.scorchStrength));
             if (_safeOutline != null && _front <= _tuning.safeRadius)
             {
                 _safeOutline.Remove();
@@ -254,21 +330,14 @@ namespace Game50033
             return distance >= _front * _front && distance <= _arenaRadius * _arenaRadius;
         }
 
-        internal void TryDamage(Player player, Vector3 source)
+        private void TryDamage(Player player, Vector3 source)
         {
             if (_nextHit.TryGetValue(player, out var next) && Time.time < next) return;
             _nextHit[player] = Time.time + _tuning.damageInterval;
             player.Health.TryTakeDamage(_tuning.damage, source - player.transform.position, _boss);
         }
 
-        internal void Fade(VolumetricFireVolume volume)
-        {
-            if (!volume) return;
-            volume.ExtinguishOver(_tuning.jetFadeSeconds);
-            Destroy(volume.gameObject, _tuning.jetFadeSeconds);
-        }
-
-        internal bool ContainsArena(Vector3 point) =>
+        private bool ContainsArena(Vector3 point) =>
             point.x >= Arena.x && point.x <= Arena.z && point.z >= Arena.y && point.z <= Arena.w;
 
         private static float DistanceSquaredXZ(Vector3 a, Vector3 b)
@@ -279,11 +348,16 @@ namespace Game50033
 
         internal void Shutdown()
         {
-            foreach (var patch in _patches) patch.Boundary?.Remove();
-            _exteriorBoundary?.Remove();
-            _safeOutline?.Remove();
             gameObject.SetActive(false);
             Destroy(gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var patch in _patches) patch.Boundary?.Remove();
+            foreach (var sweep in _sweeps) sweep.Boundary.Remove();
+            _exteriorBoundary?.Remove();
+            _safeOutline?.Remove();
         }
     }
 }

@@ -376,7 +376,7 @@ namespace Game50033
 
             private sealed class FirePassData
             {
-                public RendererListHandle Renderers;
+                public RendererListHandle Renderers, Rims;
                 public TextureHandle Depth;
                 public Vector4 Grid;
             }
@@ -402,9 +402,13 @@ namespace Game50033
                         renderingData, cameraData, lightData, SortingCriteria.CommonTransparent);
                     var filtering = new FilteringSettings(RenderQueueRange.transparent, _transparentWorldLayers.value);
                     pass.Renderers = graph.CreateRendererList(new RendererListParams(renderingData.cullResults, drawing, filtering));
+                    var rimDrawing = RenderingUtils.CreateDrawingSettings(new ShaderTagId("CrescendoFireRim"),
+                        renderingData, cameraData, lightData, SortingCriteria.CommonTransparent);
+                    pass.Rims = graph.CreateRendererList(new RendererListParams(renderingData.cullResults, rimDrawing, filtering));
                     pass.Depth = depth;
                     pass.Grid = new Vector4(_resolution.x, _resolution.y, 1f / _resolution.x, 1f / _resolution.y);
                     builder.UseRendererList(pass.Renderers);
+                    builder.UseRendererList(pass.Rims);
                     builder.UseTexture(depth, AccessFlags.Read);
                     builder.AllowGlobalStateModification(true);
                     builder.SetRenderAttachment(fire, 0, AccessFlags.Write);
@@ -413,6 +417,7 @@ namespace Game50033
                         context.cmd.SetGlobalTexture(FireDepthId, data.Depth);
                         context.cmd.SetGlobalVector(FireGridId, data.Grid);
                         context.cmd.DrawRendererList(data.Renderers);
+                        context.cmd.DrawRendererList(data.Rims);
                     });
                 }
 

@@ -6,7 +6,7 @@ namespace Game50033
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class VolumetricFireVolume : MonoBehaviour
     {
-        public enum Shape { Campfire, Pool, Jet, Trail, Exterior }
+        public enum Shape { Campfire, Pool, Jet, Trail, Exterior, Sweep, ClosingRing }
 
         [SerializeField] private VolumetricFireTuning tuning;
         [SerializeField] private Shape shape;
@@ -22,8 +22,12 @@ namespace Game50033
         private Vector4 _groundClip;
         private Vector2 _jetWave;
         private float _jetStartRadius = -1f;
-        private float _heightScale = 1f;
-        private float _densityScale = 1f;
+        [SerializeField, Min(.01f)] private float _heightScale = 1f;
+        [SerializeField, Min(0f)] private float _densityScale = 1f;
+        private VolumetricFireSweep _sweep;
+        private float _jetHeight;
+        private Vector4 _ring;
+        private float _ringEmbers;
         internal float ExtinguishSeconds => tuning ? tuning.extinguishSeconds : 0f;
 
         private float _ignitedAt;
@@ -81,6 +85,19 @@ namespace Game50033
             _jetWave = wave;
         }
 
+        internal void SetSweep(VolumetricFireSweep sweep, float jetHeight)
+        {
+            _sweep = sweep;
+            _jetHeight = jetHeight;
+        }
+
+        internal void SetRing(float front, float safeRadius, float width, float height, float embers, float settled)
+        {
+            innerRadius = safeRadius;
+            _ring = new Vector4(front, width, height, settled);
+            _ringEmbers = embers;
+        }
+
         public void Ignite()
         {
             _ignitedAt = Time.time;
@@ -127,6 +144,8 @@ namespace Game50033
                 Shape.Jet => height * .65f + radius,
                 Shape.Trail => height * .34f * 1.5f,
                 Shape.Exterior => height * .57f * 1.5f,
+                Shape.Sweep => Mathf.Max(_jetHeight, _sweep.Trail.z * 1.3f),
+                Shape.ClosingRing => _ring.z * 1.55f,
                 _ => height * 1.45f
             };
             var directional = shape is Shape.Jet or Shape.Trail;
@@ -148,6 +167,18 @@ namespace Game50033
             _properties.SetVector("_FireFlow", new Vector4(Time.time * tuning.speed + seed, tuning.turbulence, tuning.noiseScale, tuning.density * _densityScale));
             _properties.SetVector("_FireLife", new Vector4(strength, innerRadius, _jetWave.x, _jetWave.y));
             _properties.SetVector("_FireQuality", new Vector4(tuning.raySamples, tuning.colorBands, tuning.emission, _jetStartRadius));
+            if (shape == Shape.Sweep)
+            {
+                _properties.SetVector("_FireSweepShape", _sweep.Shape);
+                _properties.SetVector("_FireSweepTiming", _sweep.Timing(Time.time));
+                _properties.SetVector("_FireSweepTrail", _sweep.Trail);
+                _properties.SetFloat("_FireJetHeight", _jetHeight);
+            }
+            if (shape == Shape.ClosingRing)
+            {
+                _properties.SetVector("_FireRing", _ring);
+                _properties.SetFloat("_FireEmbers", _ringEmbers);
+            }
             _properties.SetVector("_Cool", tuning.cool);
             _properties.SetVector("_Warm", tuning.warm);
             _properties.SetVector("_Hot", tuning.hot);
