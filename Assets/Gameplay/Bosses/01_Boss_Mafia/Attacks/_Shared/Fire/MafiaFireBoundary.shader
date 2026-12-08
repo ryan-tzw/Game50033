@@ -32,6 +32,8 @@ Shader "Crescendo/Mafia Fire Boundary"
             return output;
         }
 
+        bool IsExterior() { return _Footprint.x > .5 && _Footprint.x < 1.5; }
+
         float2 EvaluateBoundary(Varyings input)
         {
             float2 p = input.footprint;
@@ -52,28 +54,31 @@ Shader "Crescendo/Mafia Fire Boundary"
                     edge = max(sweep.x, sweep.y);
                 }
             }
-            else if (_Footprint.x > 0.5)
+            else if (IsExterior())
             {
-                edge = min(edge, radius - _Footprint.z);
+                edge = radius - _Footprint.z;
                 order = (_Footprint.y - radius) / max(.001, _Footprint.y - _Footprint.z);
             }
 
             if (_Arena.z > _Arena.x)
             {
                 float2 arenaEdge = min(input.world - _Arena.xy, _Arena.zw - input.world);
-                edge = min(edge, min(arenaEdge.x, arenaEdge.y));
+                float wallDistance = min(arenaEdge.x, arenaEdge.y);
+                // Clip the ring to the playable floor without treating the wall as a danger rim.
+                if (IsExterior()) clip(wallDistance);
+                else edge = min(edge, wallDistance);
             }
             return float2(edge, order);
         }
-        float3 ScorchColor(Varyings input, float3 tint, out float fresh)
+        float3 ScorchColor(Varyings input, out float fresh)
         {
             // Linear contraction makes the radial crossing time independent of frame rate.
             float crossing = saturate((_Scorch.x - length(input.footprint)) / max(.001, _Scorch.x - _Scorch.y));
             fresh = 1.0 - smoothstep(0.0, .38, _Scorch.z - crossing);
             float2 cell = floor(input.world * 17.0);
             float fleck = frac(sin(dot(cell, float2(91.27, 23.43))) * 43758.55);
-            float3 charred = lerp(float3(.032, .012, .013), float3(.09, .032, .022), fleck);
-            return lerp(charred, tint * .32, fresh * .54 + .14);
+            float3 charred = lerp(float3(.025, .020, .016), float3(.073, .051, .033), fleck);
+            return lerp(charred, float3(.14, .066, .026), fresh * .60);
         }
 
         ENDHLSL
@@ -95,7 +100,7 @@ Shader "Crescendo/Mafia Fire Boundary"
                     float2 outside = max(0.0, max(_Arena.xy - input.world, input.world - _Arena.zw));
                     float feather = 1.0 - smoothstep(0.0, max(.001, _Footprint.w), length(outside));
                     float fresh;
-                    float3 color = ScorchColor(input, float3(.64, .035, .065), fresh);
+                    float3 color = ScorchColor(input, fresh);
                     float alpha = _ScorchOpacity * feather * smoothstep(0.0, .12, behind)
                         * _Scorch.w * (.54 + fresh * .17);
                     return half4(color, alpha);
@@ -115,17 +120,19 @@ Shader "Crescendo/Mafia Fire Boundary"
                 bool warning = _Boundary.z >= 0.0;
                 float flash = warning ? smoothstep(.89, 1.0, _Boundary.z) : 0.0;
                 if (edge < _Boundary.x) return half4(1, .18 + .16 * flash, .23 + .16 * flash, .95);
+                if (IsExterior() && !warning)
+                {
+                    // The showcase combines scorch and the ring in one mesh.
+                    clip(_Scorch.w - .0001);
+                    float fresh;
+                    float3 ash = ScorchColor(input, fresh);
+                    return half4(ash, _Scorch.w * (.54 + fresh * .17));
+                }
                 float band = floor(saturate(edge / (_Boundary.x * 8.0)) * 5.0) / 5.0;
                 float alpha = _Boundary.y * (1.0 - band * .32);
                 if (warning && boundary.y <= _Boundary.z) alpha += .15 + flash * .13;
 
                 float3 color = lerp(float3(.86,.12,.19), float3(.64,.035,.065), band);
-                if (_Scorch.w > 0.0)
-                {
-                    float fresh;
-                    color = ScorchColor(input, color, fresh);
-                    alpha = saturate(alpha + _Scorch.w * (.54 + fresh * .17));
-                }
                 return half4(color, alpha);
             }
             ENDHLSL
