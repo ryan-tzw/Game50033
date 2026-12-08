@@ -20,7 +20,8 @@ Shader "Crescendo/Boss Telegraph"
                 half4 _TelegraphColor;
                 float4 _SweepBounds; // minimum and maximum world XZ of a swept box
                 float4 _WarningShape; // kind, width or radius, length or opening angle, side edge flag
-                float4 _WarningFill; // reveal progress, opacity, flash, radial reveal (1 + progress or 0)
+                float4 _WarningFill; // legacy reveal, opacity, flash, single-pass reveal (1 + progress or 0)
+                float4 _FootprintInk; // world border width, world softness, border opacity, fill opacity
                 float4 _ConeOpacity; // interior, side, arc, pulse phase
                 float4 _ConeBrightness; // interior, side, arc, border pulse strength
                 float4 _ConeStroke; // side width, arc width multiplier, softness, interior pulse strength
@@ -89,6 +90,36 @@ Shader "Crescendo/Boss Telegraph"
                 return half4(_TelegraphColor.rgb * ink.x, ink.y) * _WarningFill.y;
             }
 
+            half4 FillColor(half4 color)
+            {
+                color.rgb = lerp(color.rgb, lerp(color.rgb, color.rrr, .6) * 1.25, _WarningFill.z);
+                return color;
+            }
+
+            half4 DefinedFootprint(float edgeDistance, float halfSize, float order, float travel, bool circle)
+            {
+                // Keep narrow projectile lanes and small circles from becoming all border.
+                float width = min(_FootprintInk.x, halfSize * .4);
+                float softness = min(_FootprintInk.y, width * .6);
+                float rim = 1 - smoothstep(width - softness, width + softness, edgeDistance);
+                float4 interior = BossWarningInk(_TelegraphColor, 0);
+                interior.rgb *= .55;
+
+                if (_WarningFill.w >= 1)
+                {
+                    float progress = _WarningFill.w - 1;
+                    float reveal = progress >= 1 ? 1 : smoothstep(0, softness, (progress - order) * travel);
+                    if (circle) interior = 0;
+                    float4 filled = BossWarningInk(FillColor(_TelegraphColor), 0);
+                    filled.rgb *= .8;
+                    interior = lerp(interior, filled, reveal * _FootprintInk.w);
+                }
+
+                float4 border = BossWarningInk(_TelegraphColor, 1) * _FootprintInk.z;
+                float coverage = smoothstep(0, softness, edgeDistance);
+                return lerp(interior, border, rim) * (coverage * _WarningFill.y);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 uv = input.uv;
@@ -99,7 +130,9 @@ Shader "Crescendo/Boss Telegraph"
                     float halfWidth = _WarningShape.y * .5;
                     float sideways = abs(uv.x * 2 - 1);
                     float toEnd = min(uv.y, 1 - uv.y) * _WarningShape.z;
+                    float edgeDistance = (1 - sideways) * halfWidth;
                     across = _WarningShape.w > .5 ? sideways : max(sideways, saturate(1 - toEnd / halfWidth));
+                    if (_WarningShape.w <= .5) edgeDistance = min(edgeDistance, toEnd);
                     if (_SweepBounds.z > _SweepBounds.x)
                     {
                         // the lane's sides and the swept box's world-axis limits form the convex hull.
@@ -107,8 +140,11 @@ Shader "Crescendo/Boss Telegraph"
                         float nearest = min(edge.x, edge.y);
                         clip(nearest);
                         across = max(sideways, saturate(1 - nearest / halfWidth));
+                        edgeDistance = min(edgeDistance, nearest);
                     }
                     order = uv.y;
+                    if (_FootprintInk.x > 0)
+                        return DefinedFootprint(edgeDistance, halfWidth, order, _WarningShape.z, false);
                 }
                 else if (_WarningShape.x >= 2)
                 {
@@ -125,12 +161,12 @@ Shader "Crescendo/Boss Telegraph"
                         clip(_WarningFill.x - order);
                         return ConeInk(order, side);
                     }
+                    if (_FootprintInk.x > 0)
+                        return DefinedFootprint((1 - order) * _WarningShape.y, _WarningShape.y, order, _WarningShape.y, true);
                 }
 
                 clip(_WarningFill.x - order);
-                half4 color = _TelegraphColor;
-                color.rgb = lerp(color.rgb, lerp(color.rgb, color.rrr, .6) * 1.25, _WarningFill.z);
-                return BossWarningInk(color, across) * (BossWarningEdge(across) * _WarningFill.y);
+                return BossWarningInk(FillColor(_TelegraphColor), across) * (BossWarningEdge(across) * _WarningFill.y);
             }
             ENDHLSL
         }

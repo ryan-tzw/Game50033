@@ -56,3 +56,4 @@ MonoBehaviour:
   width: 1.5
   distance: 0
   bordersOnSidesOnly: 1
+  useDefinedBoundary: 1

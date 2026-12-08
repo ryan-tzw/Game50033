@@ -13,6 +13,11 @@ namespace Game50033
         [SerializeField, Min(0f)] private float greenRatio = .035f;
         [SerializeField, Min(0f)] private float blueRatio = .055f;
 
+        [Header("Circle and Lane")]
+        [SerializeField, Min(.001f)] private float footprintBorderWidth = .12f;
+        [SerializeField, Min(.001f)] private float footprintEdgeSoftness = .05f;
+        [SerializeField, Range(0f, 1f)] private float footprintBorderOpacity = .78f;
+
         [Header("Cone")]
         [SerializeField, Range(0f, 1f)] private float coneInteriorOpacity = .14f;
         [SerializeField, Range(0f, 1f)] private float coneSideOpacity = .68f;
@@ -35,6 +40,8 @@ namespace Game50033
         internal Material Material => material;
         internal Material RotatingArrowMaterial => rotatingArrowMaterial;
         internal float PeakRed => Mathf.Max(brightness.x, brightness.y);
+        internal Vector4 FootprintInk(float fillOpacity) => new(footprintBorderWidth, footprintEdgeSoftness,
+            footprintBorderOpacity, fillOpacity);
         internal Vector4 ConeOpacity(float elapsed) => new(coneInteriorOpacity, coneSideOpacity,
             coneArcOpacity, PulseAmount(elapsed, 1f));
         internal Vector4 ConeBrightness => new(coneInteriorBrightness, coneSideBrightness,

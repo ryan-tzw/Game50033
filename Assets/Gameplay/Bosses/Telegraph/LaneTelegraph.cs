@@ -9,11 +9,13 @@ namespace Game50033
         [SerializeField] private float width = 1.5f;
         [SerializeField] private float distance = 0f;           // > 0 = always this long, 0 = all the way to 'to'
         [SerializeField] private bool bordersOnSidesOnly = true; // rim and glow on the long sides, open at both ends
+        [SerializeField] private bool useDefinedBoundary;
 
         private float _width, _length, _start;
         private Vector4 _sweepBounds;
 
         protected override Vector4? SweepBounds => _sweepBounds.z > _sweepBounds.x ? _sweepBounds : null;
+        protected override bool UsesDefinedBoundary => useDefinedBoundary || ShowFill;
 
         protected override Rect LocalBounds => new Rect(-_width * 0.5f, _start, _width, _length);
 

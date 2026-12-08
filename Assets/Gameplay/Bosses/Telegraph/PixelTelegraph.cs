@@ -10,6 +10,7 @@ namespace Game50033
         private static readonly int ShapeId = Shader.PropertyToID("_WarningShape");
         private static readonly int SweepBoundsId = Shader.PropertyToID("_SweepBounds");
         private static readonly int FillId = Shader.PropertyToID("_WarningFill");
+        private static readonly int FootprintInkId = Shader.PropertyToID("_FootprintInk");
         private static readonly int ConeOpacityId = Shader.PropertyToID("_ConeOpacity");
         private static readonly int ConeBrightnessId = Shader.PropertyToID("_ConeBrightness");
         private static readonly int ConeStrokeId = Shader.PropertyToID("_ConeStroke");
@@ -36,6 +37,8 @@ namespace Game50033
         protected abstract Vector4 WarningShape { get; }
         protected virtual float ResolveHeight(float authoredOffset) => authoredOffset;
         protected virtual bool UsesRadialFill => false;
+        protected bool ShowFill => showFill;
+        protected virtual bool UsesDefinedBoundary => false;
         protected virtual Vector4? SweepBounds => null;
 
         public sealed override void Begin(TelegraphInfo info)
@@ -48,7 +51,7 @@ namespace Game50033
             _properties ??= new MaterialPropertyBlock();
 
             if (!_area) _area = CreateQuad("Area");
-            if (showFill && !UsesRadialFill && !_fill) _fill = CreateQuad("Fill");
+            if (showFill && !UsesRadialFill && !UsesDefinedBoundary && !_fill) _fill = CreateQuad("Fill");
             var bounds = LocalBounds;
             var scale = new Vector3(bounds.width, bounds.height, 1f);
             _area.transform.localScale = scale;
@@ -60,6 +63,8 @@ namespace Game50033
             }
             _properties.SetVector(ShapeId, WarningShape);
             _properties.SetVector(SweepBoundsId, SweepBounds ?? Vector4.zero);
+            _properties.SetVector(FootprintInkId, UsesDefinedBoundary
+                ? appearance.FootprintInk(fillOpacity) : Vector4.zero);
             Present(0f, false);
         }
 
@@ -68,7 +73,7 @@ namespace Game50033
             if (!_area) return;
             _elapsed = UsesRadialFill ? Time.time - _startedAt : _elapsed + Time.deltaTime;
             var progress = Mathf.Clamp01(_elapsed / _duration);
-            var fill = easeIn && !UsesRadialFill ? progress * progress : progress;
+            var fill = easeIn ? progress * progress : progress;
             var flashOn = flash && progress >= flashStart
                 && Mathf.FloorToInt(_elapsed / Mathf.Max(.001f, flashInterval)) % 2 == 0;
             Present(fill, flashOn);
@@ -88,10 +93,14 @@ namespace Game50033
             {
                 _properties.SetVector(ColorId, appearance.Pulse(_elapsed));
             }
-            _properties.SetVector(FillId, new Vector4(2f, areaOpacity, 0f, UsesRadialFill ? 1f + fill : 0f));
+            // Cone radial fill is an independent prefab option. Show Fill controls
+            // the conventional countdown, including the single-quad circle and lane countdowns.
+            var reveal = UsesRadialFill || (UsesDefinedBoundary && showFill);
+            _properties.SetVector(FillId, new Vector4(2f, areaOpacity,
+                UsesDefinedBoundary && reveal && flashOn ? 1f : 0f, reveal ? 1f + fill : 0f));
             _area.SetPropertyBlock(_properties);
             if (!_fill) return;
-            _fill.enabled = showFill && !UsesRadialFill && fill > 0f;
+            _fill.enabled = showFill && !UsesRadialFill && !UsesDefinedBoundary && fill > 0f;
             _properties.SetVector(FillId, new Vector4(fill, fillOpacity, flashOn ? 1f : 0f, 0f));
             _fill.SetPropertyBlock(_properties);
         }

@@ -19,6 +19,9 @@ MonoBehaviour:
   opacity: 0.9
   greenRatio: 0.035
   blueRatio: 0.055
+  footprintBorderWidth: 0.12
+  footprintEdgeSoftness: 0.05
+  footprintBorderOpacity: 0.78
   coneInteriorOpacity: 0.14
   coneSideOpacity: 0.68
   coneArcOpacity: 0.88

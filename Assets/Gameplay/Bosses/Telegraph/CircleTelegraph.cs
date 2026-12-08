@@ -16,6 +16,7 @@ namespace Game50033
         private Vector3 _followTarget;
 
         protected override Rect LocalBounds => new Rect(-_radius, -_radius, _radius * 2f, _radius * 2f);
+        protected override bool UsesDefinedBoundary => true;
 
         protected override void Place(TelegraphInfo info)
         {
