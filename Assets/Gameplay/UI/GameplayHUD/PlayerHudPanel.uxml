@@ -52,5 +52,7 @@
                 <game:HudHealthBar name="hearts" class="heart-row" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="revival-flash" class="hud-revival-flash" picking-mode="Ignore" style="display: none;" />
+        <ui:Label name="revival-countdown" class="hud-revival-countdown" picking-mode="Ignore" style="display: none;" />
     </ui:VisualElement>
 </ui:UXML>

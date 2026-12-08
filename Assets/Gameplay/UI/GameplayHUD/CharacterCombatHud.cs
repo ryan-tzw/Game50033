@@ -37,6 +37,7 @@ namespace Game50033
         private Vector3 _world, _anchor;
         private float _rear;
         private bool _visible;
+        private bool _downed;
         internal static int VisibleMeterCount { get; private set; }
         private int _revision = -1;
         private Color _accent;
@@ -105,6 +106,16 @@ namespace Game50033
             }
 
             _bottomHud = bottomHud;
+            var downed = _player.Health.IsDowned;
+            var seedFlashes = !_visible || downed || _downed;
+            if (seedFlashes)
+            {
+                _dodgeFlashAt.Clear();
+                _lastDodgeRestoreAt = _fullPressureFlashAt = float.NegativeInfinity;
+            }
+            _downed = downed;
+            _abilityRow.EnableInClassList("hud-downed", downed);
+            _abilityRow.style.opacity = downed ? _tuning.downedHudOpacity : 1f;
             var now = Time.time;
             var scale = _tuning.attachedScale;
             var iconSize = _tuning.attachedIconSize * scale;
@@ -128,7 +139,7 @@ namespace Game50033
                 var index = (int)slot;
                 var state = _player.Abilities != null ? _player.Abilities.GetAbilityState(slot) : default;
                 var previous = _previous[index];
-                if (!_visible)
+                if (seedFlashes)
                 {
                     _abilityFlashAt[index] = float.NegativeInfinity;
                 }
@@ -201,7 +212,7 @@ namespace Game50033
                 if (_trombone != null)
                 {
                     var full = value >= 1f;
-                    if (_visible && full && !_pressureWasFull) _fullPressureFlashAt = now;
+                    if (_visible && !_downed && full && !_pressureWasFull) _fullPressureFlashAt = now;
                     _pressureWasFull = full;
                     flash = _tuning.fullPressureFlash.Evaluate(now - _fullPressureFlashAt);
                 }
@@ -260,6 +271,11 @@ namespace Game50033
         private void AddRoundedQuadrilateral(float x, float bottom, float width, float height, float slant,
             float radius, float fraction, Color color)
         {
+            if (_downed)
+            {
+                var value = color.grayscale;
+                color = new Color(value, value, value, color.a * _tuning.downedHudOpacity);
+            }
             var left = x - width * 0.5f;
             var right = x + width * 0.5f;
             var top = height * fraction;

@@ -79,6 +79,7 @@ namespace Game50033
             _encounter = FindFirstObjectByType<EncounterManager>();
             _combatCamera = null;
             foreach (var hud in _attached) hud?.Hide();
+            foreach (var panel in _panels) panel?.ClearRevivalFeedback();
             _lobby = scene.name == SceneNames.Lobby ? FindFirstObjectByType<LobbyManager>() : null;
             _hidden = scene.name == SceneNames.Cutscene1;
             _row.style.display = _hidden ? DisplayStyle.None : DisplayStyle.Flex;
@@ -193,7 +194,7 @@ namespace Game50033
             {
                 var player = _panels[i]?.BoundPlayer;
                 if (!canShowAttached || _combatCamera == null || player == null || !player.isActiveAndEnabled
-                    || !player.HasActiveInput || player.Health.IsDowned
+                    || !player.HasActiveInput
                     || (inLobby && (!player.TryGetComponent<PlayerCharacterSelect>(out var selector) || !selector.IsSpawned)))
                 {
                     _attached[i]?.Hide();

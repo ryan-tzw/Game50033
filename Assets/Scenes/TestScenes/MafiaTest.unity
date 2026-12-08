@@ -6783,12 +6783,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.EntryPoint
   bossPrefab: {fileID: 1916801098}
-  tuning: {fileID: 11400000, guid: 0523c64a10ebe436aa44dd16231849f1, type: 2}
+  tuning: {fileID: 11400000, guid: f316c36bdb74b4a89b66febf6e7d75d3, type: 2}
   _camera: {fileID: 2133379789}
   arenaCollider: {fileID: 807367206}
   arenaSpawnPosition: {fileID: 413656340}
-  entranceApproach: {fileID: 2139999901}
-  entranceExit: {fileID: 2139999903}
+  walkInStaging: {fileID: 2139999901}
+  entranceObstacles:
+  - {fileID: 85334044}
+  - {fileID: 1278256931}
+  - {fileID: 1039939785}
+  - {fileID: 74624454}
+  - {fileID: 1387883125}
+  - {fileID: 1595585235}
+  - {fileID: 633242941}
+  - {fileID: 1413284608}
+  - {fileID: 1640917296}
+  - {fileID: 1824191776}
+  - {fileID: 1963819543}
   cameraLockCoordinates: {x: 0, y: 0, z: 0}
 --- !u!65 &452904655
 BoxCollider:
@@ -31490,7 +31501,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2139999901}
   m_Layer: 0
-  m_Name: Gap Approach
+  m_Name: Walk-In Staging
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

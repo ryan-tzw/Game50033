@@ -116,7 +116,11 @@ namespace Game50033
         [Min(0f)] public float healthShakeFrequency = 24f;
         public AnimationCurve healthShakeDecay = AnimationCurve.Linear(0f, 1f, 1f, 0f);
         [Header("Downed status")]
-        [Range(0, 1)] public float downedAbilityOpacity = 0.3f;
+        [Range(0f, 1f)] public float downedHudOpacity = 0.62f;
+        public Font revivalCountdownFont;
+        [Min(1f)] public float revivalCountdownSize = 64f;
+        [Min(0f)] public float revivalFlashSeconds = 0.42f;
+        [Range(0f, 1f)] public float revivalFlashOpacity = 0.55f;
         [Header("Typography")]
         public Font font;
         public Font headingFont;
