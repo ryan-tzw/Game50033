@@ -18,3 +18,14 @@ MonoBehaviour:
   opacity: 0.9
   greenRatio: 0.035
   blueRatio: 0.055
+  coneInteriorOpacity: 0.14
+  coneSideOpacity: 0.68
+  coneArcOpacity: 0.88
+  coneInteriorBrightness: 0.65
+  coneSideBrightness: 0.85
+  coneArcBrightness: 1
+  coneSideWidth: 0.08
+  coneArcWidthMultiplier: 1.4
+  coneEdgeSoftness: 0.018
+  coneInteriorPulse: 0.04
+  coneBorderPulse: 0.14

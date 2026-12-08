@@ -9,6 +9,9 @@ namespace Game50033
         private static readonly int ColorId = Shader.PropertyToID("_TelegraphColor");
         private static readonly int ShapeId = Shader.PropertyToID("_WarningShape");
         private static readonly int FillId = Shader.PropertyToID("_WarningFill");
+        private static readonly int ConeOpacityId = Shader.PropertyToID("_ConeOpacity");
+        private static readonly int ConeBrightnessId = Shader.PropertyToID("_ConeBrightness");
+        private static readonly int ConeStrokeId = Shader.PropertyToID("_ConeStroke");
 
         [SerializeField] private BossTelegraphAppearance appearance;
         [SerializeField] private bool showFill = true;
@@ -67,7 +70,17 @@ namespace Game50033
 
         private void Present(float fill, bool flashOn)
         {
-            _properties.SetVector(ColorId, appearance.Pulse(_elapsed));
+            if (this is ConeTelegraph)
+            {
+                _properties.SetVector(ColorId, appearance.ColorAt(1f));
+                _properties.SetVector(ConeOpacityId, appearance.ConeOpacity(_elapsed));
+                _properties.SetVector(ConeBrightnessId, appearance.ConeBrightness);
+                _properties.SetVector(ConeStrokeId, appearance.ConeStroke);
+            }
+            else
+            {
+                _properties.SetVector(ColorId, appearance.Pulse(_elapsed));
+            }
             _properties.SetVector(FillId, new Vector4(2f, areaOpacity, 0f, 0f));
             _area.SetPropertyBlock(_properties);
             if (!_fill) return;

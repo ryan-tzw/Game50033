@@ -20,6 +20,9 @@ Shader "Crescendo/Boss Telegraph"
                 half4 _TelegraphColor;
                 float4 _WarningShape; // kind, width or radius, length or opening angle, side edge flag
                 float4 _WarningFill; // reveal progress, opacity, flash, reserved
+                float4 _ConeOpacity; // interior, side, arc, pulse phase
+                float4 _ConeBrightness; // interior, side, arc, border pulse strength
+                float4 _ConeStroke; // side width, arc width multiplier, softness, interior pulse strength
             CBUFFER_END
 
             struct Attributes { float3 positionOS : POSITION; float2 uv : TEXCOORD0; };
@@ -31,6 +34,42 @@ Shader "Crescendo/Boss Telegraph"
                 output.positionCS = TransformObjectToHClip(input.positionOS);
                 output.uv = input.uv;
                 return output;
+            }
+
+            float ConeStrokeCoverage(float distance, float width)
+            {
+                float softness = min(_ConeStroke.z, width);
+                return (1 - smoothstep(width - softness, width + max(softness, .0001), distance))
+                    * step(.0001, width);
+            }
+
+            half4 ConeInk(float radiusFraction, float sideAngle)
+            {
+                float radius = _WarningShape.y;
+                float arcDistance = (1 - radiusFraction) * radius;
+                // past a side ray's end, the nearest point on that ray is the cone tip
+                float sideDistance = radiusFraction * radius * sin(min(sideAngle, HALF_PI));
+                float pulsePhase = _ConeOpacity.w;
+                float interiorPulse = 1 + _ConeStroke.w * max(pulsePhase, _WarningFill.z);
+                float interiorAlpha = _ConeOpacity.x;
+                float2 ink = float2(interiorAlpha * _ConeBrightness.x * interiorPulse, interiorAlpha);
+
+                if (_WarningFill.x > 1)
+                {
+                    float side = ConeStrokeCoverage(sideDistance, _ConeStroke.x) * _WarningShape.w;
+                    float arc = ConeStrokeCoverage(arcDistance, _ConeStroke.x * _ConeStroke.y);
+                    float borderPulse = 1 + _ConeBrightness.w * pulsePhase;
+                    float2 sideInk = _ConeOpacity.y * float2(_ConeBrightness.y * borderPulse, 1);
+                    float2 arcInk = _ConeOpacity.z * float2(_ConeBrightness.z * borderPulse, 1);
+                    ink = lerp(lerp(ink, sideInk, side), arcInk, arc);
+                }
+                else
+                {
+                    // the progressive fill sits over the full footprint without redrawing its outline
+                    ink *= .5;
+                }
+
+                return half4(_TelegraphColor.rgb * ink.x, ink.y) * _WarningFill.y;
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -52,13 +91,14 @@ Shader "Crescendo/Boss Telegraph"
                     order = length(localPoint);
                     across = order;
                     clip(1 - order);
-                    if (_WarningShape.x == 3 && _WarningShape.z < PI)
+                    if (_WarningShape.x == 3)
                     {
                         float angle = order > .0001 ? abs(atan2(localPoint.x, localPoint.y)) : 0;
                         float side = _WarningShape.z - angle;
-                        clip(side);
-                        if (_WarningShape.w > .5)
-                            across = max(across, angle / _WarningShape.z);
+                        if (_WarningShape.z < PI)
+                            clip(side);
+                        clip(_WarningFill.x - order);
+                        return ConeInk(order, side);
                     }
                 }
 
