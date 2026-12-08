@@ -26,12 +26,24 @@ MonoBehaviour:
   jetDensityScale: 0.22
   exteriorDensityScale: 0.12
   poolFadeSeconds: 0.65
-  throwPoseLead: 0.16666667
-  flightSeconds: 0.62
-  flightApex: 2.1
+  flightSeconds: 1.25
+  flightApex: 3.5
+  flightRevolutions: 3
+  apexDriftFraction: 0.3
+  apexSpeedFraction: 0.25
   poolRadius: 0.75
   poolSeconds: 3
   burstSeconds: 0.18
+  molotovVisualMaterial: {fileID: 2100000, guid: 1aabdee78353445383d7ada17882e333, type: 2}
+  molotovTrailSeconds: 0.13
+  molotovTrailWidth: 0.15
+  molotovShadowRadius: 0.3
+  molotovShadowOpacity: 0.45
+  molotovShardCount: 16
+  molotovShardTravel: 0.85
+  molotovShardSeconds: 0.58
+  molotovShardSize: 0.13
+  molotovShardColor: {r: 0.424, g: 0.569, b: 0.396, a: 1}
   arms: 4
   armLength: 15
   jetHalfWidth: 0.42

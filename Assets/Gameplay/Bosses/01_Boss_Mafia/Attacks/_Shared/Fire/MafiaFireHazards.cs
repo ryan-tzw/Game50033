@@ -24,10 +24,10 @@ namespace Game50033
         private sealed class Throw
         {
             public MafiaMolotovAttack Cast;
-            public Vector3 Landing, Start;
-            public float ReleasesAt;
+            public Vector3 Landing;
+            public float StartedAt, Duration;
             public BaseTelegraphEffect Warning;
-            public Transform Bottle;
+            public MafiaMolotovVisual Visual;
         }
 
         private readonly List<Patch> _patches = new();
@@ -152,21 +152,38 @@ namespace Game50033
             _safeOutline.Present(-1f, outlineOnly: true);
         }
 
-        internal void QueueMolotov(MafiaMolotovAttack cast, Vector3 landing, float windup)
+        internal bool LaunchMolotov(MafiaMolotovAttack cast, Vector3 landing)
         {
+            if (_combatStopped) return false;
+            var start = _boss.transform.position;
+            start.y = landing.y + .8f;
+            var duration = _tuning.MolotovFlightSeconds;
             var warning = Instantiate(_tuning.molotovWarning, transform);
-            warning.Begin(new TelegraphInfo(_boss.transform.position, landing, windup + _tuning.flightSeconds)
+            warning.Begin(new TelegraphInfo(start, landing, duration)
                 { Radius = _tuning.poolRadius });
-            _throws.Add(new Throw { Cast = cast, Landing = landing, ReleasesAt = Time.time + windup, Warning = warning });
+            var visual = new GameObject("Molotov flight").AddComponent<MafiaMolotovVisual>();
+            visual.transform.SetParent(transform, false);
+            visual.Initialize(_tuning, start, landing);
+            _throws.Add(new Throw
+            {
+                Cast = cast, Landing = landing, StartedAt = Time.time, Duration = duration,
+                Warning = warning, Visual = visual
+            });
+            return true;
         }
 
-        internal void CancelPendingThrows(MafiaMolotovAttack cast)
+        internal void CancelThrows(MafiaMolotovAttack cast)
         {
             for (var i = _throws.Count - 1; i >= 0; i--)
             {
                 var flight = _throws[i];
-                if (flight.Cast != cast || flight.Bottle) continue;
+                if (flight.Cast != cast) continue;
                 RemoveWarning(flight);
+                if (flight.Visual)
+                {
+                    flight.Visual.gameObject.SetActive(false);
+                    Destroy(flight.Visual.gameObject);
+                }
                 _throws.RemoveAt(i);
             }
         }
@@ -183,28 +200,15 @@ namespace Game50033
             for (var i = _throws.Count - 1; i >= 0; i--)
             {
                 var flight = _throws[i];
-                if (Time.time < flight.ReleasesAt) continue;
-                if (!flight.Bottle)
+                var progress = (Time.time - flight.StartedAt) / flight.Duration;
+                if (progress < 1f)
                 {
-                    if (flight.Cast) flight.Cast.PresentThrow();
-                    flight.Start = _boss.transform.position + Vector3.up * .8f;
-                    var bottle = new GameObject("Molotov bottle") { layer = LayerMask.NameToLayer("SpriteVisual") };
-                    bottle.transform.SetParent(transform, false);
-                    var sprite = bottle.AddComponent<SpriteRenderer>();
-                    sprite.sprite = _tuning.bottle;
-                    sprite.sharedMaterial = _tuning.bottleMaterial;
-                    sprite.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    flight.Bottle = bottle.transform;
+                    if (flight.Visual) flight.Visual.PresentFlight(progress);
+                    continue;
                 }
-                var t = Mathf.Clamp01((Time.time - flight.ReleasesAt) / _tuning.flightSeconds);
-                var position = Vector3.Lerp(flight.Start, flight.Landing, t) + Vector3.up * (4f * _tuning.flightApex * t * (1f - t));
-                var camera = Camera.main;
-                var facing = camera ? camera.transform.rotation : Quaternion.identity;
-                flight.Bottle.SetPositionAndRotation(position, facing * Quaternion.AngleAxis(t * 540f, Vector3.forward));
-                if (t < 1f) continue;
 
                 RemoveWarning(flight);
-                Destroy(flight.Bottle.gameObject);
+                if (flight.Visual) flight.Visual.Shatter();
                 var burst = MakeVolume(VolumetricFireVolume.Shape.Campfire, flight.Landing, _tuning.poolRadius,
                     _tuning.heightScale * 1.45f, _tuning.densityScale);
                 burst.IgniteImmediately();

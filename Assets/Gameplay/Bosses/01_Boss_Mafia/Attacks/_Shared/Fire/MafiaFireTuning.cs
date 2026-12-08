@@ -22,12 +22,28 @@ namespace Game50033
         [Min(0f)] public float poolFadeSeconds = .65f;
 
         [Header("Molotov")]
-        [Min(0f)] public float throwPoseLead = 1f / 6f;
-        [Min(.05f)] public float flightSeconds = .62f;
-        [Min(0f)] public float flightApex = 2.1f;
+        [Min(.05f)] public float flightSeconds = 1.25f;
+        [Min(0f)] public float flightApex = 3.5f;
+        [Min(0f)] public float flightRevolutions = 3f;
+        [Range(0f, .95f)] public float apexDriftFraction = .30f;
+        [Range(.01f, 1f)] public float apexSpeedFraction = .25f;
         [Min(.05f)] public float poolRadius = .75f;
         [Min(.01f)] public float poolSeconds = 3f;
         [Min(.01f)] public float burstSeconds = .18f;
+
+        [Header("Molotov Effects")]
+        public Material molotovVisualMaterial;
+        [Min(0f)] public float molotovTrailSeconds = .13f;
+        [Min(0f)] public float molotovTrailWidth = .15f;
+        [Min(0f)] public float molotovShadowRadius = .30f;
+        [Range(0f, 1f)] public float molotovShadowOpacity = .45f;
+        [Range(0, 64)] public int molotovShardCount = 16;
+        [Min(0f)] public float molotovShardTravel = .85f;
+        [Min(.01f)] public float molotovShardSeconds = .58f;
+        [Min(0f)] public float molotovShardSize = .13f;
+        public Color molotovShardColor = new(.424f, .569f, .396f);
+
+        internal float MolotovFlightSeconds => Mathf.Max(.05f, flightSeconds);
 
         [Header("Flamethrower")]
         [Min(1)] public int arms = 4;
