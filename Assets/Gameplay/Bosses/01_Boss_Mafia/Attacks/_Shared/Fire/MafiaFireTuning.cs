@@ -85,14 +85,14 @@ namespace Game50033
 
         [Header("Ground Scorch")]
         [InspectorName("Scorch Opacity"), Range(0f, 1f)] public float scorchStrength = .68f;
-        public Color scorchCharcoal = new(.16f, .14f, .14f);
-        public Color scorchAsh = new(.37f, .34f, .31f);
+        public Color scorchCharcoal = new(.17f, .115f, .10f);
+        public Color scorchAsh = new(.34f, .235f, .185f);
         [Min(.01f)] public float scorchNoiseScale = .8f;
         [Range(.25f, 4f)] public float scorchPatchContrast = 1.7f;
         [Range(0f, 2f)] public float scorchHeatIntensity = .75f;
         [Min(.01f)] public float scorchCoolingSeconds = 1.6f;
-        [Range(0f, 1f)] public float scorchEmberDensity = .09f;
-        [Range(0f, 1f)] public float scorchFissureDensity = .18f;
+        [Range(0f, 1f)] public float scorchEmberDensity = .24f;
+        [Range(0f, 1f)] public float scorchFissureDensity = .26f;
         [Min(0f)] public float scorchBeyondArena = 4f;
         [Min(0f)] public float scorchFadeSeconds = 1.5f;
     }

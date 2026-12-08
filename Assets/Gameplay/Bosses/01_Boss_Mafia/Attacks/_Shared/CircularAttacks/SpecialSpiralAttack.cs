@@ -12,7 +12,6 @@ namespace Game50033
         private MafiaSpiralProjectiles _projectiles;
         private Animator _animator;
         private Vector3 _origin;
-        private Vector4 _arena;
         private float _initialAngle, _rotateAt, _interval;
         private double _startedAt;
         private int _emittedWaves, _streams;
@@ -36,7 +35,6 @@ namespace Game50033
             _projectiles = _mafia.GetSpiralProjectiles(tuning);
             _origin = boss.transform.position;
             _origin.y = _mafia.FireGroundY;
-            _arena = _mafia.GetArenaBounds();
             _streams = Mathf.Clamp(tuning.streams, 1, 12);
             _interval = Mathf.Max(.01f, tuning.shotInterval);
             _initialAngle = 60f * Random.Range(0, 6);
@@ -85,8 +83,7 @@ namespace Game50033
                 for (var arm = 0; arm < _streams; arm++)
                 {
                     var direction = DirectionAt(age, arm);
-                    _projectiles.Launch(origin, direction, _startedAt + windUpTime + emitted,
-                        DistanceToWall(direction), _attackDamage);
+                    _projectiles.Launch(origin, direction, _startedAt + windUpTime + emitted, _attackDamage);
                 }
             }
         }
@@ -96,15 +93,6 @@ namespace Game50033
             var degrees = _initialAngle + Mathf.Max(0f, age - _rotateAt) * tuning.rotationSpeed + arm * 360f / _streams;
             var radians = degrees * Mathf.Deg2Rad;
             return new Vector3(Mathf.Sin(radians), 0f, Mathf.Cos(radians));
-        }
-
-        private float DistanceToWall(Vector3 direction)
-        {
-            var x = Mathf.Abs(direction.x) < .0001f ? float.PositiveInfinity
-                : ((direction.x > 0f ? _arena.z : _arena.x) - _origin.x) / direction.x;
-            var z = Mathf.Abs(direction.z) < .0001f ? float.PositiveInfinity
-                : ((direction.z > 0f ? _arena.w : _arena.y) - _origin.z) / direction.z;
-            return Mathf.Max(0f, Mathf.Min(x, z));
         }
 
         private void CreateWarning()
@@ -148,11 +136,11 @@ namespace Game50033
 
         private void PresentWarning(float age)
         {
+            var length = _projectiles.TravelDistance;
             for (var arm = 0; arm < _streams; arm++)
             {
                 var direction = DirectionAt(age, arm);
                 var side = Vector3.Cross(Vector3.up, direction) * (tuning.laneWidth * .5f);
-                var length = DistanceToWall(direction);
                 var end = direction * length;
                 var vertex = arm * 4;
                 _vertices[vertex] = -side;

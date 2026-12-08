@@ -117,17 +117,22 @@ Shader "Crescendo/Mafia Fire Boundary"
 
             float fissureNoise = ScorchNoise(p * 5.5 + detail * .65);
             float fissure = 1.0 - smoothstep(.012, .045, abs(fissureNoise - .5));
-            fissure *= smoothstep(1.0 - _ScorchDetails.y, 1.04 - _ScorchDetails.y, ScorchNoise(p * 2.4 + 57.1));
+            float fissureDensity = _ScorchDetails.y * lerp(.65, 1.45, fresh);
+            fissure *= smoothstep(1.0 - fissureDensity, 1.08 - fissureDensity, ScorchNoise(p * 2.4 + 57.1));
 
             float2 emberGrid = world * 5.0;
             float2 cell = floor(emberGrid);
             float seed = ScorchHash(cell + 11.2);
-            float2 centre = .22 + .56 * float2(ScorchHash(cell + 2.7), ScorchHash(cell + 6.4));
-            float ember = (1.0 - smoothstep(.07, .14, length(frac(emberGrid) - centre))) * (seed < _ScorchDetails.x);
+            float2 centre = .29 + .42 * float2(ScorchHash(cell + 2.7), ScorchHash(cell + 6.4));
+            float cluster = smoothstep(.44, .73, ScorchNoise((cell + centre) * (_ScorchSurface.x * .46) + 73.1));
+            float density = saturate(_ScorchDetails.x * cluster * lerp(.9, 1.9, fresh));
+            float size = lerp(.16, .27, fresh) * lerp(.8, 1.05, cluster);
+            float ember = (1.0 - smoothstep(size * .45, size, length(frac(emberGrid) - centre)))
+                * (1.0 - smoothstep(density * .8, max(.0001, density), seed + .0001));
             float flicker = .7 + .3 * sin(_Time.y * (3.0 + seed * 2.0) + seed * 37.0);
             float3 heat = fresh * lerp(.25, 1.0, detail) * float3(.13, .033, .009)
-                + fresh * fissure * float3(.38, .10, .016)
-                + lerp(.12, 1.0, fresh) * ember * flicker * float3(.66, .17, .021);
+                + lerp(.10, 1.0, fresh) * fissure * float3(.32, .075, .010)
+                + lerp(.26, 1.0, fresh) * ember * flicker * float3(.58, .14, .014);
             return burnt + heat * _ScorchSurface.z;
         }
 

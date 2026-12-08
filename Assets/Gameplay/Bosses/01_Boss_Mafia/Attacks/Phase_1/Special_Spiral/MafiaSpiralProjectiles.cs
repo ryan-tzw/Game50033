@@ -10,10 +10,9 @@ namespace Game50033
     {
         private sealed class Shot
         {
-            public Vector3 Position, Direction, Wall;
+            public Vector3 Position, Direction;
             public double UpdatedAt;
             public float Remaining, Speed;
-            public bool ReachesWall;
             public int Contacts, Damage;
         }
 
@@ -52,6 +51,7 @@ namespace Game50033
         private int[] _indices;
         private Bounds _bounds;
 
+        internal float TravelDistance => Mathf.Max(.1f, _tuning.projectileSpeed) * _tuning.projectileLifetime;
 
         internal void Initialize(MafiaBoss boss, MafiaSpiralTuning tuning)
         {
@@ -70,8 +70,11 @@ namespace Game50033
 
             gameObject.layer = LayerMask.NameToLayer("PixelWorldVFX");
             var arena = boss.GetArenaBounds();
-            _bounds = new Bounds(new Vector3((arena.x + arena.z) * .5f, boss.FireGroundY, (arena.y + arena.w) * .5f),
-                new Vector3(arena.z - arena.x + 2f, 3f, arena.w - arena.y + 2f));
+            var y = boss.FireGroundY + tuning.projectileHeight;
+            var spritePadding = Mathf.Max(_bulletScale.magnitude, tuning.impactSize);
+            var extension = (TravelDistance + spritePadding) * 2f;
+            _bounds = new Bounds(new Vector3((arena.x + arena.z) * .5f, y, (arena.y + arena.w) * .5f),
+                new Vector3(arena.z - arena.x + extension, spritePadding * 2f, arena.w - arena.y + extension));
             _mesh = new Mesh { name = "Batched spiral bullet and impact sprites" };
             _mesh.MarkDynamic();
             gameObject.AddComponent<MeshFilter>().sharedMesh = _mesh;
@@ -102,22 +105,17 @@ namespace Game50033
                 rect.xMax / sprite.texture.width, rect.yMax / sprite.texture.height);
         }
 
-        internal void Launch(Vector3 origin, Vector3 direction, double emittedAt, float wallDistance, int damage)
+        internal void Launch(Vector3 origin, Vector3 direction, double emittedAt, int damage)
         {
             if (_ended) return;
-            var distance = Mathf.Max(0f, wallDistance - _halfLength);
-            var speed = Mathf.Max(.1f, _tuning.projectileSpeed);
-            var maxTravel = _tuning.projectileLifetime * speed;
             var shot = _shotPool.Get();
             shot.Position = origin;
             shot.Direction = direction;
             shot.UpdatedAt = emittedAt;
-            shot.Remaining = Mathf.Min(distance, maxTravel);
-            shot.Speed = speed;
+            shot.Remaining = TravelDistance;
+            shot.Speed = Mathf.Max(.1f, _tuning.projectileSpeed);
             shot.Damage = damage;
             shot.Contacts = 0;
-            shot.Wall = origin + direction * wallDistance;
-            shot.ReachesWall = distance <= maxTravel;
             _shots.Add(shot);
         }
 
@@ -143,7 +141,6 @@ namespace Game50033
                     shot.Remaining -= distance;
                     if (shot.Remaining <= 0f)
                     {
-                        if (shot.ReachesWall) PlayImpact(shot.Wall - shot.Direction * .02f);
                         ReturnShot(i, shot);
                         continue;
                     }

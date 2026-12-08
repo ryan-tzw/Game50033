@@ -139,7 +139,6 @@ namespace Game50033
                 {
                     sweep.Volume = MakeVolume(VolumetricFireVolume.Shape.Sweep, geometry.Centre,
                         geometry.Shape.x, 1f, _tuning.jetDensityScale);
-                    sweep.Volume.SetGroundClip(Arena);
                     sweep.Volume.SetSweep(geometry, _tuning.jetHeight);
                 }
 
