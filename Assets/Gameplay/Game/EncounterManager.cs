@@ -317,9 +317,7 @@ namespace Game50033
                     if (next == GameState.Victory)
                     {
                         FreezeBosses();
-                        ClearEnemyObjects<BaseBossAttack>();
-                        ClearEnemyObjects<BaseBossProjectile>();
-                        ClearEnemyObjects<BaseTelegraphEffect>();
+                        ClearHostileEffects(gameObject.scene);
                     }
                     if (resultMenu) resultMenu.SetActive(true);
                     RefreshReadyLabels();
@@ -460,12 +458,19 @@ namespace Game50033
                 if (boss != null) boss.enabled = false;
         }
 
-        private void ClearEnemyObjects<T>() where T : MonoBehaviour
+        internal static void ClearHostileEffects(UnityEngine.SceneManagement.Scene scene)
+        {
+            ClearEnemyObjects<BaseBossAttack>(scene);
+            ClearEnemyObjects<BaseBossProjectile>(scene);
+            ClearEnemyObjects<BaseTelegraphEffect>(scene);
+        }
+
+        private static void ClearEnemyObjects<T>(UnityEngine.SceneManagement.Scene scene) where T : MonoBehaviour
         {
             // Hide attacks now because Destroy waits until the end of the frame
             foreach (var instance in FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (instance == null || instance.gameObject.scene != gameObject.scene) continue;
+                if (instance == null || instance.gameObject.scene != scene) continue;
                 instance.CancelInvoke();
                 instance.StopAllCoroutines();
                 instance.gameObject.SetActive(false);

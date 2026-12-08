@@ -6,6 +6,8 @@ namespace Game50033
 
     public class MafiaBoss : BaseBoss
     {
+        [SerializeField] private FinalStrikeTuning finalStrikeTuning;
+
         [Header("Phase Changes")]
         [SerializeField] private MafiaFireTuning fireTuning;
         [SerializeField] private float fireGroundY;
@@ -14,6 +16,8 @@ namespace Game50033
 
         private MafiaFireHazards _fire;
         private MafiaSpiralProjectiles _spiralProjectiles;
+        private static readonly int DeathId = Animator.StringToHash("Base Layer.Mafia_Dead");
+        private FinalStrikePresentation _finalStrike;
 
         internal MafiaFireTuning FireTuning => fireTuning;
         internal float FireGroundY => fireGroundY;
@@ -80,18 +84,71 @@ namespace Game50033
             }
         }
 
-        protected override void Die()
+        protected override IEnumerator CreateDeathPresentation()
+        {
+            if (!finalStrikeTuning || !_attackAnimator || !_attackAnimator.isActiveAndEnabled
+                || !_attackAnimator.runtimeAnimatorController
+                || !_attackAnimator.HasState(0, DeathId)) return null;
+
+            foreach (var clip in _attackAnimator.runtimeAnimatorController.animationClips)
+                if (clip.name == "Mafia_Dead" && clip.length > 0f)
+                    return PresentDefeat(clip.length);
+            return null;
+        }
+
+        protected override void OnDeathStarted()
         {
             foreach (var minion in minions)
-                minion.gameObject.SetActive(false);
+                if (minion) minion.SetActive(false);
             if (_spiralProjectiles) _spiralProjectiles.Clear();
             if (_fire) _fire.StopCombat();
             _fire = null;
-            base.Die();
+
+            if (State != BossState.Dying) return;
+            EncounterManager.ClearHostileEffects(gameObject.scene);
+            _finalStrike = new FinalStrikePresentation(transform.position, _sr, _attackAnimator, finalStrikeTuning);
+        }
+
+        private IEnumerator PresentDefeat(float clipDuration)
+        {
+            var shot = _finalStrike;
+            var animationDuration = clipDuration / Mathf.Max(0.1f, finalStrikeTuning.animationSpeed);
+            var holdUntil = animationDuration + finalStrikeTuning.poseHoldDuration;
+            var returning = false;
+            while (!shot.Interrupted)
+            {
+                if (!shot.IsPaused)
+                {
+                    _attackAnimator.Play(DeathId, 0, Mathf.Clamp01(shot.GameplayAge / animationDuration));
+                    _attackAnimator.Update(0f);
+
+                    if (!returning && shot.GameplayAge >= holdUntil)
+                    {
+                        returning = true;
+                        shot.ReturnCamera();
+                    }
+                    shot.UpdateShot(transform.position);
+                    if (returning && shot.CameraReturned && shot.TimeRecovered) break;
+                }
+
+                do { yield return null; }
+                while (shot.IsPaused && !shot.Interrupted);
+                if (!shot.Interrupted) shot.Advance();
+            }
+
+            RestoreFinalStrike();
+        }
+
+        private void RestoreFinalStrike()
+        {
+            if (_finalStrike == null) return;
+            _finalStrike.Restore();
+            _finalStrike = null;
         }
 
         protected override void OnDisable()
         {
+            RestoreFinalStrike();
             if (_spiralProjectiles)
             {
                 _spiralProjectiles.gameObject.SetActive(false);

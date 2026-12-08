@@ -333,6 +333,7 @@ MonoBehaviour:
   _bossName: Valentino
   _healthBar: {fileID: 0}
   _bossText: {fileID: 0}
+  finalStrikeTuning: {fileID: 11400000, guid: 3fea74b66c264e66b7951dee38c8abcf, type: 2}
   fireTuning: {fileID: 11400000, guid: b71243770ee637e63ac27364227f01cc, type: 2}
   fireGroundY: 0
 --- !u!114 &7583376022568589219

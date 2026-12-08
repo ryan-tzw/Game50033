@@ -22,6 +22,7 @@ namespace Game50033
         private bool _inBattle;
         private float _nextIdle;
         private IEncounterBoss _boss;
+        private bool _playedBossDefeatCue;
 
         private void Awake()
         {
@@ -56,6 +57,7 @@ namespace Game50033
                 _boss.Damaged += HandleBossDamaged;
                 _boss.PhaseChanged += HandleBossPhase;
                 _boss.Defeated += HandleBossDefeated;
+                if (_boss is DogBoss dog) dog.FinalStrikeStarted += PlayBossDefeatCue;
             }
         }
 
@@ -74,6 +76,7 @@ namespace Game50033
                 _boss.Damaged -= HandleBossDamaged;
                 _boss.PhaseChanged -= HandleBossPhase;
                 _boss.Defeated -= HandleBossDefeated;
+                if (_boss is DogBoss dog) dog.FinalStrikeStarted -= PlayBossDefeatCue;
             }
             // pending results sting belongs to this scene
             CancelInvoke();
@@ -156,8 +159,12 @@ namespace Game50033
             if (bossAudio != null) bossAudio.phaseChange.Play(bossAudio.output);
         }
 
-        private void HandleBossDefeated(IEncounterBoss defeated)
+        private void HandleBossDefeated(IEncounterBoss defeated) => PlayBossDefeatCue();
+
+        private void PlayBossDefeatCue()
         {
+            if (_playedBossDefeatCue) return;
+            _playedBossDefeatCue = true;
             if (bossAudio != null) bossAudio.defeated.Play(bossAudio.output);
         }
 

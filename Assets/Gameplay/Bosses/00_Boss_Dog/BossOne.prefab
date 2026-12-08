@@ -337,14 +337,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 5362668812193925287}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cb990c2a94a77cf4ebd87f221e8c5fa8, type: 3}
+  m_Script: {fileID: 11500000, guid: 07071f383eed47598e15518f9903c00c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BaseBoss
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.DogBoss
   BossTotalPhases: 0
   BossNextPhase: 2
   _bossName: Black Bolt
   _healthBar: {fileID: 0}
   _bossText: {fileID: 0}
+  finalStrikeTuning: {fileID: 11400000, guid: b3b6e4664b5249fabaf3aa87602dc98f, type: 2}
 --- !u!114 &1922734280741582082
 MonoBehaviour:
   m_ObjectHideFlags: 0

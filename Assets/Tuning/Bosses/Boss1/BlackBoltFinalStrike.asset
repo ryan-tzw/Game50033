@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 875852414cdd4b578ca1843cca1684a0, type: 3}
+  m_Name: BlackBoltFinalStrike
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.FinalStrikeTuning
+  slowTimeScale: 0.35
+  slowHoldDuration: 1
+  slowRecoveryDuration: 1
+  cameraSizeScale: 0.65
+  cameraPanDuration: 0.26
+  cameraReturnDuration: 0.35
+  cameraShakeDuration: 0.18
+  cameraShakeAmplitude: 0.12
+  spriteShakeDuration: 0.2
+  spriteShakeDistance: 0.14
+  poseHoldDuration: 0.35
+  animationSpeed: 1.8
+  recoilDistance: 0.55
+  recoilDuration: 0.2
+  retreatSpeed: 10
