@@ -18,6 +18,7 @@ namespace Game50033
 
         [Header("Meter")]
         [Min(0f)] public float meterSpray = 1f;
+        [Min(0f)] public float meterOverprintOffset = 1.45f;
         [Min(0f)] public float stageTwoShake = .65f;
         [Min(0f)] public float overchargedShake = 1.7f;
         public bool showResonanceStream;
@@ -27,15 +28,23 @@ namespace Game50033
         public Material auraMaterial;
         [Min(0f)] public float shardDensity = 1f;
         [Min(0f)] public float shardReach = 1f;
+        [Min(0f)] public float shardSize = 1f;
         [Min(.05f)] public float shardLifetime = .5f;
+        public Color shardViolet = new Color(.32f, .16f, .48f);
+        public Color shardPlum = new Color(.12f, .10f, .16f);
         [Min(.01f)] public float strokeRadius = 1f;
         [Min(.001f)] public float strokeWidth = 1f;
         [Min(.01f)] public float strokeRate = 1f;
         [Min(0f)] public float overprintOffset = 1f;
+        [Tooltip("Nominal opacity in stages I, II and III. The second impression is slightly more translucent.")]
+        public Vector3 overprintOpacity = new Vector3(.40f, .50f, .60f);
 
         [Header("Feedback")]
         [Min(.01f)] public float thresholdPulseDuration = .55f;
         [Min(0f)] public float thresholdPulseStrength = 1f;
+        [Min(.01f)] public float bossImpactDuration = 1.02f;
+        [Min(0f)] public float bossImpactReach = 1f;
+        [Min(0f)] public float bossImpactWidth = 1f;
         [Min(.01f)] public float resonanceDuration = .8f;
         [Range(0f, 1f)] public float resonanceSuppression = .88f;
 
@@ -46,5 +55,12 @@ namespace Game50033
             >= 3 => overchargedIntensity,
             _ => 0f
         };
+
+        internal void ShardColors(int index, out Color fill, out Color backing)
+        {
+            var dark = index % 5 < 2;
+            fill = dark ? shardViolet : index % 3 == 0 ? lilacInk : brightInk;
+            backing = dark ? brightInk : shardPlum;
+        }
     }
 }

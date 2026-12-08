@@ -13,6 +13,7 @@ namespace Game50033
         private static readonly int Impression = Shader.PropertyToID("_InkImpression");
         private static readonly int InkTint = Shader.PropertyToID("_InkTint");
         private static readonly int InkOffset = Shader.PropertyToID("_InkOffset");
+        private static readonly int InkScale = Shader.PropertyToID("_InkScale");
         private static readonly int SpriteRotation = Shader.PropertyToID("_SpriteRotation");
         private static readonly int SpritePivot = Shader.PropertyToID("_SpritePivot");
 
@@ -24,16 +25,17 @@ namespace Game50033
         private readonly DiscordanceVisualFeedback _feedback = new();
         private readonly List<Vector3> _vertices = new(2400);
         private readonly List<Color32> _colors = new(2400);
+        private readonly List<Vector3> _uvs = new(2400);
         private readonly List<int> _indices = new(2400);
         private readonly List<Vector2> _spriteOutline = new(128);
         private readonly SpriteRenderer[] _impressions = new SpriteRenderer[2];
         private BossDiscordance _meter;
         private Camera _camera;
-        private MeshRenderer _ink;
-        private Mesh _mesh;
+        private MeshRenderer _ink, _rear;
+        private Mesh _mesh, _rearMesh;
         private MaterialPropertyBlock _properties, _bodyProperties;
         private Matrix4x4 _worldToInk;
-        private Vector3 _centre, _cameraForward, _cameraRight;
+        private Vector3 _centre, _cameraForward, _cameraRight, _cameraUp;
         private float _unit, _radius, _time;
         private Sprite _measuredSprite;
         private Bounds _spriteBounds, _smoothedBounds;
@@ -60,11 +62,13 @@ namespace Game50033
         private void OnDestroy()
         {
             if (_mesh) Destroy(_mesh);
+            if (_rearMesh) Destroy(_rearMesh);
         }
 
         private void Hide()
         {
             if (_ink) _ink.enabled = false;
+            if (_rear) _rear.enabled = false;
             foreach (var impression in _impressions)
                 if (impression) impression.enabled = false;
         }
@@ -82,7 +86,11 @@ namespace Game50033
             if (!_camera || !_camera.isActiveAndEnabled) _camera = Camera.main;
             if (!_camera) { Hide(); return; }
 
-            if (!_ink) CreateInk();
+            if (!_ink)
+            {
+                _ink = CreateInk("Discordance strokes and shards", body.sortingOrder + 1, out _mesh);
+                _rear = CreateInk("Discordance rising field", body.sortingOrder - 3, out _rearMesh);
+            }
             var source = body.transform;
             var scale = source.lossyScale;
             var bounds = MeasureBody(body.sprite);
@@ -91,37 +99,62 @@ namespace Game50033
             var camera = _camera.transform;
             _cameraForward = camera.forward;
             _cameraRight = camera.right;
+            _cameraUp = camera.up;
             _centre = source.position + _cameraRight * (bounds.center.x * Mathf.Abs(scale.x) * (body.flipX ? -1f : 1f))
                 + camera.up * (bounds.center.y * Mathf.Abs(scale.y) * (body.flipY ? -1f : 1f)) + auraOffset;
             _radius = Mathf.Max(width * .57f, height * .30f) * auraScale;
             _unit = height / 2.2f * auraScale;
             _time = Time.time * tuning.motionSpeed;
-            _worldToInk = _ink.transform.worldToLocalMatrix;
-            _vertices.Clear();
-            _indices.Clear();
-            _colors.Clear();
-
             var level = Mathf.Min(3, _meter.Level);
             var release = Ease(_feedback.ReleaseProgress(tuning.resonanceDuration));
             var silence = Mathf.Lerp(1f - tuning.resonanceSuppression, 1f, release);
             var energy = Mathf.Min(1.7f, tuning.Intensity(level));
-            if (energy * silence > .001f)
-            {
-                DrawShards(level, energy, silence);
-                for (var track = 0; track < level; track++) DrawStroke(track, level, energy, silence);
-            }
-            var pulse = _feedback.PulseProgress(tuning.thresholdPulseDuration);
-            if (pulse < 1f) DrawPulse(pulse, energy * tuning.thresholdPulseStrength * silence);
+            var strength = Mathf.Min(1.45f, energy * silence / (level == 1 ? .45f : level == 2 ? .95f : 1.42f));
+            var pulse = 1f - Ease(_feedback.PulseProgress(tuning.thresholdPulseDuration));
 
-            _ink.enabled = _vertices.Count > 0;
-            if (_ink.enabled)
+            BeginMesh(_rear, body.sortingOrder - 3);
+            if (strength > .001f)
             {
-                _mesh.Clear();
-                _mesh.SetVertices(_vertices);
-                _mesh.SetColors(_colors);
-                _mesh.SetTriangles(_indices, 0);
+                DrawField(level, strength, pulse);
+                DrawPressure(level, strength);
+                DrawRisingInk(level, strength);
             }
-            PresentImpressions(level == 3 ? energy * silence : 0f);
+            Upload(_rear, _rearMesh);
+
+            BeginMesh(_ink, body.sortingOrder + 1);
+            if (strength > .001f)
+            {
+                DrawShards(level, strength, energy);
+                if (level == 3)
+                    for (var track = 0; track < 3; track++) DrawStroke(track, 3, energy, silence);
+            }
+            var impactWindow = tuning.bossImpactDuration + .15f;
+            var impact = _feedback.PulseProgress(impactWindow);
+            if (impact < 1f) DrawPulse(impact * impactWindow, level, strength * tuning.thresholdPulseStrength);
+            Upload(_ink, _mesh);
+            PresentImpressions(level, strength, bounds.center);
+        }
+
+        private void BeginMesh(MeshRenderer renderer, int order)
+        {
+            renderer.sortingLayerID = body.sortingLayerID;
+            renderer.sortingOrder = order;
+            _worldToInk = renderer.transform.worldToLocalMatrix;
+            _vertices.Clear();
+            _indices.Clear();
+            _colors.Clear();
+            _uvs.Clear();
+        }
+
+        private void Upload(MeshRenderer renderer, Mesh mesh)
+        {
+            renderer.enabled = _vertices.Count > 0;
+            if (!renderer.enabled) return;
+            mesh.Clear();
+            mesh.SetVertices(_vertices);
+            mesh.SetColors(_colors);
+            mesh.SetUVs(0, _uvs);
+            mesh.SetTriangles(_indices, 0);
         }
 
         private Bounds MeasureBody(Sprite sprite)
@@ -157,10 +190,111 @@ namespace Game50033
             return _smoothedBounds;
         }
 
-        private void DrawShards(int level, float energy, float silence)
+        private Vector3 Behind(float x, float y, float depth = .85f) =>
+            _centre + (_cameraRight * x + _cameraUp * y + _cameraForward * depth) * _unit;
+
+        private void DrawField(int level, float strength, float pulse)
+        {
+            var radius = level == 1 ? .72f : level == 2 ? .94f : 1.12f;
+            var height = level == 1 ? 1.55f : level == 2 ? 2.53f : 3.02f;
+            var xExtent = radius * 1.15f * 1.22f;
+            var yExtent = height * .62f * 1.22f;
+            var centre = -1f + height * .47f;
+            var opacity = strength * (.24f + .075f * level) * (1f + .16f * pulse);
+            SoftQuad(0f, centre, xExtent, yExtent, .95f, tuning.violetInk, opacity, 1f);
+
+            for (var i = 0; i < 12 + level * 10; i++)
+            {
+                var clock = _time * (.44f + Hash(i + 13f) * .55f) + Hash(i + 25f);
+                var cycle = Mathf.Floor(clock);
+                var life = clock - cycle;
+                var seed = i + cycle * 61f;
+                var x = (Hash(seed + 3f) * 2f - 1f) * radius * (.82f + .21f * Hash(seed + 21f));
+                var length = (.20f + .61f * Hash(seed + 4f)) * (.75f + level * .13f);
+                var y = -1.15f + life * (height + length * .5f) - length * .35f;
+                var width = (.012f + .035f * Hash(seed + 6f)) * (.80f + level * .18f);
+                var fade = Ease(life / .10f) * Ease((1f - life) / .26f);
+                var boundary = Ease((y + 1.75f) / .27f) * Ease((2.01f - y) / .28f);
+                var alpha = fade * boundary * Mathf.Min(1f, strength) * (.54f + .22f * Hash(seed + 8f));
+                var tint = Hash(seed + 7f) < .37f ? tuning.darkInk
+                    : Color.Lerp(tuning.brightInk, tuning.lilacInk, Hash(seed + 9f));
+                SoftQuad(x, y, width + .008f, length * .5f + .025f, .92f, tint, alpha, 2f);
+            }
+        }
+
+        private void SoftQuad(float x, float y, float width, float height, float depth, Color tint, float alpha, float shape)
+        {
+            if (alpha <= .002f) return;
+            var first = _vertices.Count;
+            var color = WithAlpha(tint, alpha);
+            Vertex(Behind(x - width, y - height, depth), color, new Vector3(-1, -1, shape));
+            Vertex(Behind(x + width, y - height, depth), color, new Vector3(1, -1, shape));
+            Vertex(Behind(x + width, y + height, depth), color, new Vector3(1, 1, shape));
+            Vertex(Behind(x - width, y + height, depth), color, new Vector3(-1, 1, shape));
+            Triangle(first, first + 1, first + 2);
+            Triangle(first, first + 2, first + 3);
+        }
+
+        private void DrawPressure(int level, float strength)
+        {
+            var count = level + 1;
+            for (var j = 0; j < count; j++)
+            {
+                var life = Mathf.Repeat(_time * (.32f + .045f * level) + j / (float)count, 1f);
+                var radius = .54f + life * .71f;
+                var alpha = (.80f - life * .43f) * strength * Ease(life / .12f) * Ease((1f - life) / .24f);
+                if (alpha <= .002f) continue;
+                var width = (.052f + .009f * level) * (1f - life * .40f) * _unit;
+                var dark = j % 2 != 0;
+                for (var i = 0; i < 32; i++)
+                {
+                    if (i % 8 >= 6) continue;
+                    var a = Point(i);
+                    var b = Point(i + 1);
+                    Line(a, b, width, dark ? tuning.shardPlum : tuning.shardViolet, alpha);
+                    Line(a, b, width * .62f, dark ? tuning.shardViolet : tuning.brightInk, alpha);
+                    if (!dark) Line(a, b, width * .22f, tuning.lilacInk, alpha * .70f);
+                }
+
+                Vector3 Point(int index)
+                {
+                    var angle = Tau * index / 32f;
+                    var jagged = 1f + (.055f + .017f * level) * Mathf.Sin(angle * 7f + j * 2f)
+                        + .035f * Mathf.Cos(angle * 11f + j);
+                    return Behind(Mathf.Cos(angle) * radius * jagged,
+                        Mathf.Sin(angle) * Mathf.Min(1.84f, radius * 1.62f) * jagged, .90f + j * .025f);
+                }
+            }
+        }
+
+        private void DrawRisingInk(int level, float strength)
+        {
+            var count = level == 1 ? 13 : level == 2 ? 23 : 34;
+            for (var i = 0; i < count; i++)
+            {
+                var clock = _time * (.53f + Hash(i + 12f) * .54f) + Hash(i + 18f);
+                var cycle = Mathf.Floor(clock);
+                var life = clock - cycle;
+                var seed = i + cycle * 97f;
+                var sign = Hash(seed + 5f) < .5f ? -1f : 1f;
+                var x = sign * (.30f + Hash(seed + 7f) * .65f);
+                var y = -1.05f + life * (1.32f + .32f * level);
+                var length = Mathf.Min(1.94f - y, (.32f + Hash(seed + 4f) * .64f) * (.70f + .16f * level));
+                var a = Behind(x + sign * life * .16f, y);
+                var b = Behind(x + sign * (.14f + Hash(seed + 8f) * .23f), y + length);
+                var alpha = Ease(life / .13f) * Ease((1f - life) / .29f) * Mathf.Min(1f, strength) * .82f * .76f;
+                var width = (.045f + Hash(seed + 9f) * .10f) * (.72f + level * .14f) * .88f * _unit;
+                Blade(a, b, width, i % 3 == 0 ? tuning.shardViolet : tuning.brightInk, alpha);
+                if (i % 3 != 0)
+                    Blade(Behind(x - .015f, y + .08f), Vector3.Lerp(a, b, .78f), width * .32f, tuning.lilacInk, alpha * .8f);
+            }
+        }
+
+        private void DrawShards(int level, float strength, float energy)
         {
             var baseCount = level == 3 ? 55 : level == 2 ? 28 : 12;
             var count = Mathf.Min(100, Mathf.RoundToInt(baseCount * tuning.shardDensity));
+            var size = strength * (level == 3 ? 1.40f : level == 2 ? 1.05f : .70f) * tuning.shardSize;
             for (var i = 0; i < count; i++)
             {
                 var group = i / 5;
@@ -171,20 +305,24 @@ namespace Game50033
                 var seed = i + cycle * 71f;
                 var angle = Hash(seed + 1f) * Tau;
                 var radial = Radial(angle);
+                var direction = radial + Vector3.up * (.13f + Hash(seed + 7f) * .38f);
                 var reach = _unit * tuning.shardReach;
-                var y = (Hash(seed + 2f) - .5f) * 1.5f * _unit;
-                var travel = (.25f + Hash(seed + 5f) * .56f) * life * energy * reach;
-                var a = _centre + radial * (_radius * (.58f + Hash(seed + 8f) * .52f) + travel)
-                    + Vector3.up * (y + life * .35f * reach);
-                var b = a + radial * ((.08f + Hash(seed + 3f) * .25f) * reach * energy * (1f - .48f * life))
-                    + Vector3.up * ((.04f + Hash(seed + 6f) * .14f) * reach);
-                var width = (.011f + Hash(seed + 9f) * .030f) * _unit * energy;
-                var alpha = Ease(life / .12f) * (1f - Ease((life - .35f) / .65f)) * Mathf.Min(1f, energy) * silence;
-                var ink = Color.Lerp(tuning.violetInk, tuning.lilacInk, Hash(seed + 11f));
-                Blade(a - _cameraRight * .035f * _unit, b - _cameraRight * .035f * _unit, width * 1.25f, tuning.darkInk, alpha * .8f);
-                Blade(a, b, width, ink, alpha);
-                Blade(Vector3.Lerp(a, b, .16f), Vector3.Lerp(a, b, .78f), width * .3f, tuning.lilacInk, alpha * .55f);
+                var y = (-.60f + Hash(seed + 2f) * 1.55f) * _unit;
+                var travel = life * (.58f + energy * .35f) * reach * 1.22f;
+                var a = _centre + radial * (_radius * (.65f + Hash(seed + 5f) * .33f))
+                    + Vector3.up * y + direction * travel;
+                var b = a + direction * ((.12f + Hash(seed + 9f) * .22f) * size * (1f - life * .45f) * 1.85f * _unit);
+                var width = (.040f + Hash(seed + 12f) * .055f) * _unit * size;
+                var alpha = Ease(life / .065f) * Mathf.Pow(1f - life, .6f) * .95f * Mathf.Min(1f, strength);
+                DrawShard(i, a, b, width, alpha);
             }
+        }
+
+        private void DrawShard(int index, Vector3 a, Vector3 b, float width, float alpha)
+        {
+            tuning.ShardColors(index, out var fill, out var backing);
+            Blade(a, b, width * 1.18f, backing, alpha * .8f);
+            Blade(a, b, width, fill, alpha);
         }
 
         // The tail always follows the head towards the same endpoint. No mesh is emitted in the gap.
@@ -230,7 +368,7 @@ namespace Game50033
                 var b = a + backward * ((.055f + Hash(seed + 10f) * .11f) * _unit)
                     + side * ((Hash(seed + 11f) - .5f) * .06f * _unit);
                 var alpha = (.40f + .30f * (1f - progress)) * envelope * Mathf.Min(1f, energy) * silence;
-                Blade(a, b, (.012f + Hash(seed + 13f) * .015f) * energy * _unit, tuning.brightInk, alpha);
+                DrawShard(i, a, b, (.022f + Hash(seed + 13f) * .024f) * energy * _unit * tuning.shardSize, alpha);
             }
 
             Vector3 Sample(float u) => _centre + Radial(phase + u * span) * radius + Vector3.up * (baseY + (u - .5f) * rise);
@@ -270,25 +408,51 @@ namespace Game50033
             }
         }
 
-        private void DrawPulse(float progress, float power)
+        private void DrawPulse(float age, int level, float power)
         {
-            var radius = _radius * (.70f + progress * 1.55f);
-            var alpha = (1f - Ease(progress)) * Mathf.Min(1f, power);
-            for (var i = 0; i < 36; i++)
+            for (var front = 0; front < 2; front++)
             {
-                if (i % 8 >= 5) continue;
-                var angle = i * Tau / 36f + _time * .32f;
-                var jitter = (Hash(i + 19f) - .5f) * .17f * _unit;
-                var a = _centre + Radial(angle) * (radius + jitter);
-                var b = _centre + Radial(angle + Tau / 36f) * (radius + jitter + .09f * _unit) + Vector3.up * (.07f * _unit);
-                Blade(a, b, (.037f + .025f * power) * _unit, tuning.darkInk, alpha);
-                Blade(a, Vector3.Lerp(a, b, .8f), .019f * _unit, tuning.lilacInk, alpha * .8f);
+                var life = (age - front * .15f) / tuning.bossImpactDuration;
+                if (life < 0f || life >= 1f) continue;
+                var spread = 1f - Mathf.Pow(1f - life, 1.65f);
+                var radius = (_radius * .72f) + (1.88f + .34f * level) * spread * _unit * tuning.bossImpactReach;
+                var width = (.105f + .034f * level) * (1f - life * .48f) * (1f - front * .22f)
+                    * _unit * tuning.bossImpactWidth;
+                var alpha = Mathf.Pow(1f - life, .52f) * Mathf.Min(1f, power) * (.96f - front * .18f);
+                var highlight = Vector3.up * (.035f * _unit);
+                for (var i = 0; i < 48; i++)
+                {
+                    if (i % 12 >= 10) continue;
+                    var a = Point(i);
+                    var b = Point(i + 1);
+                    Line(a, b, width, tuning.shardPlum, alpha);
+                    Line(a, b, width * .66f, tuning.brightInk, alpha);
+                    Line(a + highlight, b + highlight, width * .27f, tuning.lilacInk, alpha * .95f);
+                }
+
+                Vector3 Point(int index) =>
+                    _centre + Radial(Tau * index / 48f) * (radius + (.5f - Hash(index / 3 + front * 29)) * .045f * _unit)
+                    + Vector3.up * ((-.60f + front * .10f) * _unit);
             }
+        }
+
+        private void Line(Vector3 a, Vector3 b, float width, Color tint, float alpha)
+        {
+            if (width <= 0f || alpha <= .002f) return;
+            var side = Side(b - a) * width;
+            var index = _vertices.Count;
+            var color = WithAlpha(tint, alpha);
+            Vertex(a + side, color);
+            Vertex(a - side, color);
+            Vertex(b + side, color);
+            Vertex(b - side, color);
+            Triangle(index, index + 1, index + 2);
+            Triangle(index + 1, index + 3, index + 2);
         }
 
         private void Blade(Vector3 a, Vector3 b, float width, Color tint, float alpha)
         {
-            if (alpha <= .002f) return;
+            if (width <= 0f || alpha <= .002f) return;
             var side = Side(b - a) * width;
             var index = _vertices.Count;
             var color = WithAlpha(tint, alpha);
@@ -308,10 +472,11 @@ namespace Game50033
 
         private static Vector3 Radial(float angle) => new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
 
-        private void Vertex(Vector3 world, Color32 color)
+        private void Vertex(Vector3 world, Color32 color, Vector3 uv = default)
         {
             _vertices.Add(_worldToInk.MultiplyPoint3x4(world));
             _colors.Add(color);
+            _uvs.Add(uv);
         }
 
         private void Triangle(int a, int b, int c)
@@ -327,29 +492,30 @@ namespace Game50033
             return tint;
         }
 
-        private void CreateInk()
+        private MeshRenderer CreateInk(string label, int order, out Mesh mesh)
         {
-            var child = new GameObject("Discordance strokes and shards") { layer = body.gameObject.layer };
+            var child = new GameObject(label) { layer = body.gameObject.layer };
             child.transform.SetParent(transform, false);
-            _mesh = new Mesh { name = "Discordance ink geometry" };
-            _mesh.MarkDynamic();
-            child.AddComponent<MeshFilter>().sharedMesh = _mesh;
-            _ink = child.AddComponent<MeshRenderer>();
-            Configure(_ink);
+            mesh = new Mesh { name = label };
+            mesh.MarkDynamic();
+            child.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = child.AddComponent<MeshRenderer>();
+            Configure(renderer, order);
+            return renderer;
         }
 
-        private void Configure(Renderer renderer)
+        private void Configure(Renderer renderer, int order)
         {
             renderer.sharedMaterial = tuning.auraMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.sortingLayerID = body.sortingLayerID;
-            renderer.sortingOrder = body.sortingOrder + 1;
+            renderer.sortingOrder = order;
         }
 
-        private void PresentImpressions(float energy)
+        private void PresentImpressions(int level, float strength, Vector2 centre)
         {
-            if (energy <= .001f)
+            if (strength <= .001f || tuning.overprintOffset <= 0f)
             {
                 foreach (var impression in _impressions)
                     if (impression) impression.enabled = false;
@@ -364,30 +530,36 @@ namespace Game50033
                 : material && material.HasProperty(SpriteRotation) ? material.GetFloat(SpriteRotation) : 0f;
             var pivot = _bodyProperties.HasVector(SpritePivot) ? _bodyProperties.GetVector(SpritePivot)
                 : material && material.HasProperty(SpritePivot) ? material.GetVector(SpritePivot) : Vector4.zero;
-            var beat = .5f + .5f * Mathf.Sin(_time * 8.6f);
-            var distance = (.025f + .10f * energy) * (.35f + beat * beat * .65f) * .55f * _unit * tuning.overprintOffset;
             for (var i = 0; i < _impressions.Length; i++)
             {
+                var order = body.sortingOrder - 1 - i;
                 if (!_impressions[i])
                 {
                     var child = new GameObject("Discordance silhouette overprint") { layer = body.gameObject.layer };
                     child.transform.SetParent(body.transform, false);
                     _impressions[i] = child.AddComponent<SpriteRenderer>();
-                    Configure(_impressions[i]);
+                    Configure(_impressions[i], order);
                 }
                 var impression = _impressions[i];
+                var beat = .5f + .5f * Mathf.Sin(_time * (2.2f + i * .39f) + i * 2.16f);
+                var distance = (.075f + .048f * level + .045f * i) * strength * (.70f + .45f * beat)
+                    * 1.14f * _unit * tuning.overprintOffset;
+                var growth = 1f + (.035f + .020f * i) * strength * (.7f + .6f * beat);
                 impression.sprite = body.sprite;
                 impression.maskInteraction = body.maskInteraction;
                 impression.sortingLayerID = body.sortingLayerID;
-                impression.sortingOrder = body.sortingOrder + 1;
-                impression.enabled = distance > .001f;
-                var tint = i == 0 ? tuning.darkInk : tuning.brightInk;
-                tint.a *= body.color.a * Mathf.Clamp01(energy * (i == 0 ? .38f : .26f));
+                impression.sortingOrder = order;
+                var tint = i == 0 ? tuning.shardViolet : tuning.brightInk;
+                tint.a *= body.color.a * Mathf.Clamp((tuning.overprintOpacity[level - 1] - .045f * i) * strength, 0f, .70f);
+                impression.enabled = tint.a > .001f;
+                var flipX = body.flipX ? -1f : 1f;
+                var flipY = body.flipY ? -1f : 1f;
                 _properties.SetColor(InkTint, tint);
-                _properties.SetVector(Impression, new Vector4(body.flipX ? -1f : 1f, body.flipY ? -1f : 1f, rotation, 1f));
+                _properties.SetVector(Impression, new Vector4(flipX, flipY, rotation, 1f));
                 _properties.SetVector(SpritePivot, pivot);
-                _properties.SetVector(InkOffset, new Vector4(distance * (i == 0 ? -1f : 1.5f),
-                    distance * (i == 0 ? .4f : -.3f), (.06f + i * .055f) * _unit, 0f));
+                _properties.SetVector(InkScale, new Vector4(centre.x * flipX, centre.y * flipY, growth, 0f));
+                _properties.SetVector(InkOffset, new Vector4(distance * (i == 0 ? -1f : 1f),
+                    .05f * _unit + distance * (.35f + .15f * i), (.12f + i * .055f) * _unit, 0f));
                 impression.SetPropertyBlock(_properties);
             }
         }

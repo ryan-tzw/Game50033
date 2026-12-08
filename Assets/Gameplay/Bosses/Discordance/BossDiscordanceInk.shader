@@ -6,6 +6,7 @@ Shader "Crescendo/Boss Discordance Ink"
         [HideInInspector] _InkTint ("Impression tint", Color) = (1,1,1,1)
         [HideInInspector] _InkImpression ("Flip XY, rotation, impression enabled", Vector) = (1,1,0,0)
         [HideInInspector] _InkOffset ("Impression offset", Vector) = (0,0,0,0)
+        [HideInInspector] _InkScale ("Impression centre and scale", Vector) = (0,0,1,0)
         [HideInInspector] _SpritePivot ("Sprite pivot", Vector) = (0,0,0,0)
     }
     SubShader
@@ -30,11 +31,11 @@ Shader "Crescendo/Boss Discordance Ink"
             SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
                 half4 _InkTint;
-                float4 _InkImpression, _InkOffset, _SpritePivot;
+                float4 _InkImpression, _InkOffset, _InkScale, _SpritePivot;
             CBUFFER_END
 
-            struct Attributes { float3 positionOS : POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };
+            struct Attributes { float3 positionOS : POSITION; float3 uv : TEXCOORD0; half4 color : COLOR; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 uv : TEXCOORD0; half4 color : COLOR; };
 
             Varyings Vert(Attributes input)
             {
@@ -49,6 +50,7 @@ Shader "Crescendo/Boss Discordance Ink"
                 {
                     // Match the avatar's billboard projection and use its physical sprite plane for depth.
                     float2 local = input.positionOS.xy * _InkImpression.xy;
+                    local = _InkScale.xy + (local - _InkScale.xy) * _InkScale.z;
                     float2 scale = float2(length(TransformObjectToWorldDir(float3(1,0,0), false)),
                                           length(TransformObjectToWorldDir(float3(0,1,0), false)));
                     float2 offset = (local - _SpritePivot.xy) * scale;
@@ -69,7 +71,20 @@ Shader "Crescendo/Boss Discordance Ink"
             {
                 half4 color = input.color;
                 if (_InkImpression.w > .5)
-                    color.a *= SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a;
+                    color.a *= SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv.xy).a;
+                else if (input.uv.z > 1.5)
+                    color.a *= (1 - smoothstep(.64, 1, abs(input.uv.x)))
+                        * (1 - smoothstep(.87, 1, abs(input.uv.y)));
+                else if (input.uv.z > .5)
+                {
+                    float field = 1 - smoothstep(.28, 1.22, length(input.uv.xy) * 1.22);
+                    color.a *= field;
+                    half3 plum = half3(.26, .08, .43);
+                    #ifndef UNITY_COLORSPACE_GAMMA
+                        plum = SRGBToLinear(plum);
+                    #endif
+                    color.rgb = lerp(plum, color.rgb, field);
+                }
                 return half4(color.rgb * color.a, color.a);
             }
             ENDHLSL

@@ -22,6 +22,7 @@ MonoBehaviour:
   overchargedIntensity: 1.42
   motionSpeed: 1
   meterSpray: 1
+  meterOverprintOffset: 1.45
   stageTwoShake: 0.65
   overchargedShake: 1.7
   showResonanceStream: 0
@@ -29,12 +30,19 @@ MonoBehaviour:
   auraMaterial: {fileID: 2100000, guid: a2bf47527fd121564ad195870b4811cd, type: 2}
   shardDensity: 1
   shardReach: 1
+  shardSize: 1
   shardLifetime: 0.5
+  shardViolet: {r: 0.32, g: 0.16, b: 0.48, a: 1}
+  shardPlum: {r: 0.12, g: 0.10, b: 0.16, a: 1}
   strokeRadius: 1
   strokeWidth: 1
   strokeRate: 1
   overprintOffset: 1
+  overprintOpacity: {x: 0.4, y: 0.5, z: 0.6}
   thresholdPulseDuration: 0.55
   thresholdPulseStrength: 1
+  bossImpactDuration: 1.02
+  bossImpactReach: 1
+  bossImpactWidth: 1
   resonanceDuration: 0.8
   resonanceSuppression: 0.88

@@ -214,8 +214,10 @@ namespace Game50033
 
             if (discordanceVisuals != null)
             {
-                _meterInk = new DiscordanceMeterInk(discordanceVisuals, discordanceFillSlant);
+                _meterInk = new DiscordanceMeterInk(discordanceVisuals, discordanceFillSlant, slant, border);
                 _meterInk.style.display = DisplayStyle.None;
+                _meterInk.Overprint.style.display = DisplayStyle.None;
+                _discordanceBar.Insert(0, _meterInk.Overprint);
                 _discordanceFill.parent.Insert(1, _meterInk);
             }
 
@@ -345,6 +347,7 @@ namespace Game50033
             if (!_inkVisible) return;
             _inkVisible = false;
             _meterInk.style.display = DisplayStyle.None;
+            _meterInk.Overprint.style.display = DisplayStyle.None;
             _discordanceBar.style.translate = new Translate(0f, 0f);
             PresentStream(false);
         }

@@ -5,20 +5,23 @@ using static Game50033.DiscordanceVisualFeedback;
 
 namespace Game50033
 {
-    // Study 09 uses the filled ribbon as a mask, while its spray has its own footprint.
+    // The interior follows the fill mask. The overprint follows the full, authored ribbon.
     internal sealed class DiscordanceMeterInk : VisualElement
     {
         private readonly DiscordanceVisualTuning _tuning;
         private readonly float _slant;
         private readonly List<Vector2> _mask = new(24);
+        private readonly List<Vector2> _ribbon = new(48);
         private List<Vector2> _polygon = new(48);
         private List<Vector2> _scratch = new(48);
+        private List<Vector2> _remainder = new(48);
         private Painter2D _painter;
         private Vector2 _scale;
         private float _width, _height, _time, _energy, _fraction, _pulse, _release, _before, _after;
         private int _level;
+        internal VisualElement Overprint { get; }
 
-        internal DiscordanceMeterInk(DiscordanceVisualTuning tuning, float slant)
+        internal DiscordanceMeterInk(DiscordanceVisualTuning tuning, float slant, float ribbonSlant, float border)
         {
             _tuning = tuning;
             _slant = slant;
@@ -26,12 +29,17 @@ namespace Game50033
             style.position = Position.Absolute;
             style.left = style.right = style.top = style.bottom = 0f;
             generateVisualContent += Draw;
+            Overprint = new VisualElement { name = "discordance-overprint", pickingMode = PickingMode.Ignore };
+            Overprint.style.position = Position.Absolute;
+            Overprint.style.left = Overprint.style.right = Overprint.style.top = Overprint.style.bottom = 0f;
+            Overprint.generateVisualContent += context => DrawOverprint(context, ribbonSlant, border);
         }
 
         internal bool Present(int level, float fraction, float pulse, float release, float before, float after)
         {
             var visible = level > 0 || release < 1f;
             style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            Overprint.style.display = level > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (!visible) return false;
             _level = level;
             _fraction = fraction;
@@ -42,6 +50,7 @@ namespace Game50033
             _time = Time.time * _tuning.motionSpeed;
             _energy = _tuning.Intensity(level) * Mathf.Lerp(1f, 1f - _tuning.resonanceSuppression, 1f - Ease(release));
             MarkDirtyRepaint();
+            Overprint.MarkDirtyRepaint();
             return true;
         }
 
@@ -70,7 +79,6 @@ namespace Game50033
             BuildMask(_fraction);
             if (_energy > .001f)
             {
-                DrawOverprint();
                 DrawBrushes();
                 var amplitude = 2f + Mathf.Min(1.6f, _energy) * 3.8f;
                 DrawTrace(92f, -3f - _energy * 2f, amplitude * .8f, .65f + _energy * .4f, _tuning.darkInk, _energy * .8f);
@@ -88,15 +96,42 @@ namespace Game50033
                 DrawSweep(_release, 9f, .74f * (1f - Ease(_release)));
         }
 
-        private void DrawOverprint()
+        private void DrawOverprint(MeshGenerationContext context, float slant, float border)
         {
+            var rect = context.visualElement.contentRect;
+            if (rect.width <= 2f * border || rect.height <= 0f || _energy <= .001f) return;
             var phase = .5f + .5f * Mathf.Sin(_time * 19f);
-            var shift = (.6f + (_level >= 3 ? 1.1f : 0f)) * _energy * phase
-                + (1f - Ease(_pulse)) * 1.8f;
+            var kick = (1f - Ease(_pulse)) * _tuning.thresholdPulseStrength;
+            var shift = ((.6f + (_level >= 3 ? 1.1f : 0f)) * _energy * phase + kick * 1.8f)
+                * _tuning.meterOverprintOffset * (rect.height / 26f);
+            if (shift <= .01f) return;
+
+            _painter = context.painter2D;
+            BuildRibbon(_ribbon, rect.width, rect.height, Mathf.Min(slant, (rect.width - 2f * border) * .4f), 8);
             _polygon.Clear();
-            foreach (var point in _mask) _polygon.Add(point + new Vector2(shift * 2f, shift));
-            Clip(new Vector2(0f, _height), new Vector2(_width, _height));
-            Paint(_tuning.brightInk, Mathf.Min(.8f, _energy * .65f));
+            var offset = rect.position + new Vector2(shift * 2f, shift);
+            foreach (var point in _ribbon) _polygon.Add(point + offset);
+
+            // Partition the translated convex shape into disjoint pieces outside the original.
+            var opacity = Mathf.Min(.8f, _energy * .65f + kick * .18f);
+            for (var i = 0; i < _ribbon.Count && _polygon.Count > 2; i++)
+            {
+                var a = _ribbon[i] + rect.position;
+                var b = _ribbon[(i + 1) % _ribbon.Count] + rect.position;
+                if ((b - a).sqrMagnitude < .0001f) continue;
+                PaintOutsideEdge(a, b, opacity);
+            }
+        }
+
+        private void PaintOutsideEdge(Vector2 a, Vector2 b, float opacity)
+        {
+            // Both halves are computed from the same polygon before reusing the clipping buffers.
+            _remainder.Clear();
+            _remainder.AddRange(_polygon);
+            Clip(a, b, keepRight: true);
+            Paint(_tuning.brightInk, opacity);
+            (_remainder, _polygon) = (_polygon, _remainder);
+            Clip(a, b);
         }
 
         private void DrawBrushes()
@@ -146,30 +181,42 @@ namespace Game50033
 
         private void DrawSpray()
         {
-            var stagePower = _level >= 3 ? .95f : _level == 2 ? .65f : .2f;
-            var power = Mathf.Min(2f, _energy * _tuning.meterSpray
+            var stagePower = _level >= 3 ? 1.32f : _level == 2 ? .98f : .65f;
+            var nominal = _level >= 3 ? 1.42f : _level == 2 ? .95f : .45f;
+            var power = Mathf.Min(1.65f, _energy / nominal * _tuning.meterSpray
                 + (1f - Ease(_pulse)) * .32f * _tuning.thresholdPulseStrength) * stagePower;
             var phase = _time * (1.6f + (_level >= 2 ? .6f : 0f) + (_level >= 3 ? .75f : 0f));
             var beat = Mathf.Pow(.5f + .5f * Mathf.Sin(phase * 2f * Mathf.PI), 5f);
             for (var j = 0; j < 29; j++)
             {
                 var id = j + 3f;
-                var clock = _time * (.85f + Hash(id + 4f) * .7f) + Hash(id + 8f);
+                var clock = _time * (.78f + Hash(id + 4f) * .60f) + Hash(id + 8f);
                 var cycle = Mathf.Floor(clock);
                 var life = clock - cycle;
                 var seed = id + cycle * 41f;
-                if (Hash(id + 19f) > Mathf.Min(1f, power * .8f)) continue;
+                if (Hash(id + 19f) > Mathf.Min(1f, power * .65f)) continue;
                 var direction = Hash(seed + 5f) > .2f ? 1f : -1f;
-                var length = (4f + Hash(seed + 2f) * 10f) * power * .8f;
-                var travel = (5f + Hash(seed + 3f) * 13f) * power * life;
+                var length = (13f + Hash(seed + 2f) * 20f) * power * _tuning.shardSize;
+                var travel = (12f + Hash(seed + 3f) * 22f) * power * life;
                 var start = Hash(seed + 11f) * Mathf.Max(0f, 468f * _fraction - 8f);
-                var y = 21f + travel * .65f + beat * 2f;
-                var x = start + direction * travel * .6f;
-                var alpha = Ease(life / .1f) * (1f - Ease((life - .45f) / .55f))
-                    * Mathf.Min(1f, power) * (1f - Ease((y - 38f) / 14f));
-                Blade(Scale(x, y), Scale(x + direction * length * (1f - life * .55f), y + length * .52f),
-                    (.65f + Hash(seed + 9f) * 1.15f) * power * _scale.y,
-                    Color.Lerp(_tuning.violetInk, _tuning.lilacInk, Hash(seed + 13f)), alpha, false);
+                var y = 21f + travel * .82f + beat * 4f * power;
+                var a = new Vector2(start * _scale.x + direction * travel * .85f * _scale.y, y * _scale.y);
+                var b = a + new Vector2(direction * length * (1f - life * .43f), length * .90f) * _scale.y;
+                var alpha = Ease(life / .065f) * Ease((1f - life) / .32f) * Mathf.Min(1f, power * 1.65f);
+                var width = (3.1f + Hash(seed + 9f) * 3.4f) * power * _scale.y * _tuning.shardSize;
+                _tuning.ShardColors(j, out var fill, out var backing);
+                DrawShard(width * 1.18f, backing, alpha * .8f);
+                DrawShard(width, fill, alpha);
+
+                void DrawShard(float halfWidth, Color tint, float opacity)
+                {
+                    if (halfWidth <= 0f || opacity <= .002f) return;
+                    var axis = b - a;
+                    var side = Vector2.Perpendicular(axis).normalized * halfWidth;
+                    Quad(a, a + axis * .28f + side, b, a + axis * .60f - side * .55f);
+                    Clip(new Vector2(0f, _height), new Vector2(_width, _height));
+                    Paint(tint, opacity);
+                }
             }
         }
 
@@ -199,15 +246,19 @@ namespace Game50033
 
         private void BuildMask(float fraction)
         {
-            // Match CrescendoDecorations.PaintRibbon's rounded, slanted fill.
             var width = _width * fraction;
-            var slant = Mathf.Min(_slant, width * .4f);
-            var round = Mathf.Min(_height * .48f, Mathf.Min(width * .16f, (width - slant) * .45f));
+            BuildRibbon(_mask, width, _height, Mathf.Min(_slant, width * .4f), 4);
+        }
+
+        // Match CrescendoDecorations.PaintRibbon's rounded, slanted outline.
+        private static void BuildRibbon(List<Vector2> points, float width, float height, float slant, int segments)
+        {
+            var round = Mathf.Min(height * .48f, Mathf.Min(width * .16f, (width - slant) * .45f));
             var a = new Vector2(slant, 0f);
             var b = new Vector2(width, 0f);
-            var c = new Vector2(width - slant, _height);
-            var d = new Vector2(0f, _height);
-            _mask.Clear();
+            var c = new Vector2(width - slant, height);
+            var d = new Vector2(0f, height);
+            points.Clear();
             Corner(d, a, b);
             Corner(a, b, c);
             Corner(b, c, d);
@@ -217,10 +268,10 @@ namespace Game50033
             {
                 var from = corner + (previous - corner).normalized * round;
                 var to = corner + (next - corner).normalized * round;
-                for (var i = 0; i <= 4; i++)
+                for (var i = 0; i <= segments; i++)
                 {
-                    var t = i * .25f;
-                    _mask.Add(Vector2.Lerp(Vector2.Lerp(from, corner, t), Vector2.Lerp(corner, to, t), t));
+                    var t = i / (float)segments;
+                    points.Add(Vector2.Lerp(Vector2.Lerp(from, corner, t), Vector2.Lerp(corner, to, t), t));
                 }
             }
         }
