@@ -35,8 +35,7 @@ namespace Game50033
         {
             internal Vector3 Origin;
             internal Color Color;
-            internal Color AshColor;
-            internal float Release, Lifetime, Size, Seed, Speed, Lift;
+            internal float Release, Lifetime, Size, Seed, Speed, Lift, Accent;
             internal int ParentIndex;
         }
 
@@ -118,19 +117,17 @@ namespace Game50033
                     var seed = Hash(x, y, i + 12);
                     var start = release + (i == 0 ? 0f : Mathf.Lerp(0.02f, 0.08f, seed));
                     var lifetime = Mathf.Lerp(minLife, maxLife, seed);
-                    var ashColor = seed > 0.82f ? new Color(0.85f, 0.79f, 0.65f)
-                        : seed > 0.45f ? new Color(0.61f, 0.59f, 0.54f) : new Color(0.44f, 0.44f, 0.40f);
                     _fragments[index++] = new Fragment
                     {
                         Origin = origin,
                         Color = linear ? color.linear : color,
-                        AshColor = linear ? ashColor.linear : ashColor,
                         Release = start,
                         Lifetime = lifetime,
                         Size = i == 0 ? Mathf.Lerp(0.45f, 0.80f, seed) : Mathf.Lerp(0.1875f, 0.4625f, seed),
                         Seed = seed,
                         Speed = Mathf.Lerp(6.25f, 23.75f, Hash(y, x, i + 21)),
                         Lift = Mathf.Lerp(2.5f, 9.375f, Hash(x, y, i + 31)),
+                        Accent = Hash(x, y, i + 61),
                         ParentIndex = i == 0 ? -1 : coarseFragment
                     };
                     _lastParticleEnd = Mathf.Max(_lastParticleEnd, start + lifetime);
@@ -175,6 +172,9 @@ namespace Game50033
             _indices.Clear();
             var wind = _tuning.ashWindDirection.sqrMagnitude > 0.0001f
                 ? _tuning.ashWindDirection.normalized : Vector2.right;
+            var minimumBrightness = _tuning.ashMinimumBrightness;
+            if (QualitySettings.activeColorSpace == ColorSpace.Gamma)
+                minimumBrightness = Mathf.LinearToGammaSpace(minimumBrightness);
             foreach (var fragment in _fragments)
             {
                 var elapsed = age - fragment.Release;
@@ -187,9 +187,24 @@ namespace Game50033
                     var parent = _fragments[fragment.ParentIndex];
                     center += Drift(parent, fragment.Release - parent.Release, wind);
                 }
-                var size = Mathf.Max(0.125f, fragment.Size * (1f - 0.77f * life)) * _tuning.ashParticleSize;
-                var color = Color.Lerp(fragment.Color, fragment.AshColor, Mathf.SmoothStep(0f, 1f, (life - 0.09f) / 0.29f));
-                color.a *= (1f - Mathf.SmoothStep(0f, 1f, life)) * (fine ? 0.7f : 0.97f);
+                var sizeMultiplier = fine ? _tuning.fineAshSizeMultiplier : _tuning.coarseAshSizeMultiplier;
+                var size = fragment.Size * (1f - _tuning.ashLifetimeShrinkage * life)
+                    * _tuning.ashParticleSize * sizeMultiplier;
+                var color = fragment.Color;
+                var peak = Mathf.Max(color.r, Mathf.Max(color.g, color.b));
+                var brightness = 1f + _tuning.ashEmission;
+                if (fragment.Accent < _tuning.ashAccentChance) brightness += _tuning.ashAccentBoost;
+                if (peak > 0f)
+                {
+                    brightness *= Mathf.Max(1f, minimumBrightness / peak);
+                    color.r *= brightness;
+                    color.g *= brightness;
+                    color.b *= brightness;
+                }
+                else color.r = color.g = color.b = minimumBrightness * brightness;
+
+                var fade = Mathf.InverseLerp(_tuning.ashFadeStart, 1f, life);
+                color.a *= (1f - Mathf.SmoothStep(0f, 1f, fade)) * (fine ? 0.7f : 0.97f);
 
                 var dx = _right * (_pixelWidth * size * 0.5f);
                 var dy = _up * (_pixelHeight * size * 0.5f);
@@ -217,7 +232,7 @@ namespace Game50033
         {
             var t = elapsed * _tuning.ashDispersalSpeed;
             var wind = (fragment.Speed * t + 4.375f * t * t) * _tuning.ashWindStrength;
-            var lift = fragment.Lift * t * 0.55f
+            var lift = fragment.Lift * t * 0.55f * _tuning.ashLiftStrength
                 + Mathf.Sin(t * 5f + fragment.Seed * 12f) * 1.5f * t * _tuning.ashTurbulence;
             return _right * (direction.x * wind * _pixelWidth) + _up * ((direction.y * wind + lift) * _pixelHeight);
         }

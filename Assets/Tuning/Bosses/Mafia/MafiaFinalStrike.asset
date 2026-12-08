@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 875852414cdd4b578ca1843cca1684a0, type: 3}
   m_Name: MafiaFinalStrike
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.FinalStrikeTuning
-  slowTimeScale: 0.35
+  slowTimeScale: 0.195
   slowHoldDuration: 1
   slowRecoveryDuration: 1
   cameraSizeScale: 0.65
@@ -21,7 +21,7 @@ MonoBehaviour:
   cameraShakeDuration: 0.18
   cameraShakeAmplitude: 0.12
   fatalFlashDuration: 0.22
-  spriteShakeDuration: 0.22
+  spriteShakeDuration: 0.31
   spriteShakeDistance: 0.15
   poseHoldDuration: 0.35
   animationSpeed: 1
@@ -36,9 +36,18 @@ MonoBehaviour:
   erosionEdgeColor: {r: 0.843, g: 0.788, b: 0.659, a: 1}
   fineAshParticlesPerPixel: 2
   ashParticleSize: 1
+  coarseAshSizeMultiplier: 2.34
+  fineAshSizeMultiplier: 3.86
+  ashLifetimeShrinkage: 0.25
+  ashMinimumBrightness: 0.13
+  ashAccentChance: 0.08
+  ashAccentBoost: 0.22
+  ashEmission: 0.1
+  ashFadeStart: 0.45
   minAshLifetime: 0.55
   maxAshLifetime: 1.42
-  ashWindDirection: {x: 1, y: 0.4}
-  ashWindStrength: 1
-  ashTurbulence: 1
-  ashDispersalSpeed: 1
+  ashWindDirection: {x: 1, y: 1.23}
+  ashWindStrength: 2.12
+  ashLiftStrength: 1
+  ashTurbulence: 3.72
+  ashDispersalSpeed: 1.38
