@@ -9208,8 +9208,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.2, y: 6.221158, z: 1.2343731}
-  m_Center: {x: 0, y: 2.610579, z: 0.11718655}
+  m_Size: {x: 1.2, y: 6.221158, z: 1.539854}
+  m_Center: {x: 0, y: 2.610579, z: 0.26992702}
 --- !u!1001 &682931034
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11167,8 +11167,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1.2}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1.7548523, y: 1, z: 1.2}
+  m_Center: {x: 0.37742615, y: 0, z: 0}
 --- !u!1001 &809016313
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12334,8 +12334,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.2, y: 2.6881952, z: 1.146512}
-  m_Center: {x: 0, y: 0.8440976, z: -0.073256016}
+  m_Size: {x: 1.2, y: 2.6881952, z: 2.0106792}
+  m_Center: {x: 0, y: 0.8440976, z: -0.5053396}
 --- !u!1001 &864266299
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -19263,8 +19263,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1.2}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1.2008667, y: 1, z: 1.2}
+  m_Center: {x: 0.10043335, y: 0, z: 0}
 --- !u!1001 &1376583493
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -28544,7 +28544,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_BoundingSphereOverride: {x: 9.1835e-41, y: 2.0387484e-38, z: 4.5697343e-37, w: 4.1326e-40}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0

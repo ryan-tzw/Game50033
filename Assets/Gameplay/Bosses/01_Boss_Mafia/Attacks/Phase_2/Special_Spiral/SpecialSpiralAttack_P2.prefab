@@ -47,7 +47,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.SpecialSpiralAttack
   windUpTime: 1
   activeTime: 5
-  recoveryTime: 3
+  recoveryTime: 2
   _projectile: {fileID: 0}
   _numberOfProjectiles: 1
   _numberOfTargets: 0
@@ -78,7 +78,7 @@ MonoBehaviour:
   radius: 15
   rotating: 1
   _rotating: 0
-  rotationSpeed: 3
+  rotationSpeed: 3.5
   newMaterial: {fileID: 2100000, guid: b44b6b1b0af3f9e4da1d09f37d7bc2c9, type: 2}
   pointsOnLine: 30
   amplitude: 1.5
