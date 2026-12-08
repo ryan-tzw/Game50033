@@ -127,7 +127,8 @@ namespace Game50033
         }
 
         internal void ShowPreview(VisualElement root, CrescendoUiTheme uiTheme, CrescendoUiPlaygroundTuning uiTuning,
-            Font notationFont, Sprite seatedPose, GameObject[] instruments, CharacterDefinition[] roster, bool victory)
+            Font notationFont, Sprite seatedPose, GameObject[] instruments, CharacterDefinition[] roster,
+            GameplayHudTuning hud, bool victory)
         {
             theme = uiTheme;
             decorations = uiTuning;
@@ -152,12 +153,9 @@ namespace Game50033
             {
                 var character = roster[i];
                 if (character == null) continue;
-                var entry = new VisualElement { pickingMode = PickingMode.Ignore };
-                entry.AddToClassList("result-player");
-                entry.Add(BuildPlayerArt(character, character.Tint));
-                entry.Add(ResultAwardBadge.Create(character.Tint, SampleAward(i), theme, decorations, i, defeat: true));
-                awards.Add(entry);
+                AddDefeatAward(awards, character, character.Tint, SampleAward(i), i, hud);
             }
+            FitDefeatAwards(awards, hud);
             BuildDefeatChoices();
             SetDefeatReadyCount(2, roster.Length);
         }
@@ -445,16 +443,29 @@ namespace Game50033
             var session = FindFirstObjectByType<GameSession>();
             if (session == null) return;
 
+            var hud = _awardHud?.Tuning;
             foreach (var player in session.Players.Where(player => player != null).OrderBy(player => player.PlayerIndex))
             {
-                var entry = new VisualElement { pickingMode = PickingMode.Ignore, name = $"defeat-award-player-{player.PlayerIndex}" };
-                entry.AddToClassList("result-player");
-
-                entry.Add(BuildPlayerArt(player.Character, player.CharacterTint));
-                AddModalAward(entry, player.PlayerIndex, ResultAwardBadge.Create(player.CharacterTint,
-                    encounterManager.AwardFor(player.PlayerIndex), theme, decorations, player.PlayerIndex, defeat: true));
-                awards.Add(entry);
+                AddDefeatAward(awards, player.Character, player.CharacterTint,
+                    encounterManager.AwardFor(player.PlayerIndex), player.PlayerIndex, hud);
             }
+            FitDefeatAwards(awards, hud);
+        }
+
+        private void AddDefeatAward(VisualElement awards, CharacterDefinition character, Color accent,
+            EncounterAward award, int slot, GameplayHudTuning hud)
+        {
+            var entry = AddGroup(awards, "defeat-award-column");
+            entry.name = $"defeat-award-player-{slot}";
+            entry.style.maxWidth = hud != null ? hud.columnWidth : 440f;
+            entry.Add(BuildPlayerArt(character, accent));
+            entry.Add(new ResultAwardPanel(accent, award, theme, decorations, hud, slot));
+        }
+
+        private void FitDefeatAwards(VisualElement awards, GameplayHudTuning hud)
+        {
+            var width = (hud != null ? hud.columnWidth : 440f) + 16f;
+            _results.Q("result-frame").style.width = Mathf.Max(880f, width * awards.childCount + 46f);
         }
 
         private void AddModalAward(VisualElement column, int slot, ResultAwardBadge badge)

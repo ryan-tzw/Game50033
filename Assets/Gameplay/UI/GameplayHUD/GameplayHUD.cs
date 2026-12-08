@@ -88,6 +88,7 @@ namespace Game50033
         }
 
         internal void EnableResultsLayout() => _resultsLayout = true;
+        internal GameplayHudTuning Tuning => tuning;
         internal bool ToggleInspection => tuning == null || tuning.toggleAbilityInspection;
 
         internal void ShowResultAwards(EncounterManager encounter)
@@ -97,9 +98,8 @@ namespace Game50033
                 var player = panel?.BoundPlayer;
                 if (player == null) continue;
 
-                panel.ClearVictoryAwards();
-                panel.AddVictoryAward(ResultAwardBadge.Create(player.CharacterTint, encounter.AwardFor(player.PlayerIndex),
-                    instrumentTheme, instrumentTuning, player.PlayerIndex));
+                panel.ShowVictoryAward(new ResultAwardPanel(player.CharacterTint, encounter.AwardFor(player.PlayerIndex),
+                    instrumentTheme, instrumentTuning, tuning, player.PlayerIndex));
             }
         }
 

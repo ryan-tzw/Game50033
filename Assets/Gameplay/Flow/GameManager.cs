@@ -196,7 +196,7 @@ namespace Game50033
             if (!CanReadResultsInput) return;
 
             var players = Players;
-            UpdateAwardInspection(players);
+            if (ShowFullSetSummary) UpdateAwardInspection(players);
             var changedAction = false;
             if (CanChooseDefeatAction)
             {

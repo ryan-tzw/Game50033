@@ -75,9 +75,7 @@
 .ability-inspect-marker { position: absolute; left: -3px; top: -3px; right: -3px; bottom: -3px; border-width: 1.5px; border-radius: 7px; }
 
 .victory-awards {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
+    display: none;
     margin-bottom: 8px;
     margin-top: 5px;
 }

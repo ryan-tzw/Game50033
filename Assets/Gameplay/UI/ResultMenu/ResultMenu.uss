@@ -64,6 +64,12 @@
     align-items: center;
     margin: 7px 10px 4px;
 }
+.defeat-award-column {
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    margin: 7px 8px 4px;
+}
 .defeat-award-art {
     width: 112px;
     height: 65px;
