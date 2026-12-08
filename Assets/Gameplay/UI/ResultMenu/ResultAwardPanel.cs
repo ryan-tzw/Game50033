@@ -29,7 +29,7 @@ namespace Game50033
             }
             Add(surface);
 
-            var watermark = Medal(definition.Icon, theme.Cream, theme.BasePlum, showInnerRim: false, outlineOnly: true);
+            var watermark = Medal(definition.Icon, theme.Cream, theme.BasePlum, outlineOnly: true);
             watermark.AddToClassList("encounter-award-watermark");
             surface.Add(watermark);
             surface.Add(CrescendoDecorations.CornerInk(decorations.dither, decorations.ditherMaterial,
@@ -37,10 +37,7 @@ namespace Game50033
 
             var medal = new VisualElement { pickingMode = PickingMode.Ignore };
             medal.AddToClassList("encounter-award-medal");
-            var overprint = Medal(null, accent, accent, showInnerRim: false);
-            overprint.AddToClassList("encounter-award-medal-overprint");
-            medal.Add(overprint);
-            medal.Add(Medal(definition.Icon, theme.Cream, theme.BasePlum, showInnerRim: true));
+            medal.Add(Medal(definition.Icon, accent, theme.BasePlum));
             surface.Add(medal);
 
             var copy = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -67,7 +64,7 @@ namespace Game50033
             }
         }
 
-        private static VisualElement Medal(string glyph, Color rim, Color face, bool showInnerRim, bool outlineOnly = false)
+        private static VisualElement Medal(string glyph, Color rim, Color face, bool outlineOnly = false)
         {
             var art = new VisualElement { pickingMode = PickingMode.Ignore };
             art.AddToClassList("encounter-award-medal-art");
@@ -96,9 +93,9 @@ namespace Game50033
                 }
                 var center = new Vector2(.5f, .46f) * width;
                 Circle(.45f, rim);
-                if (!outlineOnly && glyph != null) Circle(.397f, face);
-                if (showInnerRim)
+                if (!outlineOnly)
                 {
+                    Circle(.397f, face);
                     Circle(.345f, rim);
                     Circle(.321f, face);
                 }
@@ -113,14 +110,11 @@ namespace Game50033
                     else painter.Fill();
                 }
             };
-            if (glyph != null)
-            {
-                var icon = new VisualElement { pickingMode = PickingMode.Ignore };
-                icon.AddToClassList("encounter-award-medal-icon");
-                icon.AddToClassList("result-award-icon--" + glyph);
-                icon.style.unityBackgroundImageTintColor = rim;
-                art.Add(icon);
-            }
+            var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+            icon.AddToClassList("encounter-award-medal-icon");
+            icon.AddToClassList("result-award-icon--" + glyph);
+            icon.style.unityBackgroundImageTintColor = rim;
+            art.Add(icon);
             return art;
         }
     }

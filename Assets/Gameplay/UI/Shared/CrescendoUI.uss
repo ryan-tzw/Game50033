@@ -254,7 +254,6 @@
     margin-right: 15px;
 }
 .encounter-award-medal-art { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
-.encounter-award-medal-overprint { translate: 3px 3px; }
 .encounter-award-watermark {
     left: auto;
     top: auto;
