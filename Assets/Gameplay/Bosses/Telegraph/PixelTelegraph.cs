@@ -12,6 +12,7 @@ namespace Game50033
         private static readonly int ConeOpacityId = Shader.PropertyToID("_ConeOpacity");
         private static readonly int ConeBrightnessId = Shader.PropertyToID("_ConeBrightness");
         private static readonly int ConeStrokeId = Shader.PropertyToID("_ConeStroke");
+        private static readonly int ConeRevealId = Shader.PropertyToID("_ConeReveal");
 
         [SerializeField] private BossTelegraphAppearance appearance;
         [SerializeField] private bool showFill = true;
@@ -27,23 +28,25 @@ namespace Game50033
 
         private MaterialPropertyBlock _properties;
         private MeshRenderer _area, _fill;
-        private float _duration, _elapsed;
+        private float _duration, _elapsed, _startedAt;
 
         protected abstract void Place(TelegraphInfo info);
         protected abstract Rect LocalBounds { get; }
         protected abstract Vector4 WarningShape { get; }
         protected virtual float ResolveHeight(float authoredOffset) => authoredOffset;
+        protected virtual bool UsesRadialFill => false;
 
         public sealed override void Begin(TelegraphInfo info)
         {
             _duration = Mathf.Max(info.Duration, .01f);
             _elapsed = 0f;
+            _startedAt = Time.time;
             Place(info);
             if (!appearance || !appearance.Material) return;
             _properties ??= new MaterialPropertyBlock();
 
             if (!_area) _area = CreateQuad("Area");
-            if (showFill && !_fill) _fill = CreateQuad("Fill");
+            if (showFill && !UsesRadialFill && !_fill) _fill = CreateQuad("Fill");
             var bounds = LocalBounds;
             var scale = new Vector3(bounds.width, bounds.height, 1f);
             _area.transform.localScale = scale;
@@ -60,9 +63,9 @@ namespace Game50033
         protected virtual void Update()
         {
             if (!_area) return;
-            _elapsed += Time.deltaTime;
+            _elapsed = UsesRadialFill ? Time.time - _startedAt : _elapsed + Time.deltaTime;
             var progress = Mathf.Clamp01(_elapsed / _duration);
-            var fill = easeIn ? progress * progress : progress;
+            var fill = easeIn && !UsesRadialFill ? progress * progress : progress;
             var flashOn = flash && progress >= flashStart
                 && Mathf.FloorToInt(_elapsed / Mathf.Max(.001f, flashInterval)) % 2 == 0;
             Present(fill, flashOn);
@@ -76,15 +79,16 @@ namespace Game50033
                 _properties.SetVector(ConeOpacityId, appearance.ConeOpacity(_elapsed));
                 _properties.SetVector(ConeBrightnessId, appearance.ConeBrightness);
                 _properties.SetVector(ConeStrokeId, appearance.ConeStroke);
+                if (UsesRadialFill) _properties.SetVector(ConeRevealId, appearance.ConeReveal(fillOpacity));
             }
             else
             {
                 _properties.SetVector(ColorId, appearance.Pulse(_elapsed));
             }
-            _properties.SetVector(FillId, new Vector4(2f, areaOpacity, 0f, 0f));
+            _properties.SetVector(FillId, new Vector4(2f, areaOpacity, 0f, UsesRadialFill ? 1f + fill : 0f));
             _area.SetPropertyBlock(_properties);
             if (!_fill) return;
-            _fill.enabled = showFill && fill > 0f;
+            _fill.enabled = showFill && !UsesRadialFill && fill > 0f;
             _properties.SetVector(FillId, new Vector4(fill, fillOpacity, flashOn ? 1f : 0f, 0f));
             _fill.SetPropertyBlock(_properties);
         }

@@ -22,10 +22,14 @@ MonoBehaviour:
   coneSideOpacity: 0.68
   coneArcOpacity: 0.88
   coneInteriorBrightness: 0.65
-  coneSideBrightness: 0.85
-  coneArcBrightness: 1
+  coneSideBrightness: 1.45
+  coneArcBrightness: 1.9
   coneSideWidth: 0.08
   coneArcWidthMultiplier: 1.4
   coneEdgeSoftness: 0.018
   coneInteriorPulse: 0.04
   coneBorderPulse: 0.14
+  coneFilledOpacity: 0.22
+  coneLeadingArcOpacity: 0.78
+  coneLeadingArcBrightness: 2.2
+  coneLeadingArcWidth: 0.075

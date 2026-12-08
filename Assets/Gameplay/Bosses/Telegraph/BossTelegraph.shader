@@ -19,10 +19,11 @@ Shader "Crescendo/Boss Telegraph"
             CBUFFER_START(UnityPerMaterial)
                 half4 _TelegraphColor;
                 float4 _WarningShape; // kind, width or radius, length or opening angle, side edge flag
-                float4 _WarningFill; // reveal progress, opacity, flash, reserved
+                float4 _WarningFill; // reveal progress, opacity, flash, radial reveal (1 + progress or 0)
                 float4 _ConeOpacity; // interior, side, arc, pulse phase
                 float4 _ConeBrightness; // interior, side, arc, border pulse strength
                 float4 _ConeStroke; // side width, arc width multiplier, softness, interior pulse strength
+                float4 _ConeReveal; // filled opacity, leading arc opacity, brightness, width
             CBUFFER_END
 
             struct Attributes { float3 positionOS : POSITION; float2 uv : TEXCOORD0; };
@@ -56,6 +57,19 @@ Shader "Crescendo/Boss Telegraph"
 
                 if (_WarningFill.x > 1)
                 {
+                    if (_WarningFill.w >= 1)
+                    {
+                        float progress = _WarningFill.w - 1;
+                        float distanceBehindFront = (progress - radiusFraction) * radius;
+                        float softness = max(_ConeStroke.z, .0001);
+                        float reveal = smoothstep(0, softness, distanceBehindFront);
+                        float filledAlpha = lerp(interiorAlpha, _ConeReveal.x, reveal);
+                        ink = float2(filledAlpha * _ConeBrightness.x * interiorPulse, filledAlpha);
+
+                        float leadingArc = ConeStrokeCoverage(distanceBehindFront, _ConeReveal.w) * reveal;
+                        float2 leadingInk = _ConeReveal.y * float2(_ConeReveal.z, 1);
+                        ink = lerp(ink, leadingInk, leadingArc);
+                    }
                     float side = ConeStrokeCoverage(sideDistance, _ConeStroke.x) * _WarningShape.w;
                     float arc = ConeStrokeCoverage(arcDistance, _ConeStroke.x * _ConeStroke.y);
                     float borderPulse = 1 + _ConeBrightness.w * pulsePhase;

@@ -47,7 +47,7 @@ MonoBehaviour:
   appearance: {fileID: 11400000, guid: 7591cc6b826908365b15ec4fb338ff69, type: 2}
   showFill: 0
   heightAboveGround: 0.02
-  areaOpacity: 0.7
+  areaOpacity: 0.85
   fillOpacity: 1
   easeIn: 0
   flash: 0
@@ -56,3 +56,4 @@ MonoBehaviour:
   angle: 85
   anglePadding: 0
   radius: 5.4
+  radialFill: 1

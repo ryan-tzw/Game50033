@@ -17,13 +17,19 @@ namespace Game50033
         [SerializeField, Range(0f, 1f)] private float coneSideOpacity = .68f;
         [SerializeField, Range(0f, 1f)] private float coneArcOpacity = .88f;
         [SerializeField, Min(0f)] private float coneInteriorBrightness = .65f;
-        [SerializeField, Min(0f)] private float coneSideBrightness = .85f;
-        [SerializeField, Min(0f)] private float coneArcBrightness = 1f;
+        [SerializeField, Min(0f)] private float coneSideBrightness = 1.45f;
+        [SerializeField, Min(0f)] private float coneArcBrightness = 1.9f;
         [SerializeField, Min(0f)] private float coneSideWidth = .08f;
         [SerializeField, Min(1f)] private float coneArcWidthMultiplier = 1.4f;
         [SerializeField, Min(.001f)] private float coneEdgeSoftness = .018f;
         [SerializeField, Range(0f, 1f)] private float coneInteriorPulse = .04f;
         [SerializeField, Range(0f, 1f)] private float coneBorderPulse = .14f;
+
+        [Header("Cone Radial Fill")]
+        [SerializeField, Range(0f, 1f)] private float coneFilledOpacity = .22f;
+        [SerializeField, Range(0f, 1f)] private float coneLeadingArcOpacity = .78f;
+        [SerializeField, Min(0f)] private float coneLeadingArcBrightness = 2.2f;
+        [SerializeField, Min(0f)] private float coneLeadingArcWidth = .075f;
 
         internal Material Material => material;
         internal float PeakRed => Mathf.Max(brightness.x, brightness.y);
@@ -33,6 +39,8 @@ namespace Game50033
             coneArcBrightness, coneBorderPulse);
         internal Vector4 ConeStroke => new(coneSideWidth, coneArcWidthMultiplier, coneEdgeSoftness,
             coneInteriorPulse);
+        internal Vector4 ConeReveal(float opacityScale) => new(Mathf.Lerp(coneInteriorOpacity, coneFilledOpacity, opacityScale),
+            coneLeadingArcOpacity * opacityScale, coneLeadingArcBrightness, coneLeadingArcWidth);
 
         internal Vector4 Pulse(float elapsed, float amplitudeScale = 1f)
         {

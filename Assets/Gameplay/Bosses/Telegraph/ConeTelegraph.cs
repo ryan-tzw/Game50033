@@ -2,13 +2,15 @@ using UnityEngine;
 
 namespace Game50033
 {
-    // A fan from 'from' pointing at 'to', covering a whole spread wave. Fills from the boss outward.
+    // a fan from 'from' pointing at 'to', covering a whole spread wave
     public class ConeTelegraph : PixelTelegraph
     {
         [Header("Cone")]
         [SerializeField, Range(1f, 360f)] private float angle = 15f;   // used when the attack gives no angle (1 projectile)
         [SerializeField] private float anglePadding = 10f;             // extra degrees so the outer shots sit inside
         [SerializeField] private float radius = 3f;                    // > 0 = fixed short cone, 0 = use the attack's range
+        [SerializeField, Tooltip("Fill radially over the wind-up, with the full outline visible from the start.")]
+        private bool radialFill;
 
         private float _angle, _radius;
 
@@ -40,6 +42,7 @@ namespace Game50033
         internal Footprint Area => new(transform.position, transform.forward, _radius, _angle * .5f * Mathf.Deg2Rad);
 
         public override bool CoversWholeWave => true;
+        protected override bool UsesRadialFill => radialFill;
 
         protected override Rect LocalBounds => new Rect(-_radius, -_radius, _radius * 2f, _radius * 2f);
 
