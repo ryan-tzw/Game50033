@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f3b82ba374d449e3a97895dae465005, type: 3}
+  m_Name: DiscordanceVisuals
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.DiscordanceVisualTuning
+  darkInk: {r: 0.18, g: 0.08, b: 0.25, a: 1}
+  violetInk: {r: 0.49, g: 0.275, b: 0.682, a: 1}
+  brightInk: {r: 0.75, g: 0.43, b: 0.89, a: 1}
+  lilacInk: {r: 0.89, g: 0.7, b: 0.96, a: 1}
+  sweepInk: {r: 0.953, g: 0.894, b: 0.812, a: 1}
+  stageOneIntensity: 0.45
+  stageTwoIntensity: 0.95
+  overchargedIntensity: 1.42
+  motionSpeed: 1
+  meterSpray: 1
+  stageTwoShake: 0.65
+  overchargedShake: 1.7
+  showResonanceStream: 0
+  streamOpacity: 0.65
+  auraMaterial: {fileID: 2100000, guid: a2bf47527fd121564ad195870b4811cd, type: 2}
+  shardDensity: 1
+  shardReach: 1
+  shardLifetime: 0.5
+  strokeRadius: 1
+  strokeWidth: 1
+  strokeRate: 1
+  overprintOffset: 1
+  thresholdPulseDuration: 0.55
+  thresholdPulseStrength: 1
+  resonanceDuration: 0.8
+  resonanceSuppression: 0.88

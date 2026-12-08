@@ -302,6 +302,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7355837599124772662}
+    - targetCorrespondingSourceObject: {fileID: 5393984893037739227, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7355837599124772663}
   m_SourcePrefab: {fileID: 100100000, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
 --- !u!4 &411742278691821094 stripped
 Transform:
@@ -455,3 +458,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossDiscordance
   tuning: {fileID: 11400000, guid: dcde2663e7f2dbf4a83c28250b43ff84, type: 2}
+--- !u!114 &7355837599124772663
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8134347773752813136}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c347fad7c16fcd32b9749afda4bd954b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossDiscordanceAura
+  tuning: {fileID: 11400000, guid: b087d09f97b9a0e4fbd573f26fe79269, type: 2}
+  body: {fileID: 3103742851333047714}
+  auraScale: 1
+  auraOffset: {x: 0, y: 0, z: 0}

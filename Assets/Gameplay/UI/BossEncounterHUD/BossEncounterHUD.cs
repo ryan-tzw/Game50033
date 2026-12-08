@@ -2,6 +2,7 @@ namespace Game50033
 {
     using UnityEngine;
     using UnityEngine.UIElements;
+    using static DiscordanceVisualFeedback;
 
     [DisallowMultipleComponent]
     [RequireComponent(typeof(UIDocument))]
@@ -11,6 +12,7 @@ namespace Game50033
         [SerializeField] private GameManager gameManager;
         [SerializeField] private GameplayHudTuning typography;
         [SerializeField] private StyleSheet styleSheet;
+        [SerializeField] private DiscordanceVisualTuning discordanceVisuals;
 
         private BossHealth _health;
         private BossDiscordance _discordance;
@@ -23,6 +25,11 @@ namespace Game50033
         private VisualElement _styledPanel;
         private GameState _gameState = GameState.Encounter;
         private bool? _shown;
+        private readonly DiscordanceVisualFeedback _inkFeedback = new();
+        private DiscordanceMeterInk _meterInk;
+        private VisualElement _resonanceStream;
+        private Camera _streamCamera;
+        private bool _inkVisible;
 
         private void Start()
         {
@@ -59,6 +66,7 @@ namespace Game50033
 
             if (_discordance != null)
             {
+                _inkFeedback.Bind(_discordance);
                 BuildMarkers(root, _discordance.Thresholds, _discordance.Maximum);
                 _discordance.ValueChanged += UpdateDiscordance;
                 _discordance.LevelChanged += UpdateStatuses;
@@ -139,6 +147,8 @@ namespace Game50033
 
         private void OnDisable()
         {
+            _inkFeedback.Bind(null);
+            ClearInk();
             if (_health != null) _health.HealthChanged -= UpdateHealth;
             if (boss != null) boss.PhaseChanged -= UpdatePhase;
             if (_discordance != null)
@@ -202,12 +212,12 @@ namespace Game50033
                 painter.Fill();
             };
 
-            var surge = new VisualElement { pickingMode = PickingMode.Ignore };
-            surge.AddToClassList("boss-meter__fill");
-            surge.AddToClassList("boss-discordance__surge");
-            surge.style.left = surge.style.right = surge.style.top = surge.style.bottom = 0;
-            _discordanceFill.Add(surge);
-            CrescendoDecorations.PaintRibbon(surge, new Color32(165, 76, 198, 255), Color.clear, 0f, discordanceFillSlant);
+            if (discordanceVisuals != null)
+            {
+                _meterInk = new DiscordanceMeterInk(discordanceVisuals, discordanceFillSlant);
+                _meterInk.style.display = DisplayStyle.None;
+                _discordanceFill.parent.Insert(1, _meterInk);
+            }
 
             const float plateSlant = 24f;
             var plateOverprint = _panel.Q("boss-nameplate-overprint");
@@ -284,7 +294,6 @@ namespace Game50033
 
         private void UpdateStatuses(int previous, int current)
         {
-            _discordanceBar.EnableInClassList("boss-discordance--overcharged", current >= 3);
             for (var i = 0; i < _statuses.Length; i++)
                 _statuses[i].style.display = i < current ? DisplayStyle.Flex : DisplayStyle.None;
             for (var i = 0; i < _markers.Length; i++)
@@ -304,7 +313,82 @@ namespace Game50033
             RefreshVisibility();
         }
 
-        private void Update() => RefreshVisibility();
+        private void Update()
+        {
+            RefreshVisibility();
+            if (_meterInk == null || _shown != true || _discordance == null || !_discordance.IsActive)
+            {
+                ClearInk();
+                return;
+            }
+
+            var release = _inkFeedback.ReleaseProgress(discordanceVisuals.resonanceDuration);
+            var pulse = _inkFeedback.PulseProgress(discordanceVisuals.thresholdPulseDuration);
+            var level = _discordance.Level;
+            var fraction = Mathf.Clamp01(_discordance.Value / _discordance.Maximum);
+            if (level == 0 && release >= 1f)
+            {
+                ClearInk();
+                return;
+            }
+
+            _inkVisible = _meterInk.Present(level, fraction, pulse, release, _inkFeedback.Before, _inkFeedback.After);
+            var shake = level >= 3 ? discordanceVisuals.overchargedShake : level == 2 ? discordanceVisuals.stageTwoShake : 0f;
+            shake *= Ease(release);
+            var time = Time.time * discordanceVisuals.motionSpeed;
+            _discordanceBar.style.translate = new Translate(Mathf.Sin(time * 32f) * shake, Mathf.Sin(time * 43f) * shake * .45f);
+            PresentStream(discordanceVisuals.showResonanceStream && release < .45f);
+        }
+
+        private void ClearInk()
+        {
+            if (!_inkVisible) return;
+            _inkVisible = false;
+            _meterInk.style.display = DisplayStyle.None;
+            _discordanceBar.style.translate = new Translate(0f, 0f);
+            PresentStream(false);
+        }
+
+        private void PresentStream(bool visible)
+        {
+            if (_resonanceStream == null && visible)
+            {
+                _resonanceStream = new VisualElement { pickingMode = PickingMode.Ignore };
+                _resonanceStream.style.position = Position.Absolute;
+                _resonanceStream.style.left = _resonanceStream.style.right = _resonanceStream.style.top = _resonanceStream.style.bottom = 0f;
+                _resonanceStream.generateVisualContent += DrawStream;
+                _panel.parent.Insert(0, _resonanceStream);
+            }
+            if (_resonanceStream == null) return;
+            _resonanceStream.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (visible) _resonanceStream.MarkDirtyRepaint();
+        }
+
+        private void DrawStream(MeshGenerationContext context)
+        {
+            if (!_streamCamera) _streamCamera = Camera.main;
+            if (!_streamCamera || _streamCamera.WorldToViewportPoint(_inkFeedback.Origin).z <= 0f) return;
+            var start = _resonanceStream.WorldToLocal(RuntimePanelUtils.CameraTransformWorldToPanel(
+                _resonanceStream.panel, _inkFeedback.Origin, _streamCamera));
+            var end = _resonanceStream.WorldToLocal(_meterInk.LocalToWorld(new Vector2(
+                _meterInk.contentRect.width * _inkFeedback.After, _meterInk.contentRect.height * .5f)));
+            var progress = _inkFeedback.ReleaseProgress(discordanceVisuals.resonanceDuration) / .45f;
+            var offset = Vector2.Perpendicular((end - start).normalized) * Mathf.Min(76f, Vector2.Distance(start, end) * .16f);
+            var painter = context.painter2D;
+            for (var i = 0; i < 8; i++)
+            {
+                var u = Ease(progress) - i * .045f;
+                if (u <= 0f || u >= 1f) continue;
+                var point = Vector2.LerpUnclamped(start, end, u) + offset * (4f * u * (1f - u));
+                var tint = discordanceVisuals.lilacInk;
+                tint.a *= discordanceVisuals.streamOpacity * (1f - Ease(progress)) * (1f - i / 8f);
+                painter.fillColor = tint;
+                painter.BeginPath();
+                painter.Arc(point, Mathf.Lerp(2.5f, .8f, i / 8f), 0f, 360f);
+                painter.ClosePath();
+                painter.Fill();
+            }
+        }
 
         // shown during the encounter once the boss has started; a boss that waits for an intro (Boss One's
         // camera reveal) stays Inactive until then, so the HUD appears with the fight.

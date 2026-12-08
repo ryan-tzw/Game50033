@@ -27,6 +27,9 @@ namespace Game50033
         internal float IdleMultiplier => ActiveLevel >= 3 ? tuning.overchargeIdleMultiplier : 1f;
         public event Action<float> ValueChanged;
         public event Action<int, int> LevelChanged;
+        internal event Action<float, float, Vector3> ResonanceReduced;
+        internal event Action PresentationCleared;
+        internal bool IsActive => _session != null && _boss != null && !_boss.IsDefeated;
 
         private void Awake()
         {
@@ -61,9 +64,14 @@ namespace Game50033
             foreach (var health in _subscribedHealth)
                 health.DamagedByBoss -= HandleBossDamage;
             _subscribedHealth.Clear();
+            PresentationCleared?.Invoke();
         }
 
-        internal void ResetMeter() => SetValue(0f);
+        internal void ResetMeter()
+        {
+            SetValue(0f);
+            PresentationCleared?.Invoke();
+        }
 
         private void Update()
         {
@@ -95,7 +103,11 @@ namespace Game50033
             if (_session != null && !_boss.IsDefeated
                 && activation.Creator != null && activation.Resonator != null
                 && activation.Creator.Session == _session && activation.Resonator.Session == _session)
+            {
+                var before = Value;
                 SetValue(Value - tuning.reductionPerResonance * _resonancePartyScale);
+                if (Value < before) ResonanceReduced?.Invoke(before, Value, activation.Position);
+            }
         }
 
         private void SetValue(float value)
