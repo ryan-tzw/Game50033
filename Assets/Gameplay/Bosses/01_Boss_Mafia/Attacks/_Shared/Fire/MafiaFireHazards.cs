@@ -73,6 +73,14 @@ namespace Game50033
         {
             var volume = Instantiate(_tuning.volumePrefab, position, Quaternion.identity, transform);
             volume.SetShape(shape, radius);
+            volume.SetShadingOverride(shape switch
+            {
+                VolumetricFireVolume.Shape.ClosingRing => _tuning.closingRingShading,
+                VolumetricFireVolume.Shape.Sweep => _tuning.sweepShading,
+                VolumetricFireVolume.Shape.Pool => _tuning.poolShading,
+                VolumetricFireVolume.Shape.Campfire => _tuning.impactShading,
+                _ => null,
+            });
             volume.SetReadability(height, density);
             volume.Ignite();
             return volume;

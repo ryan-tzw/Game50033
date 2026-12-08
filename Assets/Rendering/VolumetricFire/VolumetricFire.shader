@@ -33,6 +33,7 @@ Shader "Crescendo/Volumetric Fire"
                 float4x4 _FireWorldToLocal, _FireLocalToWorld;
                 float4 _FireBoundsMin, _FireBoundsMax;
                 float4 _FireGroundClip, _FireShape, _FireFlow, _FireLife, _FireQuality;
+                float4 _FireCel; // silhouette sharpness, palette warmth
                 float4 _FireSweepShape, _FireSweepTiming, _FireSweepTrail, _FireRing;
                 float _FireJetHeight, _FireEmbers;
                 float4 _Cool, _Warm, _Hot, _Core;
@@ -62,6 +63,15 @@ Shader "Crescendo/Volumetric Fire"
                     + Noise(p * 4.1 + float3(4.7, 19.1, 8.3)) * 0.15;
             }
 
+            float FlameDensity(float edge, float2 originalRange)
+            {
+                // preserve the relative density threshold of each existing shape
+                float normalizedEdge = .015 + .285 * (edge - originalRange.x) / (originalRange.y - originalRange.x);
+                float center = lerp(.075, .19, _FireCel.x);
+                float feather = lerp(.13, .045, _FireCel.x);
+                return smoothstep(center - feather, center + feather, normalizedEdge);
+            }
+
             float2 SweptFire(float3 p)
             {
                 float radius = length(p.xz);
@@ -82,17 +92,17 @@ Shader "Crescendo/Volumetric Fire"
                     float2 advected = p.xz - direction * time * _FireSweepShape.w;
                     float noise = Fbm(float3(advected.x, p.y * 1.6 - time * .5, advected.y) * _FireFlow.z);
                     float edge = 1.14 - abs(fy - .37) * 2.35 + (noise - .53) * _FireFlow.y;
-                    jet.x = smoothstep(0.0, .16, footprint.x) * smoothstep(.08, .72, edge) * 1.7;
+                    jet.x = smoothstep(0.0, .16, footprint.x) * FlameDensity(edge, float2(.08, .72)) * 1.7;
                     jet.y = saturate(.42 + edge * .38 + noise * .25 - fy * .22);
                 }
                 if (fade > 0.0 && footprint.y > 0.0 && p.y < _FireSweepTrail.z * 1.3)
                 {
-                    float clump = Fbm(float3(p.xz * 3.8, 9.7));
+                    float clump = Fbm(float3(p.xz * 3.8, 9.7) * (_FireFlow.z / 3.5));
                     float height = _FireSweepTrail.z * (.44 + 1.15 * clump) * lerp(.12, 1.0, fade);
                     float fy = p.y / max(.02, height);
                     float noise = Fbm(p * _FireFlow.z * float3(1.4, 1.65, 1.4) - float3(0, time * 2.8, 0));
                     float edge = .48 + (clump - .5) * 1.6 + (noise - .5) * _FireFlow.y * 1.65 - fy * 1.12;
-                    trail.x = fade * _FireSweepTrail.w * smoothstep(.03, .42, edge)
+                    trail.x = fade * _FireSweepTrail.w * FlameDensity(edge, float2(.03, .42))
                         * smoothstep(0.0, .13, footprint.y) * .56;
                     trail.y = saturate(.40 + edge * .54 + noise * .22 - fy * .19);
                 }
@@ -117,7 +127,7 @@ Shader "Crescendo/Volumetric Fire"
                 float noise = Fbm(p * _FireFlow.z * float3(1, 1.6, 1) - float3(0, _FireFlow.x * 3.1, 0));
                 float edge = band - p.y / height * .98 + (noise - .59) * _FireFlow.y;
                 float plume = patch * (1.0 - p.y / .21) * smoothstep(.21, .71, noise);
-                float density = smoothstep(.06, .68, edge) * lerp(1.2, .72, _FireRing.w) + plume;
+                float density = FlameDensity(edge, float2(.06, .68)) * lerp(1.2, .72, _FireRing.w) + plume;
                 return float2(density * _FireLife.x * _FireFlow.w, saturate(.31 + edge * .63 + noise * .28));
             }
 
@@ -190,16 +200,38 @@ Shader "Crescendo/Volumetric Fire"
                     heat = 0.36 + edge * 0.75 + n * 0.4 - ny * 0.23;
                 }
 
-                return float2(smoothstep(0.015, 0.30, edge) * _FireLife.x * _FireFlow.w, saturate(heat));
+                return float2(FlameDensity(edge, float2(.015, .30)) * _FireLife.x * _FireFlow.w, saturate(heat));
             }
 
             float3 Palette(float heat)
             {
-                float bands = _FireQuality.y;
-                float t = bands > 1.5 ? floor(heat * bands + 0.5) / bands : heat;
-                float3 color = lerp(_Cool.rgb, _Warm.rgb, smoothstep(0.12, 0.52, t));
-                color = lerp(color, _Hot.rgb, smoothstep(0.45, 0.81, t));
-                return lerp(color, _Core.rgb, smoothstep(0.79, 1.0, t)) * _FireQuality.z;
+                float3 color = lerp(_Cool.rgb, _Warm.rgb, smoothstep(0.12, 0.52, heat));
+                color = lerp(color, _Hot.rgb, smoothstep(0.45, 0.81, heat));
+                return lerp(color, _Core.rgb, smoothstep(0.79, 1.0, heat)) * _FireQuality.z;
+            }
+
+            float4 SoftCel(float4 accum)
+            {
+                if (accum.a < .0001) return accum;
+
+                // choose bands from integrated radiance and optical thickness once per ray
+                float3 straight = accum.rgb / accum.a;
+                float3 mapped = pow(saturate(1.0 - exp(-straight * 1.18)), .86);
+                float heat = saturate((dot(mapped, float3(.23, .68, .09)) - .19) * 1.4);
+                float steps = max(2.0, _FireQuality.y) - 1.0;
+                float band = saturate(heat * .75 + accum.a * .28 - .09) * steps;
+                float t = (floor(band) + smoothstep(.30, .70, frac(band))) / steps;
+
+                float3 color = lerp(float3(.57, .085, .018), float3(.92, .20, .035), smoothstep(0.0, .27, t));
+                color = lerp(color, float3(1.0, .43, .055), smoothstep(.23, .53, t));
+                color = lerp(color, float3(1.0, .70, .16), smoothstep(.50, .79, t));
+                color = lerp(color, float3(1.0, .89, .46), smoothstep(.77, 1.0, t));
+                color *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, .86, .66), _FireCel.y) * _FireQuality.z;
+
+                float cutoff = lerp(.11, .28, _FireCel.x);
+                float opacity = smoothstep(cutoff - .15, cutoff + .15, accum.a) * (.70 + .30 * accum.a);
+                // mix premultiplied layers so the existing composite still owns the background
+                return lerp(accum, float4(color * opacity, opacity), .90);
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -251,7 +283,7 @@ Shader "Crescendo/Volumetric Fire"
                     float contribution = (1.0 - accum.a) * alpha;
                     accum += contribution * float4(Palette(field.y), 1.0);
                 }
-                return accum;
+                return SoftCel(accum);
             }
             ENDHLSL
         }

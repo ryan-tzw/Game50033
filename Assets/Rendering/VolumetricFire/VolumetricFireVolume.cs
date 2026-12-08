@@ -19,6 +19,7 @@ namespace Game50033
         private static readonly List<VolumetricFireVolume> Active = new();
         private MeshRenderer _renderer;
         private MaterialPropertyBlock _properties;
+        private VolumetricFireTuning _shadingOverride;
         private Vector4 _groundClip;
         private Vector2 _jetWave;
         private float _jetStartRadius = -1f;
@@ -62,6 +63,8 @@ namespace Game50033
         }
 
         private void LateUpdate() => Present();
+
+        internal void SetShadingOverride(VolumetricFireTuning value) => _shadingOverride = value;
 
         public void SetShape(Shape value, float widthRadius, float jetLength = 6f, float safeRadius = 0f)
         {
@@ -164,9 +167,11 @@ namespace Game50033
             _properties.SetVector("_FireBoundsMax", max);
             _properties.SetVector("_FireGroundClip", _groundClip);
             _properties.SetVector("_FireShape", new Vector4((int)shape, height, radius, length));
-            _properties.SetVector("_FireFlow", new Vector4(Time.time * tuning.speed + seed, tuning.turbulence, tuning.noiseScale, tuning.density * _densityScale));
+            var shading = _shadingOverride ? _shadingOverride : tuning;
+            _properties.SetVector("_FireFlow", new Vector4(Time.time * tuning.speed + seed, tuning.turbulence, shading.noiseScale, tuning.density * _densityScale));
             _properties.SetVector("_FireLife", new Vector4(strength, innerRadius, _jetWave.x, _jetWave.y));
-            _properties.SetVector("_FireQuality", new Vector4(tuning.raySamples, tuning.colorBands, tuning.emission, _jetStartRadius));
+            _properties.SetVector("_FireQuality", new Vector4(tuning.raySamples, shading.colorBands, tuning.emission, _jetStartRadius));
+            _properties.SetVector("_FireCel", new Vector4(shading.silhouetteSharpness, shading.paletteWarmth, 0f, 0f));
             if (shape == Shape.Sweep)
             {
                 _properties.SetVector("_FireSweepShape", _sweep.Shape);

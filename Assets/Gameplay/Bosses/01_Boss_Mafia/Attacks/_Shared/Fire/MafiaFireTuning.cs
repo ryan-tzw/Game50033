@@ -21,6 +21,12 @@ namespace Game50033
         [Min(0f)] public float exteriorDensityScale = .12f;
         [Min(0f)] public float poolFadeSeconds = .65f;
 
+        [Header("Soft Cel Shading Overrides")]
+        public VolumetricFireTuning closingRingShading;
+        public VolumetricFireTuning sweepShading;
+        public VolumetricFireTuning poolShading;
+        public VolumetricFireTuning impactShading;
+
         [Header("Molotov")]
         [Min(.05f)] public float flightSeconds = 1.25f;
         [Min(0f)] public float flightApex = 3.5f;

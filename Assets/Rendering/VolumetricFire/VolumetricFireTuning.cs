@@ -8,9 +8,7 @@ namespace Game50033
         [Min(.1f)] public float height = 2.25f;
         [Min(0f)] public float turbulence = 1.05f;
         [Min(0f)] public float speed = 1f;
-        [Min(.01f)] public float noiseScale = 3.5f;
         [Min(0f)] public float density = 1.8f;
-        [Range(1, 10)] public int colorBands = 5;
         [Min(0f)] public float emission = 1f;
         [Range(8, 128)] public int raySamples = 64;
         [Min(0f)] public float ignitionSeconds = .58f;
@@ -20,5 +18,11 @@ namespace Game50033
         [ColorUsage(false, true)] public Color warm = new(1.7f, .19f, .015f);
         [ColorUsage(false, true)] public Color hot = new(2.6f, 1.08f, .045f);
         [ColorUsage(false, true)] public Color core = new(3.1f, 2.5f, 1.12f);
+
+        [Header("Soft Cel Shading")]
+        [Range(2, 10)] public int colorBands = 4;
+        [Range(0f, 1f)] public float silhouetteSharpness = .65f;
+        [Min(.01f)] public float noiseScale = 2.52f;
+        [Range(0f, 1f)] public float paletteWarmth = .25f;
     }
 }
