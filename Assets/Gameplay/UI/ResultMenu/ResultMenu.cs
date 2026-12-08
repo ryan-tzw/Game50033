@@ -689,15 +689,18 @@ namespace Game50033
             var meters = new VisualElement { name = "score-meters", pickingMode = PickingMode.Ignore };
             meters.AddToClassList("result-score-meters");
             meters.EnableInClassList("result-score-meters--compact", compact);
-            AddMeter("time", score.TimePoints / EncounterScore.MaxTimePoints, new Color32(231, 185, 101, 255));
-            AddMeter("knockdowns", score.KnockdownPoints / EncounterScore.MaxKnockdownPoints, new Color32(163, 184, 215, 255));
-            AddMeter("health", score.HealthPoints / EncounterScore.MaxHealthPoints, theme.Coral);
+            AddMeter("time", score.TimePoints / EncounterScore.MaxTimePoints, new Color32(231, 185, 101, 255),
+                "Time: Clear within the target time for full points.");
+            AddMeter("knockdowns", score.KnockdownPoints / EncounterScore.MaxKnockdownPoints, new Color32(163, 184, 215, 255),
+                "Knockdowns: Fewer team knockdowns earn more points.");
+            AddMeter("health", score.HealthPoints / EncounterScore.MaxHealthPoints, theme.Coral,
+                "Health: More team health remaining earns more points.");
             ApplyScoreMeterSpacing(meters);
             return meters;
 
-            void AddMeter(string metric, double fraction, Color accent)
+            void AddMeter(string metric, double fraction, Color accent, string explanation)
             {
-                var row = new VisualElement { name = "score-" + metric, pickingMode = PickingMode.Ignore };
+                var row = new VisualElement { name = "score-" + metric };
                 row.AddToClassList("result-score-meter");
                 var brush = decorations.victoryBanner.durationInk;
                 var overprint = CrescendoDecorations.BrushStroke(brush, decorations.backingMaterial, accent);
@@ -724,6 +727,18 @@ namespace Game50033
                 well.Add(fill);
                 track.Add(well);
                 row.Add(track);
+
+                var tooltip = new VisualElement { name = "score-meter-tooltip", pickingMode = PickingMode.Ignore };
+                tooltip.AddToClassList("result-award-tooltip");
+                var surface = CrescendoDecorations.Surface(decorations.panel, theme.BasePlum, theme.Cream);
+                surface.pickingMode = PickingMode.Ignore;
+                var description = new Label(explanation) { pickingMode = PickingMode.Ignore };
+                CrescendoDecorations.StyleText(description, theme.Body, theme.Cream);
+                surface.Add(description);
+                tooltip.Add(surface);
+                row.RegisterCallback<PointerEnterEvent>(_ => row.Add(tooltip));
+                row.RegisterCallback<PointerLeaveEvent>(_ => tooltip.RemoveFromHierarchy());
+
                 meters.Add(row);
             }
         }
