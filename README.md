@@ -159,6 +159,12 @@ Tune minimum radius, footprint clearance, thickness, coverage, arc count, rotati
 
 The shared session prefab creates indicators from player auto-target events. No scene setup is needed. The indicator starts from the selected target’s collider or combat hurtbox, with its own world-space scale. Add **Lock On Indicator Anchor** to the target only if it needs a specific feet transform or world-unit radius.
 
+### Volumetric fire showcase
+
+Open `Assets/Scenes/TestScenes/VolumetricFireShowcase.unity` in Play Mode. Pick a preset or use **Overlap** to show the five volumes together. **Replay** restarts ignition, **Extinguish** fades the current fire, and **Pause** freezes its clock. Use **Rotate Camera** and **Toggle Occluders** to check the same volumes against props and character sprites from different angles.
+
+Tune shared flame height, noise, palette, density, fade times and ray samples in `Assets/Tuning/Rendering/VolumetricFire.asset`. Each volume has its own footprint, seed and orientation. The directional presets face local +Z. The showcase has no combat hazards.
+
 ## 3. Testing local multiplayer
 
 **Each input device is one player** (up to 4).

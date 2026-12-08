@@ -1,0 +1,202 @@
+Shader "Crescendo/Volumetric Fire"
+{
+    Properties
+    {
+        [NoScaleOffset] _Noise("3D Noise", 3D) = "white" {}
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
+        Pass
+        {
+            Name "Fire Volume"
+            Tags { "LightMode"="CrescendoVolumetricFire" }
+            Blend One OneMinusSrcAlpha
+            Cull Front
+            ZWrite Off
+            ZTest Always
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            TEXTURE3D(_Noise);
+            SAMPLER(sampler_Noise);
+            TEXTURE2D_X_FLOAT(_CrescendoFireDepth);
+            float4 _CrescendoFireGrid;
+
+            CBUFFER_START(UnityPerMaterial)
+                float4x4 _FireWorldToLocal, _FireLocalToWorld;
+                float4 _FireBoundsMin, _FireBoundsMax;
+                float4 _FireShape, _FireFlow, _FireLife, _FireQuality;
+                float4 _Cool, _Warm, _Hot, _Core;
+            CBUFFER_END
+
+            struct Attributes { float3 positionOS : POSITION; };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                float3 local = lerp(_FireBoundsMin.xyz, _FireBoundsMax.xyz, input.positionOS + 0.5);
+                output.positionCS = TransformWorldToHClip(mul(_FireLocalToWorld, float4(local, 1)).xyz);
+                return output;
+            }
+
+            float Noise(float3 p)
+            {
+                float3 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return SAMPLE_TEXTURE3D_LOD(_Noise, sampler_Noise, (floor(p) + f + 0.5) / 32.0, 0).r;
+            }
+
+            float Fbm(float3 p)
+            {
+                return Noise(p) * 0.57 + Noise(p * 2.03 + float3(9.1, 3.2, 11.8)) * 0.28
+                    + Noise(p * 4.1 + float3(4.7, 19.1, 8.3)) * 0.15;
+            }
+
+            float2 FireField(float3 p)
+            {
+                float mode = _FireShape.x;
+                float height = _FireShape.y;
+                float radius = _FireShape.z;
+                float time = _FireFlow.x;
+                float turbulence = _FireFlow.y;
+                float noiseScale = _FireFlow.z;
+                float edge, heat;
+                float y = p.y;
+
+                if (mode < 2.0)
+                {
+                    bool campfire = mode < 0.5;
+                    float ny = y / (height * (campfire ? 1.0 : 0.56) * lerp(0.65, 1.0, _FireLife.x));
+                    if (ny > 1.45 || ny < 0.0) return 0;
+                    float2 shift = float2(Noise(float3(3.1, ny * 2.4, time * 0.8)),
+                        Noise(float3(17.1, ny * 2.4, time * 0.8))) - 0.5;
+                    shift *= turbulence * 0.38 * ny;
+                    float profile = campfire ? 1.0 - pow(saturate(ny), 0.77) : 1.0 - 0.34 * ny;
+                    float n = Fbm(float3(p.x + shift.x, y * 0.85, p.z + shift.y) * noiseScale - float3(0, time * 2.7, 0));
+                    edge = (radius * profile - length(p.xz + shift)) / max(0.25, radius);
+                    edge += turbulence * (n - 0.53) * 0.97 - max(0.0, ny - 1.0) * 1.8 - ny * ny * 0.22;
+                    heat = 0.25 + edge * 0.9 + n * 0.55 - ny * 0.40;
+                }
+                else if (mode < 3.5)
+                {
+                    float along = p.z;
+                    float jetLength = _FireShape.w;
+                    if (along < 0.0 || along > jetLength || y < 0.0) return 0;
+                    if (mode < 2.5)
+                    {
+                        float s = saturate(along / jetLength);
+                        float width = radius * lerp(0.113, 1.0, s);
+                        float centerY = height * lerp(0.213, 0.338, s);
+                        float radial = distance(float2(p.x, y * 1.05), float2(0, centerY * 1.05));
+                        float n = Fbm(float3(along * 1.1 - time * 8.0, y * 2.0 - time * 0.9, p.x * 1.7) * noiseScale);
+                        edge = (width - radial) / max(0.28, width) + (n - 0.5) * turbulence * 1.25;
+                        edge -= max(0.0, s - 0.867) * jetLength * 1.8;
+                        heat = 0.48 + edge * 0.66 + n * 0.3 - y * 0.14;
+                    }
+                    else
+                    {
+                        float ny = y / (height * 0.34);
+                        if (ny > 1.5) return 0;
+                        float n = Fbm(p * noiseScale - float3(0, time * 2.8, 0));
+                        edge = (radius - abs(p.x)) / radius + (n - 0.52) * turbulence * 1.2 - ny * 0.92;
+                        edge *= smoothstep(0, 0.15, along) * (1.0 - smoothstep(jetLength - 0.25, jetLength, along));
+                        heat = 0.48 + edge * 0.66 + n * 0.3 - y * 0.14;
+                    }
+                }
+                else
+                {
+                    float r = length(p.xz);
+                    float inner = _FireLife.y;
+                    float ny = y / (height * 0.57);
+                    if (r < inner || r > radius || ny < 0.0 || ny > 1.5) return 0;
+                    float n = Fbm(p * noiseScale - float3(0, time * 2.6, 0));
+                    float patch = Fbm(float3(p.xz * noiseScale * 0.55, 2));
+                    edge = 0.43 + (patch - 0.5) * 0.66 + (n - 0.5) * turbulence * 1.6 - ny * 0.95;
+                    edge *= smoothstep(inner, inner + 0.12, r) * (1.0 - smoothstep(radius - 0.15, radius, r));
+                    heat = 0.36 + edge * 0.75 + n * 0.4 - ny * 0.23;
+                }
+
+                return float2(smoothstep(0.015, 0.30, edge) * _FireLife.x * _FireFlow.w, saturate(heat));
+            }
+
+            float3 Palette(float heat)
+            {
+                float bands = _FireQuality.y;
+                float t = bands > 1.5 ? floor(heat * bands + 0.5) / bands : heat;
+                float3 color = lerp(_Cool.rgb, _Warm.rgb, smoothstep(0.12, 0.52, t));
+                color = lerp(color, _Hot.rgb, smoothstep(0.45, 0.81, t));
+                return lerp(color, _Core.rgb, smoothstep(0.79, 1.0, t)) * _FireQuality.z;
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                float2 uv = input.positionCS.xy * _CrescendoFireGrid.zw;
+                float depth = SAMPLE_TEXTURE2D_X_LOD(_CrescendoFireDepth, sampler_PointClamp, uv, 0).r;
+                #if UNITY_REVERSED_Z
+                    float nearDepth = 1.0;
+                    float farDepth = 0.0;
+                #else
+                    float nearDepth = UNITY_NEAR_CLIP_VALUE;
+                    float farDepth = 1.0;
+                    depth = lerp(nearDepth, farDepth, depth);
+                #endif
+                float3 worldStart = ComputeWorldSpacePosition(uv, nearDepth, UNITY_MATRIX_I_VP);
+                float3 worldEnd = ComputeWorldSpacePosition(uv, farDepth, UNITY_MATRIX_I_VP);
+                float3 worldDirection = normalize(worldEnd - worldStart);
+                float3 occluder = ComputeWorldSpacePosition(uv, depth, UNITY_MATRIX_I_VP);
+                float3 origin = mul(_FireWorldToLocal, float4(worldStart, 1)).xyz;
+                float3 direction = mul((float3x3)_FireWorldToLocal, worldDirection);
+                float3 safeDirection = lerp(direction, float3(1e-6, 1e-6, 1e-6), step(abs(direction), 1e-6));
+                float3 a = (_FireBoundsMin.xyz - origin) / safeDirection;
+                float3 b = (_FireBoundsMax.xyz - origin) / safeDirection;
+                float3 entry = min(a, b);
+                float3 exit = max(a, b);
+                float start = max(0.0, max(max(entry.x, entry.y), entry.z));
+                float end = min(dot(occluder - worldStart, worldDirection), min(min(exit.x, exit.y), exit.z));
+                if (end <= start || _FireLife.x <= 0.001) discard;
+
+                float stepLength = (end - start) / _FireQuality.x;
+                float4 accum = 0;
+                [loop] for (int i = 0; i < 128; ++i)
+                {
+                    if (i >= _FireQuality.x || accum.a > 0.995) break;
+                    float2 field = FireField(origin + direction * (start + (i + 0.5) * stepLength));
+                    if (field.x <= 0.0) continue;
+                    float alpha = 1.0 - exp(-field.x * stepLength * 3.4);
+                    float contribution = (1.0 - accum.a) * alpha;
+                    accum += contribution * float4(Palette(field.y), 1.0);
+                }
+                return accum;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "Composite Fire"
+            Tags { "LightMode"="CrescendoFireComposite" }
+            Blend One OneMinusSrcAlpha
+            Cull Off
+            ZWrite Off
+            ZTest Always
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment CopyFire
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+
+            half4 CopyFire(Varyings input) : SV_Target
+            {
+                return SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_PointClamp, input.texcoord, 0);
+            }
+            ENDHLSL
+        }
+    }
+}
