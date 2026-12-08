@@ -7,7 +7,8 @@ namespace Game50033
 {
     public class Minion : MonoBehaviour
     {
-        private GameSession _session;
+        // private GameSession _session;
+        private BaseBoss _boss;
         private Animator _animator;
         private SpriteRenderer _sr;
         private float _timer;
@@ -18,7 +19,7 @@ namespace Game50033
         [SerializeField] private float attackCooldown = 10f;
         [SerializeField] private float startingTimer = 5f;
         [SerializeField] private float windUpTime = 1f;
-        [SerializeField] private float range = 12f;                 
+        [SerializeField] private float range = 12f;
         [SerializeField] private float shotHeight = 0.5f;
         [SerializeField] private Transform minionPositioning;
         [SerializeField] private float moveSpeed = 10f;
@@ -30,7 +31,8 @@ namespace Game50033
 
         private void Awake()
         {
-            _session = FindFirstObjectByType<GameSession>();
+            // _session = FindFirstObjectByType<GameSession>();
+            _boss = FindFirstObjectByType<BaseBoss>();
             _animator = GetComponentInChildren<Animator>();
             _sr = GetComponentInChildren<SpriteRenderer>();
             _timer = startingTimer;
@@ -64,7 +66,7 @@ namespace Game50033
 
         private void Shoot()
         {
-            if (_attacking) return;  
+            if (_attacking) return;
 
             _timer -= Time.deltaTime;
             if (_timer <= 0f)
@@ -97,7 +99,7 @@ namespace Game50033
             }
 
             //if (_animator != null && ReleaseId != 0)
-                
+
 
             yield return new WaitForSeconds(windUpTime);
 
@@ -116,12 +118,12 @@ namespace Game50033
 
         private Player PickTarget()
         {
-            if (_session == null) return null;
+            if (_boss == null) return null;
 
-            IReadOnlyList<Player> players = _session.Players;
-            if (players.Count == 0) return null;
+            IReadOnlyList<Player> targets = _boss.Targets;
+            if (targets.Count == 0) return null;
 
-            return players[Random.Range(0, players.Count)];
+            return targets[Random.Range(0, targets.Count)];
         }
 
 
