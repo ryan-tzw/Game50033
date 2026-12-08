@@ -79,6 +79,10 @@ namespace Game50033
         public GameFlow Flow => flow;
         public GameMode Mode => _session != null ? _session.Mode : GameMode.BandPractice;
         internal bool ShowFullSetSummary { get; private set; }
+        internal bool VictoryLeadsToFullSetSummary => State == GameState.Victory && !ShowFullSetSummary
+            && Mode == GameMode.FullSet && flow.runScenes.Length > 0
+            && flow.RunIndex(gameObject.scene.name) == flow.runScenes.Length - 1
+            && _session.NextFullSetEncounter == flow.runScenes.Length;
         internal bool UsesResultReadyUp => State == GameState.Defeat || ShowFullSetSummary;
         internal bool CanChooseDefeatAction => State == GameState.Defeat && Mode == GameMode.BandPractice;
         internal DefeatAction SelectedDefeatAction { get; private set; }
@@ -92,6 +96,7 @@ namespace Game50033
         public event Action EncounterReset;
         internal event Action<bool> EncounterEnding;
         internal event Action DefeatActionChanged;
+        internal event Action FullSetSummaryOpened;
 
         /// <summary>Raised when the ready count or selected action changes on a modal results screen.</summary>
         public event Action ReadyChanged;
@@ -197,7 +202,7 @@ namespace Game50033
             if (!CanReadResultsInput) return;
 
             var players = Players;
-            UpdateAwardInspection(players);
+            if (ShowFullSetSummary) UpdateAwardInspection(players);
             var changedAction = false;
             if (CanChooseDefeatAction)
             {
@@ -245,6 +250,7 @@ namespace Game50033
                 var wasOpen = _awardInspectionSteps.TryGetValue(player, out var step);
                 var canOpen = _awardInspectionReleased.Contains(player);
                 var open = canOpen && (ToggleResultInspection ? wasOpen ^ action.WasPressedThisFrame() : action.IsPressed());
+                if (open && !_session.HasRunAwardFor(player.PlayerIndex)) open = false;
                 if (!open && !wasOpen) continue;
 
                 _awardInspectionConsumed.Add(player);
@@ -321,11 +327,9 @@ namespace Game50033
             if (State != GameState.Encounter) return;
 
             EncounterEnding?.Invoke(victory);
-            var encounterIndex = flow.RunIndex(gameObject.scene.name);
-            ShowFullSetSummary = Mode == GameMode.FullSet && (!victory || encounterIndex >= 0
-                && encounterIndex == flow.runScenes.Length - 1 && _session.NextFullSetEncounter == flow.runScenes.Length);
+            ShowFullSetSummary = Mode == GameMode.FullSet && !victory;
 
-            if (victory && !ShowFullSetSummary)
+            if (victory)
             {
                 // everyone stands up and keeps moving, so they can walk to the ready circle.
                 ResetPlayers();
@@ -359,7 +363,19 @@ namespace Game50033
                 if (SelectedDefeatAction == DefeatAction.RetryEncounter) RetryEncounter();
                 else ReturnToLobby();
             }
+            else if (VictoryLeadsToFullSetSummary) ContinueCompletedFullSet();
             else if (State == GameState.Victory) LoadNext();
+        }
+
+        private void ContinueCompletedFullSet()
+        {
+            // Future finale cutscene entry point. The scene-local presenter can be replaced after
+            // the cutscene because the completed run snapshots live on GameSession.
+            ShowFullSetSummary = true;
+            foreach (var player in Players)
+                if (player != null) player.enabled = false;
+            _readyOpensAt = Time.time + flow.results.defeatReadyDelay;
+            FullSetSummaryOpened?.Invoke();
         }
 
         internal bool CanUseEncounterTesting => !_loading && !IsSceneLoading && (State == GameState.Lobby || IsEncounterScene);

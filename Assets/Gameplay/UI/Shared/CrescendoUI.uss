@@ -240,6 +240,47 @@
 .result-award-icon--heart { background-image: url("Art/Lucide/heart.svg"); }
 .result-award-icon--music-2 { background-image: url("Art/Lucide/music-2.svg"); }
 
+.encounter-award { width: 100%; flex-shrink: 0; }
+.encounter-award-surface {
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+}
+.encounter-award-medal {
+    width: 77px;
+    height: 90px;
+    flex-shrink: 0;
+    margin-right: 15px;
+}
+.encounter-award-medal-art { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.encounter-award-watermark {
+    left: auto;
+    top: auto;
+    right: -46px;
+    bottom: -69px;
+    width: 230px;
+    height: 265px;
+    rotate: -16deg;
+    opacity: 0.09;
+}
+.encounter-award-medal-icon {
+    position: absolute;
+    left: 30%;
+    width: 40%;
+    top: 21.5%;
+    height: 34.2%;
+    -unity-background-scale-mode: scale-to-fit;
+}
+.encounter-award-copy { flex: 1; min-width: 0; }
+.encounter-award-copy Label {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    -unity-text-align: upper-left;
+}
+#encounter-award-description { margin-top: 4px; }
+
 .result-award-marker {
     position: absolute;
     left: -4px;

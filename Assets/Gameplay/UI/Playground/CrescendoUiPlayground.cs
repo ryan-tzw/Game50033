@@ -312,7 +312,7 @@ namespace Game50033
                 row.Add(panel);
                 panel.ShowSample(character, i == 0, i == 2, inspection && i == 0, i);
                 if (victory)
-                    panel.AddVictoryAward(ResultAwardBadge.Create(character.Tint, ResultMenu.SampleAward(i), theme, tuning, i));
+                    panel.ShowVictoryAward(new ResultAwardPanel(character.Tint, ResultMenu.SampleAward(i), theme, tuning, hud, i));
             }
             row.RegisterCallback<GeometryChangedEvent>(evt =>
             {

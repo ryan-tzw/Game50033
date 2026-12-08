@@ -77,7 +77,6 @@ namespace Game50033
         public bool SpecialPressedThisFrame => SpecialInputEnabled && _specialAction.WasPressedThisFrame();
         public bool SpecialHeld => SpecialInputEnabled && _specialAction.IsPressed();
         internal Vector2 ResultsNavigation => HasActiveInput && _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
-        internal bool AwardInspectionOwnsVerticalInput { get; set; }
         internal InputAction InspectionAction => HasActiveInput ? _playerInput.actions?.FindAction("Player/InspectAbilities") : null;
 
         internal float ReadInspectionVertical()
@@ -193,7 +192,6 @@ namespace Game50033
             // update movement facing before abilities acquire aim or dodge reads its direction.
             var acceptsInput = HasActiveInput && !Health.IsDowned;
             var moveInput = acceptsInput ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
-            if (AwardInspectionOwnsVerticalInput) moveInput.y = 0f;
             Movement.ReadInput(moveInput);
 
             if (acceptsInput)

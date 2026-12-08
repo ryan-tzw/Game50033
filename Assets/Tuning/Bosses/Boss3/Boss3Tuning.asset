@@ -137,8 +137,7 @@ MonoBehaviour:
   dashDustWidth: 0.62
   dashDustColor: {r: 0.77, g: 0.69, b: 0.59, a: 0.92}
   dashDustMaterial: {fileID: 2100000, guid: 2705fdc5afc3abb4eab950b8bb786d09, type: 2}
-  warningGlow: {x: 1.7, y: 3.4}
-  warningPulseHz: 3.6
+  warningAppearance: {fileID: 11400000, guid: 7591cc6b826908365b15ec4fb338ff69, type: 2}
   beamDamage: 1
   beamPostAttackIdle: 0.75
   beamDashStartDistance: 4

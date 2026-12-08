@@ -223,7 +223,11 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  downedAbilityOpacity: 0.3
+  downedHudOpacity: 0.62
+  revivalCountdownFont: {fileID: 12800000, guid: a08a2a8da3dfbc53e8afb5715d6c8c26, type: 3}
+  revivalCountdownSize: 64
+  revivalFlashSeconds: 0.42
+  revivalFlashOpacity: 0.55
   font: {fileID: 12800000, guid: aa9d32e34760b221fa6dd14b804653ab, type: 3}
   headingFont: {fileID: 12800000, guid: c1181f8d3df21cd15813d06039b62644, type: 3}
   promptFontSize: 16
@@ -242,7 +246,7 @@ MonoBehaviour:
   portraitSize: 68
   portraitHighlightScale: 1.14
   portraitHighlightDuration: 0.22
-  toggleAbilityInspection: 1
+  toggleAbilityInspection: 0
   inspectBackingScale: 0.42
   inspectDitherStrength: 0.38
   inspectGap: 12

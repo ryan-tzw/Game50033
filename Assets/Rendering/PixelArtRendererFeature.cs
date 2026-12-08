@@ -371,6 +371,72 @@ namespace Game50033
             // compose render passes
             // ==================================================
 
+            private static readonly int FireDepthId = Shader.PropertyToID("_CrescendoFireDepth");
+            private static readonly int FireGridId = Shader.PropertyToID("_CrescendoFireGrid");
+
+            private sealed class FirePassData
+            {
+                public RendererListHandle Renderers, Rims;
+                public TextureHandle Depth;
+                public Vector4 Grid;
+            }
+
+            private sealed class FireCompositeData
+            {
+                public TextureHandle Source, Destination;
+                public Material Material;
+            }
+
+            private void RecordVolumetricFire(RenderGraph graph, UniversalRenderingData renderingData,
+                UniversalCameraData cameraData, UniversalLightData lightData, TextureDesc descriptor,
+                TextureHandle depth, TextureHandle destination, Material material)
+            {
+                descriptor.name = "PixelWorld_VolumetricFire";
+                descriptor.format = GraphicsFormat.R16G16B16A16_SFloat;
+                descriptor.clearColor = Color.clear;
+                var fire = graph.CreateTexture(descriptor);
+
+                using (var builder = graph.AddRasterRenderPass<FirePassData>("Pixel Art Volumetric Fire", out var pass))
+                {
+                    var drawing = RenderingUtils.CreateDrawingSettings(new ShaderTagId("CrescendoVolumetricFire"),
+                        renderingData, cameraData, lightData, SortingCriteria.CommonTransparent);
+                    var filtering = new FilteringSettings(RenderQueueRange.transparent, _transparentWorldLayers.value);
+                    pass.Renderers = graph.CreateRendererList(new RendererListParams(renderingData.cullResults, drawing, filtering));
+                    var rimDrawing = RenderingUtils.CreateDrawingSettings(new ShaderTagId("CrescendoFireRim"),
+                        renderingData, cameraData, lightData, SortingCriteria.CommonTransparent);
+                    pass.Rims = graph.CreateRendererList(new RendererListParams(renderingData.cullResults, rimDrawing, filtering));
+                    pass.Depth = depth;
+                    pass.Grid = new Vector4(_resolution.x, _resolution.y, 1f / _resolution.x, 1f / _resolution.y);
+                    builder.UseRendererList(pass.Renderers);
+                    builder.UseRendererList(pass.Rims);
+                    builder.UseTexture(depth, AccessFlags.Read);
+                    builder.AllowGlobalStateModification(true);
+                    builder.SetRenderAttachment(fire, 0, AccessFlags.Write);
+                    builder.SetRenderFunc(static (FirePassData data, RasterGraphContext context) =>
+                    {
+                        context.cmd.SetGlobalTexture(FireDepthId, data.Depth);
+                        context.cmd.SetGlobalVector(FireGridId, data.Grid);
+                        context.cmd.DrawRendererList(data.Renderers);
+                        context.cmd.DrawRendererList(data.Rims);
+                    });
+                }
+
+                using (var builder = graph.AddRasterRenderPass<FireCompositeData>("Pixel Art Composite Volumetric Fire", out var pass))
+                {
+                    pass.Source = fire;
+                    pass.Destination = destination;
+                    pass.Material = material;
+                    builder.UseTexture(fire, AccessFlags.Read);
+                    builder.SetRenderAttachment(destination, 0, AccessFlags.ReadWrite);
+                    builder.SetRenderFunc(static (FireCompositeData data, RasterGraphContext context) =>
+                    {
+                        var flipY = context.GetTextureUVOrigin(data.Source) != context.GetTextureUVOrigin(data.Destination);
+                        var scaleBias = flipY ? new Vector4(1f, -1f, 0f, 1f) : new Vector4(1f, 1f, 0f, 0f);
+                        Blitter.BlitTexture(context.cmd, data.Source, scaleBias, data.Material, 1);
+                    });
+                }
+            }
+
             public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
             {
                 UniversalResourceData resourceData = frameData.Get<UniversalResourceData>();
@@ -670,6 +736,8 @@ namespace Game50033
                     passName: "Pixel Art Upscale"
                 );
 
+                var volumeComposite = VolumetricFireVolume.CompositeMaterial;
+                if (!volumeComposite) volumeComposite = BossDiscordanceAura.VolumeCompositeMaterial;
                 var restingWeaponMask = _spriteLayers.value & _weaponLayers.value;
                 var characterMask = _spriteLayers.value & ~_weaponLayers.value;
                 var restingQueue = new RenderQueueRange(0, 2499);
@@ -751,6 +819,9 @@ namespace Game50033
                     RecordMeterCoverage(renderGraph, renderingData, cameraData, lightData, "Combat Meter Front Weapon Coverage",
                         meterInk, fullResDepth, _spriteLayers.value, frontQueue, includesMeters: false);
                 }
+
+                if (volumeComposite)
+                    RecordVolumetricFire(renderGraph, renderingData, cameraData, lightData, lowResColorDesc, characterDepth, fullRes, volumeComposite);
 
                 // all subsequent URP passes will use these
                 resourceData.cameraColor = fullRes;

@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System;
+    using Game50033.Examples;
     using UnityEngine;
     using UnityEngine.SceneManagement;
 
@@ -58,6 +59,7 @@ namespace Game50033
         private FluteProjectile _replayPrefab;
         private ProjectileReplay _replay;
         private float _visualCharge;
+        private bool _chargedGold;
 
         internal bool TryClaimSecondaryFlowReward()
         {
@@ -244,12 +246,13 @@ namespace Game50033
             }
         }
 
-        public void SetChargePresentation(float charge)
+        public void SetChargePresentation(float charge, bool resonating)
         {
             _visualCharge = charge;
+            _chargedGold = resonating;
             _bigHit = charge >= 1f ? HitEffectRequest.Type.Big : HitEffectRequest.Type.Normal;
             _presentationScale = Mathf.Lerp(1f, tuning.visuals.chargedScale, Mathf.SmoothStep(0f, 1f, charge));
-            _flightColor = Color.Lerp(tuning.visuals.color, tuning.visuals.fullChargeColor, charge);
+            _flightColor = resonating ? tuning.visuals.fullChargeColor : tuning.visuals.color;
             if (_trail != null)
             {
                 _trail.startWidth = tuning.visuals.trailWidth * _presentationScale;
@@ -606,7 +609,13 @@ namespace Game50033
                 && _reverberationPrefab != null)
             {
                 var reverberation = Instantiate(_reverberationPrefab, transform.position, Quaternion.identity);
-                reverberation.Initialize(_source, _revStrength);
+                var footprint = new ReverberationFieldShape
+                {
+                    kind = ReverberationFieldShapeKind.Circle,
+                    outerRadius = Mathf.Max(0.01f, tuning.special.revFieldRadius),
+                    stretchFactor = 1f
+                };
+                reverberation.Initialize(_source, _revStrength, footprint);
             }
         }
 
@@ -623,6 +632,7 @@ namespace Game50033
             private readonly Player _owner;
             private readonly Vector3 _origin, _direction;
             private readonly float _damage, _radius, _charge;
+            private readonly bool _chargedGold;
             public readonly float Speed, Distance, Lifetime, PulseSpacing;
             public readonly int PulseCount;
             public readonly LayerMask Mask;
@@ -636,6 +646,7 @@ namespace Game50033
                 _damage = shot._damage;
                 _radius = shot._hitVolume.radius;
                 _charge = shot._visualCharge;
+                _chargedGold = shot._chargedGold;
                 Speed = shot.Speed;
                 Distance = distance;
                 Lifetime = lifetime;
@@ -652,7 +663,7 @@ namespace Game50033
                 shot._replay = this;
                 shot._hitVolume.radius = _radius;
                 shot.Initialize(_owner, _direction, _damage * damageMultiplier, false);      
-                if (shot.kind == Kind.Charged) shot.SetChargePresentation(_charge);
+                if (shot.kind == Kind.Charged) shot.SetChargePresentation(_charge, _chargedGold);
                 shot._bigHit = HitEffectRequest.Type.Resonance;
             }
         }

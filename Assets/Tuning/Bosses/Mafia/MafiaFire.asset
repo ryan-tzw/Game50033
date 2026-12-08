@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d6fa72e7a486f4d580354ccb049e2f2, type: 3}
+  m_Name: MafiaFire
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.MafiaFireTuning
+  volumePrefab: {fileID: 4978544637202600830, guid: ce7f1d2fbcd6d933cac9d7984fb05e52, type: 3}
+  boundaryMaterial: {fileID: 2100000, guid: d08c3c33a67f4af56907e0d38900bb13, type: 2}
+  warningAppearance: {fileID: 11400000, guid: 7591cc6b826908365b15ec4fb338ff69, type: 2}
+  molotovWarning: {fileID: 7529340598903449224, guid: 12d5e5c9c8499824780a1a601f527cc6, type: 3}
+  bottle: {fileID: 308145959380911688, guid: 917dc08e66360ac4d9ad41ded3121e4f, type: 3}
+  bottleMaterial: {fileID: 2100000, guid: e39654694528a45dc8b49632520197a4, type: 2}
+  poolAudio: {fileID: 11400000, guid: 9026a6b3648f34673a7a7375df8a8fe7, type: 2}
+  outlineWidth: 0.075
+  activeFill: 0.11
+  heightScale: 0.42
+  densityScale: 0.48
+  jetDensityScale: 0.22
+  poolFadeSeconds: 0.65
+  flightSeconds: 1.25
+  flightApex: 3.5
+  flightRevolutions: 3
+  apexDriftFraction: 0.3
+  apexSpeedFraction: 0.25
+  poolRadius: 0.75
+  poolSeconds: 3
+  burstSeconds: 0.18
+  molotovVisualMaterial: {fileID: 2100000, guid: 1aabdee78353445383d7ada17882e333, type: 2}
+  molotovTrailSeconds: 0.13
+  molotovTrailWidth: 0.15
+  molotovShadowRadius: 0.3
+  molotovShadowOpacity: 0.45
+  molotovShardCount: 16
+  molotovShardTravel: 0.85
+  molotovShardSeconds: 0.58
+  molotovShardSize: 0.13
+  molotovShardColor: {r: 0.424, g: 0.569, b: 0.396, a: 1}
+  arms: 4
+  armLength: 15
+  jetHalfWidth: 0.42
+  travelSpeed: 8
+  rotationSpeed: 17.5
+  jetHeight: 0.85
+  trailHeight: 0.36
+  trailDensity: 2.15
+  trailSeconds: 1.2
+  trailFadeSeconds: 0.3
+  fallbackArenaHalfSize: {x: 8.4, y: 7.1}
+  safeRadius: 5.5
+  warningSeconds: 3
+  spreadSeconds: 3.5
+  settleSeconds: 1
+  ringWidth: 0.75
+  ringHeight: 0.85
+  ringDensity: 1.15
+  ringEmission: 0.63
+  scorchStrength: 0.68
+  scorchCharcoal: {r: 0.17, g: 0.115, b: 0.1, a: 1}
+  scorchAsh: {r: 0.34, g: 0.235, b: 0.185, a: 1}
+  scorchNoiseScale: 0.8
+  scorchPatchContrast: 1.7
+  scorchHeatIntensity: 0.75
+  scorchCoolingSeconds: 1.6
+  scorchEmberDensity: 0.24
+  scorchFissureDensity: 0.26
+  scorchBeyondArena: 4
+  scorchFadeSeconds: 1.5
+  exteriorEmbers: 0.7
+  damageGrace: 0.15
+  damageInterval: 0.65
+  damage: 1

@@ -9,6 +9,17 @@
 .player-hud-panel { flex-shrink: 0; flex-direction: column; }
 .gameplay-body { position: relative; }
 .gameplay-group { position: absolute; }
+.hud-downed { filter: grayscale(1); }
+.hud-revival-flash { position: absolute; bottom: 0; border-radius: 10px; }
+.hud-revival-countdown {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+    -unity-text-align: middle-center;
+}
 .gameplay-controls { position: absolute; right: 0; bottom: 0; }
 .active-portrait { position: absolute; left: 0; }
 .ability-row { flex-direction: row; flex-shrink: 0; }
@@ -75,9 +86,7 @@
 .ability-inspect-marker { position: absolute; left: -3px; top: -3px; right: -3px; bottom: -3px; border-width: 1.5px; border-radius: 7px; }
 
 .victory-awards {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
+    display: none;
     margin-bottom: 8px;
     margin-top: 5px;
 }

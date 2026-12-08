@@ -13,7 +13,7 @@ namespace Game50033
     [DisallowMultipleComponent]
     public sealed class SessionAudio : MonoBehaviour
     {
-        // stops ready sounds firing together after resets scene loads or No Cooldowns
+        // Mute ready cues briefly after scene changes
         private const float QuietAfterReset = 0.4f;
         private const PlayerAbility FirstReadyAbility = PlayerAbility.Secondary;
 
@@ -62,7 +62,7 @@ namespace Game50033
 
         private void Update()
         {
-            // swapped character prefabs die without an unregister
+            // Character swaps can leave old listeners behind
             _stale.Clear();
             foreach (var pair in _listeners)
                 if (pair.Key == null) _stale.Add(pair.Key);
@@ -90,6 +90,7 @@ namespace Game50033
         {
             _quietUntil = Time.unscaledTime + QuietAfterReset;
             StopAllCoroutines();
+            foreach (var listener in _listeners.Values) listener.StopRevival();
         }
 
         private void Play(SoundCue cue) => cue?.Play(output, 1f, ignoreListenerPause: false);
@@ -99,7 +100,7 @@ namespace Game50033
             if (resonanceAudio != null) Play(resonanceAudio.reverberationCreated);
         }
 
-        // every Resonance plays the general cue with its effect cue on top
+        // Layer the shared Resonance cue with the effect cue
         private void HandleResonance(ResonanceActivation activation)
         {
             if (resonanceAudio == null) return;
@@ -128,6 +129,7 @@ namespace Game50033
         private sealed class PlayerListener
         {
             private readonly SessionAudio _owner;
+            private readonly Player _player;
             private readonly PlayerMovement _movement;
             private readonly PlayerHealth _health;
             private readonly PlayerAbilities _abilities;
@@ -136,10 +138,12 @@ namespace Game50033
             private int _resetFrame = -1;
             private bool _downedThisHit;
             private float _distanceWalked;
+            private AudioSource _reviveSource;
 
             public PlayerListener(SessionAudio owner, Player player)
             {
                 _owner = owner;
+                _player = player;
                 _movement = player.Movement;
                 _health = player.Health;
                 _abilities = player.Abilities;
@@ -152,7 +156,7 @@ namespace Game50033
                 {
                     _health.Damaged += HandleDamaged;
                     _health.Downed += HandleDowned;
-                    _health.Revived += HandleRevived;
+                    _health.RevivalCompleted += HandleRevived;
                     _health.HealthReset += HandleReset;
                 }
                 SeedReadiness();
@@ -160,6 +164,8 @@ namespace Game50033
 
             public void Dispose()
             {
+                StopRevival();
+                if (_reviveSource != null) Destroy(_reviveSource.gameObject);
                 if (_movement != null)
                 {
                     _movement.DodgeStarted -= HandleDodge;
@@ -168,7 +174,7 @@ namespace Game50033
                 if (_health == null) return;
                 _health.Damaged -= HandleDamaged;
                 _health.Downed -= HandleDowned;
-                _health.Revived -= HandleRevived;
+                _health.RevivalCompleted -= HandleRevived;
                 _health.HealthReset -= HandleReset;
             }
 
@@ -190,7 +196,7 @@ namespace Game50033
                 if (Tuning != null) _owner.Play(Tuning.dodge);
             }
 
-            // Downed fires just before Damaged on the same hit so only downed plays
+            // Downed fires before Damaged on the same hit
             private void HandleDowned()
             {
                 _downedThisHit = true;
@@ -211,13 +217,29 @@ namespace Game50033
             {
                 _resetFrame = Time.frameCount;
                 _downedThisHit = false;
+                StopRevival();
             }
 
-            // a reset that stands a player up also raises Revived and that is not a real revive
+            public void StopRevival()
+            {
+                if (_reviveSource != null) _reviveSource.Stop();
+            }
+
             private void HandleRevived()
             {
-                if (_resetFrame == Time.frameCount) return;
-                if (Tuning != null) _owner.Play(Tuning.revived);
+                var tuning = Tuning;
+                var cue = tuning != null ? tuning.revived : null;
+                if (cue == null || cue.IsEmpty || !_player.isActiveAndEnabled || GameManager.IsSceneLoading) return;
+                if (_reviveSource == null)
+                {
+                    var child = new GameObject("Revival audio");
+                    child.transform.SetParent(_player.transform, false);
+                    _reviveSource = child.AddComponent<AudioSource>();
+                    _reviveSource.outputAudioMixerGroup = _owner.output;
+                }
+
+                var level = tuning.RevivalLevelFor(SceneManager.GetActiveScene().name);
+                cue.PlayOn(_reviveSource, level);
             }
 
             private void SeedReadiness()
@@ -230,9 +252,10 @@ namespace Game50033
                 }
             }
 
-            // reads the same ability state as the HUD
             public void PollReadiness(bool quiet)
             {
+                if (_reviveSource != null && (!_player.isActiveAndEnabled || !_health.isActiveAndEnabled))
+                    StopRevival();
                 if (_abilities == null || !_abilities.isActiveAndEnabled) return;
                 var tuning = Tuning;
                 for (var i = (int)FirstReadyAbility; i < _cooling.Length; i++)
@@ -241,7 +264,7 @@ namespace Game50033
                     var cooling = state.Supported && state.Remaining > 0.001f;
                     var ready = false;
                     if (state.MaxCharges > 0)
-                        ready = state.Charges > _charges[i]; // a charge came back for Crash
+                        ready = state.Charges > _charges[i];
                     else if (_cooling[i] && !cooling)
                         ready = state.Duration >= (tuning != null ? tuning.minCooldownForReadyCue : 0f);
                     _cooling[i] = cooling;

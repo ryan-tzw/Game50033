@@ -30,23 +30,25 @@ namespace Game50033
 
         internal static Dictionary<int, EncounterAward> Assign(IReadOnlyDictionary<int, EncounterAwardStats.Entry> entries, bool victory)
         {
+            var awards = new Dictionary<int, EncounterAward>(victory ? entries.Count : 0);
+            if (!victory) return awards;
+
             var bestSetup = UniqueBest(entries, entry => entry.Setups);
             var mostResonances = UniqueBest(entries, entry => entry.Resonances);
             var quickstep = UniqueBest(entries, entry => entry.Dodges);
             var mostHealth = UniqueBest(entries, entry => entry.RemainingHealth);
-            var awards = new Dictionary<int, EncounterAward>(entries.Count);
             foreach (var (slot, entry) in entries)
             {
                 var award = EncounterAward.Bandmate;
                 if (entries.Count >= 2 && entry.LastStand) award = EncounterAward.LastStand;
-                else if (victory && entry.DamageReceived == 0) award = EncounterAward.Untouchable;
+                else if (entry.DamageReceived == 0) award = EncounterAward.Untouchable;
                 else if (entries.Count >= 3 && entry.Partners.Count == entries.Count - 1) award = EncounterAward.InHarmony;
                 else if (entry.Types.Count >= 3) award = EncounterAward.Versatile;
                 else if (slot == bestSetup) award = EncounterAward.BestSetup;
                 else if (slot == mostResonances) award = EncounterAward.MostResonances;
                 else if (entry.Setups > 0 && entry.Resonances > 0) award = EncounterAward.AllRounder;
                 else if (slot == quickstep) award = EncounterAward.Quickstep;
-                else if (victory && entry.Downings == 0) award = EncounterAward.StillStanding;
+                else if (entry.Downings == 0) award = EncounterAward.StillStanding;
                 else if (slot == mostHealth) award = EncounterAward.MostHealth;
                 awards.Add(slot, award);
             }

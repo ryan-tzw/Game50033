@@ -17,6 +17,10 @@ namespace Game50033
         public float rotationSpeed;
         private float _rotateAmount;
         public Material newMaterial;
+        [SerializeField] private BossTelegraphAppearance warningAppearance;
+        private MaterialPropertyBlock _warningProperties;
+        private float _warningStartedAt;
+        private bool _warningDimmed;
 
         protected float _elapsed;
         private float _rotationElapsed;
@@ -73,6 +77,12 @@ namespace Game50033
                     StartCoroutine(BlinkWarning(child));
                 }
                 _blinking = false;
+            }
+            if (_warningProperties != null && !_alreadyBlinked)
+            {
+                _warningProperties.SetVector("_TelegraphColor", warningAppearance.Pulse(Time.time - _warningStartedAt));
+                _warningProperties.SetVector("_WarningFill", new Vector4(1f, _warningDimmed ? .5f : 1f, 0f, 0f));
+                foreach (var renderer in _meshRenderers) renderer.SetPropertyBlock(_warningProperties);
             }
             if (_elapsed >= (windUpTime + activeTime - 0.1f))
             {
@@ -160,14 +170,34 @@ namespace Game50033
 
         IEnumerator BlinkWarning(MeshRenderer child)
         {
+            var sharedWarning = warningAppearance && warningAppearance.Material && _meshRenderers.Contains(child);
+            var originalMaterial = child.sharedMaterial;
+            var originalLayer = child.gameObject.layer;
+            if (sharedWarning)
+            {
+                _warningProperties ??= new MaterialPropertyBlock();
+                _warningStartedAt = Time.time;
+                _warningDimmed = false;
+                child.sharedMaterial = warningAppearance.Material;
+                child.gameObject.layer = LayerMask.NameToLayer("PixelWorldVFX");
+            }
+
             for (int i = 0; i < 3; i++)
             {
                 yield return new WaitForSeconds(windUpTime * 0.15f);
-                child.material.color = _matColorTranslucent;
+                if (sharedWarning) _warningDimmed = true;
+                else child.material.color = _matColorTranslucent;
                 yield return new WaitForSeconds(windUpTime * 0.15f);
-                child.material.color = _matColor;
+                if (sharedWarning) _warningDimmed = false;
+                else child.material.color = _matColor;
             }
             yield return new WaitForSeconds(windUpTime * 0.1f);
+            if (sharedWarning)
+            {
+                child.SetPropertyBlock(null);
+                child.sharedMaterial = originalMaterial;
+                child.gameObject.layer = originalLayer;
+            }
             _alreadyBlinked = true;
             if (bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
         }

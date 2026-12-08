@@ -72,3 +72,4 @@ MonoBehaviour:
   gameManager: {fileID: 0}
   typography: {fileID: 11400000, guid: b90e28e2a18ad3ae090dec8fdcfb1f0e, type: 2}
   styleSheet: {fileID: 7433441132597879392, guid: bcde207be07bf489cbf4d0e3aeb223cc, type: 3}
+  discordanceVisuals: {fileID: 11400000, guid: b087d09f97b9a0e4fbd573f26fe79269, type: 2}

@@ -38,6 +38,7 @@ namespace Game50033
         internal SpriteRenderer ChannelSprite => _sr;
 
         private Animator _batonAnimator;
+        private BossDiscordanceAura _discordanceAura;
         private Boss3ChannelVFX _phaseChannel;
         private Boss3OverchargeVFX _overcharge;
         private bool _phaseOverloadReleased;
@@ -155,6 +156,7 @@ namespace Game50033
             AttackAudio = GetComponent<Boss3AttackAudio>();
             Movement.UpdatesFacing = false;
             _batonAnimator = GetComponentInChildren<Animator>();
+            _discordanceAura = GetComponent<BossDiscordanceAura>();
             if (_batonAnimator) _spriteRestY = _batonAnimator.transform.localPosition.y;
             if (Movement is Boss3Movement dash)
                 dash.DashEnded += completed => { if (!completed) ClearPreCastReposition(); };
@@ -472,6 +474,11 @@ namespace Game50033
             var position = sprite.localPosition;
             position.y = _spriteRestY + lift;
             sprite.localPosition = position;
+            if (_discordanceAura)
+            {
+                var offset = Vector3.up * lift;
+                _discordanceAura.SetVisualLift(sprite.parent ? sprite.parent.TransformVector(offset) : offset);
+            }
         }
 
         protected override IEnumerator PreparePhaseTransition()

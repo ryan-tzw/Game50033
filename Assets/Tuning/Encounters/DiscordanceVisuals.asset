@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f3b82ba374d449e3a97895dae465005, type: 3}
+  m_Name: DiscordanceVisuals
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.DiscordanceVisualTuning
+  darkInk: {r: 0.18, g: 0.08, b: 0.25, a: 1}
+  violetInk: {r: 0.49, g: 0.275, b: 0.682, a: 1}
+  brightInk: {r: 0.75, g: 0.43, b: 0.89, a: 1}
+  lilacInk: {r: 0.89, g: 0.7, b: 0.96, a: 1}
+  sweepInk: {r: 0.953, g: 0.894, b: 0.812, a: 1}
+  stageOneIntensity: 0.45
+  stageTwoIntensity: 0.95
+  overchargedIntensity: 1.42
+  motionSpeed: 1
+  meterSpray: 1
+  meterOverprintOffset: 1.45
+  stageTwoShake: 0.65
+  overchargedShake: 1.7
+  showResonanceStream: 0
+  streamOpacity: 0.65
+  auraMaterial: {fileID: 2100000, guid: a2bf47527fd121564ad195870b4811cd, type: 2}
+  outlineStage: 1
+  outlineWidth: 1.7
+  outlineOpacity: 0.72
+  glowStage: 1
+  glowStrength: 1.55
+  shardStage: 1
+  shardDensity: 1.4
+  shardRate: 1.75
+  shardSize: 1.2
+  shardSpread: 0.8
+  inkStage: 2
+  inkDensity: 0.8
+  inkStrength: 0.85
+  inkWidth: 0.85
+  printStage: 2
+  printOpacity: 0.85
+  ribbonStage: 2
+  ribbonWidth: 0.8
+  ribbonOpacity: 0.8
+  volumeMaterial: {fileID: 2100000, guid: e4da772de78b4f679bbe4716e26382e8, type: 2}
+  shellStage: 3
+  shellDensity: 0.8
+  shellSize: 0.96
+  shellTexture: 1
+  shellDetailScale: 0.41
+  shellBands: 4
+  shellTaper: 1
+  shellRim: 0.04
+  shellReach: 1
+  shellBreakup: 0.8
+  shellWispSpread: 1.15
+  shellAgitation: 1.05
+  shellEdge: 1
+  shellSoft: 0.27
+  shellFlow: 1.05
+  tint: 0.75
+  impactStrength: 0.8
+  impactSize: 0.9
+  impactPattern: 1
+  impactDuration: 0.6
+  shardViolet: {r: 0.32, g: 0.16, b: 0.48, a: 1}
+  shardPlum: {r: 0.12, g: 0.10, b: 0.16, a: 1}
+  thresholdPulseDuration: 0.55
+  thresholdPulseStrength: 1
+  resonanceDuration: 0.8
+  resonanceSuppression: 0.88

@@ -6,7 +6,6 @@ namespace Game50033
 
     public sealed class StormWheelAttack : BaseBossAttack
     {
-        private const int DirectionArcSegments = 20;
         private static readonly int TelegraphId = Shader.PropertyToID("_Telegraph");
         private static readonly int TelegraphColorId = Shader.PropertyToID("_TelegraphColor");
 
@@ -14,8 +13,7 @@ namespace Game50033
         {
             public ElectricKnifeProjectile Anchor;
             public LineRenderer[] Spokes;
-            public LineRenderer DirectionArc;
-            public LineRenderer Arrowhead;
+            public RotatingTelegraphArrow DirectionArrow;
             public Vector3 Origin;
         }
 
@@ -32,8 +30,7 @@ namespace Game50033
         private float _kunaiSpokeSpacing;
         private float _spokeHalfWidth;
         private float _rotationSpeed;
-        private LineRenderer _directionArc;
-        private LineRenderer _arrowhead;
+        private RotatingTelegraphArrow _directionArrow;
         private MaterialPropertyBlock _properties;
         private Boss3ChannelVFX _channel;
         private HashSet<Player> _contacts = new(4);
@@ -118,19 +115,13 @@ namespace Game50033
                         Spokes = spokes
                     };
                     if (_rotationSpeed != 0f)
-                    {
-                        _kunaiWheels[i].DirectionArc = CreateLine("Storm Wheel Kunai Direction", DirectionArcSegments + 1, 0.095f);
-                        _kunaiWheels[i].Arrowhead = CreateLine("Storm Wheel Kunai Arrowhead", 3, 0.095f);
-                    }
+                        _kunaiWheels[i].DirectionArrow = new RotatingTelegraphArrow(transform, lightningMaterial, 0.095f);
                     _owner.SurgeKnifeAnchor(anchor);
                 }
             }
 
             if (_rotationSpeed != 0f)
-            {
-                _directionArc = CreateLine("Storm Wheel Direction", DirectionArcSegments + 1, 0.12f);
-                _arrowhead = CreateLine("Storm Wheel Arrowhead", 3, 0.12f);
-            }
+                _directionArrow = new RotatingTelegraphArrow(transform, lightningMaterial);
             Update();
         }
 
@@ -188,19 +179,25 @@ namespace Game50033
                     {
                         wheel.Anchor = null;
                         foreach (var spoke in wheel.Spokes) spoke.enabled = false;
-                        UpdateDirectionCue(wheel.DirectionArc, wheel.Arrowhead, wheel.Origin, 0f, 0f, visible: false);
+                        wheel.DirectionArrow?.Hide();
                         continue;
                     }
                     for (var j = 0; j < wheel.Spokes.Length; j++)
                         DrawBeam(wheel.Spokes[j], wheel.Origin, angle + _kunaiStartAngle + _kunaiSpokeSpacing * j, auxiliary: true);
-                    UpdateDirectionCue(wheel.DirectionArc, wheel.Arrowhead, wheel.Origin, cueAngle + _kunaiStartAngle,
-                        cueRadius * 0.52f, warning);
+                    if (warning)
+                        wheel.DirectionArrow?.Present(wheel.Origin, cueAngle + _kunaiStartAngle,
+                            cueRadius * 0.52f, _rotationSpeed, _properties);
+                    else wheel.DirectionArrow?.Hide();
                     if (!warning && !_activated) _owner.SurgeKnifeAnchor(wheel.Anchor);
                 }
             }
 
-            UpdateDirectionCue(_directionArc, _arrowhead, _origin, cueAngle, cueRadius, warning);
-            if (warning) return;
+            if (warning)
+            {
+                _directionArrow?.Present(_origin, cueAngle, cueRadius, _rotationSpeed, _properties);
+                return;
+            }
+            _directionArrow?.Hide();
             if (!_activated)
             {
                 _activated = true;
@@ -238,36 +235,6 @@ namespace Game50033
             lane.SetPosition(0, origin);
             lane.SetPosition(1, origin + direction * length);
             lane.SetPropertyBlock(_properties);
-        }
-
-        private void UpdateDirectionCue(LineRenderer arc, LineRenderer arrowhead, Vector3 origin, float angle,
-            float radius, bool visible)
-        {
-            if (!arc) return;
-            arc.enabled = arrowhead.enabled = visible;
-            if (!visible) return;
-
-            var sign = Mathf.Sign(_rotationSpeed);
-            var center = origin + Vector3.up * 0.025f;
-            for (var i = 0; i <= DirectionArcSegments; i++)
-            {
-                var point = Quaternion.AngleAxis(angle - sign * 125f * (1f - i / (float)DirectionArcSegments),
-                    Vector3.up) * Vector3.forward;
-                arc.SetPosition(i, center + point * radius);
-            }
-
-            // retain the original Spiral Surge arrowhead proportions at the wheel's cue radius.
-            var headScale = radius / 0.88f;
-            var radial = Quaternion.AngleAxis(angle, Vector3.up) * Vector3.forward;
-            var tangent = Vector3.Cross(Vector3.up, radial) * sign;
-            var head = center + radial * radius;
-            var back = head - tangent * (0.23f * headScale);
-            var side = radial * (0.14f * headScale);
-            arrowhead.SetPosition(0, back + side);
-            arrowhead.SetPosition(1, head);
-            arrowhead.SetPosition(2, back - side);
-            arc.SetPropertyBlock(_properties);
-            arrowhead.SetPropertyBlock(_properties);
         }
 
         private bool TryContactSpoke(Vector3 point, float radius, float angle, out Vector3 incoming, out Vector3 direction)
@@ -363,10 +330,10 @@ namespace Game50033
                 foreach (var wheel in _kunaiWheels)
                 {
                     foreach (var spoke in wheel.Spokes) spoke.enabled = false;
-                    UpdateDirectionCue(wheel.DirectionArc, wheel.Arrowhead, wheel.Origin, 0f, 0f, visible: false);
+                    wheel.DirectionArrow?.Hide();
                 }
             }
-            UpdateDirectionCue(_directionArc, _arrowhead, _origin, 0f, 0f, visible: false);
+            _directionArrow?.Hide();
         }
 
         public override void Cancel()

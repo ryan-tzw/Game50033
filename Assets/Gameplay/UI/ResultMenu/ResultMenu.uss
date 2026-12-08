@@ -173,22 +173,31 @@
 }
 .victory-status { font-size: 16px; }
 
-.result-score-breakdown {
-    max-width: 100%;
-    margin-top: 4px;
-    padding: 3px 6px;
-    border-radius: 8px;
+.victory-boss-name { margin: 0 0 2px; }
+.result-score-meters {
+    width: 208px;
+    max-width: 92%;
+    flex-shrink: 0;
+}
+.result-score-meters--compact { width: 172px; }
+.result-score-meter {
+    height: 22px;
+    padding: 0 11px;
     flex-direction: row;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
 }
-.result-score-breakdown Label {
-    margin: 0 4px;
-    padding: 0;
+.result-score-meters--compact .result-score-meter { height: 17px; }
+.result-score-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
 }
-.result-score-breakdown--compact {
-    flex-direction: column;
-    margin-top: 3px;
-    padding: 2px 4px;
-}
+.result-score-meters--compact .result-score-icon { width: 12px; height: 12px; }
+.result-score-icon--time { background-image: url("../Shared/Art/Lucide/timer.svg"); }
+.result-score-icon--knockdowns { background-image: url("../Shared/Art/Lucide/shield.svg"); }
+.result-score-icon--health { background-image: url("../Shared/Art/Lucide/heart-filled.svg"); }
+.result-score-track { height: 14px; flex: 1; }
+.result-score-meters--compact .result-score-track { height: 11px; }
+.result-score-well { position: absolute; left: 3px; top: 2px; right: 3px; bottom: 2px; }
+.result-score-fill { height: 100%; }

@@ -32,8 +32,8 @@ MonoBehaviour:
     windup: 1
     recovery: 1.15
     cooldown: 12
-    minimumDamage: 24
-    maximumDamage: 80
+    minimumDamage: 120
+    maximumDamage: 400
     projectile:
       speed: 16
       maximumDistance: 16

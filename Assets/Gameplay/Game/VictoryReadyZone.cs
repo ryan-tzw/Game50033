@@ -52,13 +52,19 @@ namespace Game50033
 
         private void OnEnable()
         {
-            if (gameManager != null) gameManager.StateChanged += HandleStateChanged;
+            if (gameManager == null) return;
+            gameManager.StateChanged += HandleStateChanged;
+            gameManager.FullSetSummaryOpened += HideForSummary;
         }
 
         private void OnDisable()
         {
-            if (gameManager != null) gameManager.StateChanged -= HandleStateChanged;
+            if (gameManager == null) return;
+            gameManager.StateChanged -= HandleStateChanged;
+            gameManager.FullSetSummaryOpened -= HideForSummary;
         }
+
+        private void HideForSummary() => Show(false);
 
         private void HandleStateChanged(GameState previous, GameState next)
         {
@@ -102,7 +108,9 @@ namespace Game50033
             SetRingLit(true);
             var lobbyNext = gameManager.Flow.IsLobby(gameManager.Flow.NextAfter(gameObject.scene.name));
             var shownSecond = Mathf.Max(1, Mathf.CeilToInt(_remaining));
-            SetLabel($"{(lobbyNext ? "Back to the lobby" : "Next stage")} in {shownSecond}");
+            var destination = gameManager.VictoryLeadsToFullSetSummary ? "Run summary"
+                : lobbyNext ? "Back to the lobby" : "Next stage";
+            SetLabel($"{destination} in {shownSecond}");
             if (shownSecond != _lastTick && _remaining > 0f)
             {
                 _lastTick = shownSecond;

@@ -13,20 +13,20 @@ namespace Game50033
         public bool FinishComplete => animator.GetCurrentAnimatorStateInfo(0).fullPathHash == FinishId
             && animator.GetCurrentAnimatorStateInfo(0).normalizedTime >= 1f;
         public bool IsConfigured => animator != null && animator.runtimeAnimatorController != null && lightSprite != null;
-        public void SetApproach(float progress)
+        public void SetApproach(float progress, float initialIntensity, float peakIntensity)
         {
             animator.speed = 0;
             animator.Play(ApproachId, 0, Mathf.Clamp01(progress));
             animator.Update(0);
-            SetIntensity(Mathf.SmoothStep(0.15f, 1f, progress));
+            SetIntensity(Mathf.SmoothStep(initialIntensity, peakIntensity, progress));
         }
 
-        public void PlayFinish()
+        public void PlayFinish(float intensity)
         {
             animator.speed = 1;
             animator.Play(FinishId, 0, 0);
             animator.Update(0);
-            SetIntensity(0.8f);
+            SetIntensity(intensity);
         }
 
         public void SetBillboard(Camera camera, float width, float height)
