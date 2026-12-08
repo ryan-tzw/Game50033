@@ -73,6 +73,11 @@ namespace Game50033
             PresentationCleared?.Invoke();
         }
 
+        internal void SetDebugValue(float value)
+        {
+            if (IsActive) SetValue(value);
+        }
+
         private void Update()
         {
             if (_session != null && !_boss.IsDefeated && !_session.Debug.DisableDiscordanceIncrease)
