@@ -343,7 +343,7 @@ namespace Game50033
             if (!_exterior)
             {
                 _exterior = MakeVolume(VolumetricFireVolume.Shape.ClosingRing, transform.position,
-                    _arenaRadius, 1f, _tuning.exteriorDensityScale);
+                    _arenaRadius, 1f, _tuning.ringDensity);
                 _exterior.SetGroundClip(Arena);
                 _scorch = new MafiaFireBoundary(_tuning, transform, transform.position, Arena,
                     MafiaFireBoundary.ScorchKind, _arenaRadius + _tuning.scorchBeyondArena);
@@ -352,7 +352,7 @@ namespace Game50033
             _front = Mathf.Lerp(_arenaRadius, _tuning.safeRadius, elapsed / _tuning.spreadSeconds);
             var settled = Mathf.InverseLerp(_tuning.spreadSeconds, _tuning.spreadSeconds + _tuning.settleSeconds, elapsed);
             _exterior.SetRing(_front, _tuning.safeRadius, _tuning.ringWidth, _tuning.ringHeight,
-                _tuning.exteriorEmbers, settled);
+                _tuning.exteriorEmbers, settled, _tuning.spreadSeconds, elapsed, _tuning.ringEmission);
             _exteriorBoundary.Present(-1f, _front);
             _scorchCooling = new Vector4(_arenaRadius, _tuning.safeRadius, elapsed / _tuning.spreadSeconds, _tuning.scorchStrength);
             _scorchOpacity = Mathf.SmoothStep(0f, 1f, elapsed / .5f);

@@ -24,7 +24,6 @@ MonoBehaviour:
   heightScale: 0.42
   densityScale: 0.48
   jetDensityScale: 0.22
-  exteriorDensityScale: 0.12
   poolFadeSeconds: 0.65
   flightSeconds: 1.25
   flightApex: 3.5
@@ -61,6 +60,8 @@ MonoBehaviour:
   settleSeconds: 1
   ringWidth: 0.75
   ringHeight: 0.85
+  ringDensity: 1.15
+  ringEmission: 0.63
   scorchStrength: 0.57
   scorchBeyondArena: 4
   scorchFadeSeconds: 1.5

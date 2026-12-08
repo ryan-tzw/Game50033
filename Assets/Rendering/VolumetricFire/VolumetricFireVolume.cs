@@ -28,6 +28,7 @@ namespace Game50033
         private VolumetricFireSweep _sweep;
         private float _jetHeight;
         private Vector4 _ring;
+        private Vector4 _ringTiming;
         private float _ringEmbers;
         internal float ExtinguishSeconds => tuning ? tuning.extinguishSeconds : 0f;
 
@@ -94,10 +95,12 @@ namespace Game50033
             _jetHeight = jetHeight;
         }
 
-        internal void SetRing(float front, float safeRadius, float width, float height, float embers, float settled)
+        internal void SetRing(float front, float safeRadius, float width, float height, float embers, float settled,
+            float spreadSeconds, float elapsed, float emission)
         {
             innerRadius = safeRadius;
-            _ring = new Vector4(front, width, height, settled);
+            _ring = new Vector4(front, width, height, Mathf.SmoothStep(0f, 1f, settled));
+            _ringTiming = new Vector4(spreadSeconds, elapsed, emission, 0f);
             _ringEmbers = embers;
         }
 
@@ -136,19 +139,20 @@ namespace Game50033
         private void Present()
         {
             var strength = tuning ? Strength() : 0f;
-            _renderer.enabled = strength > .001f && tuning.density > 0f;
+            var density = !tuning ? 0f : shape == Shape.ClosingRing ? _densityScale : tuning.density * _densityScale;
+            _renderer.enabled = strength > .001f && (density > 0f || shape == Shape.Sweep && _sweep.Trail.w > 0f);
             if (!_renderer.enabled) return;
 
             var height = Mathf.Max(.1f, tuning.height * _heightScale);
             var horizontal = radius + tuning.boundsPadding + (shape == Shape.Jet ? Mathf.Abs(_jetWave.x) : 0f);
             var top = shape switch
             {
-                Shape.Pool => height * .56f * 1.45f,
+                Shape.Pool => height * (1.3f / .945f),
                 Shape.Jet => height * .65f + radius,
                 Shape.Trail => height * .34f * 1.5f,
                 Shape.Exterior => height * .57f * 1.5f,
-                Shape.Sweep => Mathf.Max(_jetHeight, _sweep.Trail.z * 1.3f),
-                Shape.ClosingRing => _ring.z * 1.55f,
+                Shape.Sweep => Mathf.Max(_jetHeight, _sweep.Trail.z * 1.59f * 1.5f),
+                Shape.ClosingRing => _ring.z * 1.24f * 1.6f * (1f + .65f * (1f - _ring.w)),
                 _ => height * 1.45f
             };
             var directional = shape is Shape.Jet or Shape.Trail;
@@ -168,10 +172,11 @@ namespace Game50033
             _properties.SetVector("_FireGroundClip", _groundClip);
             _properties.SetVector("_FireShape", new Vector4((int)shape, height, radius, length));
             var shading = _shadingOverride ? _shadingOverride : tuning;
-            _properties.SetVector("_FireFlow", new Vector4(Time.time * tuning.speed + seed, tuning.turbulence, shading.noiseScale, tuning.density * _densityScale));
+            _properties.SetVector("_FireFlow", new Vector4(Time.time * tuning.speed + seed, tuning.turbulence, shading.noiseScale, density));
             _properties.SetVector("_FireLife", new Vector4(strength, innerRadius, _jetWave.x, _jetWave.y));
             _properties.SetVector("_FireQuality", new Vector4(tuning.raySamples, shading.colorBands, tuning.emission, _jetStartRadius));
-            _properties.SetVector("_FireCel", new Vector4(shading.silhouetteSharpness, shading.paletteWarmth, 0f, 0f));
+            var poolAge = shape == Shape.Pool ? Mathf.Max(0f, Time.time - _ignitedAt) : 0f;
+            _properties.SetVector("_FireCel", new Vector4(shading.silhouetteSharpness, shading.paletteWarmth, poolAge, 0f));
             if (shape == Shape.Sweep)
             {
                 _properties.SetVector("_FireSweepShape", _sweep.Shape);
@@ -182,6 +187,7 @@ namespace Game50033
             if (shape == Shape.ClosingRing)
             {
                 _properties.SetVector("_FireRing", _ring);
+                _properties.SetVector("_FireRingTiming", _ringTiming);
                 _properties.SetFloat("_FireEmbers", _ringEmbers);
             }
             _properties.SetVector("_Cool", tuning.cool);

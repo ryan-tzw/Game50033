@@ -18,7 +18,6 @@ namespace Game50033
         [Min(0f)] public float heightScale = .42f;
         [Min(0f)] public float densityScale = .48f;
         [Min(0f)] public float jetDensityScale = .22f;
-        [Min(0f)] public float exteriorDensityScale = .12f;
         [Min(0f)] public float poolFadeSeconds = .65f;
 
         [Header("Soft Cel Shading Overrides")]
@@ -77,6 +76,8 @@ namespace Game50033
         [Min(0f)] public float settleSeconds = 1f;
         [Min(.05f)] public float ringWidth = .75f;
         [Min(.05f)] public float ringHeight = .85f;
+        [Min(0f)] public float ringDensity = 1.15f;
+        [Min(0f)] public float ringEmission = .63f;
         [Range(0f, 1f)] public float scorchStrength = .57f;
         [Min(0f)] public float scorchBeyondArena = 4f;
         [Min(0f)] public float scorchFadeSeconds = 1.5f;

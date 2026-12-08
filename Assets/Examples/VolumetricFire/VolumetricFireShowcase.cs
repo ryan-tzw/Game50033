@@ -96,8 +96,9 @@ namespace Game50033.Examples
             _ringSafe = mafiaFire.safeRadius;
             ring.SetShape(VolumetricFireVolume.Shape.ClosingRing, _ringStart);
             ring.SetGroundClip(_ringArena);
-            ring.SetReadability(1f, mafiaFire.exteriorDensityScale);
-            ring.SetRing(_ringStart, _ringSafe, mafiaFire.ringWidth, mafiaFire.ringHeight, mafiaFire.exteriorEmbers, 0f);
+            ring.SetReadability(1f, mafiaFire.ringDensity);
+            ring.SetRing(_ringStart, _ringSafe, mafiaFire.ringWidth, mafiaFire.ringHeight, mafiaFire.exteriorEmbers,
+                0f, mafiaFire.spreadSeconds, 0f, mafiaFire.ringEmission);
             _ringBoundary = new MafiaFireBoundary(mafiaFire, transform, centre, _ringArena, 1, _ringStart, _ringSafe);
             _safeOutline = new MafiaFireBoundary(mafiaFire, transform, centre, _ringArena, 0, _ringSafe);
             _safeOutline.Present(-1f, outlineOnly: true);
@@ -133,7 +134,8 @@ namespace Game50033.Examples
                 {
                     var front = Mathf.Lerp(_ringStart, _ringSafe, elapsed / mafiaFire.spreadSeconds);
                     var settled = Mathf.InverseLerp(mafiaFire.spreadSeconds, mafiaFire.spreadSeconds + mafiaFire.settleSeconds, elapsed);
-                    presets[4].SetRing(front, _ringSafe, mafiaFire.ringWidth, mafiaFire.ringHeight, mafiaFire.exteriorEmbers, settled);
+                    presets[4].SetRing(front, _ringSafe, mafiaFire.ringWidth, mafiaFire.ringHeight, mafiaFire.exteriorEmbers,
+                        settled, mafiaFire.spreadSeconds, elapsed, mafiaFire.ringEmission);
                     _ringBoundary.Present(-1f, front, scorch: new Vector4(_ringStart, _ringSafe,
                         elapsed / mafiaFire.spreadSeconds, mafiaFire.scorchStrength));
                     if (front <= _ringSafe && _safeOutline != null)
