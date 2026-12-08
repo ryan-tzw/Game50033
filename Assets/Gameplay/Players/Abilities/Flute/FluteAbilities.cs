@@ -111,10 +111,11 @@ namespace Game50033
         private Vector3 ProjectilePosition => projectileOrigin != null
             ? projectileOrigin.position : transform.position + Vector3.up * 0.25f;
 
-        private bool HasControl => Application.isFocused && !_paused
-            && Player.isActiveAndEnabled && Player.HasActiveInput
-            && !Player.Health.IsDowned && !Player.Movement.IsDodging
+        private bool HasInputControl => Application.isFocused && !_paused
+            && Player.isActiveAndEnabled && Player.HasActiveInput && !Player.Health.IsDowned
             && flow != null && flow.isActiveAndEnabled;
+
+        private bool HasControl => HasInputControl && !Player.Movement.IsDodging;
 
         private bool CanStartAbility => _gameplayReady && HasControl
             && !Player.Hitstop.IsStopped && !BlocksAbilities;
@@ -189,10 +190,18 @@ namespace Game50033
         private void LateUpdate()
         {
             // Preserve the join/confirm guard and cancel without firing when control disappears.
-            if (!HasControl || (IsCharging && !Player.SpecialInputEnabled))
+            if (!HasInputControl || (IsCharging && !Player.SpecialInputEnabled))
             {
                 _gameplayReady = false;
                 Cancel();
+                return;
+            }
+            if (Player.Movement.IsDodging)
+            {
+                _gameplayReady = false;
+                _movementVelocity = Vector3.zero;
+                _specialRequiresRelease = true;
+                if (CurrentAction != Action.None) InterruptAttack();
                 return;
             }
             _gameplayReady = true;
@@ -472,7 +481,7 @@ namespace Game50033
             _recoveryDuration = recoveryDuration;
             BlocksMovement = action == Action.Evasive;
             BlocksAbilities = true;
-            BlocksDodge = true;
+            BlocksDodge = action != Action.Primary;
         }
 
         private void EndAction()
@@ -490,14 +499,18 @@ namespace Game50033
             BlocksAbilities = false;
         }
 
-        public override void Cancel()
+        internal override void InterruptAttack() => CancelAction(preserveSpeedReward: CurrentAction == Action.Primary);
+
+        public override void Cancel() => CancelAction(preserveSpeedReward: false);
+
+        private void CancelAction(bool preserveSpeedReward)
         {
             _movementVelocity = Vector3.zero;
             EndAction();
             if (!Player.isActiveAndEnabled || !Player.HasActiveInput || SoundCue.IsChangingScene)
                 SuspendVoices();
             _specialRequiresRelease = true;
-            _speedRewardUntil = 0f;
+            if (!preserveSpeedReward) _speedRewardUntil = 0f;
             _evasionRewarded = false;
             if (_visual != null)
             {
