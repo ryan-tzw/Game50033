@@ -12,6 +12,33 @@ namespace Game50033
 
         private float _angle, _radius;
 
+        internal readonly struct Footprint
+        {
+            internal readonly Vector3 Origin, Forward;
+            internal readonly float Radius, HalfAngle;
+            private readonly float _cosHalfAngle;
+
+            internal Footprint(Vector3 origin, Vector3 forward, float radius, float halfAngle)
+            {
+                Origin = origin;
+                Forward = forward;
+                Radius = radius;
+                HalfAngle = halfAngle;
+                _cosHalfAngle = Mathf.Cos(halfAngle);
+            }
+
+            internal bool Contains(Vector3 point)
+            {
+                var offset = point - Origin;
+                offset.y = 0f;
+                var distanceSquared = offset.sqrMagnitude;
+                return distanceSquared <= Radius * Radius + .00001f
+                    && Vector3.Dot(offset, Forward) >= Mathf.Sqrt(distanceSquared) * _cosHalfAngle - .00001f;
+            }
+        }
+
+        internal Footprint Area => new(transform.position, transform.forward, _radius, _angle * .5f * Mathf.Deg2Rad);
+
         public override bool CoversWholeWave => true;
 
         protected override Rect LocalBounds => new Rect(-_radius, -_radius, _radius * 2f, _radius * 2f);

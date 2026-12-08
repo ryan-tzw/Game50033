@@ -53,6 +53,6 @@ MonoBehaviour:
   flash: 0
   flashStart: 0.85
   flashInterval: 0.08
-  angle: 15
-  anglePadding: 10
+  angle: 85
+  anglePadding: 0
   radius: 5.4
