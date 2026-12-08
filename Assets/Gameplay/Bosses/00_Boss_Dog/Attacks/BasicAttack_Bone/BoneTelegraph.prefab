@@ -41,9 +41,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 6396407532994208554}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2b2650548af42724ca92d4d57ee683c5, type: 3}
+  m_Script: {fileID: 11500000, guid: 4801f0965b43f454790821ea764f37b3, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game50033.ConeTelegraph
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.LaneTelegraph
   appearance: {fileID: 11400000, guid: 7591cc6b826908365b15ec4fb338ff69, type: 2}
   showFill: 0
   heightAboveGround: 0.02
@@ -53,6 +53,6 @@ MonoBehaviour:
   flash: 0
   flashStart: 0.85
   flashInterval: 0.08
-  angle: 15
-  anglePadding: 10
-  radius: 2
+  width: 1
+  distance: 0
+  bordersOnSidesOnly: 1

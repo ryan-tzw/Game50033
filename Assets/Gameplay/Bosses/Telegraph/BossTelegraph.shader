@@ -18,6 +18,7 @@ Shader "Crescendo/Boss Telegraph"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _TelegraphColor;
+                float4 _SweepBounds; // minimum and maximum world XZ of a swept box
                 float4 _WarningShape; // kind, width or radius, length or opening angle, side edge flag
                 float4 _WarningFill; // reveal progress, opacity, flash, radial reveal (1 + progress or 0)
                 float4 _ConeOpacity; // interior, side, arc, pulse phase
@@ -27,12 +28,14 @@ Shader "Crescendo/Boss Telegraph"
             CBUFFER_END
 
             struct Attributes { float3 positionOS : POSITION; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float2 worldXZ : TEXCOORD1; };
 
             Varyings Vert(Attributes input)
             {
                 Varyings output;
-                output.positionCS = TransformObjectToHClip(input.positionOS);
+                float3 world = TransformObjectToWorld(input.positionOS);
+                output.positionCS = TransformWorldToHClip(world);
+                output.worldXZ = world.xz;
                 output.uv = input.uv;
                 return output;
             }
@@ -97,6 +100,14 @@ Shader "Crescendo/Boss Telegraph"
                     float sideways = abs(uv.x * 2 - 1);
                     float toEnd = min(uv.y, 1 - uv.y) * _WarningShape.z;
                     across = _WarningShape.w > .5 ? sideways : max(sideways, saturate(1 - toEnd / halfWidth));
+                    if (_SweepBounds.z > _SweepBounds.x)
+                    {
+                        // the lane's sides and the swept box's world-axis limits form the convex hull.
+                        float2 edge = min(input.worldXZ - _SweepBounds.xy, _SweepBounds.zw - input.worldXZ);
+                        float nearest = min(edge.x, edge.y);
+                        clip(nearest);
+                        across = max(sideways, saturate(1 - nearest / halfWidth));
+                    }
                     order = uv.y;
                 }
                 else if (_WarningShape.x >= 2)

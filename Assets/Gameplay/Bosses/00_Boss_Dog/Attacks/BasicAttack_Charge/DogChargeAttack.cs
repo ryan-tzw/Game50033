@@ -45,6 +45,21 @@ namespace Game50033
             windUpTime = Mathf.Max(0f, tuning.windUpDuration);
         }
 
+        protected override TelegraphInfo ConfigureWarning(TelegraphInfo info)
+        {
+            if (_projectile is ChargeProjectile charge && charge.TryGetComponent<BoxCollider>(out var collider))
+            {
+                charge.GetBox(collider, transform.position, out var center, out var halfSize);
+                var offset = center - transform.position;
+                var groundY = info.From.y;
+                info.From = new Vector3(center.x, groundY, center.z);
+                info.To = new Vector3(info.To.x + offset.x, groundY, info.To.z + offset.z);
+                info.SweepHalfSize = new Vector2(halfSize.x, halfSize.z);
+            }
+
+            return info;
+        }
+
         protected override Vector3 GetTelegraphEnd(Vector3 from, Vector3 target)
         {
             if (tuning == null) return from;

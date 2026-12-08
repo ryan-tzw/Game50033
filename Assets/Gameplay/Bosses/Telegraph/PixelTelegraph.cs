@@ -8,6 +8,7 @@ namespace Game50033
     {
         private static readonly int ColorId = Shader.PropertyToID("_TelegraphColor");
         private static readonly int ShapeId = Shader.PropertyToID("_WarningShape");
+        private static readonly int SweepBoundsId = Shader.PropertyToID("_SweepBounds");
         private static readonly int FillId = Shader.PropertyToID("_WarningFill");
         private static readonly int ConeOpacityId = Shader.PropertyToID("_ConeOpacity");
         private static readonly int ConeBrightnessId = Shader.PropertyToID("_ConeBrightness");
@@ -35,6 +36,7 @@ namespace Game50033
         protected abstract Vector4 WarningShape { get; }
         protected virtual float ResolveHeight(float authoredOffset) => authoredOffset;
         protected virtual bool UsesRadialFill => false;
+        protected virtual Vector4? SweepBounds => null;
 
         public sealed override void Begin(TelegraphInfo info)
         {
@@ -57,6 +59,7 @@ namespace Game50033
                 _fill.transform.localPosition = _area.transform.localPosition + Vector3.up * .01f;
             }
             _properties.SetVector(ShapeId, WarningShape);
+            _properties.SetVector(SweepBoundsId, SweepBounds ?? Vector4.zero);
             Present(0f, false);
         }
 
