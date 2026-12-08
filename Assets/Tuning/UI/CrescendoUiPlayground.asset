@@ -149,6 +149,14 @@ MonoBehaviour:
       - 0.72
       - 0.82
       glyphStaffLines: 020000000100000000000000
+  victoryScoreMeters:
+    durationGap: 16
+    rowGap: 14
+    iconGap: 7
+  fullSetScoreMeters:
+    durationGap: 12
+    rowGap: 12
+    iconGap: 7
   fullSetTotalLabelGap: -12
   fullSetTotalBackingSize: {x: 164, y: 44}
   fullSetTotalBackingOffset: {x: 0, y: 20}

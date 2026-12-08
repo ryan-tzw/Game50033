@@ -62,6 +62,7 @@ namespace Game50033
         [Min(1), Tooltip("Target fight duration in seconds for full clear-time points.")]
         public int TargetFightTime = 120;
         internal EncounterScore TeamScore { get; private set; }
+        internal string ResultBossName => _bosses.OfType<BaseBoss>().FirstOrDefault()?.DisplayName;
 
         public IReadOnlyList<Player> LivingPlayers => _session != null ? _session.LivingPlayers : Array.Empty<Player>();
         private IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
@@ -340,7 +341,7 @@ namespace Game50033
 
             var index = gameManager.Flow.RunIndex(gameObject.scene.name);
             if (index < 0) return;
-            var bossName = _bosses.OfType<BaseBoss>().FirstOrDefault()?.DisplayName ?? gameManager.Flow.FullSetBossName(index);
+            var bossName = ResultBossName ?? gameManager.Flow.FullSetBossName(index);
             var participants = Players.Where(player => player != null).Select(player => new RunPlayerResult(player.PlayerIndex,
                 player.Character, AwardFor(player.PlayerIndex))).ToArray();
             _session.RecordFullSetEncounter(new RunEncounterResult(index, bossName, TeamScore, participants));

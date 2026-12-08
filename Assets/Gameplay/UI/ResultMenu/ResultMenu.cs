@@ -55,7 +55,7 @@ namespace Game50033
                     encounterManager.BattleOutcome == "VICTORY");
                 return;
             }
-            BindView(document.rootVisualElement, encounterManager.TeamScore);
+            BindView(document.rootVisualElement, encounterManager.TeamScore, encounterManager.ResultBossName);
             if (_results == null) return;
             if (_victory)
             {
@@ -90,7 +90,7 @@ namespace Game50033
             SetDefeatReadyCount(_gameManager.ReadyCount, _gameManager.PlayerCount);
         }
 
-        private void BindView(VisualElement root, EncounterScore score)
+        private void BindView(VisualElement root, EncounterScore score, string bossName)
         {
             root.pickingMode = PickingMode.Ignore;
             var results = root.Q("results");
@@ -107,12 +107,20 @@ namespace Game50033
             else ShowDefeat(results);
 
             SetDuration(_banner.Q<Label>("victory-time"), score);
-            _banner.Q("victory-score-breakdown")?.RemoveFromHierarchy();
+            _banner.Q("victory-boss-name")?.RemoveFromHierarchy();
+            _banner.Q("score-meters")?.RemoveFromHierarchy();
             if (_victory)
             {
-                var breakdown = BuildScoreBreakdown(score, compact: false);
-                breakdown.name = "victory-score-breakdown";
-                _banner.Add(breakdown);
+                if (!string.IsNullOrEmpty(bossName))
+                {
+                    var boss = RunLabel(bossName, theme.Heading, 24f);
+                    boss.name = "victory-boss-name";
+                    boss.AddToClassList("victory-boss-name");
+                    boss.style.unityTextOutlineColor = theme.BasePlum;
+                    boss.style.unityTextOutlineWidth = 1.5f;
+                    _banner.Insert(_banner.IndexOf(_banner.Q("victory-duration")), boss);
+                }
+                _banner.Add(BuildScoreMeters(score, compact: false));
             }
             RefreshBanner();
             var transitions = decorations.transitions;
@@ -136,7 +144,7 @@ namespace Game50033
             playerPrefab = instruments;
             int team = roster.Count(character => character != null);
             BindView(root, new EncounterScore(victory, 130f, 120, team, 1, 1,
-                victory ? team * 5 / 2 : 0, team * 5));
+                victory ? team * 5 / 2 : 0, team * 5), "Black Bolt");
             if (victory)
             {
                 SetContinueText("Everyone stand in the glowing circle to continue.");
@@ -313,8 +321,7 @@ namespace Game50033
                 grade.Add(RunLettering(result?.Grade ?? "Not reached", result != null ? tune.gradeSize : 21f));
                 column.Add(grade);
                 column.Insert(0, bossName);
-                string durationText = result == null ? "—" : result.Victory
-                    ? FormatClearTime(result.Score) : FormatDuration(result.Duration);
+                string durationText = result == null ? "—" : FormatDuration(result.Duration);
                 var time = RunLabel(durationText, theme.Numbers, tune.durationSize);
                 if (result == null) column.Add(time);
                 else
@@ -323,7 +330,7 @@ namespace Game50033
                     timeInk.Add(CrescendoDecorations.BrushStroke(tune.durationInk, decorations.backingMaterial, theme.Cream));
                     time.style.color = theme.BasePlum;
                     timeInk.Add(time);
-                    if (result.Victory) column.Add(BuildScoreBreakdown(result.Score, compact: true));
+                    if (result.Victory) column.Add(BuildScoreMeters(result.Score, compact: true));
                 }
             }
 
@@ -534,11 +541,15 @@ namespace Game50033
                     var index = step.HasValue ? (step.Value % awards.Count + awards.Count) % awards.Count : -1;
                     for (var i = 0; i < awards.Count; i++) awards[i].Inspect(i == index);
                 }
-            if (_banner != null && _bannerRevision != decorations.Revision) RefreshBanner();
-            if (_runStaffRow != null && _bannerRevision != decorations.Revision)
+            if (_bannerRevision != decorations.Revision)
             {
-                RefreshRunStaff();
-                RefreshRunDurationInk();
+                _results.Query(name: "score-meters").ForEach(ApplyScoreMeterSpacing);
+                if (_banner != null) RefreshBanner();
+                if (_runStaffRow != null)
+                {
+                    RefreshRunStaff();
+                    RefreshRunDurationInk();
+                }
             }
             if (_victoryZone != null) UpdateVictoryPrompt();
         }
@@ -673,42 +684,67 @@ namespace Game50033
             layer.style.unityTextOutlineWidth = outlineWidth;
         }
 
-        private VisualElement BuildScoreBreakdown(EncounterScore score, bool compact)
+        private VisualElement BuildScoreMeters(EncounterScore score, bool compact)
         {
-            var breakdown = new VisualElement { pickingMode = PickingMode.Ignore, name = "score-breakdown" };
-            breakdown.AddToClassList("result-score-breakdown");
-            if (compact) breakdown.AddToClassList("result-score-breakdown--compact");
-            breakdown.style.backgroundColor = CrescendoDecorations.Alpha(theme.BasePlum, compact ? .52f : .9f);
+            var meters = new VisualElement { name = "score-meters", pickingMode = PickingMode.Ignore };
+            meters.AddToClassList("result-score-meters");
+            meters.EnableInClassList("result-score-meters--compact", compact);
+            AddMeter("time", score.TimePoints / EncounterScore.MaxTimePoints, new Color32(231, 185, 101, 255));
+            AddMeter("knockdowns", score.KnockdownPoints / EncounterScore.MaxKnockdownPoints, new Color32(163, 184, 215, 255));
+            AddMeter("health", score.HealthPoints / EncounterScore.MaxHealthPoints, theme.Coral);
+            ApplyScoreMeterSpacing(meters);
+            return meters;
 
-            string time = $"Time {score.TimePoints:0.#}/{EncounterScore.MaxTimePoints}";
-            string knockdowns = score.Knockdowns == 1 ? "1 knockdown" : $"{score.Knockdowns} knockdowns";
-            string downs = $"{knockdowns} · {score.KnockdownPoints:0.#}/{EncounterScore.MaxKnockdownPoints}";
-            string health = $"HP {score.RemainingHealth}/{score.MaximumHealth} · {score.HealthPoints:0.#}/{EncounterScore.MaxHealthPoints}";
-            string total = $"Score {score.Total}/{EncounterScore.MaxScore}";
-            float size = compact ? 14f : 16f;
-            if (compact)
+            void AddMeter(string metric, double fraction, Color accent)
             {
-                breakdown.Add(RunLabel($"{time}   {downs}", theme.Body, size));
-                breakdown.Add(RunLabel($"{health}   {total}", theme.Body, size));
+                var row = new VisualElement { name = "score-" + metric, pickingMode = PickingMode.Ignore };
+                row.AddToClassList("result-score-meter");
+                var brush = decorations.victoryBanner.durationInk;
+                var overprint = CrescendoDecorations.BrushStroke(brush, decorations.backingMaterial, accent);
+                overprint.style.translate = new Translate(2f, 2f);
+                row.Add(overprint);
+                row.Add(CrescendoDecorations.BrushStroke(brush, decorations.backingMaterial, theme.BasePlum, accent, 1f));
+
+                var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+                icon.AddToClassList("result-score-icon");
+                icon.AddToClassList("result-score-icon--" + metric);
+                icon.style.unityBackgroundImageTintColor = accent;
+                row.Add(icon);
+
+                var track = new VisualElement { pickingMode = PickingMode.Ignore };
+                track.AddToClassList("result-score-track");
+                var slant = compact ? 4f : 5f;
+                CrescendoDecorations.PaintRibbon(track, theme.BasePlum, theme.Cream, 1f, slant);
+                var well = new VisualElement { pickingMode = PickingMode.Ignore };
+                well.AddToClassList("result-score-well");
+                var fill = new VisualElement { pickingMode = PickingMode.Ignore };
+                fill.AddToClassList("result-score-fill");
+                fill.style.width = Length.Percent(Mathf.Clamp01((float)fraction) * 100f);
+                CrescendoDecorations.PaintRibbon(fill, accent, Color.clear, 0f, slant);
+                well.Add(fill);
+                track.Add(well);
+                row.Add(track);
+                meters.Add(row);
             }
-            else
+        }
+
+        private void ApplyScoreMeterSpacing(VisualElement meters)
+        {
+            var spacing = meters.ClassListContains("result-score-meters--compact")
+                ? decorations.fullSetScoreMeters : decorations.victoryScoreMeters;
+            meters.style.marginTop = spacing.durationGap;
+            foreach (var row in meters.Children())
             {
-                breakdown.Add(RunLabel(time, theme.Body, size));
-                breakdown.Add(RunLabel(downs, theme.Body, size));
-                breakdown.Add(RunLabel(health, theme.Body, size));
-                breakdown.Add(RunLabel(total, theme.Label, size));
+                row.style.marginBottom = spacing.rowGap;
+                row.Q(className: "result-score-icon").style.marginRight = spacing.iconGap;
             }
-            return breakdown;
         }
 
         private void SetDuration(Label label, EncounterScore score)
         {
-            label.text = _victory ? $"Clear time  {FormatClearTime(score)}" : $"Battle duration  {FormatDuration(score.Duration)}";
+            label.text = $"Battle duration  {FormatDuration(score.Duration)}";
             CrescendoDecorations.StyleText(label, theme.Numbers, _victory ? theme.Cream : theme.BasePlum);
         }
-
-        private static string FormatClearTime(EncounterScore score) =>
-            $"{FormatDuration(score.Duration)} / {FormatDuration(score.TargetTime)} target";
 
         private static string FormatDuration(float fightTime)
         {
