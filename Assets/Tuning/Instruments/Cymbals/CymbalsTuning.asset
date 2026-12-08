@@ -22,6 +22,7 @@ MonoBehaviour:
       damage: 16
       lungeDistance: 0.2
       bigHit: 0
+      plateFacing: 0
       left:
         swings: 0
         startPose: {x: 0, y: 0}
@@ -38,6 +39,7 @@ MonoBehaviour:
       damage: 10
       lungeDistance: 0.15
       bigHit: 0
+      plateFacing: 0
       left:
         swings: 1
         startPose: {x: -80, y: 0.7}
@@ -54,6 +56,7 @@ MonoBehaviour:
       damage: 10
       lungeDistance: 0.15
       bigHit: 0
+      plateFacing: 0
       left:
         swings: 0
         startPose: {x: 0, y: 0}
@@ -70,6 +73,7 @@ MonoBehaviour:
       damage: 10
       lungeDistance: 0.15
       bigHit: 0
+      plateFacing: 0
       left:
         swings: 1
         startPose: {x: -80, y: 0.7}
@@ -86,6 +90,7 @@ MonoBehaviour:
       damage: 24
       lungeDistance: 0.3
       bigHit: 1
+      plateFacing: 1
       left:
         swings: 1
         startPose: {x: -75, y: 0.55}
@@ -243,6 +248,7 @@ MonoBehaviour:
     range: 1.25
     crashChargeReward: 1
     ampReverberation: {fileID: 6120829934472891941, guid: 9f8d5c95d3dd9672aa57f572dedaa02e, type: 3}
+    ampDepth: 2
     parryEffect: {fileID: 11400000, guid: 8c765654a4db8374c93a6dc6e3c808a7, type: 2}
     parryPopScale: 1.4
     parryPopTime: 0.15
@@ -394,5 +400,17 @@ MonoBehaviour:
       m_ColorSpace: -1
       m_NumColorKeys: 2
       m_NumAlphaKeys: 2
+  plates:
+    style: 1
+    holdSide: 0.4
+    holdHeight: 0.35
+    holdForward: 0.1
+    holdHeadAngle: 45
+    headHeight: 0.2
+    minimumCameraFacing: 0
+    diameter: 0.45
+    rotationSharpness: 22
+    spriteMaterial: {fileID: 2100000, guid: 7fc663757a6ec7a478169887349ccc7e, type: 2}
+    spriteLayer: WeaponVisual
   showHitboxes: 1
   hitboxFlashTime: 0.5

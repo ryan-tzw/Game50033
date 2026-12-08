@@ -11,6 +11,7 @@ namespace Game50033
         public CrashSettings crash = new();
         public ParrySettings parry = new();
         public WeaponSettings weapon = new();
+        public PlateSettings plates = new();
 
         [Header("Debug")]
         [Tooltip("Draw the hit areas as gizmos in play mode, following the aim. Turn on Gizmos in the Game view toolbar to see them there.")]
@@ -47,6 +48,9 @@ namespace Game50033
             [Min(0f)] public float lungeDistance;
             [Tooltip("Uses the hit effect's big-hit style (bigger impact, damage number and sound).")]
             public HitEffectRequest.Type bigHit;
+            [Tooltip("Held-plate styles only: how a swinging plate is turned. Circle faces the camera like a slashing disc; "
+                + "Clash turns the plates upright and face to face; Shield turns the face toward the aim.")]
+            public PlateFacing plateFacing;
             public HandMotion left;
             public HandMotion right;
         }
@@ -305,6 +309,53 @@ namespace Game50033
                 colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
                 alphaKeys = new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) },
             };
+        }
+
+        public enum PlateFacing
+        {
+            Circle,
+            Clash,
+            Shield
+        }
+
+        public enum PlateStyle
+        {
+            [InspectorName("Floating Sprite (original)")] FloatingSprite,
+            [InspectorName("Held Plates")] RotatedSprite
+        }
+
+        // held cymbals: double-sided plates at the hands, turned in 3D to suit each pose (see CymbalPlates).
+        [Serializable]
+        public sealed class PlateSettings
+        {
+            [Tooltip("How the cymbals are drawn. Held Plates holds them in the hands and turns them in 3D with each pose.")]
+            public PlateStyle style = PlateStyle.FloatingSprite;
+
+            [Header("Held guard pose")]
+            [Tooltip("Distance from the body centre to each hand, sideways.")]
+            [Min(0f)] public float holdSide = 0.3f;
+            public float holdHeight = 0.2f;
+            public float holdForward = 0.03f;
+            [Tooltip("Resting aim of each plate's face: 0 points it at the head, 90 points it straight forward (shield-like).")]
+            [Range(0f, 90f)] public float holdHeadAngle = 45f;
+            [Tooltip("Height of the head point the resting plates aim at, above the body origin.")]
+            public float headHeight = 0.3f;
+            [Tooltip("Idle bob of the resting plates, up and down in world units. 0 holds them still.")]
+            [Min(0f)] public float bobHeight = 0.02f;
+            [Tooltip("Idle bobs per second.")]
+            [Min(0f)] public float bobSpeed = 0.8f;
+            [Tooltip("Smallest share of a plate's face that must point at (or away from) the camera, so plates never go edge-on. 0 is fully physical.")]
+            [Range(0f, 1f)] public float minimumCameraFacing = 0.45f;
+            [Min(0.01f)] public float diameter = 0.55f;
+            [Tooltip("How quickly a plate turns to a new pose.")]
+            [Min(0.01f)] public float rotationSharpness = 22f;
+
+            [Header("Plate rendering")]
+            [Tooltip("Lit, alpha-clipped material holding the face-on cymbal art, drawn on a double-sided quad. Keep its queue "
+                + "below 2500 (behind the body); a copy at 2500 is used while a plate is in front of the body.")]
+            public Material spriteMaterial;
+            [Tooltip("Weapon layer: the floor never hides the plate, like the guitar.")]
+            public string spriteLayer = "WeaponVisual";
         }
     }
 }

@@ -58,6 +58,13 @@ namespace Game50033
         private float _parryPopAt = float.NegativeInfinity;
         private Vector3 _leftParryFrom;
         private Vector3 _rightParryFrom;
+        // PROTOTYPE held plates (B/C): target plate normals for this frame, applied after the pose is placed.
+        private CymbalPlates _plates;
+        private Camera _camera;
+        private Vector3 _leftNormal = Vector3.forward;
+        private Vector3 _rightNormal = Vector3.forward;
+        private float _rightSpin;
+        private float _bobOffset;
         private static readonly int SpriteRotationId = Shader.PropertyToID("_SpriteRotation");
         private static readonly int FlashAmountId = Shader.PropertyToID("_FlashAmount");
         private static readonly int FlashColorId = Shader.PropertyToID("_FlashColor");
@@ -80,6 +87,10 @@ namespace Game50033
             ApplyTrailSettings(leftTrail);
             ApplyTrailSettings(rightTrail);
             _rightProperties ??= new MaterialPropertyBlock();
+            // spread players' idle bob apart without touching the shared Random state.
+            _bobOffset = Mathf.Repeat(GetInstanceID() * 0.618034f, 1f);
+            if (_plates == null && leftCymbal != null && rightCymbal != null)
+                _plates = new CymbalPlates(tuning, leftCymbal.transform, rightCymbal.transform);
         }
 
         private void ApplyTrailSettings(TrailRenderer trail)
@@ -197,20 +208,24 @@ namespace Game50033
 
             // var visible = _player.isActiveAndEnabled && _player.HasActiveInput;
             var visible = CanShowCarriedWeapon(_player);
-            leftCymbal.enabled = visible;
-            rightCymbal.enabled = visible;
+            var plates = _plates != null && _plates.Active;
+            leftCymbal.enabled = visible && !plates;
+            rightCymbal.enabled = visible && !plates;
             if (!visible)
             {
                 _placed = false;
                 SetTrail(leftTrail, false);
                 SetTrail(rightTrail, false);
+                _plates?.Hide();
                 return;
             }
+            _rightSpin = 0f;
 
             if (_throwPose != ThrowPose.None)
             {
                 PlaceThrowPose();
                 _placed = true;
+                ApplyPlates();
                 return;
             }
 
@@ -218,6 +233,7 @@ namespace Game50033
             {
                 PlaceCrashPose();
                 _placed = true;
+                ApplyPlates();
                 return;
             }
 
@@ -225,6 +241,7 @@ namespace Game50033
             {
                 PlaceParryPose();
                 _placed = true;
+                ApplyPlates();
                 return;
             }
 
@@ -242,25 +259,100 @@ namespace Game50033
                 _windupCaptured = true;
             }
 
-            PlaceCymbal(leftCymbal, -1f, posing && hit.left.swings, hit.left, bothSwing, guardDirection, _leftWindupFrom, follow);
-            PlaceCymbal(rightCymbal, 1f, posing && hit.right.swings, hit.right, bothSwing, guardDirection, _rightWindupFrom, follow);
+            PlaceCymbal(leftCymbal, -1f, posing && hit.left.swings, hit.left, bothSwing, hit.plateFacing, guardDirection, _leftWindupFrom, follow);
+            PlaceCymbal(rightCymbal, 1f, posing && hit.right.swings, hit.right, bothSwing, hit.plateFacing, guardDirection, _rightWindupFrom, follow);
 
             // the streak only draws while a cymbal sweeps through the hitting point.
             var sweeping = posing && (_phase == CymbalsAbilities.Phase.Approach || _phase == CymbalsAbilities.Phase.FollowThrough);
             SetTrail(leftTrail, sweeping && hit.left.swings);
             SetTrail(rightTrail, sweeping && hit.right.swings);
             _placed = true;
+            ApplyPlates();
+        }
+
+        private void ApplyPlates()
+        {
+            if (_plates == null) return;
+            if (!_plates.Active)
+            {
+                _plates.Hide();
+                return;
+            }
+            if (_camera == null) _camera = Camera.main;
+            var view = _camera != null ? _camera.transform.forward : Vector3.forward;
+            _plates.Apply(_leftNormal, _rightNormal, _rightSpin, _player.Movement.FacingDirection, transform.position, view, Time.deltaTime);
+        }
+
+        // guard position: the original floating ring, or in the hands when a held-plate style is on.
+        private Vector3 Guard(Vector3 facing, float side, bool bob = true)
+        {
+            var weapon = tuning.weapon;
+            var plates = tuning.plates;
+            if (plates.style == CymbalsTuning.PlateStyle.FloatingSprite)
+                return Offset(facing, side * weapon.restAngle, weapon.restDistance, weapon.restHeight, 0f);
+            var sideways = Vector3.Cross(Vector3.up, facing).normalized;
+            var height = plates.holdHeight + (bob ? Bob() : 0f);
+            return sideways * (side * plates.holdSide) + facing.normalized * plates.holdForward + Vector3.up * height;
+        }
+
+        // presentation-only idle bob of the held plates, offset per player so a group does not bob in step.
+        private float Bob()
+        {
+            var plates = tuning.plates;
+            if (plates.bobHeight <= 0f || plates.bobSpeed <= 0f) return 0f;
+            return Mathf.Sin((Time.time * plates.bobSpeed + _bobOffset) * Mathf.PI * 2f) * plates.bobHeight;
+        }
+
+        // held plates face outward and forward, tipped up a little, and never edge-on to the camera.
+        private Vector3 HoldNormal(Vector3 facing, float side)
+        {
+            var plates = tuning.plates;
+            // 0 degrees aims the face at the head; it turns toward the facing direction as the angle grows to 90.
+            var toHead = (Vector3.up * plates.headHeight - Guard(facing, side, false)).normalized;
+            var forward = Vector3.ProjectOnPlane(facing, toHead).normalized;
+            var angle = plates.holdHeadAngle * Mathf.Deg2Rad;
+            return Biased(toHead * Mathf.Cos(angle) + forward * Mathf.Sin(angle));
+        }
+
+        private Vector3 Biased(Vector3 normal)
+        {
+            if (_camera == null) _camera = Camera.main;
+            if (normal.sqrMagnitude < 1e-6f) normal = Vector3.forward;
+            normal.Normalize();
+            if (_camera == null) return normal;
+            // keep at least a minimum share of the face toward or away from the camera; a back stays a back.
+            var view = -_camera.transform.forward;
+            var facing = Vector3.Dot(normal, view);
+            var minimum = tuning.plates.minimumCameraFacing;
+            if (Mathf.Abs(facing) >= minimum) return normal;
+            var across = normal - view * facing;
+            if (across.sqrMagnitude < 1e-6f) return view;
+            return (across.normalized * Mathf.Sqrt(1f - minimum * minimum) + view * (facing >= 0f ? minimum : -minimum)).normalized;
+        }
+
+        private Vector3 TowardCamera()
+        {
+            if (_camera == null) _camera = Camera.main;
+            return _camera != null ? -_camera.transform.forward : Vector3.back;
+        }
+
+        private void SetNormal(float side, Vector3 normal)
+        {
+            if (side < 0f) _leftNormal = normal;
+            else _rightNormal = normal;
         }
 
         private void PlaceCymbal(SpriteRenderer cymbal, float side, bool swinging, CymbalsTuning.HandMotion motion,
-            bool bothSwing, Vector3 guardDirection, Vector3 windupFrom, float follow)
+            bool bothSwing, CymbalsTuning.PlateFacing plateFacing, Vector3 guardDirection, Vector3 windupFrom, float follow)
         {
             var weapon = tuning.weapon;
-            var guard = Offset(guardDirection, side * weapon.restAngle, weapon.restDistance, weapon.restHeight, 0f);
+            var guard = Guard(guardDirection, side);
             var scale = weapon.spriteScale;
+            var hold = HoldNormal(guardDirection, side);
 
             if (!swinging)
             {
+                SetNormal(side, hold);
                 // idle and non-swinging hands drift to their guard pose.
                 cymbal.transform.position = Vector3.Lerp(cymbal.transform.position, transform.position + guard, follow);
                 cymbal.transform.localScale = Vector3.one * scale;
@@ -291,6 +383,20 @@ namespace Game50033
                     break;
             }
 
+            // circle: a slashing disc facing the camera; clash: upright, face to face; shield: face toward the aim.
+            var strike = plateFacing switch
+            {
+                CymbalsTuning.PlateFacing.Clash => Biased(Vector3.Cross(Vector3.up, _direction) * -side),
+                CymbalsTuning.PlateFacing.Shield => Biased(_direction),
+                _ => TowardCamera()
+            };
+            SetNormal(side, _phase switch
+            {
+                CymbalsAbilities.Phase.Windup => Vector3.Slerp(hold, strike, weapon.windupEasing.Evaluate(_progress)),
+                CymbalsAbilities.Phase.Recovery => Vector3.Slerp(strike, hold, weapon.recoveryEasing.Evaluate(_progress)),
+                _ => strike
+            });
+
             // keep the endpoints exact regardless of how the easing curves are authored.
             if (_phase == CymbalsAbilities.Phase.Approach && _progress >= 1f
                 || _phase == CymbalsAbilities.Phase.FollowThrough && _progress <= 0f) offset = hitPoint;
@@ -311,12 +417,14 @@ namespace Game50033
             {
                 leftCymbal.transform.position = transform.position + Offset(_chargeDirection, 0f, combo.hitDistance, combo.hitHeight, 0f);
                 leftCymbal.transform.localScale = Vector3.one * weapon.spriteScale * weapon.impactScale;
+                _leftNormal = Biased(_chargeDirection);
                 SetTrail(leftTrail, true);
             }
             else
             {
-                var guard = Offset(_player.Movement.FacingDirection, -weapon.restAngle, weapon.restDistance, weapon.restHeight, 0f);
+                var guard = Guard(_player.Movement.FacingDirection, -1f);
                 leftCymbal.transform.position = Vector3.Lerp(leftCymbal.transform.position, transform.position + guard, follow);
+                _leftNormal = HoldNormal(_player.Movement.FacingDirection, -1f);
                 leftCymbal.transform.localScale = Vector3.one * weapon.spriteScale;
                 SetTrail(leftTrail, false);
             }
@@ -325,7 +433,8 @@ namespace Game50033
             if (_throwPose == ThrowPose.Windup)
             {
                 // pull the right cymbal back behind the throwing shoulder.
-                var from = Offset(_throwDirection, weapon.restAngle, weapon.restDistance, weapon.restHeight, 0f);
+                var from = Guard(_throwDirection, 1f);
+                _rightNormal = HoldNormal(_throwDirection, 1f);
                 var back = Offset(_throwDirection, 140f, weapon.restDistance + 0.15f, combo.hitHeight, 0f);
                 rightCymbal.transform.position = transform.position + Vector3.LerpUnclamped(from, back, weapon.windupEasing.Evaluate(_throwWindupProgress));
                 rightCymbal.transform.localScale = Vector3.one * scale;
@@ -343,6 +452,9 @@ namespace Game50033
                 scale *= 1.15f;
             }
             rightCymbal.transform.position = _thrownPosition;
+            // a thrown cymbal flies flat, spinning about its own axis.
+            _rightNormal = Vector3.up;
+            _rightSpin = _spinAngle;
             rightCymbal.transform.localScale = Vector3.one * scale;
             SetTrail(rightTrail, true);
             ApplyRightCymbalProperties(_spinAngle, flash);
@@ -373,19 +485,25 @@ namespace Game50033
                     var t = weapon.windupEasing.Evaluate(_crashProgress);
                     left = Vector3.LerpUnclamped(_leftCrashFrom, overhead - side * 0.18f, t);
                     right = Vector3.LerpUnclamped(_rightCrashFrom, overhead + side * 0.18f, t);
+                    _leftNormal = Vector3.Slerp(HoldNormal(_crashDirection, -1f), Biased(side), t);
+                    _rightNormal = Vector3.Slerp(HoldNormal(_crashDirection, 1f), Biased(-side), t);
                     break;
                 }
                 case CymbalsAbilities.Phase.Recovery:
                 {
                     var t = weapon.recoveryEasing.Evaluate(_crashProgress);
-                    left = Vector3.LerpUnclamped(hit - spacing, Offset(_crashDirection, -weapon.restAngle, weapon.restDistance, weapon.restHeight, 0f), t);
-                    right = Vector3.LerpUnclamped(hit + spacing, Offset(_crashDirection, weapon.restAngle, weapon.restDistance, weapon.restHeight, 0f), t);
+                    left = Vector3.LerpUnclamped(hit - spacing, Guard(_crashDirection, -1f), t);
+                    right = Vector3.LerpUnclamped(hit + spacing, Guard(_crashDirection, 1f), t);
+                    _leftNormal = Vector3.Slerp(Biased(side), HoldNormal(_crashDirection, -1f), t);
+                    _rightNormal = Vector3.Slerp(Biased(-side), HoldNormal(_crashDirection, 1f), t);
                     break;
                 }
                 default:
                     // the slam: both cymbals meet exactly on the hitting point, where the triangle starts.
                     left = hit - spacing;
                     right = hit + spacing;
+                    _leftNormal = Biased(side);
+                    _rightNormal = Biased(-side);
                     scale *= Mathf.Lerp(weapon.impactScale * 1.2f, weapon.impactScale, _crashProgress);
                     break;
             }
@@ -419,6 +537,7 @@ namespace Game50033
             var right = Vector3.LerpUnclamped(_rightParryFrom, hit + side + Shake(sideAxis, 7.3f), t);
 
             var scale = weapon.spriteScale;
+            _leftNormal = _rightNormal = Biased(_parryDirection);
             var pop = (Time.time - _parryPopAt) / parry.parryPopTime;
             if (pop >= 0f && pop < 1f) scale *= Mathf.Lerp(parry.parryPopScale, 1f, pop);
 

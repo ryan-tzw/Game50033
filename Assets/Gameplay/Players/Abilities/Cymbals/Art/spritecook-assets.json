@@ -1,0 +1,14 @@
+{
+  "assets": [
+    {
+      "asset_id": "6a29e64b-f822-4cb2-b163-80cf0abfab6c",
+      "sha12": "afd93786add6",
+      "label": "Cymbal plate face A (24x24, in use as CymbalPlateFace.png)"
+    },
+    {
+      "asset_id": "73e91810-f1c3-414a-a668-92cd7cabe855",
+      "sha12": "d7edf1b99b3e",
+      "label": "Cymbal plate face B (24x24, unused alternative, denser rings)"
+    }
+  ]
+}
