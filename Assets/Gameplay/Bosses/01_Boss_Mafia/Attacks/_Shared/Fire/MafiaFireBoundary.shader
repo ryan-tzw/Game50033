@@ -16,6 +16,7 @@ Shader "Crescendo/Mafia Fire Boundary"
             float4 _Footprint; // kind, extent, inner radius
             float4 _Boundary; // rim width, fill, warning progress, outline-only
             float4 _Arena, _Scorch;
+            float _ScorchOpacity;
             float4 _FireSweepShape, _FireSweepTiming, _FireSweepTrail;
         CBUFFER_END
 
@@ -64,6 +65,17 @@ Shader "Crescendo/Mafia Fire Boundary"
             }
             return float2(edge, order);
         }
+        float3 ScorchColor(Varyings input, float3 tint, out float fresh)
+        {
+            // Linear contraction makes the radial crossing time independent of frame rate.
+            float crossing = saturate((_Scorch.x - length(input.footprint)) / max(.001, _Scorch.x - _Scorch.y));
+            fresh = 1.0 - smoothstep(0.0, .38, _Scorch.z - crossing);
+            float2 cell = floor(input.world * 17.0);
+            float fleck = frac(sin(dot(cell, float2(91.27, 23.43))) * 43758.55);
+            float3 charred = lerp(float3(.032, .012, .013), float3(.09, .032, .022), fleck);
+            return lerp(charred, tint * .32, fresh * .54 + .14);
+        }
+
         ENDHLSL
 
         Pass
@@ -76,6 +88,19 @@ Shader "Crescendo/Mafia Fire Boundary"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                if (_Footprint.x > 2.5)
+                {
+                    float behind = length(input.footprint) - _Footprint.z;
+                    clip(behind);
+                    float2 outside = max(0.0, max(_Arena.xy - input.world, input.world - _Arena.zw));
+                    float feather = 1.0 - smoothstep(0.0, max(.001, _Footprint.w), length(outside));
+                    float fresh;
+                    float3 color = ScorchColor(input, float3(.64, .035, .065), fresh);
+                    float alpha = _ScorchOpacity * feather * smoothstep(0.0, .12, behind)
+                        * _Scorch.w * (.54 + fresh * .17);
+                    return half4(color, alpha);
+                }
+
                 float2 boundary = EvaluateBoundary(input);
                 float edge = boundary.x;
                 clip(edge);
@@ -97,13 +122,8 @@ Shader "Crescendo/Mafia Fire Boundary"
                 float3 color = lerp(float3(.86,.12,.19), float3(.64,.035,.065), band);
                 if (_Scorch.w > 0.0)
                 {
-                    // Linear contraction makes the radial crossing time independent of frame rate.
-                    float crossing = (_Scorch.x - length(input.footprint)) / max(.001, _Scorch.x - _Scorch.y);
-                    float fresh = 1.0 - smoothstep(0.0, .38, _Scorch.z - crossing);
-                    float2 cell = floor(input.world * 17.0);
-                    float fleck = frac(sin(dot(cell, float2(91.27, 23.43))) * 43758.55);
-                    float3 charred = lerp(float3(.032, .012, .013), float3(.09, .032, .022), fleck);
-                    color = lerp(charred, color * .32, fresh * .54 + .14);
+                    float fresh;
+                    color = ScorchColor(input, color, fresh);
                     alpha = saturate(alpha + _Scorch.w * (.54 + fresh * .17));
                 }
                 return half4(color, alpha);
@@ -122,6 +142,7 @@ Shader "Crescendo/Mafia Fire Boundary"
 
             half4 Rim(Varyings input) : SV_Target
             {
+                clip(2.5 - _Footprint.x);
                 clip(-.0001 - max(_Boundary.z, _Boundary.w > .5 ? 0.0 : -1.0));
                 float edge = EvaluateBoundary(input).x;
                 clip(edge);

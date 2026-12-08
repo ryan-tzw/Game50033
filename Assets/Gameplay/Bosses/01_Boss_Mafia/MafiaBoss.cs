@@ -72,7 +72,8 @@ namespace Game50033
         {
             foreach (var minion in minions)
                 minion.gameObject.SetActive(false);
-            ClearFire();
+            if (_fire) _fire.StopCombat();
+            _fire = null;
             base.Die();
         }
 

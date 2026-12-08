@@ -55,6 +55,8 @@ namespace Game50033
         [Min(.05f)] public float ringWidth = .75f;
         [Min(.05f)] public float ringHeight = .85f;
         [Range(0f, 1f)] public float scorchStrength = .57f;
+        [Min(0f)] public float scorchBeyondArena = 4f;
+        [Min(0f)] public float scorchFadeSeconds = 1.5f;
         [Range(0f, 1f)] public float exteriorEmbers = .7f;
         [Min(0f)] public float damageGrace = .15f;
         [Min(.02f)] public float damageInterval = .65f;

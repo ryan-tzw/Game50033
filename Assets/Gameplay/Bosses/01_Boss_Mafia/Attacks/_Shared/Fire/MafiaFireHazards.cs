@@ -34,7 +34,12 @@ namespace Game50033
         private readonly List<Sweep> _sweeps = new(2);
         private readonly List<Throw> _throws = new(4);
         private readonly Dictionary<Player, float> _nextHit = new(4);
-        private MafiaFireBoundary _exteriorBoundary, _safeOutline;
+        private MafiaFireBoundary _exteriorBoundary, _safeOutline, _scorch;
+        private GameManager _flow;
+        private Vector4 _scorchCooling;
+        private float _scorchOpacity;
+        private bool _combatStopped;
+        private float _fadeStarted = float.PositiveInfinity;
         private VolumetricFireVolume _exterior;
         private float _spreadAt, _front, _arenaRadius;
         internal Vector4 Arena { get; private set; }
@@ -48,6 +53,12 @@ namespace Game50033
             _tuning = tuning;
             Arena = arena;
             _arenaRadius = ArenaRadius(transform.position);
+            var encounter = FindFirstObjectByType<EncounterManager>();
+            if (encounter && encounter.ManagesBoss(owner))
+            {
+                _flow = encounter.FlowManager;
+                _flow.EncounterEnding += OnEncounterEnding;
+            }
         }
 
         private float ArenaRadius(Vector3 centre)
@@ -234,6 +245,19 @@ namespace Game50033
 
         private void Update()
         {
+            if (_combatStopped)
+            {
+                var age = Time.unscaledTime - _fadeStarted;
+                if (age < 0f) return;
+                if (age >= _tuning.scorchFadeSeconds)
+                {
+                    Shutdown();
+                    return;
+                }
+                var opacity = _scorchOpacity * (1f - Mathf.SmoothStep(0f, 1f, age / _tuning.scorchFadeSeconds));
+                _scorch.PresentScorch(_front, _scorchCooling, _tuning.scorchBeyondArena, opacity);
+                return;
+            }
             if (!_boss || !_boss.isActiveAndEnabled || _boss.IsDefeated || _boss.State == BossState.Inactive)
             {
                 Shutdown();
@@ -309,14 +333,18 @@ namespace Game50033
                 _exterior = MakeVolume(VolumetricFireVolume.Shape.ClosingRing, transform.position,
                     _arenaRadius, 1f, _tuning.exteriorDensityScale);
                 _exterior.SetGroundClip(Arena);
+                _scorch = new MafiaFireBoundary(_tuning, transform, transform.position, Arena,
+                    MafiaFireBoundary.ScorchKind, _arenaRadius + _tuning.scorchBeyondArena);
             }
             var elapsed = Time.time - _spreadAt;
             _front = Mathf.Lerp(_arenaRadius, _tuning.safeRadius, elapsed / _tuning.spreadSeconds);
             var settled = Mathf.InverseLerp(_tuning.spreadSeconds, _tuning.spreadSeconds + _tuning.settleSeconds, elapsed);
             _exterior.SetRing(_front, _tuning.safeRadius, _tuning.ringWidth, _tuning.ringHeight,
                 _tuning.exteriorEmbers, settled);
-            _exteriorBoundary.Present(-1f, _front,
-                scorch: new Vector4(_arenaRadius, _tuning.safeRadius, elapsed / _tuning.spreadSeconds, _tuning.scorchStrength));
+            _exteriorBoundary.Present(-1f, _front);
+            _scorchCooling = new Vector4(_arenaRadius, _tuning.safeRadius, elapsed / _tuning.spreadSeconds, _tuning.scorchStrength);
+            _scorchOpacity = Mathf.SmoothStep(0f, 1f, elapsed / .5f);
+            _scorch.PresentScorch(_front, _scorchCooling, _tuning.scorchBeyondArena, _scorchOpacity);
             if (_safeOutline != null && _front <= _tuning.safeRadius)
             {
                 _safeOutline.Remove();
@@ -346,6 +374,29 @@ namespace Game50033
             return delta.x * delta.x + delta.z * delta.z;
         }
 
+        internal void StopCombat()
+        {
+            if (_combatStopped) return;
+            _combatStopped = true;
+            if (_scorch == null || _tuning.scorchFadeSeconds <= 0f)
+            {
+                Shutdown();
+                return;
+            }
+
+            if (_fireLoop) _fireLoop.Stop();
+            foreach (Transform child in transform)
+                if (child != _scorch.Transform) child.gameObject.SetActive(false);
+
+            if (!_flow) _fadeStarted = Time.unscaledTime;
+        }
+
+        private void OnEncounterEnding(bool victory)
+        {
+            StopCombat();
+            _fadeStarted = Time.unscaledTime;
+        }
+
         internal void Shutdown()
         {
             gameObject.SetActive(false);
@@ -354,6 +405,8 @@ namespace Game50033
 
         private void OnDestroy()
         {
+            if (_flow) _flow.EncounterEnding -= OnEncounterEnding;
+            _scorch?.Remove();
             foreach (var patch in _patches) patch.Boundary?.Remove();
             foreach (var sweep in _sweeps) sweep.Boundary.Remove();
             _exteriorBoundary?.Remove();

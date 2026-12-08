@@ -49,6 +49,8 @@ MonoBehaviour:
   ringWidth: 0.75
   ringHeight: 0.85
   scorchStrength: 0.57
+  scorchBeyondArena: 4
+  scorchFadeSeconds: 1.5
   exteriorEmbers: 0.7
   damageGrace: 0.15
   damageInterval: 0.65

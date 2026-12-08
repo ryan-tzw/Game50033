@@ -11,13 +11,16 @@ namespace Game50033
         private readonly Vector4 _shape;
         private readonly MafiaFireTuning _tuning;
 
-        // Kind 0 is a disk, 1 an annulus, and 2 an emitted sweep.
+        internal const int ScorchKind = 3;
+        internal Transform Transform => _renderer.transform;
+
+        // Kind 0 is a disk, 1 an annulus, 2 an emitted sweep and 3 cosmetic scorch.
         internal MafiaFireBoundary(MafiaFireTuning tuning, Transform parent, Vector3 position,
             Vector4 arena, int kind, float extent, float innerRadius = 0f)
         {
             _shape = new Vector4(kind, extent, innerRadius, 0f);
             _tuning = tuning;
-            var go = new GameObject("Fire damage boundary") { layer = LayerMask.NameToLayer("PixelWorldVFX") };
+            var go = new GameObject(kind == ScorchKind ? "Ground scorch" : "Fire damage boundary") { layer = LayerMask.NameToLayer("PixelWorldVFX") };
             go.transform.SetParent(parent, true);
             go.transform.position = position + Vector3.up * .025f;
             _mesh = new Mesh
@@ -43,6 +46,17 @@ namespace Game50033
             _properties.SetVector("_Scorch", scorch);
             _properties.SetVector("_Boundary", new Vector4(_tuning.outlineWidth,
                 progress >= 0f ? .28f : _tuning.activeFill, progress, outlineOnly ? 1f : 0f));
+            _renderer.SetPropertyBlock(_properties);
+        }
+
+        internal void PresentScorch(float front, Vector4 cooling, float reach, float opacity)
+        {
+            var shape = _shape;
+            shape.z = front;
+            shape.w = reach;
+            _properties.SetVector("_Footprint", shape);
+            _properties.SetVector("_Scorch", cooling);
+            _properties.SetFloat("_ScorchOpacity", opacity);
             _renderer.SetPropertyBlock(_properties);
         }
 
