@@ -13,6 +13,7 @@ namespace Game50033
         [SerializeField] private List<GameObject> minions = new();
 
         private MafiaFireHazards _fire;
+        private MafiaSpiralProjectiles _spiralProjectiles;
 
         internal MafiaFireTuning FireTuning => fireTuning;
         internal float FireGroundY => fireGroundY;
@@ -25,12 +26,22 @@ namespace Game50033
                 var root = new GameObject("Valentino fire hazards");
                 root.transform.position = new Vector3(0f, fireGroundY, 0f);
                 _fire = root.AddComponent<MafiaFireHazards>();
-                _fire.Initialize(this, fireTuning, FireArenaRect());
+                _fire.Initialize(this, fireTuning, GetArenaBounds());
                 return _fire;
             }
         }
 
-        private Vector4 FireArenaRect()
+        internal MafiaSpiralProjectiles GetSpiralProjectiles(MafiaSpiralTuning tuning)
+        {
+            if (_spiralProjectiles) return _spiralProjectiles;
+            var root = new GameObject("Valentino spiral projectile pool");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, gameObject.scene);
+            _spiralProjectiles = root.AddComponent<MafiaSpiralProjectiles>();
+            _spiralProjectiles.Initialize(this, tuning);
+            return _spiralProjectiles;
+        }
+
+        internal Vector4 GetArenaBounds()
         {
             var half = fireTuning.fallbackArenaHalfSize;
             return new Vector4(
@@ -53,6 +64,7 @@ namespace Game50033
 
         protected override IEnumerator PreparePhaseTransition()
         {
+            if (_spiralProjectiles) _spiralProjectiles.Clear();
             var deadline = Time.time + 4f;
             Movement.FaceTowards(Vector3.zero);
             Movement.MoveTowards(Vector3.zero);
@@ -72,6 +84,7 @@ namespace Game50033
         {
             foreach (var minion in minions)
                 minion.gameObject.SetActive(false);
+            if (_spiralProjectiles) _spiralProjectiles.Clear();
             if (_fire) _fire.StopCombat();
             _fire = null;
             base.Die();
@@ -79,6 +92,12 @@ namespace Game50033
 
         protected override void OnDisable()
         {
+            if (_spiralProjectiles)
+            {
+                _spiralProjectiles.gameObject.SetActive(false);
+                Destroy(_spiralProjectiles.gameObject);
+                _spiralProjectiles = null;
+            }
             ClearFire();
             base.OnDisable();
         }

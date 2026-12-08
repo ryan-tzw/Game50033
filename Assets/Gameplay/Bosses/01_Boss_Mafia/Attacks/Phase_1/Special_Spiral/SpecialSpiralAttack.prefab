@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 8108954503498200214}
   - component: {fileID: 3140383397827243521}
-  - component: {fileID: 4448901404150190987}
   m_Layer: 0
   m_Name: SpecialSpiralAttack
   m_TagString: Untagged
@@ -74,44 +73,4 @@ MonoBehaviour:
   maxDistance: 30
   bossWindUpAnimationName: WindUp
   bossAttackAnimationName: Spin
-  numberOfPoints: 5
-  radius: 15
-  rotating: 1
-  _rotating: 0
-  rotationSpeed: 10
-  newMaterial: {fileID: 2100000, guid: b44b6b1b0af3f9e4da1d09f37d7bc2c9, type: 2}
-  warningAppearance: {fileID: 11400000, guid: 7591cc6b826908365b15ec4fb338ff69, type: 2}
-  pointsOnLine: 30
-  amplitude: 1.5
-  frequency: 2
-  startWidth: 0.5
-  endWidth: 5
-  waveAngle: 100
-  material: {fileID: 2100000, guid: 29eb871e21830c94d8a35b6f8d5457bc, type: 2}
---- !u!54 &4448901404150190987
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8657998892964492826}
-  serializedVersion: 5
-  m_Mass: 1
-  m_LinearDamping: 0
-  m_AngularDamping: 0.05
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 0
-  m_IsKinematic: 1
-  m_Interpolate: 0
-  m_Constraints: 116
-  m_CollisionDetection: 0
+  tuning: {fileID: 11400000, guid: d54b3feb68f93267f8c8972740797913, type: 2}
