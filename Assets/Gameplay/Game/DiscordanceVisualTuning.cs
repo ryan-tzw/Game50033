@@ -26,25 +26,65 @@ namespace Game50033
 
         [Header("Boss Aura")]
         public Material auraMaterial;
-        [Min(0f)] public float shardDensity = 1f;
-        [Min(0f)] public float shardReach = 1f;
-        [Min(0f)] public float shardSize = 1f;
-        [Min(.05f)] public float shardLifetime = .5f;
+        [Tooltip("I = 1, II = 2, Max = 3, Off = 4. This applies to all visual stage controls.")]
+        [Range(1, 4)] public int outlineStage = 1;
+        [Tooltip("Width in reference pixels, mapped to the boss sprite scale.")]
+        [Min(0f)] public float outlineWidth = 1.7f;
+        [Range(0f, 1f)] public float outlineOpacity = .72f;
+        [Range(1, 4)] public int glowStage = 1;
+        [Min(0f)] public float glowStrength = 1.55f;
+
+        [Header("Angular Shards")]
+        [Range(1, 4)] public int shardStage = 1;
+        [Min(0f)] public float shardDensity = 1.4f;
+        [Min(0f)] public float shardRate = 1.75f;
+        [Min(0f)] public float shardSize = 1.2f;
+        [Min(0f)] public float shardSpread = .8f;
         public Color shardViolet = new Color(.32f, .16f, .48f);
         public Color shardPlum = new Color(.12f, .10f, .16f);
-        [Min(.01f)] public float strokeRadius = 1f;
-        [Min(.001f)] public float strokeWidth = 1f;
-        [Min(.01f)] public float strokeRate = 1f;
-        [Min(0f)] public float overprintOffset = 1f;
-        [Tooltip("Nominal opacity in stages I, II and III. The second impression is slightly more translucent.")]
-        public Vector3 overprintOpacity = new Vector3(.40f, .50f, .60f);
+
+        [Header("Erupting Ink")]
+        [Range(1, 4)] public int inkStage = 2;
+        [Min(0f)] public float inkDensity = .8f;
+        [Min(0f)] public float inkStrength = .85f;
+        [Min(0f)] public float inkWidth = .85f;
+
+        [Header("Overprints and Travelling Wisps")]
+        [Range(1, 4)] public int printStage = 2;
+        [Min(0f)] public float printOpacity = .85f;
+        [Range(1, 4)] public int ribbonStage = 2;
+        [Min(0f)] public float ribbonWidth = .8f;
+        [Range(0f, 1f)] public float ribbonOpacity = .8f;
+
+        [Header("Pressure Volume")]
+        public Material volumeMaterial;
+        [Range(1, 4)] public int shellStage = 3;
+        [Min(0f)] public float shellDensity = .8f;
+        [Min(.01f)] public float shellSize = .96f;
+        [Range(0f, 1f)] public float shellTexture = 1f;
+        [Min(0f)] public float shellDetailScale = .41f;
+        [Range(0, 8)] public int shellBands = 4;
+        [Range(0f, 1f)] public float shellTaper = 1f;
+        [Min(0f)] public float shellRim = .04f;
+        [Min(0f)] public float shellReach = 1f;
+        [Min(0f)] public float shellBreakup = .8f;
+        [Min(0f)] public float shellWispSpread = 1.15f;
+        [Min(0f)] public float shellAgitation = 1.05f;
+        [Min(0f)] public float shellEdge = 1f;
+        [Min(.01f)] public float shellSoft = .27f;
+        [Min(0f)] public float shellFlow = 1.05f;
+        [Tooltip("Strength of the purple foreground tint on the boss sprite.")]
+        [Range(0f, 1f)] public float tint = .75f;
+
+        [Header("Boss Stage Impact")]
+        [Min(0f)] public float impactStrength = .8f;
+        [Min(0f)] public float impactSize = .9f;
+        [Min(0f)] public float impactPattern = 1f;
+        [Min(.01f)] public float impactDuration = .6f;
 
         [Header("Feedback")]
         [Min(.01f)] public float thresholdPulseDuration = .55f;
         [Min(0f)] public float thresholdPulseStrength = 1f;
-        [Min(.01f)] public float bossImpactDuration = 1.02f;
-        [Min(0f)] public float bossImpactReach = 1f;
-        [Min(0f)] public float bossImpactWidth = 1f;
         [Min(.01f)] public float resonanceDuration = .8f;
         [Range(0f, 1f)] public float resonanceSuppression = .88f;
 

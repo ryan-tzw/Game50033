@@ -736,7 +736,8 @@ namespace Game50033
                     passName: "Pixel Art Upscale"
                 );
 
-                var fireMaterial = VolumetricFireVolume.CompositeMaterial;
+                var volumeComposite = VolumetricFireVolume.CompositeMaterial;
+                if (!volumeComposite) volumeComposite = BossDiscordanceAura.VolumeCompositeMaterial;
                 var restingWeaponMask = _spriteLayers.value & _weaponLayers.value;
                 var characterMask = _spriteLayers.value & ~_weaponLayers.value;
                 var restingQueue = new RenderQueueRange(0, 2499);
@@ -819,8 +820,8 @@ namespace Game50033
                         meterInk, fullResDepth, _spriteLayers.value, frontQueue, includesMeters: false);
                 }
 
-                if (fireMaterial != null)
-                    RecordVolumetricFire(renderGraph, renderingData, cameraData, lightData, lowResColorDesc, characterDepth, fullRes, fireMaterial);
+                if (volumeComposite)
+                    RecordVolumetricFire(renderGraph, renderingData, cameraData, lightData, lowResColorDesc, characterDepth, fullRes, volumeComposite);
 
                 // all subsequent URP passes will use these
                 resourceData.cameraColor = fullRes;
