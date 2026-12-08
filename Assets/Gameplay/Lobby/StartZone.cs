@@ -85,7 +85,13 @@ namespace Game50033
             _counting = false;
             SetStatus("Starting!");
 
-            if (startSequence) startSequence.Begin();
+            if (startSequence) 
+            {
+                startSequence.Begin();
+                SetStatus("");
+                gameObject.SetActive(false);
+            } 
+            
             else Debug.LogError($"{nameof(StartZone)} has no {nameof(StartGameSequence)} assigned.", this);
         }
 

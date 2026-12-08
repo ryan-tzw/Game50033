@@ -1,0 +1,13 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <Style src="project://database/Assets/Gameplay/UI/Shared/CrescendoUI.uss?fileID=7433441132597879392&amp;guid=3853d4bb2a9231567b80b6847d9ffcb7&amp;type=3#CrescendoUI"/>
+    <Style src="project://database/Assets/Gameplay/UI/Shared/CrescendoMenu.uss?fileID=7433441132597879392&amp;guid=5e983ea6a83b5aa5c828e6a71d9a8ff8&amp;type=3#CrescendoMenu"/>
+    <ui:VisualElement name="tutorial-overlay" class="crescendo-pause-overlay" style="flex-grow: 1; align-items: center;">
+        <ui:VisualElement name="tutorial-container" class="crescendo-pause-card" style="flex-grow: 1; flex-direction: column; width: 1477px; align-items: center; justify-content: center; align-self: center; align-content: center; max-height: 200px;">
+            <ui:Label text="Do you want to go through the tutorial?" name="tutorial-title" class="crescendo-menu-heading" style="justify-content: center; align-items: auto; align-self: center; align-content: center;"/>
+            <ui:VisualElement style="flex-grow: 1; flex-direction: row; width: 912px; justify-content: center; align-self: center; align-content: center; align-items: center; height: 50px; min-height: auto; max-height: 120px;">
+                <ui:Button text="Skip" name="skip-button" class="crescendo-menu-button" style="width: 425px; height: 64px;"/>
+                <ui:Button text="Yes" name="yes-button" class="crescendo-menu-button" style="width: 425px; height: 64px;"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

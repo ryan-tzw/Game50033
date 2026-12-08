@@ -8,6 +8,7 @@ namespace Game50033
         Flute,
         Trombone,
         Mom,
-        Dad
+        Dad, 
+        TrainingDummy
     }
 }

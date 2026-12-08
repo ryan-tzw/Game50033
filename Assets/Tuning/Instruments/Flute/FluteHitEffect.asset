@@ -31,7 +31,7 @@ MonoBehaviour:
       color: {r: 0.85, g: 0.95, b: 1, a: 1}
     resonance:
       frameStrip: {fileID: 2800000, guid: 55c5967ec12a460408bce255f39dc9af, type: 3}
-      frameCount: 4
+      frameCount: 14
       frameDuration: 0.05
       scale: 1
       color: {r: 1, g: 1, b: 1, a: 1}
