@@ -57,6 +57,218 @@ namespace Game50033
             return edges;
         }
 
+        internal static ReverberationFieldShape CaptureShape(Reverberation field)
+        {
+            var shape = field.FootprintShape;
+            var scale = field.FootprintScale;
+            shape.origin = Vector2.zero; // GroundOrigin already includes this offset.
+            shape.innerRadius *= scale;
+            shape.outerRadius *= scale;
+            shape.halfLength *= scale;
+            if (shape.kind == ReverberationFieldShapeKind.AnnularSector && field.FootprintReveal < 1f)
+            {
+                var direction = shape.direction.sqrMagnitude > 0.0001f ? shape.direction.normalized : Vector2.up;
+                var revealed = shape.sweepAngle * field.FootprintReveal;
+                var offset = (shape.sweepAngle - revealed) * (field.ReverseFootprintReveal ? .5f : -.5f);
+                var axis = Quaternion.AngleAxis(offset, Vector3.up) * new Vector3(direction.x, 0f, direction.y);
+                shape.direction = new Vector2(axis.x, axis.z);
+                shape.sweepAngle = revealed;
+            }
+            return shape;
+        }
+
+        internal static Vector3[] CaptureEdges(Reverberation field)
+        {
+            var strip = new FootprintStrip(field);
+            if (strip.SegmentCount == 0) return System.Array.Empty<Vector3>();
+            var edges = new Vector3[(strip.SegmentCount + 1) * 2];
+            var scale = field.FootprintScale;
+            for (int i = 0; i <= strip.SegmentCount; ++i)
+            {
+                strip.GetEdge(i, out var inner, out var outer);
+                edges[2 * i] = inner * scale;
+                edges[2 * i + 1] = outer * scale;
+            }
+            return edges;
+        }
+
+        internal static Vector3 ContactPoint(Reverberation field, Vector3 attack, Camera camera,
+            Vector3? triangleLeft = null, Vector3? triangleRight = null)
+        {
+            GetViewAxes(camera, out var right, out var up);
+            var origin = field.GroundOrigin;
+            var point = Project(attack - origin, right, up);
+            var closest = origin;
+            var distanceSquared = float.MaxValue;
+            var strip = new FootprintStrip(field);
+            if (strip.SegmentCount == 0) return closest;
+            var scale = field.FootprintScale;
+            strip.GetEdge(0, out var inner, out var outer);
+            var left = Project(triangleLeft.GetValueOrDefault() - origin, right, up);
+            var rear = Project(triangleRight.GetValueOrDefault() - origin, right, up);
+            for (int i = 1; i <= strip.SegmentCount; i++)
+            {
+                strip.GetEdge(i, out var nextInner, out var nextOuter);
+                Sample(inner, outer, nextOuter);
+                if (inner != nextInner) Sample(inner, nextOuter, nextInner);
+                inner = nextInner;
+                outer = nextOuter;
+            }
+
+            if (distanceSquared < float.MaxValue || !triangleLeft.HasValue) return closest;
+            return ContactPoint(field, attack, camera);
+
+            void Sample(Vector3 wa, Vector3 wb, Vector3 wc)
+            {
+                wa *= scale; wb *= scale; wc *= scale;
+                var a = Project(wa, right, up);
+                var b = Project(wb, right, up);
+                var c = Project(wc, right, up);
+                if (InsideTriangle(point, a, b, c))
+                {
+                    var forward = Vector3.Cross(right, up);
+                    var offset = right * point.x + up * point.y;
+                    Consider(point, offset - forward * (offset.y / forward.y));
+                    return;
+                }
+                Edge(a, b, wa, wb);
+                Edge(b, c, wb, wc);
+                Edge(c, a, wc, wa);
+
+                void Edge(Vector2 from, Vector2 to, Vector3 start, Vector3 end)
+                {
+                    var edge = to - from;
+                    float fraction = edge.sqrMagnitude > 0f
+                        ? Mathf.Clamp01(Vector2.Dot(point - from, edge) / edge.sqrMagnitude)
+                        : 0f;
+                    TryFraction(fraction);
+                    if (!triangleLeft.HasValue) return;
+                    TryFraction(0f);
+                    TryFraction(1f);
+                    Intersect(point, left);
+                    Intersect(left, rear);
+                    Intersect(rear, point);
+
+                    void Intersect(Vector2 x, Vector2 y)
+                    {
+                        var line = y - x;
+                        var determinant = Cross(edge, line);
+                        if (Mathf.Abs(determinant) < 1e-7f) return;
+                        var t = Cross(x - from, line) / determinant;
+                        var u = Cross(x - from, edge) / determinant;
+                        if (t >= 0f && t <= 1f && u >= 0f && u <= 1f)
+                            Consider(Vector2.Lerp(from, to, t), Vector3.Lerp(start, end, t));
+                    }
+
+                    void TryFraction(float t)
+                    {
+                        var candidate = Vector2.Lerp(from, to, t);
+                        if (!triangleLeft.HasValue || InsideTriangle(candidate, point, left, rear))
+                            Consider(candidate, Vector3.Lerp(start, end, t));
+                    }
+                }
+                // A rear corner may be entirely inside the field.
+                RearCorner(left);
+                RearCorner(rear);
+
+                void RearCorner(Vector2 corner)
+                {
+                    if (!triangleLeft.HasValue || !InsideTriangle(corner, a, b, c)) return;
+                    var forward = Vector3.Cross(right, up);
+                    var offset = right * corner.x + up * corner.y;
+                    Consider(corner, offset - forward * (offset.y / forward.y));
+                }
+            }
+
+            void Consider(Vector2 screen, Vector3 offset)
+            {
+                var ds = (screen - point).sqrMagnitude;
+                if (ds >= distanceSquared) return;
+                closest = origin + offset;
+                distanceSquared = ds;
+            }
+        }
+
+        internal static bool OverlapsGroundCollider(Vector3[] edges, Vector3 origin, Collider collider)
+        {
+            var scale = collider.transform.lossyScale;
+            scale = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+            if (collider is SphereCollider sphere)
+            {
+                var point = sphere.transform.TransformPoint(sphere.center) - origin;
+                var radius = sphere.radius * Mathf.Max(scale.x, scale.y, scale.z);
+                return OverlapsGroundCapsule(edges, point, point, radius);
+            }
+            if (collider is CapsuleCollider capsule)
+            {
+                int axis = capsule.direction;
+                var localAxis = Vector3.zero;
+                localAxis[axis] = 1f;
+                var direction = capsule.transform.TransformDirection(localAxis);
+                var radius = capsule.radius * Mathf.Max(scale[(axis + 1) % 3], scale[(axis + 2) % 3]);
+                var half = Mathf.Max(0f, capsule.height * scale[axis] * .5f - radius);
+                var centre = capsule.transform.TransformPoint(capsule.center) - origin;
+                var axisOffset = direction * half;
+                return OverlapsGroundCapsule(edges, centre - axisOffset, centre + axisOffset, radius);
+            }
+            return OverlapsGroundBounds(edges, origin, collider.bounds);
+        }
+
+        private static bool OverlapsGroundCapsule(Vector3[] edges, Vector3 start, Vector3 end, float radius)
+        {
+            var a = new Vector2(start.x, start.z);
+            var b = new Vector2(end.x, end.z);
+            float radiusSquared = radius * radius;
+            for (int i = 2; i < edges.Length; i += 2)
+            {
+                var inner = Project(edges[i - 2], Vector3.right, Vector3.forward);
+                var outer = Project(edges[i - 1], Vector3.right, Vector3.forward);
+                var nextInner = Project(edges[i], Vector3.right, Vector3.forward);
+                var nextOuter = Project(edges[i + 1], Vector3.right, Vector3.forward);
+                if (CapsuleOverlapsTriangle(a, b, radiusSquared, inner, outer, nextOuter)
+                    || (inner != nextInner && CapsuleOverlapsTriangle(a, b, radiusSquared, inner, nextOuter, nextInner)))
+                    return true;
+            }
+            return false;
+        }
+
+        internal static bool OverlapsGroundBounds(Vector3[] edges, Vector3 origin, Bounds bounds)
+        {
+            var center = new Vector2(bounds.center.x - origin.x, bounds.center.z - origin.z);
+            var extents = new Vector2(bounds.extents.x, bounds.extents.z);
+            for (int i = 2; i < edges.Length; i += 2)
+            {
+                var inner = Project(edges[i - 2], Vector3.right, Vector3.forward) - center;
+                var outer = Project(edges[i - 1], Vector3.right, Vector3.forward) - center;
+                var nextInner = Project(edges[i], Vector3.right, Vector3.forward) - center;
+                var nextOuter = Project(edges[i + 1], Vector3.right, Vector3.forward) - center;
+                if (TriangleOverlapsBox(inner, outer, nextOuter, extents)
+                    || (inner != nextInner && TriangleOverlapsBox(inner, nextOuter, nextInner, extents)))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool TriangleOverlapsBox(Vector2 a, Vector2 b, Vector2 c, Vector2 extents)
+        {
+            var min = Vector2.Min(a, Vector2.Min(b, c));
+            var max = Vector2.Max(a, Vector2.Max(b, c));
+            return min.x <= extents.x && max.x >= -extents.x && min.y <= extents.y && max.y >= -extents.y
+                && AxisOverlaps(a, b, c, a - b, extents)
+                && AxisOverlaps(a, b, c, b - c, extents)
+                && AxisOverlaps(a, b, c, c - a, extents);
+        }
+
+        private static bool AxisOverlaps(Vector2 a, Vector2 b, Vector2 c, Vector2 edge, Vector2 extents)
+        {
+            var axis = new Vector2(-edge.y, edge.x);
+            var pa = Vector2.Dot(a, axis);
+            var pb = Vector2.Dot(b, axis);
+            var pc = Vector2.Dot(c, axis);
+            var reach = Mathf.Abs(axis.x) * extents.x + Mathf.Abs(axis.y) * extents.y;
+            return Mathf.Min(pa, Mathf.Min(pb, pc)) <= reach && Mathf.Max(pa, Mathf.Max(pb, pc)) >= -reach;
+        }
+
         internal static bool OverlapsGroundCircle(Reverberation field, Vector3 centre, float radius)
         {
             // both footprints are on the ground, so their overlap is unchanged by the camera projection.

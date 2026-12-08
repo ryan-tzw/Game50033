@@ -12,7 +12,7 @@ namespace Game50033
         internal override void Execute(in ResonanceActivation activation)
         {
             if (damageMultiplier > 0f)
-                activation.Attack.CaptureReplay(activation.AttackContact)?.Replay(damageMultiplier);
+                activation.Attack.CaptureReplay(activation.AttackContact)?.Replay(damageMultiplier, Visuals, reprise: false);
         }
     }
 }

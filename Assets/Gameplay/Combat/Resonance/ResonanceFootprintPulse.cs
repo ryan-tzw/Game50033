@@ -21,9 +21,8 @@ namespace Game50033
         private HarmonicMotif _motif, _transfer;
         private Vector3 _contact;
         private float _fillReach;
-        private ResonatingAttack _carrier;
 
-        internal static void Play(ResonanceVisualTuning tuning, Reverberation field, Vector3 contact, ResonatingAttack carrier = null)
+        internal static void Play(ResonanceVisualTuning tuning, Reverberation field, Vector3 contact)
         {
             if (tuning == null || tuning.rendering.material == null) return;
             var strip = new ReverberationOverlap.FootprintStrip(field);
@@ -32,7 +31,6 @@ namespace Game50033
             var pulse = new GameObject("Resonance footprint completion") { layer = tuning.Layer }
                 .AddComponent<ResonanceFootprintPulse>();
             pulse._tuning = tuning;
-            pulse._carrier = carrier != null && carrier.HasPendingSustain ? carrier : null;
             pulse._startedAt = Time.time;
             pulse._pivot = field.GroundAimPoint;
             pulse._pivot.y = tuning.rendering.groundHeight;
@@ -182,13 +180,6 @@ namespace Game50033
             _transfer.transform.position = _pivot + Vector3.Lerp(_contact, Vector3.zero, travel * travel)
                 + Vector3.up * (_tuning.motif.height + Mathf.Sin(travel * Mathf.PI) * 0.35f);
             _transfer.Set(1f, _tuning.colors.activation, 1f - travel * 0.5f);
-            if (travel >= 1f && _carrier != null && _carrier.HasPendingSustain && after < settings.snapDuration)
-            {
-                _transfer.gameObject.SetActive(true);
-                _transfer.transform.position = Vector3.Lerp(_motif.transform.position, _carrier.HitVolume.bounds.center,
-                    Mathf.Clamp01(after / Mathf.Max(0.01f, settings.snapDuration)));
-                _transfer.Set(1f, _tuning.colors.activation, 1f);
-            }
             _fill.enabled = release < 0.65f;
             if (_fill.enabled)
             {

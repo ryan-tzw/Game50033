@@ -21,6 +21,7 @@ namespace Game50033
 
             var attacker = activation.Resonator.gameObject;
             var damageRadius = radius * activation.Strength;
+            ResonanceActivationVisual.PlayBurst(Visuals, activation.Position, damageRadius);
             activation.Resonator.Session?.Debug.RecordAttack(
                 DebugAttackSnapshot.Capsule(activation.Position, activation.Position, damageRadius, reverberation: true));
             var hits = Physics.OverlapSphere(

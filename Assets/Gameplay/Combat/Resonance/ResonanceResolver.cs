@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System;
+    using Game50033.Examples;
     using System.Collections.Generic;
     using UnityEngine;
 
@@ -15,8 +16,15 @@ namespace Game50033
         internal readonly float SustainDamageMultiplier;
         public readonly Vector3 Position;
         public readonly Vector3 AttackContact;
+        internal readonly ReverberationFieldShape Footprint;
+        internal readonly Vector3 GroundOrigin;
+        internal readonly Vector3 GroundAimPoint;
+        internal readonly Vector3 AttackDirection;
+        internal readonly Vector3 VisualContact;
+        internal readonly Vector3[] SustainEdges;
 
-        internal ResonanceActivation(Reverberation reverberation, ResonatingAttack attack, Vector3 attackContact)
+        internal ResonanceActivation(Reverberation reverberation, ResonatingAttack attack, Vector3 attackContact,
+            Vector3 direction, Vector3 visualContact)
         {
             Reverberation = reverberation;
             Effect = reverberation.Effect;
@@ -27,21 +35,14 @@ namespace Game50033
             SustainDamageMultiplier = reverberation.SustainDamageMultiplier;
             Position = reverberation.Volume.transform.TransformPoint(reverberation.Volume.center);
             AttackContact = attackContact;
+            GroundOrigin = reverberation.GroundOrigin;
+            GroundAimPoint = reverberation.GroundAimPoint;
+            AttackDirection = direction;
+            VisualContact = visualContact;
+            SustainEdges = Effect is SustainEffect ? ReverberationOverlap.CaptureEdges(reverberation) : null;
+            Footprint = ReverberationOverlap.CaptureShape(reverberation);
         }
 
-        // keep creator and strength after the consumed REV is destroyed
-        internal ResonanceActivation(in ResonanceActivation original, Vector3 position)
-        {
-            Reverberation = original.Reverberation;
-            Effect = original.Effect;
-            Creator = original.Creator;
-            Resonator = original.Resonator;
-            Attack = original.Attack;
-            Strength = original.Strength;
-            SustainDamageMultiplier = original.SustainDamageMultiplier;
-            Position = position;
-            AttackContact = original.AttackContact;
-        }
     }
 
     public static class ResonanceResolver
@@ -61,7 +62,8 @@ namespace Game50033
             var scale = sphere.transform.lossyScale;
             var radius = sphere.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
             return ReverberationOverlap.OverlapsSweep(reverberation, center, center, radius, Camera.main)
-                && Consume(reverberation, attack, center);
+                && Consume(reverberation, attack, center, attack.transform.forward,
+                    ReverberationOverlap.ContactPoint(reverberation, center, Camera.main));
         }
 
         internal static void ActivateAlongSweep(ResonatingAttack attack, Vector3 start, Vector3 end, float radius)
@@ -96,7 +98,9 @@ namespace Game50033
                 }
                 if (first == null) return;
                 if (!entryMeasured) firstFraction = EntryFraction(first, firstFraction);
-                if (!Consume(first, attack, Vector3.Lerp(start, end, firstFraction))) return;
+                var contact = Vector3.Lerp(start, end, firstFraction);
+                if (!Consume(first, attack, contact, end == start ? attack.transform.forward : end - start,
+                    ReverberationOverlap.ContactPoint(first, contact, camera))) return;
             }
 
             float EntryFraction(Reverberation field, float limit)
@@ -119,7 +123,8 @@ namespace Game50033
             Vector3 tip, Vector3 left, Vector3 right, Camera camera)
         {
             return CanActivate(field, attack) && ReverberationOverlap.OverlapsTriangle(field, tip, left, right, camera)
-                && Consume(field, attack, tip);
+                && Consume(field, attack, tip, (left + right) * .5f - tip,
+                    ReverberationOverlap.ContactPoint(field, tip, camera, left, right));
         }
 
         internal static void ActivateInGroundCircle(ResonatingAttack attack, Vector3 centre, float radius)
@@ -142,7 +147,8 @@ namespace Game50033
             foreach (var field in fields)
             {
                 if (CanActivate(field, attack) && ReverberationOverlap.OverlapsGroundCircle(field, centre, radius))
-                    Consume(field, attack, centre);
+                    Consume(field, attack, centre, attack.SourcePlayer.AimDirection,
+                        ReverberationOverlap.ContactPoint(field, centre, null));
             }
         }
 
@@ -153,9 +159,10 @@ namespace Game50033
                 && attack.CanHit(reverberation.Volume);
         }
 
-        private static bool Consume(Reverberation reverberation, ResonatingAttack attack, Vector3 attackContact)
+        private static bool Consume(Reverberation reverberation, ResonatingAttack attack, Vector3 attackContact,
+            Vector3 direction, Vector3 visualContact)
         {
-            var activation = new ResonanceActivation(reverberation, attack, attackContact);
+            var activation = new ResonanceActivation(reverberation, attack, attackContact, direction, visualContact);
             if (!reverberation.TryConsume())
             {
                 return false;

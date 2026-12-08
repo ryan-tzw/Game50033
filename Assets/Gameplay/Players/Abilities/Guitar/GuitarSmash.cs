@@ -39,10 +39,14 @@ namespace Game50033
             _vfx = vfx;
         }
 
-        public void Replay(float damageMultiplier)
+        public void PresentAmplification(ResonanceVisualTuning visuals) =>
+            ResonanceActivationVisual.PlayArea(visuals, _centre, _direction, _radius, amplification: true);
+
+        public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise)
         {
             if (_owner == null) return;
             if (_owner.Abilities is GuitarAbilities voice) voice.PlayReplayEcho();
+            ResonanceActivationVisual.PlayArea(visuals, _centre, _direction, _radius, amplification: false, reprise: reprise);
             _owner.Session?.Debug.RecordAttack(new DebugAttackSnapshot(_centre, _direction, 0f, _radius,
                 360f, Vector3.forward, 1f, _sweetSpotRadius, sweetSpotInside: true, reverberation: true));
             var colliders = new Collider[32];

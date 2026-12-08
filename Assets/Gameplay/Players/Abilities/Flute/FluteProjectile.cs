@@ -235,7 +235,6 @@ namespace Game50033
             if (_replay != null) collisionMask = _replay.Mask;
             _resonatingAttack.Initialize(source, collisionMask);
             _resonatingAttack.enabled = canResonate;
-            if (canResonate && _replay == null) _resonatingAttack.EnableSustainDelivery();
             if (canResonate && _replayPrefab != null) _resonatingAttack.CaptureProjectileReplay = CaptureReplay;
             _visualStartedAt = Time.time;
             var flow = source.GetComponent<FluteFlow>();
@@ -436,8 +435,6 @@ namespace Game50033
                 _pulseResonanceDamage = hit.ResonanceDamage / _pulsesRemaining;
                 _pulseResonanceKind = hit.ResonanceKind;
                 _resonanceDamageRemaining = hit.ResonanceDamage;
-                _resonatingAttack.ResolveSustain(other.ClosestPoint(transform.position), true);
-                if (_finished || _source == null) return;
                 StopCollisions();
                 HideHead();
                 ApplyPulse();
@@ -445,7 +442,6 @@ namespace Game50033
             }
 
             var point = other.ClosestPoint(transform.position);
-            if (target != null) _resonatingAttack.ResolveSustain(point, true);
             // Finish before callbacks so additional colliders cannot apply the same hit twice.
             Finish(true);
             if (target != null)
@@ -600,8 +596,6 @@ namespace Game50033
                 return;
             }
             _finished = true;
-            if (createReverberation) _resonatingAttack.ResolveSustain(transform.position, false);
-            else _resonatingAttack.DiscardSustain();
             StopCollisions();
             HideHead();
             Destroy(gameObject, tuning.visuals.trailDuration);
@@ -655,7 +649,7 @@ namespace Game50033
                 PulseSpacing = shot.tuning.secondary.pulseSpacing;
             }
 
-            public void Replay(float damageMultiplier)
+            public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise)
             {
                 if (_owner == null || _prefab == null) return;
                 if (_owner.Abilities is FluteAbilities voice) voice.PlayReplayEcho(_prefab.kind);
@@ -665,6 +659,7 @@ namespace Game50033
                 shot.Initialize(_owner, _direction, _damage * damageMultiplier, false);      
                 if (shot.kind == Kind.Charged) shot.SetChargePresentation(_charge, _chargedGold);
                 shot._bigHit = HitEffectRequest.Type.Resonance;
+                ResonanceActivationVisual.FollowProjectile(visuals, shot.transform, _direction, Mathf.Max(_radius * 2f, .15f), amplification: false, reprise: reprise);
             }
         }
 

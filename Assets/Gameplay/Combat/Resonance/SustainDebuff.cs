@@ -14,12 +14,13 @@ namespace Game50033
         private Vector3 _offset, _direction;
         private ResonanceVisualTuning _visuals;
         private float _expiresAt, _tickAt, _interval, _damage, _strength;
+        private SustainField _field;
         private int _sampleFrame = -1, _fieldId;
         private LineRenderer _spark;
 
         internal void Refresh(IHittable target, Behaviour owner, Transform anchor, Vector3 offset, Player source,
             Vector3 direction, float strength, float damage, float interval, float duration,
-            ResonanceVisualTuning visuals, GameManager flow, int fieldId)
+            ResonanceVisualTuning visuals, GameManager flow, SustainField field)
         {
             if (_target == null)
             {
@@ -33,9 +34,11 @@ namespace Game50033
 
             // the strongest same-frame application wins; a stable tiebreak avoids update-order dependence.
             int frame = Time.frameCount;
+            int fieldId = field.GetInstanceID();
             if (_sampleFrame == frame && (strength < _strength || strength == _strength && fieldId > _fieldId)) return;
             _sampleFrame = frame;
             _fieldId = fieldId;
+            _field = field;
             _strength = strength;
             _source = source;
             _anchor = anchor;
@@ -63,6 +66,7 @@ namespace Game50033
                 _tickAt += _interval;
                 var landed = _target.TakeHit(new HitInfo(_source.gameObject, _damage, _direction, _damage, ResonanceHitKind.SustainField));
                 _visuals?.PlayDamage(point, _direction, landed);
+                if (landed > 0f && _field && _sampleFrame == Time.frameCount) _field.PulseTick();
                 if (!_owner || !_owner.isActiveAndEnabled || _owner is BossHealth defeated && defeated.IsDead
                     || _flow && _flow.IsShowingResults)
                 {

@@ -64,7 +64,6 @@ namespace Game50033
             SceneManager.activeSceneChanged -= HandleSceneChanged;
             _finished = true;
             _debugTrace?.Finish();
-            if (_resonatingAttack != null) _resonatingAttack.DiscardSustain();
         }
 
         private void Initialize(Player source, Vector3 direction, float damage, bool canResonate, float pressure = 0f)
@@ -78,7 +77,6 @@ namespace Game50033
             _expiresAt = Time.time + lifetime;
             _resonatingAttack.Initialize(source, collisionMask);
             _resonatingAttack.enabled = canResonate;
-            if (canResonate && !_isReplay) _resonatingAttack.EnableSustainDelivery();
         }
 
         public void InitializePrimary(Player source, Vector3 direction, float damage, bool canResonate,
@@ -218,8 +216,6 @@ namespace Game50033
             if (target is Behaviour receiver && !receiver.isActiveAndEnabled) return;
             if (target != null)
             {
-                _resonatingAttack.ResolveSustain(other.ClosestPoint(transform.position), true);
-                if (_finished || _sourcePlayer == null) return;
                 var damage = _damage * _resonatingAttack.DamageMultiplier;
                 var landed = target.TakeHit(HitInfo.FromResonatingAttack(_sourcePlayer.gameObject, damage, _flightDirection,
                     _damage, _isReplay));
@@ -261,8 +257,6 @@ namespace Game50033
             }
 
             _finished = true;
-            if (createReverberation) _resonatingAttack.ResolveSustain(transform.position, false);
-            else _resonatingAttack.DiscardSustain();
             _debugTrace?.Finish();
             _hitVolume.enabled = false;
             _resonatingAttack.enabled = false;
@@ -311,7 +305,7 @@ namespace Game50033
                 _remainingLifetime = remainingLifetime;
             }
 
-            public void Replay(float damageMultiplier)
+            public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise)
             {
                 if (_owner == null || _prefab == null) return;
                 if (_owner.Abilities is TromboneAbilities voice) voice.PlayReplayEcho(_prefab.kind);
@@ -321,6 +315,7 @@ namespace Game50033
                 shot._replayLifetime = _remainingLifetime;
                 shot._isReplay = true;
                 shot.Initialize(_owner, _direction, _damage * damageMultiplier, canResonate: false, pressure: _pressure);
+                ResonanceActivationVisual.FollowProjectile(visuals, shot.transform, _direction, Mathf.Max(shot._hitVolume.bounds.extents.x * 2f, .15f), amplification: false, reprise: reprise);
             }
         }
     }

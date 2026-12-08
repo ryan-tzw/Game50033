@@ -24,11 +24,9 @@ namespace Game50033
         }
         public Shape[] shapes;
         public Mesh fillMesh;
-        public Material auraMaterial, spriteMaterial, combustionMaterial, sparkMaterial;
+        public Material auraMaterial;
         [Tooltip("REV sheet material. The original field still supplies the shape, noise and colour.")]
         public Material layeredAuraMaterial;
-        [Tooltip("hit/electric are legacy frames and no longer drawn. beam is the in-flight RES tail, ring is the aura shockwave")]
-        public Sprite[] hit, beam, ring, electric;
         [Header("REV field animation")]
         [Range(0f, 1f)] public float fieldFlowStrength = 0.85f;
         [Range(0f, 0.15f)] public float fieldFlowDistortion = 0.045f;
@@ -113,13 +111,19 @@ namespace Game50033
             _ => sustainFlowStrengthMultiplier
         };
 
-        [Header("Burst timing / presentation seconds")]
-        [Range(.02f, .1f)] public float fillSeconds = .09f;
-        [Range(.01f, .07f)] public float transferSeconds = .07f;
-        [Range(.09f, .15f)] public float eruptionSeconds = .105f;
-        [Range(.11f, .2f)] public float structureGoneSeconds = .125f;
-        [Range(.25f, .3f)] public float primaryEndSeconds = .3f;
-        [Range(.3f, .4f)] public float residualEndSeconds = .38f;
+        [Header("Procedural RES activation")]
+        public Shader activationShader;
+        [Min(0f)] public float activationIntensity = 1f;
+        [Min(.01f)] public float contactDuration = .12f;
+        [Min(.01f)] public float releaseDuration = .32f;
+        [Min(0f)] public float burstReleaseDelay = .055f;
+        [Min(.01f)] public float burstDuration = .5f;
+        [Min(.01f)] public float areaAccentDuration = .28f;
+        [Min(.01f)] public float replayGhostInterval = .026f;
+        [Min(1f)] public float empoweredStandingIntensity = 1.3f;
+
+        [Range(.01f, .4f)] public float transferSeconds = .24f;
+        [Min(.01f)] public float impactSize = 1f, flashSize = 2.2f;
         public Color whiteGold = new(1, .88f, .62f, 1);
         [Header("Shaped energy")]
         [Range(.1f, 3)] public float intensity = 1.35f;
@@ -131,21 +135,6 @@ namespace Game50033
         [Range(.5f, .95f)] public float diamondInnerFraction = .79f;
         [Range(1, 16)] public float hollowEdgePixels = 8;
         [Range(0, 1)] public float hueRetention = .68f, coreWhiteness = .8f;
-        [Header("Pixel discharge: CC0 pvfx-foundry sheets (see Art/Unified/Pixel/PROVENANCE.txt)")]
-        [Tooltip("plays at the contact point")]
-        public Texture2D contactSheet;
-        [Tooltip("plays at the field centre on eruption")]
-        public Texture2D flashSheet;
-        public Vector2Int contactCell = new(64, 64), flashCell = new(48, 48);
-        public int sheetColumns = 8, contactFirstFrame = 1, contactFrameCount = 6, flashFirstFrame = 1, flashFrameCount = 6;
-        [Range(1, 4)] public float contactGain = 1.5f, flashGain = 1.4f;
-        public float impactSize = 1, flashSize = 2.2f, combustionImpactSeconds = .17f;
-        [Header("Angular pixel sparks")]
-        [Range(0, 30)] public int residualSparkCount = 12;
-        public Vector2 sparkSpeed = new(2.2f, 4.4f), sparkLifetime = new(.14f, .26f), sparkSize = new(.045f, .085f);
-        [Range(0, .5f)] public float sparkGoldFraction = .2f;
-        public float sparkGravity = 1.2f, sparkStretch = .07f;
-        [Range(0, .4f)] public float shockwaveStrength = .14f;
         [Header("Incoming RES / read-only candidate display")]
         [Range(.02f, .15f)] public float candidateSeconds = .1f;
         [Range(.01f, .3f)] public float candidateSeparationSeconds = .02f;

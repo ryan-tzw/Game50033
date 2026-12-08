@@ -9,21 +9,19 @@ namespace Game50033
     {
         private ResonatingAttack _attack;
         private ResonanceVisualTuning _tuning;
-        private LineRenderer _edge;
 
         private static PlayerAbility[] s_abilities;
         private Vector3 _previous;
         private Vector3 _direction;
-        private float _carryUntil;
         private float _areaStartedAt;
         private bool _area;
         private HarmonicMotif _motif;
         private Player _playerCue;
         private PlayerAbility _cueAbility;
         private bool _cuePending;
-        private ResonanceCentreVisual _centreCarry;
         private ResonanceUnifiedVisual _matching;
-        private SpriteRenderer _neutral;
+        private ResonanceActivationVisual _neutral;
+        private ResonanceActivationVisual _amp;
         private Reverberation _candidate;
         private float _lastMotionAt;
         private float _motionSpeed;
@@ -67,6 +65,7 @@ namespace Game50033
         private void OnDestroy()
         {
             if (_playerCue != null) _playerCue.AbilityStarted -= PreviewUsed;
+            StopAmp();
         }
 
         internal static void Attach(ResonatingAttack attack, ResonanceVisualTuning tuning)
@@ -79,14 +78,7 @@ namespace Game50033
             accent._previous = attack.transform.position;
             accent._direction = attack.transform.forward;
             accent._lastMotionAt = Time.time;
-            if (tuning.UnifiedEnabled) return;
-            accent._edge = accent.CreateStreak();
-            accent._edge.enabled = false;
-            accent._motif = HarmonicMotif.Create(accent.transform, tuning, tuning.motif.attackSize);
-            accent._motif.gameObject.SetActive(false);
         }
-
-        internal void PulseCarry() => _carryUntil = Time.time + _tuning.attackAccent.carryPulseDuration;
 
         internal static void PlayArea(ResonatingAttack attack, ResonanceVisualTuning tuning, Vector3[] points)
         {
@@ -107,25 +99,6 @@ namespace Game50033
             accent._motif.Set(1f, tuning.colors.res, 1f);
         }
 
-        private LineRenderer CreateStreak()
-        {
-            var go = new GameObject("RES gold streak") { layer = _tuning.Layer };
-
-            go.transform.SetParent(transform, false);
-
-            var line = go.AddComponent<LineRenderer>();
-
-            line.sharedMaterial = _tuning.rendering.material;
-            line.useWorldSpace = true;
-            line.positionCount = 2;
-            line.widthMultiplier = _tuning.attackAccent.edgeWidth;
-            line.sortingOrder = _tuning.rendering.sortingOrder + 3;
-            line.shadowCastingMode = ShadowCastingMode.Off;
-            line.receiveShadows = false;
-
-            return line;
-        }
-
         private void LateUpdate()
         {
             if (_playerCue != null)
@@ -140,13 +113,13 @@ namespace Game50033
                     var head = _playerCue.transform.position + _playerCue.AimDirection * .45f + Vector3.up * .3f;
                     if (res)
                     {
-                        _neutral ??= ResonanceUnifiedVisual.CreateSprite("RES ready energy", transform, _tuning.unified.spriteMaterial);
-                        ResonanceUnifiedVisual.NeutralTrail(_neutral, _tuning.unified, head, _playerCue.AimDirection, _playerCue.CharacterTint, Time.unscaledTime);
+                        if (!_neutral) _neutral = ResonanceActivationVisual.CreateTrail(transform, _tuning);
+                        if (_neutral) _neutral.DrawTrail(head, _playerCue.AimDirection, _playerCue.CharacterTint, Time.unscaledTime);
                     }
-                    else if (_neutral) _neutral.enabled = false;
+                    else if (_neutral) _neutral.Hide();
                     return;
                 }
-                if (_neutral) _neutral.enabled = false;
+                if (_neutral) _neutral.Hide();
                 if (_motif == null || _tuning == null) return;
                 var windup = _cuePending && _playerCue.isActiveAndEnabled && _playerCue.HasActiveInput
                     && _playerCue.Abilities.AnimationPhase == PlayerAttackPhase.Windup
@@ -175,68 +148,35 @@ namespace Game50033
             }
             if (_tuning.UnifiedEnabled)
             {
-                if (_edge) _edge.enabled = false;
                 if (_motif) _motif.gameObject.SetActive(false);
-                if (_centreCarry) _centreCarry.gameObject.SetActive(false);
                 UpdateUnifiedAttack();
                 return;
             }
             ClearMatching();
-            if (_neutral) _neutral.enabled = false;
+            if (_neutral) _neutral.Hide();
 
-            if (!_edge)
-            {
-                _edge = CreateStreak();
-                _motif = HarmonicMotif.Create(transform, _tuning, _tuning.motif.attackSize);
-            }
+        }
 
-            var position = _attack.transform.position;
-            var motion = position - _previous;
+        internal void Amplify(ResonanceVisualTuning visuals, Vector3 direction)
+        {
+            if ((_amp && _amp.Follows(_attack)) || _attack.HitVolume is not SphereCollider sphere) return;
+            var scale = sphere.transform.lossyScale;
+            float diameter = 2f * sphere.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+            _amp = ResonanceActivationVisual.FollowProjectile(visuals, transform, direction,
+                Mathf.Max(visuals.unified.trailWidth, diameter), amplification: true, attack: _attack);
+        }
 
-            if (motion.sqrMagnitude > 0.000001f) _direction = motion.normalized;
-
-            _previous = position;
-
-            var visible = _attack.IsReady && _attack.CarriesSustain;
-            _edge.enabled = visible;
-
-            var centrePrefab = _tuning.CentreArtwork(ReverberationGlyph.Sustain);
-            if (_centreCarry == null && centrePrefab != null && _attack.CarriesSustain)
-                _centreCarry = Instantiate(centrePrefab, transform, false);
-            var centreVisible = visible && centrePrefab != null;
-            if (_centreCarry != null)
-            {
-                _centreCarry.gameObject.SetActive(centreVisible);
-                if (centreVisible)
-                {
-                    _centreCarry.transform.position = _attack.HitVolume.bounds.center + Vector3.up * 0.1f;
-                    _centreCarry.Present(_attack.HasPendingSustain ? _tuning.colors.activation : _tuning.colors.res,
-                        0.9f, _tuning.motif.attackSize * (_attack.HasPendingSustain ? 1.45f : 1f));
-                }
-            }
-            _motif.gameObject.SetActive(visible && !centreVisible);
-
-            if (!visible) return;
-
-            _motif.transform.position = _attack.HitVolume.bounds.center + Vector3.up * 0.1f;
-            _motif.Set(1f, _attack.HasPendingSustain ? _tuning.colors.activation : _tuning.colors.res,
-                0.9f, (_attack.HasPendingSustain ? 1.45f : 1f)
-                    * (1f + _tuning.receptor.pulseAmount * Mathf.Sin(Time.time * _tuning.receptor.pulseSpeed)));
-            var pulse = Mathf.Clamp01((_carryUntil - Time.time) / Mathf.Max(0.01f, settings.carryPulseDuration));
-            var scale = Mathf.Lerp(1f, settings.carryPulseScale, pulse);
-            var centre = _attack.HitVolume.bounds.center;
-
-            _edge.SetPosition(0, centre - _direction * settings.size * scale);
-            _edge.SetPosition(1, centre);
-            _edge.widthMultiplier = settings.edgeWidth * scale;
-            ApplyColor(settings.alpha * (_attack.HasPendingSustain ? 1f : 0.65f));
+        private void StopAmp()
+        {
+            if (_amp && _amp.Follows(_attack)) _amp.Stop();
+            _amp = null;
         }
 
         internal void SuccessfulContact()
         {
             _contactFrame = Time.frameCount;
             ClearMatching();
-            if (_neutral) _neutral.enabled = false;
+            if (_neutral) _neutral.Hide();
         }
         private void ClearMatching()
         {
@@ -251,8 +191,8 @@ namespace Game50033
         private void OnDisable()
         {
             ClearMatching();
-            if (_neutral) _neutral.enabled = false;
-            if (_edge) _edge.enabled = false;
+            StopAmp();
+            if (_neutral) _neutral.Hide();
             if (_motif) _motif.gameObject.SetActive(false);
         }
         private void UpdateUnifiedAttack()
@@ -260,7 +200,7 @@ namespace Game50033
             if (!_attack)
             {
                 ClearMatching();
-                if (_neutral) _neutral.enabled = false;
+                if (_neutral) _neutral.Hide();
                 return;
             }
 
@@ -279,8 +219,9 @@ namespace Game50033
 
             if (!res)
             {
+                if (!_attack.IsReady) StopAmp();
                 ClearMatching();
-                if (_neutral) _neutral.enabled = false;
+                if (_neutral) _neutral.Hide();
                 return;
             }
 
@@ -298,18 +239,17 @@ namespace Game50033
                 _matching.transform.position = position;
                 _matching.Present(_attack.SourcePlayer.CharacterTint, 1, _tuning.unified.incomingDiameter);
                 _matching.DrawIncoming(_direction);
-                if (_neutral) _neutral.enabled = false;
+                if (_neutral) _neutral.Hide();
             }
             else
             {
-                _neutral ??= ResonanceUnifiedVisual.CreateSprite("Neutral RES energy / no certain match", transform, _tuning.unified.spriteMaterial);
                 bool visible = _attack.IsReady && Time.time - _lastMotionAt < .08f;
-                _neutral.enabled = visible;
                 if (visible)
                 {
-                    var hue = _attack.HasPendingSustain ? _tuning.unified.whiteGold : _attack.SourcePlayer.CharacterTint;
-                    ResonanceUnifiedVisual.NeutralTrail(_neutral, _tuning.unified, position, _direction, hue, Time.unscaledTime);
+                    if (!_neutral) _neutral = ResonanceActivationVisual.CreateTrail(transform, _tuning);
+                    if (_neutral) _neutral.DrawTrail(position, _direction, _attack.SourcePlayer.CharacterTint, Time.unscaledTime);
                 }
+                else if (_neutral) _neutral.Hide();
             }
         }
 
@@ -370,14 +310,6 @@ namespace Game50033
             return ambiguous ? null : first;
         }
 
-        private void ApplyColor(float alpha)
-        {
-            var color = _tuning.colors.res;
-            color.a = alpha;
-            _edge.startColor = color;
-            color = _tuning.colors.activation;
-            color.a = alpha;
-            _edge.endColor = color;
-        }
+
     }
 }

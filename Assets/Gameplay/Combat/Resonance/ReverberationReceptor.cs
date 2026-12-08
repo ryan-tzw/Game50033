@@ -51,24 +51,18 @@ namespace Game50033
             if (debug != null && debug.ShowReverberationAreas)
                 Debug.Log($"RES activated {activation.Effect.name}: field by {activation.Creator.name} at {activation.Position}, "
                     + $"{activation.Resonator.name}'s contact {activation.AttackContact}", field);
-            if (activation.Effect.Visuals != null && activation.Effect.Visuals.UnifiedEnabled)
+            if (ResonanceActivationVisual.IsAvailable(activation.Effect.Visuals))
             {
                 activation.Attack.GetComponent<ResonanceAttackAccent>()?.SuccessfulContact();
-                if (field.Receptor != null)
+                if (field.Receptor != null && field.Receptor._unified != null)
                 {
-                    field.Receptor.CompleteUnified(activation.Creator.CharacterTint, activation.AttackContact, activation.Resonator.CharacterTint);
+                    field.Receptor._unified.FadeConsumed();
+                    field.Receptor.enabled = false;
                 }
-                else
-                {
-                    var visual = ResonanceUnifiedVisual.Create(field.transform, activation.Effect.Visuals, activation.Effect.Glyph);
-                    if (visual != null)
-                    {
-                        visual.transform.position = field.GroundAimPoint + Vector3.up * activation.Effect.Visuals.rendering.groundHeight;
-                        visual.Present(activation.Creator.CharacterTint, 1, activation.Effect.Visuals.receptor.maxDiameter);
-                        visual.PresentField(field);
-                        visual.ActivateOnce(activation.AttackContact, activation.Resonator.CharacterTint);
-                    }
-                }
+                else if (field.Receptor != null)
+                    field.Receptor.gameObject.SetActive(false);
+
+                ResonanceActivationVisual.PlayActivation(in activation);
                 return;
             }
             if (field.Receptor != null && field.Receptor.CompleteCentre(activation.Creator.CharacterTint)) return;
@@ -95,7 +89,7 @@ namespace Game50033
             }
             // old presentation stays available through the fallback toggle
             if (field.Receptor != null) field.Receptor.gameObject.SetActive(false);
-            if (activation.Effect.Visuals != null) ResonanceFootprintPulse.Play(activation.Effect.Visuals, field, activation.AttackContact, activation.Attack);
+            if (activation.Effect.Visuals != null) ResonanceFootprintPulse.Play(activation.Effect.Visuals, field, activation.AttackContact);
         }
 
         /// <param name="centre">Ground position of the receptor.</param>
@@ -301,19 +295,6 @@ namespace Game50033
             }
             _fieldAura = null;
             _fieldAuraSuppression = null;
-        }
-
-        private void CompleteUnified(Color hue, Vector3 contact, Color incomingHue)
-        {
-            if (_unified == null) return;
-
-            _unified.Present(hue, 1, Mathf.Min(_tuning.receptor.maxDiameter, 2 * _radius * _tuning.receptor.footprintFraction));
-            _unified.PresentField(GetComponentInParent<Reverberation>());
-            _unified.ActivateOnce(contact, incomingHue);
-            _unified = null;
-
-            // keep the old aura hidden until the consumed field is cleaned up
-            enabled = false;
         }
 
         private void OnDestroy() => RestoreAura();

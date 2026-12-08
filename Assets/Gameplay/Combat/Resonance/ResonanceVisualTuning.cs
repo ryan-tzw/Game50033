@@ -400,19 +400,5 @@ namespace Game50033
             if (actualDamage > 0f) damageFeedback?.Play(new HitEffectRequest(point, direction, actualDamage, HitEffectRequest.Type.Resonance), false);
         }
 
-        internal void PlayDeliveryFlash(Vector3 ground)
-        {
-            if (UnifiedEnabled)
-            {
-                ResonanceUnifiedVisual.PlayDelivery(this, ground);
-                return;
-            }
-            // reuse the flash frames without another burst or audio event
-            PrepareFlashFrames();
-            if (rendering.material == null || activation.flashStrip == null || _flashFrames == null || _flashFrames.Length == 0) return;
-            ground.y = rendering.groundHeight + 0.15f;
-            HitSpriteAnimation.Spawn(ground, _flashFrames, activation.flashFrameDuration,
-                activation.flashScale * activation.deliveryFlashScale, colors.activation, rendering.material, Layer);
-        }
     }
 }
