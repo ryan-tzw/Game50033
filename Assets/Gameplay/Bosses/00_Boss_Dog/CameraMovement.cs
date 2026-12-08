@@ -24,7 +24,8 @@ namespace Game50033
         [Tooltip("Roughly how long the pan takes before the hold time starts.")]
 
         public event Action FocusReached;
-        public event Action FocusFinished;   // e.g. to start the boss fight when the intro ends
+        public event Action FocusHoldEnded;
+        public event Action FocusFinished;
         public bool IsFocusing => _focusTarget != null;
 
         private float _revealAt = float.PositiveInfinity;
@@ -46,8 +47,7 @@ namespace Game50033
 
         private Vector3 GetPlayerLookAt()
         {
-            // Read the current roster so joining/leaving needs no target switch or snapping
-            // Include downed players
+            // Frame everyone in the current roster including downed players
             Vector3 totalPosition = Vector3.zero;
             int playerCount = 0;
             if (_session != null)
@@ -69,7 +69,7 @@ namespace Game50033
             if (snap && _target != null && !IsFocusing && !_holding) transform.position = _target.position + Offset;
         }
 
-        // settles on point once focus ends and stays there; the camera never follows players afterwards
+        // Set the fixed view for after the reveal
         public void HoldAt(Vector3 point)
         {
             _holdPoint = point;
@@ -92,7 +92,8 @@ namespace Game50033
             _revealAt = Time.time + panTime;
             yield return new WaitForSeconds(panTime + holdTime);
 
-            _focusTarget = null;                                    // pan back to the fixed viewpoint
+            FocusHoldEnded?.Invoke();
+            _focusTarget = null;
             yield return new WaitForSeconds(panTime);
 
             _focusRoutine = null;
@@ -107,11 +108,9 @@ namespace Game50033
                 _revealAt = float.PositiveInfinity;
                 FocusReached?.Invoke();
             }
-            // Keep the combat view fixed after the intro
             Vector3 lookAt;
             if (_focusTarget != null) lookAt = _focusTarget.position;
             else if (_holding) lookAt = _holdPoint;
-            // else if (FollowBeforeIntro && !_introDone && _focusRoutine == null && _target != null) lookAt = _target.position;
             else if (FollowBeforeIntro && !_introDone && _focusRoutine == null) lookAt = GetPlayerLookAt();
             else lookAt = _restLookAt;
 
@@ -124,39 +123,6 @@ namespace Game50033
             else
                 transform.position = Vector3.Lerp(transform.position, desired, 1f - Mathf.Exp(-speed * Time.deltaTime));
         }
-
-        // Previous single player camera follow
-        /*
-        private void OnEnable()
-        {
-            if (_session == null || !FollowBeforeIntro) return;
-            _session.PlayerRegistered += HandlePlayerRegistered;
-            _session.PlayerUnregistered += HandlePlayerUnregistered;
-
-            if (_session.Players.Count > 0) SetTarget(_session.Players[0].transform, snap: true);
-        }
-
-        private void OnDisable()
-        {
-            if (_session == null || !FollowBeforeIntro) return;
-            _session.PlayerRegistered -= HandlePlayerRegistered;
-            _session.PlayerUnregistered -= HandlePlayerUnregistered;
-        }
-
-        private void HandlePlayerRegistered(Player player)
-        {
-            if (_target == null) SetTarget(player.transform, snap: true);
-        }
-
-        private void HandlePlayerUnregistered(Player player)
-        {
-            if (_target == player.transform)
-            {
-                _target = null;
-                if (_session.Players.Count > 0) SetTarget(_session.Players[0].transform, snap: true);
-            }
-        }
-        */
 
     }
 }

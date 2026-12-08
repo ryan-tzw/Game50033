@@ -37,10 +37,15 @@ MonoBehaviour:
   revived:
     clips:
     - {fileID: 8300000, guid: 134e8675095d46a98354d6f485ffb0c2, type: 3}
-    volume: 0.76
-    pitchVariation: 0.02
-    minInterval: 0.2
+    volume: 1
+    pitchVariation: 0
+    minInterval: 0
     important: 1
+  sceneRevivalLevels:
+  - scene: BossOneScene
+    level: 0.4
+  - scene: Boss3
+    level: 0.6
   abilityReady:
     clips: []
     volume: 0.3

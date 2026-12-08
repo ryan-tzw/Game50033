@@ -31,7 +31,7 @@ Shader "Game50033/Healing Pillar Sprite"
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
-            Blend One One
+            Blend One OneMinusSrcAlpha
             ZWrite Off
             ZTest LEqual
             Cull Off
@@ -64,9 +64,11 @@ Shader "Game50033/Healing Pillar Sprite"
                 half feather = smoothstep(0, 0.3, edge.x) * smoothstep(0, _EdgeFeather, edge.y);
                 source.a = saturate((source.a - _AlphaFloor) / (1 - _AlphaFloor));
                 half luminance = dot(source.rgb, half3(0.2126,0.7152,0.0722));
+                half coverage = source.a * i.color.a * _Tint.a * feather;
                 half3 light = lerp(luminance.xxx, source.rgb, _Saturation) * _Tint.rgb;
-                light *= source.a * i.color.rgb * i.color.a * _Tint.a * _Intensity * feather;
-                return half4(light, 0);
+                light *= coverage * i.color.rgb * _Intensity;
+                // A tinted body survives bright backgrounds while the core still blooms.
+                return half4(light, saturate(coverage * _Intensity * 0.7));
             }
             ENDHLSL
         }

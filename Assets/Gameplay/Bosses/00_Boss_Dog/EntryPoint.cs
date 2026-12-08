@@ -11,9 +11,10 @@ namespace Game50033
         [SerializeField] private CameraMovement _camera;
         [SerializeField] private BoxCollider arenaCollider;
         [SerializeField] private Transform arenaSpawnPosition;
-        [Tooltip("Points just outside and inside the gap")]
-        [SerializeField] private Transform entranceApproach;
-        [SerializeField] private Transform entranceExit;
+        [Tooltip("Starting line used during the reveal if the party is spread too far to arrive together.")]
+        [SerializeField] private Transform walkInStaging;
+        [Tooltip("Entrance props temporarily hidden during the walk-in.")]
+        [SerializeField] private GameObject[] entranceObstacles = System.Array.Empty<GameObject>();
         [SerializeField] private Vector3 cameraLockCoordinates;
 
         private GameSession _session;
@@ -23,28 +24,39 @@ namespace Game50033
             ?? (_session != null ? _session.LivingPlayers : System.Array.Empty<Player>());
 
         private readonly List<Player> _lockedPlayers = new();
+        private readonly List<GameObject> _hiddenObstacles = new();
         private bool _triggered;
         private bool _waitingForArenaView;
+        private bool _entrancePrepared;
+        private float WalkSpeedLimit => Mathf.Max(0.1f, tuning.walkSpeed);
+        private float TargetWalkDuration => Mathf.Max(0.1f, tuning.WalkTiming.entranceWalkDuration);
 
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
-            // the boss stays dormant until the encounter starts the fight, which this intro does when players reach their slots
             _encounter = FindFirstObjectByType<EncounterManager>();
         }
 
-        private void OnEnable() => _camera.FocusFinished += HandleArenaViewReady;
+        private void OnEnable()
+        {
+            _camera.FocusReached += PrepareEntrance;
+            _camera.FocusHoldEnded += StagePartyIfNeeded;
+            _camera.FocusFinished += HandleArenaViewReady;
+        }
 
         private void OnDisable()
         {
+            _camera.FocusReached -= PrepareEntrance;
+            _camera.FocusHoldEnded -= StagePartyIfNeeded;
             _camera.FocusFinished -= HandleArenaViewReady;
             StopAllCoroutines();
+            RestoreEntrance();
             ReleasePlayers();
         }
 
         private void OnTriggerEnter(Collider other)
         {
-            // Only player colliders can start the entrance
+            // Ignore projectiles and props
             if (_triggered || other.GetComponentInParent<Player>() == null || _session == null) return;
             _triggered = true;
 
@@ -54,9 +66,6 @@ namespace Game50033
                 player.SetControlsLocked(true);
                 _lockedPlayers.Add(player);
             }
-            _lockedPlayers.Sort((a, b) => a.PlayerIndex.CompareTo(b.PlayerIndex));
-
-            // Keep the combat view fixed after the reveal
             _camera.HoldAt(cameraLockCoordinates);
             _waitingForArenaView = true;
             var reveal = tuning.intros[1];
@@ -67,118 +76,128 @@ namespace Game50033
         private void HandleArenaViewReady()
         {
             if (!_waitingForArenaView) return;
+            PrepareEntrance();
             _waitingForArenaView = false;
             StartCoroutine(WalkAllPlayers());
+        }
+
+        private void PrepareEntrance()
+        {
+            if (!_waitingForArenaView || _entrancePrepared) return;
+            _entrancePrepared = true;
+            foreach (var obstacle in entranceObstacles)
+            {
+                if (obstacle == null || !obstacle.activeSelf) continue;
+                _hiddenObstacles.Add(obstacle);
+                obstacle.SetActive(false);
+            }
+
+            var axis = arenaSpawnPosition.forward;
+            // Keep the approach order when assigning lanes
+            _lockedPlayers.Sort((a, b) =>
+            {
+                if (a == null) return b == null ? 0 : 1;
+                if (b == null) return -1;
+                var side = Vector3.Dot(a.transform.position, axis).CompareTo(Vector3.Dot(b.transform.position, axis));
+                return side != 0 ? side : a.PlayerIndex.CompareTo(b.PlayerIndex);
+            });
+        }
+
+        private void StagePartyIfNeeded()
+        {
+            if (!_waitingForArenaView || walkInStaging == null) return;
+            PrepareEntrance();
+            var reach = TargetWalkDuration * WalkSpeedLimit * GetTravelFactor(out _, out _);
+            for (var i = 0; i < _lockedPlayers.Count; i++)
+            {
+                var player = _lockedPlayers[i];
+                if (player == null || !player.gameObject.activeInHierarchy) continue;
+                var offset = arenaSpawnPosition.position + LaneOffset(i) - player.transform.position;
+                offset.y = 0f;
+                if (offset.sqrMagnitude <= reach * reach) continue;
+
+                // Restage the full row in separate lanes
+                StageParty();
+                return;
+            }
+        }
+
+        private void StageParty()
+        {
+            for (var i = 0; i < _lockedPlayers.Count; i++)
+            {
+                var player = _lockedPlayers[i];
+                if (player == null || !player.gameObject.activeInHierarchy) continue;
+                var controller = player.GetComponent<CharacterController>();
+                var wasEnabled = controller != null && controller.enabled;
+                if (wasEnabled) controller.enabled = false;
+                player.transform.position = walkInStaging.position + LaneOffset(i);
+                if (wasEnabled) controller.enabled = true;
+            }
+        }
+
+        private Vector3 LaneOffset(int index) =>
+            arenaSpawnPosition.forward * ((index - (_lockedPlayers.Count - 1) * 0.5f) * tuning.playerSpacing);
+
+        private void RestoreEntrance()
+        {
+            foreach (var obstacle in _hiddenObstacles)
+                if (obstacle != null) obstacle.SetActive(true);
+            _hiddenObstacles.Clear();
         }
 
         private IEnumerator WalkAllPlayers()
         {
             var arrived = 0;
             var count = _lockedPlayers.Count;
-            var entryOrder = new List<Player>(_lockedPlayers);
-            var useGap = entranceApproach != null && entranceExit != null;
-            if (useGap)
+            for (var i = 0; i < count; i++)
             {
-                // let the players nearest the gap go first so nobody blocks it
-                var crossing = entranceExit.position - entranceApproach.position;
-                crossing.y = 0f;
-                entryOrder.Sort((a, b) =>
-                {
-                    var frontFirst = Vector3.Dot(b.transform.position, crossing)
-                        .CompareTo(Vector3.Dot(a.transform.position, crossing));
-                    if (frontFirst != 0) return frontFirst;
-                    return (a.transform.position - entranceApproach.position).sqrMagnitude
-                        .CompareTo((b.transform.position - entranceApproach.position).sqrMagnitude);
-                });
-            }
-            foreach (var player in entryOrder)
-            {
-                var i = _lockedPlayers.IndexOf(player);
-                var sideOffset = (i - (count - 1) / 2f) * tuning.playerSpacing;
-                var spot = arenaSpawnPosition.position + arenaSpawnPosition.forward * sideOffset;
-                var walk = WalkPlayerIntoArena(player, spot, () => arrived++);
-                if (useGap) yield return walk;
-                else StartCoroutine(walk);
+                var spot = arenaSpawnPosition.position + LaneOffset(i);
+                StartCoroutine(WalkToSlot(_lockedPlayers[i], spot, () => arrived++));
             }
             yield return new WaitUntil(() => arrived >= count);
 
-            ReleasePlayers();
+            RestoreEntrance();
             arenaCollider.gameObject.SetActive(true);
-            // development scenes without an encounter start the boss on their own (BaseBoss.Start)
+            ReleasePlayers();
+            // BaseBoss starts on its own in test scenes without an encounter
             if (_encounter != null) _encounter.StartFight();
             gameObject.SetActive(false);
         }
 
-        private IEnumerator WalkPlayerIntoArena(Player player, Vector3 spot, System.Action onArrived)
+        private IEnumerator WalkToSlot(Player player, Vector3 spot, System.Action onArrived)
         {
-            if (player != null && entranceApproach != null && entranceExit != null)
+            if (player != null && player.gameObject.activeInHierarchy)
             {
-                var crossing = entranceExit.position - entranceApproach.position;
-                crossing.y = 0f;
-                if (crossing.sqrMagnitude > 0.0001f)
-                {
-                    var direction = crossing.normalized;
-                    var fromApproach = player.transform.position - entranceApproach.position;
-                    fromApproach.y = 0f;
-                    var along = Vector3.Dot(fromApproach, direction);
-                    var fenceEnd = crossing.magnitude;
-                    if (arenaCollider != null)
-                    {
-                        // check the inside edge of the fence even when the collider is off
-                        var fenceTransform = arenaCollider.transform;
-                        var halfSize = arenaCollider.size * 0.5f;
-                        var extent = Mathf.Abs(Vector3.Dot(fenceTransform.TransformVector(Vector3.right * halfSize.x), direction))
-                            + Mathf.Abs(Vector3.Dot(fenceTransform.TransformVector(Vector3.up * halfSize.y), direction))
-                            + Mathf.Abs(Vector3.Dot(fenceTransform.TransformVector(Vector3.forward * halfSize.z), direction));
-                        fenceEnd = Vector3.Dot(fenceTransform.TransformPoint(arenaCollider.center)
-                            - entranceApproach.position, direction) + extent;
-                    }
-                    if (along < fenceEnd)
-                    {
-                        // line up with the gap first so the outer players dont hit the fence
-                        var aligned = entranceApproach.position + direction * along;
-                        yield return WalkPlayer(player, aligned);
-                        // catch up outside then slow down for the gap
-                        if (along < 0f) yield return WalkPlayer(player, entranceApproach.position);
-                        yield return WalkPlayer(player, entranceExit.position, useWalkSpeed: true);
-                        // spread out before stepping into place so nobody walks into a teammate
-                        var besideSlot = spot - direction * Vector3.Dot(spot - entranceExit.position, direction);
-                        yield return WalkPlayer(player, besideSlot, useWalkSpeed: true);
-                    }
-                }
+                var offset = spot - player.transform.position;
+                offset.y = 0f;
+                var distance = offset.magnitude;
+                if (distance > tuning.entranceArrivalDistance)
+                    yield return WalkPlayer(player, spot, distance);
             }
-
-            yield return WalkPlayer(player, spot,
-                useWalkSpeed: entranceApproach != null && entranceExit != null);
             onArrived();
         }
 
-        private IEnumerator WalkPlayer(Player player, Vector3 location, bool useWalkSpeed = false)
+        private IEnumerator WalkPlayer(Player player, Vector3 location, float distance)
         {
-            if (player == null) yield break;
-            var remaining = location - player.transform.position;
-            remaining.y = 0f;
-            var walkSpeed = Mathf.Max(0.1f, tuning.walkSpeed);
-            var distance = remaining.magnitude;
-            var ease = Mathf.Clamp(tuning.entranceEaseFraction, 0.05f, 0.45f);
-            var walkingDuration = distance / (walkSpeed * (1f - ease));
-            // keep the time cap for catching up but walk the last bit at the same speed
-            var duration = useWalkSpeed ? walkingDuration
-                : Mathf.Min(Mathf.Max(0.1f, tuning.entranceWalkDuration), walkingDuration);
-            var peakSpeed = duration > 0f ? distance / (duration * (1f - ease)) : 0f;
+            var travelFactor = GetTravelFactor(out var easeIn, out var easeOut);
+            var earliestArrival = distance / (WalkSpeedLimit * travelFactor);
+            var duration = Mathf.Max(TargetWalkDuration, earliestArrival);
+            var peakSpeed = distance / (duration * travelFactor);
             var elapsed = 0f;
 
             while (player != null && player.gameObject.activeInHierarchy)
             {
-                remaining = location - player.transform.position;
+                var remaining = location - player.transform.position;
                 remaining.y = 0f;
-                if (remaining.magnitude <= tuning.entranceArrivalDistance) break;
+                var remainingDistance = remaining.magnitude;
+                if (elapsed >= duration && remainingDistance <= tuning.entranceArrivalDistance) break;
 
                 elapsed += Time.deltaTime;
-                var progress = duration > 0f ? Mathf.Clamp01(elapsed / duration) : 1f;
-                var desiredDistance = distance * EntranceProgress(progress, ease);
-                var travelled = Mathf.Max(0f, distance - remaining.magnitude);
-                // Limit catch up after blocked movement to one step
+                var progress = Mathf.Clamp01(elapsed / duration);
+                var desiredDistance = distance * EntranceProgress(progress, easeIn, easeOut, travelFactor);
+                var travelled = Mathf.Max(0f, distance - remainingDistance);
+                // Cap each step after a collision
                 var travel = Mathf.Min(Mathf.Max(0f, desiredDistance - travelled), peakSpeed * Time.deltaTime);
                 player.Movement.MoveForEntrance(Vector3.ClampMagnitude(remaining, travel));
                 yield return null;
@@ -186,14 +205,24 @@ namespace Game50033
             if (player != null) player.Movement.StopEntrance();
         }
 
-        private static float EntranceProgress(float progress, float ease)
+        private float GetTravelFactor(out float easeIn, out float easeOut)
         {
-            // Use cosine ramps for a smooth start and stop (else it'll look hella rigid and unnatural)
-            if (progress > 1f - ease) return 1f - EntranceProgress(1f - progress, ease);
-            if (progress < ease)
-                return 0.5f * (progress - ease / Mathf.PI * Mathf.Sin(Mathf.PI * progress / ease)) / (1f - ease);
-            return (progress - ease * 0.5f) / (1f - ease);
+            var timing = tuning.WalkTiming;
+            easeIn = Mathf.Clamp(timing.entranceEaseInFraction, 0.05f, 0.45f);
+            easeOut = Mathf.Clamp(timing.entranceEaseFraction, 0.05f, 0.45f);
+            // Each ramp averages half the top speed
+            return 1f - (easeIn + easeOut) * 0.5f;
         }
+
+        private static float EntranceProgress(float progress, float easeIn, float easeOut, float travelFactor)
+        {
+            if (progress < easeIn) return RampDistance(progress, easeIn) / travelFactor;
+            if (progress > 1f - easeOut) return 1f - RampDistance(1f - progress, easeOut) / travelFactor;
+            return (progress - easeIn * 0.5f) / travelFactor;
+        }
+
+        private static float RampDistance(float progress, float ease) =>
+            0.5f * (progress - ease / Mathf.PI * Mathf.Sin(Mathf.PI * progress / ease));
 
         public void ReleasePlayers()
         {
@@ -207,225 +236,3 @@ namespace Game50033
         }
     }
 }
-
-// Previous entrance implementation
-/*
-using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.InputSystem;
-
-namespace Game50033
-{
-    public class EntryPoint : MonoBehaviour
-    {
-        [SerializeField] private BaseBoss bossPrefab;
-        [SerializeField] private BossIntroTuning tuning;
-        [SerializeField] private CameraMovement _camera;
-        [SerializeField] private float panTime;
-        [SerializeField] private float focusTime;
-        [SerializeField] private BoxCollider arenaCollider;
-        private IntroEntry playerEntry;
-        private IntroEntry bossEntry;
-        //private BossIntroEntry
-        private GameSession _session;
-        private IReadOnlyList<Player> _suppliedPlayers;
-        public IReadOnlyList<Player> Players => _suppliedPlayers
-      ?? (_session != null ? _session.LivingPlayers : System.Array.Empty<Player>());
-        [SerializeField] private Transform arenaSpawnPosition;
-        [SerializeField] private float spacing = 1.5f;
-        [SerializeField] private float walkSpeed = 2f;
-        [SerializeField] private float maxWalkTime = 5f;
-        private string walkingParameter = "Moving";
-        private readonly List<Player> _lockedPlayers = new();
-        private float cutSceneTime = 10f;
-        //[SerializeField] private bool releaseControls = true;
-
-        //private List<BossIntroTuning> bossIntroTunings;
-        //private float PanTime;
-        //private float FocusTime => tuning != null ? tuning.focusTime : focusTime;
-        //private float Spacing => tuning != null ? tuning.playerSpacing : spacing;
-
-        private bool isTriggered = false;
-
-        private readonly List<PlayerInput> _lockedInputs = new();
-        private void Awake()
-        {
-            _session = FindFirstObjectByType<GameSession>();
-            if (tuning.intros.Count != 0)
-            {
-                playerEntry = tuning.intros[0];
-                bossEntry = tuning.intros[1];
-                cutSceneTime = playerEntry.panTime + playerEntry.focusTime + bossEntry.panTime + bossEntry.focusTime;
-            }
-            // only the boss paired with this camera intro waits for its cue.
-            bossPrefab.DeferEncounterStart();
-
-        }
-
-        private void OnTriggerEnter(Collider other)
-        {
-            // Projectiles can cross this trigger before their owner reaches the arena, so return null such that projectile cannot trigger boss.
-            if (other.GetComponentInParent<Player>() == null) return;
-
-            if (!isTriggered)
-            {
-                isTriggered = true;
-                HoldCamera((bossPrefab.transform.position + arenaSpawnPosition.position) * 0.5f);
-
-                //Intro player entering arena first
-                FocusCamera(arenaSpawnPosition, playerEntry.panTime, playerEntry.focusTime);
-                StartCoroutine(WalkAllPlayers());
-                // frame the arena between player start and boss then stop following
-                //if (tuning != null && tuning.holdCameraOnEncounter)
-                //_camera.HoldAt((bossPrefab.transform.position + arenaSpawnPosition.position) * 0.5f);
-                //_camera.FocusOn(bossPrefab.transform, PanTime, FocusTime);
-                //foreach (var _player in Players)
-                //{
-                //    _player.Hitstop.Request(PanTime + FocusTime + 1);
-                //}
-            }
-        }
-
-        private void HoldCamera(Vector3 position)
-        {
-            _camera.HoldAt(position);
-        }
-
-        private void FocusCamera(Transform location, float panTime, float focusTime)
-        {
-            _camera.FocusOn(location.transform, panTime, focusTime);
-        }
-
-        private void OnEnable()
-        {
-            _camera.FocusFinished += HandleStartOfFight;
-        }
-
-        private void OnDisable()
-        {
-            _camera.FocusFinished -= HandleStartOfFight;
-        }
-
-        private void HandleStartOfFight()
-        {
-            gameObject.SetActive(false);
-            //TeleportAllPlayers();
-            arenaCollider.gameObject.SetActive(true);
-            bossPrefab.ReleaseEncounterStart();
-        }
-
-        //private void TeleportAllPlayers()
-        //{
-        //    for (int i = 0; i < Players.Count; i++)
-        //    {
-        //        Player _player = Players[i];
-        //        float sideOffset = (i - (Players.Count - 1) / 2f) * spacing;
-        //        Vector3 position = arenaSpawnPosition.position + arenaSpawnPosition.right * sideOffset;
-        //        var controller = _player.GetComponent<CharacterController>();
-        //        var controllerWasEnabled = controller != null && controller.enabled;
-        //        if (controllerWasEnabled) controller.enabled = false;
-        //        _player.transform.position = position;
-        //        if (controllerWasEnabled) controller.enabled = true;
-        //    }
-        //}
-
-        private IEnumerator WalkPlayer(Player player, Vector3 location, Action onArrived)
-        {
-            player.SetControlsLocked(true);
-            _lockedPlayers.Add(player);
-            //var input = player.GetComponent<PlayerInput>();
-            //if (input != null)
-            //{
-            //    input.DeactivateInput();
-            //    _lockedInputs.Add(input); ;
-            //}
-            //player.Hitstop.Request(cutSceneTime);
-            //var movement = player.GetComponentInChildren<PlayerMovement>();
-            //if (movement != null)
-            //{
-            //    movement.enabled = false;
-            //    _lockedMovement.Add(movement);
-            //}
-
-
-            var controls = player.GetComponent<CharacterController>();
-            var animator = player.GetComponentInChildren<Animator>();
-            var sprite = player.GetComponentInChildren<SpriteRenderer>();
-            int walkingId = Animator.StringToHash(walkingParameter);
-            float timer = 0f;
-
-            while (timer < maxWalkTime)
-            {
-                Vector3 toSpot = location - player.transform.position;
-                toSpot.y = 0f;
-                if (toSpot.magnitude < 0.05f) break;
-
-                Vector3 step = Vector3.ClampMagnitude(toSpot, walkSpeed * Time.deltaTime);
-                if (controls != null)
-                {
-                    controls.Move(step);
-                }
-                else
-                {
-                    player.transform.position += step;
-                }
-                //animator.Play("Moving");
-                if (animator != null) animator.SetBool(walkingId, true);
-                if (sprite != null && Mathf.Abs(step.x) > 0.001f) sprite.flipX = step.x < 0f;
-
-                timer += Time.deltaTime;
-                yield return null;
-            }
-
-            if (timer >= maxWalkTime)
-            {
-                if (controls != null) controls.enabled = false;
-                player.transform.position = new Vector3(location.x, player.transform.position.y, location.z);
-                if (controls != null) controls.enabled = true;
-            }
-
-            //animator.Play("Idle");
-            if (animator != null) animator.SetBool(walkingId, false);
-            onArrived?.Invoke();
-        }
-
-        private IEnumerator WalkAllPlayers()
-        {
-            if (_session == null || arenaSpawnPosition == null) yield break;
-
-            var players = new List<Player>(_session.Players);
-            int arrived = 0;
-
-            for (int i = 0; i < players.Count; i++)
-            {
-                float sideOffset = (i - (players.Count - 1) / 2f) * spacing;
-                Vector3 spot = arenaSpawnPosition.position + arenaSpawnPosition.forward * sideOffset;
-
-                StartCoroutine(WalkPlayer(players[i], spot, () => arrived++));
-            }
-
-            yield return new WaitUntil(() => arrived >= players.Count);
-
-            yield return WaitForBossIntro();
-
-            ReleasePlayers();
-        }
-
-        private IEnumerator WaitForBossIntro()
-        {
-            FocusCamera(bossPrefab.transform, bossEntry.panTime, bossEntry.focusTime);
-            bossPrefab.PlayIntro();
-            yield return new WaitForSeconds(bossEntry.panTime + bossEntry.focusTime);
-        }
-
-        public void ReleasePlayers()
-        {
-            foreach (var player in _lockedPlayers)
-                if (player != null) player.SetControlsLocked(false);
-            _lockedPlayers.Clear();
-        }
-    }
-}
-*/

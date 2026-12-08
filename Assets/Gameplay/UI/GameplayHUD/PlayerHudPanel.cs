@@ -26,9 +26,12 @@ namespace Game50033
             foreach (var icon in _icons) icon.SetRechargeFlash(0f);
         }
 
-        private readonly VisualElement _selection, _gameplay, _rosterRow, _victoryAwards;
+        private readonly VisualElement _selection, _gameplay, _gameplayGroup, _rosterRow, _victoryAwards, _revivalFlash;
         private readonly HudHealthBar _hearts;
         private readonly Label _selectionStatus;
+        private readonly Label _revivalCountdown;
+        private PlayerHealth _revivalHealth;
+        private float _revivalFlashAt = float.NegativeInfinity;
         private readonly VisualElement _portrait;
         private VisualElement[] _portraits = System.Array.Empty<VisualElement>();
         private CharacterRoster _shownRoster;
@@ -72,6 +75,9 @@ namespace Game50033
             _hearts = this.Q<HudHealthBar>("hearts");
             _selection = this.Q("selection");
             _gameplay = this.Q("gameplay");
+            _gameplayGroup = this.Q("gameplay-group");
+            _revivalFlash = this.Q("revival-flash");
+            _revivalCountdown = this.Q<Label>("revival-countdown");
             _victoryAwards = this.Q("victory-awards");
             _rosterRow = this.Q("roster");
             _selectionStatus = this.Q<Label>("selection-status");
@@ -109,6 +115,8 @@ namespace Game50033
             }
 
             ApplyTuning();
+            RegisterCallback<AttachToPanelEvent>(_ => BindRevivalHealth(_player != null ? _player.Health : null));
+            RegisterCallback<DetachFromPanelEvent>(_ => BindRevivalHealth(null));
             if (player != null) BindPlayer(player);
         }
 
@@ -116,6 +124,7 @@ namespace Game50033
         {
             ClearVictoryAwards();
             _player = player;
+            if (panel != null) BindRevivalHealth(player.Health);
             _input = player.GetComponent<PlayerInput>();
             _selector = player.GetComponent<PlayerCharacterSelect>();
             _scheme = null;
@@ -150,6 +159,53 @@ namespace Game50033
             }
         }
 
+        private void BindRevivalHealth(PlayerHealth health)
+        {
+            if (_revivalHealth != null)
+            {
+                _revivalHealth.RevivalCompleted -= StartRevivalFlash;
+                _revivalHealth.HealthReset -= ClearRevivalFeedback;
+            }
+            _revivalHealth = health;
+            ClearRevivalFeedback();
+            if (health == null) return;
+            health.RevivalCompleted += StartRevivalFlash;
+            health.HealthReset += ClearRevivalFeedback;
+        }
+
+        private void StartRevivalFlash()
+        {
+            if (_player.isActiveAndEnabled && !GameManager.IsSceneLoading)
+                _revivalFlashAt = Time.unscaledTime;
+        }
+
+        internal void ClearRevivalFeedback()
+        {
+            _revivalFlashAt = float.NegativeInfinity;
+            _revivalFlash.style.display = DisplayStyle.None;
+            _revivalCountdown.style.display = DisplayStyle.None;
+            _gameplayGroup.EnableInClassList("hud-downed", false);
+            _gameplayGroup.style.opacity = 1f;
+        }
+
+        private void RefreshRevivalFeedback(bool downed)
+        {
+            var health = _player.Health;
+            var showCountdown = downed && !health.RevivalPrevented && _player.isActiveAndEnabled;
+            _gameplayGroup.EnableInClassList("hud-downed", downed);
+            _gameplayGroup.style.opacity = downed ? _tuning.downedHudOpacity : 1f;
+            _revivalCountdown.style.display = showCountdown ? DisplayStyle.Flex : DisplayStyle.None;
+            if (showCountdown)
+                _revivalCountdown.text = Mathf.CeilToInt(health.RevivalRemaining) + "s";
+
+            if (downed || !_player.isActiveAndEnabled || GameManager.IsSceneLoading)
+                _revivalFlashAt = float.NegativeInfinity;
+            var fade = 1f - Mathf.Clamp01((Time.unscaledTime - _revivalFlashAt)
+                / Mathf.Max(0.001f, _tuning.revivalFlashSeconds));
+            _revivalFlash.style.display = fade > 0f ? DisplayStyle.Flex : DisplayStyle.None;
+            _revivalFlash.style.opacity = fade * fade * _tuning.revivalFlashOpacity;
+        }
+
         internal void ClearVictoryAwards()
         {
             if (_victoryAwards.childCount == 0) return;
@@ -178,7 +234,10 @@ namespace Game50033
             var abilityRowHeight = Mathf.Max(_tuning.iconSize, _tuning.dodgeIconSize);
             var heartGap = _tuning.promptHeight * 0.5f + 8f;
             var controlsHeight = abilityRowHeight + heartGap + heartRowHeight;
-            var groupWidth = Mathf.Max(iconWidth, _tuning.healthBarWidth) + _tuning.instrumentSize + _tuning.instrumentGap;
+            var controlsWidth = Mathf.Max(iconWidth, _tuning.healthBarWidth);
+            var portraitWidth = _tuning.instrumentSize + _tuning.instrumentGap;
+            var groupWidth = controlsWidth + portraitWidth;
+            var groupLeft = (_tuning.columnWidth - groupWidth) * 0.5f;
             style.width = _tuning.columnWidth;
             style.height = StyleKeyword.Auto;
             style.marginLeft = style.marginRight = _tuning.playerGap * 0.5f;
@@ -187,13 +246,21 @@ namespace Game50033
             _inspectSurface.style.borderTopLeftRadius = _inspectSurface.style.borderTopRightRadius = _tuning.panelCornerRadius;
             _inspectSurface.style.borderBottomLeftRadius = _inspectSurface.style.borderBottomRightRadius = _tuning.panelCornerRadius;
             _gameplay.style.height = controlsHeight;
-            var group = this.Q("gameplay-group");
-            group.style.width = groupWidth;
-            group.style.height = controlsHeight;
-            group.style.left = (_tuning.columnWidth - groupWidth) * 0.5f;
-            group.style.bottom = 0f;
+            _gameplayGroup.style.width = _revivalFlash.style.width = groupWidth;
+            _gameplayGroup.style.height = _revivalFlash.style.height = controlsHeight;
+            _gameplayGroup.style.left = _revivalFlash.style.left = groupLeft;
+            _gameplayGroup.style.bottom = 0f;
+            _revivalFlash.style.backgroundColor = foreground;
+            _revivalCountdown.style.unityFontDefinition = FontDefinition.FromFont(
+                _tuning.revivalCountdownFont ?? _tuning.abilityNumberFont ?? _tuning.font);
+            _revivalCountdown.style.fontSize = _tuning.revivalCountdownSize;
+            _revivalCountdown.style.left = groupLeft + portraitWidth;
+            _revivalCountdown.style.width = controlsWidth;
+            _revivalCountdown.style.color = foreground;
+            _revivalCountdown.style.unityTextOutlineColor = _tuning.Ink;
+            _revivalCountdown.style.unityTextOutlineWidth = 1.2f;
             var controls = this.Q("gameplay-controls");
-            controls.style.width = Mathf.Max(iconWidth, _tuning.healthBarWidth);
+            controls.style.width = controlsWidth;
             controls.style.height = controlsHeight;
             this.Q("abilities").style.height = abilityRowHeight;
             this.Q("abilities").style.justifyContent = Justify.Center;
@@ -283,9 +350,7 @@ namespace Game50033
             _inspectionTransition.FringeTint = accent;
             _hearts.Refresh(_player.Health, accent);
 
-            var downed = mode == PanelMode.Gameplay && _player.Health.IsDowned;
-            this.Q("abilities").style.opacity = downed ? _tuning.downedAbilityOpacity : 1f;
-            _portrait.style.opacity = downed ? _tuning.downedAbilityOpacity : 1f;
+            RefreshRevivalFeedback(mode != PanelMode.Selecting && _player.Health.IsDowned);
 
             if (_scheme != scheme || _playStation != playStation || _accent != accent || mode != PanelMode.Selecting
                 && (_shownCharacter != chosen || chosen != null && _shownPreviewRevision != chosen.PreviewRevision))
