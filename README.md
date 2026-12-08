@@ -102,7 +102,7 @@ Cheats also apply to newly joined players. Closing the panel or changing scenes 
 
 After picking a class, hold **Tab** or **LT** to inspect abilities in the lobby or during an encounter. Hover an icon with the mouse or press D-pad left/right to browse. Release Tab/LT to close. Enable **Toggle Ability Inspection** in `Assets/Tuning/UI/GameplayHUD.asset` to use press-to-toggle. Each player controls their own card. Damage, cooldowns, and charge capacity reflect the instrument's tuning. The compact icons still show live cooldowns and charges.
 
-Encounter awards show their descriptions automatically. On a Full Set summary, hover a badge or hold **Tab / LT** to inspect your awards. Use up/down to cycle through them. While inspecting the summary, that player's confirm input is reserved for inspection.
+Encounter victories award each player a medal panel with its description visible. On a Full Set summary, badges record awards from cleared encounters. Hover a badge or hold **Tab / LT** to inspect your awards. Use up/down to cycle through them. While inspecting the summary, that player's confirm input is reserved for inspection.
 
 
 

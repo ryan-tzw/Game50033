@@ -15,9 +15,9 @@ namespace Game50033
     {
         public readonly int Slot;
         public readonly CharacterDefinition Character;
-        public readonly EncounterAward Award;
+        public readonly EncounterAward? Award;
 
-        public RunPlayerResult(int slot, CharacterDefinition character, EncounterAward award)
+        public RunPlayerResult(int slot, CharacterDefinition character, EncounterAward? award)
         {
             Slot = slot;
             Character = character;
@@ -101,6 +101,14 @@ namespace Game50033
             if (Mode != GameMode.FullSet || result.Index < 0) return;
             _runResults[result.Index] = result;
             if (result.Index == NextFullSetEncounter && result.Victory) NextFullSetEncounter++;
+        }
+
+        internal bool HasRunAwardFor(int playerSlot)
+        {
+            foreach (var result in _runResults.Values)
+                for (var i = 0; i < result.Players.Count; i++)
+                    if (result.Players[i].Slot == playerSlot && result.Players[i].Award.HasValue) return true;
+            return false;
         }
 
         public IReadOnlyList<Player> Players => _playersView ??= _players.AsReadOnly();

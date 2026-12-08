@@ -244,6 +244,7 @@ namespace Game50033
                 var wasOpen = _awardInspectionSteps.TryGetValue(player, out var step);
                 var canOpen = _awardInspectionReleased.Contains(player);
                 var open = canOpen && (ToggleResultInspection ? wasOpen ^ action.WasPressedThisFrame() : action.IsPressed());
+                if (open && !_session.HasRunAwardFor(player.PlayerIndex)) open = false;
                 if (!open && !wasOpen) continue;
 
                 _awardInspectionConsumed.Add(player);

@@ -245,7 +245,7 @@ namespace Game50033
                     if (screen is ScreenPreview.FullSetComplete or ScreenPreview.FullSetEnded)
                         results.ShowFullSetPreview(_screenContent, theme, tuning, musicFont, seatedPlayer, resultInstruments,
                             roster, gameFlow, screen == ScreenPreview.FullSetComplete);
-                    else results.ShowPreview(_screenContent, theme, tuning, musicFont, seatedPlayer, resultInstruments, roster, hud, victory);
+                    else results.ShowPreview(_screenContent, theme, tuning, musicFont, seatedPlayer, resultInstruments, roster, victory);
                     _tickScreen = results.UpdatePreview;
                     break;
                 case ScreenPreview.Dialogue:

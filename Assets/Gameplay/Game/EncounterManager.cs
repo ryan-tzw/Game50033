@@ -476,7 +476,9 @@ namespace Game50033
         {
             return Mathf.RoundToInt(_damage.TryGetValue(player, out var damage) ? damage : 0f);
         }
-        internal EncounterAward AwardFor(int playerSlot) => _awards.GetValueOrDefault(playerSlot);
+        internal EncounterAward? AwardFor(int playerSlot) => TeamScore.Victory
+            ? _awards.GetValueOrDefault(playerSlot)
+            : null;
 
         public string GetBattleScoreGrade() => TeamScore.Grade;
 
