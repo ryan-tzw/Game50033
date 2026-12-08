@@ -21,6 +21,7 @@ Shader "Crescendo/Volumetric Fire"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
             #include "FireSweep.hlsl"
 
@@ -63,23 +64,28 @@ Shader "Crescendo/Volumetric Fire"
                     + Noise(p * 4.1 + float3(4.7, 19.1, 8.3)) * 0.15;
             }
 
-            float FlameDensity(float edge, float2 originalRange)
+            float FlameDensity(float edge)
             {
-                // preserve the relative density threshold of each existing shape
-                float normalizedEdge = .015 + .285 * (edge - originalRange.x) / (originalRange.y - originalRange.x);
                 float center = lerp(.075, .19, _FireCel.x);
                 float feather = lerp(.13, .045, _FireCel.x);
-                return smoothstep(center - feather, center + feather, normalizedEdge);
+                return smoothstep(center - feather, center + feather, edge);
             }
 
-            float2 SweptFire(float3 p)
+            float FlameDensity(float edge, float2 originalRange)
+            {
+                // preserve the established thresholds on the other fire shapes
+                return FlameDensity(.015 + .285 * (edge - originalRange.x) / (originalRange.y - originalRange.x));
+            }
+
+            float3 SweptFire(float3 p)
             {
                 float radius = length(p.xz);
                 if (radius > _FireSweepShape.x || p.y < 0.0) return 0;
                 float angle = radius < .0001 ? 0 : atan2(p.x, p.z);
                 float4 fadingTrail = _FireSweepTrail;
                 fadingTrail.x += fadingTrail.y;
-                float3 footprint = EvaluateFireSweep(radius, angle, _FireSweepShape, _FireSweepTiming, fadingTrail);
+                float centrelineDistance;
+                float3 footprint = EvaluateFireSweep(radius, angle, _FireSweepShape, _FireSweepTiming, fadingTrail, centrelineDistance);
                 float remaining = fadingTrail.x - footprint.z;
                 float fade = smoothstep(0.0, _FireSweepTrail.y, remaining);
                 float time = _FireFlow.x;
@@ -87,13 +93,20 @@ Shader "Crescendo/Volumetric Fire"
                 float2 trail = 0;
                 if (footprint.x > 0.0 && p.y < _FireJetHeight)
                 {
-                    float fy = p.y / _FireJetHeight;
-                    float2 direction = p.xz / max(.0001, radius);
-                    float2 advected = p.xz - direction * time * _FireSweepShape.w;
-                    float noise = Fbm(float3(advected.x, p.y * 1.6 - time * .5, advected.y) * _FireFlow.z);
-                    float edge = 1.14 - abs(fy - .37) * 2.35 + (noise - .53) * _FireFlow.y;
-                    jet.x = smoothstep(0.0, .16, footprint.x) * FlameDensity(edge, float2(.08, .72)) * 1.7;
-                    jet.y = saturate(.42 + edge * .38 + noise * .25 - fy * .22);
+                    float width = _FireSweepShape.y;
+                    float y = p.y * (.85 / _FireJetHeight);
+                    float axisHeight = .30 + .15 * saturate(radius / _FireSweepShape.x);
+                    float radial = length(float2(centrelineDistance, (y - axisHeight) * .92));
+                    // the prototype measures from +X; the sweep measures from +Z
+                    float noiseAngle = HALF_PI - angle;
+                    if (noiseAngle > PI) noiseAngle -= TWO_PI;
+                    float3 noisePoint = float3((radius - time * _FireSweepShape.w) * 3.9,
+                        y * 5.5 - time * 1.1, noiseAngle * 4.2);
+                    float noise = Fbm(noisePoint * (_FireFlow.z / 3.5));
+                    float edge = (width - radial) / max(.24, width) + (noise - .5) * _FireFlow.y * 1.12;
+                    jet.x = FlameDensity(edge) * 2.3 * smoothstep(0.0, .20, footprint.x)
+                        * smoothstep(0.0, .17, _FireSweepShape.x - radius);
+                    jet.y = saturate(.49 + edge * .63 + noise * .32 - y * .12);
                 }
                 if (fade > 0.0 && footprint.y > 0.0 && p.y < _FireSweepTrail.z * 1.3)
                 {
@@ -106,9 +119,10 @@ Shader "Crescendo/Volumetric Fire"
                         * smoothstep(0.0, .13, footprint.y) * .56;
                     trail.y = saturate(.40 + edge * .54 + noise * .22 - fy * .19);
                 }
-                float2 field = jet.x >= trail.x ? jet : trail;
+                bool activeJet = jet.x > 0.0 && jet.x >= trail.x;
+                float2 field = activeJet ? jet : trail;
                 field.x *= _FireLife.x * _FireFlow.w;
-                return field;
+                return float3(field, activeJet ? 1.0 : 0.0);
             }
 
             float2 RingFire(float3 p)
@@ -135,7 +149,6 @@ Shader "Crescendo/Volumetric Fire"
             {
                 float mode = _FireShape.x;
                 if (mode > 5.5) return RingFire(p);
-                if (mode > 4.5) return SweptFire(p);
                 float height = _FireShape.y;
                 float radius = _FireShape.z;
                 float time = _FireFlow.x;
@@ -210,7 +223,7 @@ Shader "Crescendo/Volumetric Fire"
                 return lerp(color, _Core.rgb, smoothstep(0.79, 1.0, heat)) * _FireQuality.z;
             }
 
-            float4 SoftCel(float4 accum)
+            float4 SoftCel(float4 accum, float jetContribution)
             {
                 if (accum.a < .0001) return accum;
 
@@ -226,7 +239,15 @@ Shader "Crescendo/Volumetric Fire"
                 color = lerp(color, float3(1.0, .43, .055), smoothstep(.23, .53, t));
                 color = lerp(color, float3(1.0, .70, .16), smoothstep(.50, .79, t));
                 color = lerp(color, float3(1.0, .89, .46), smoothstep(.77, 1.0, t));
-                color *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, .86, .66), _FireCel.y) * _FireQuality.z;
+                color *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, .86, .66), _FireCel.y);
+                float jetWeight = saturate(jetContribution / accum.a);
+                if (jetWeight > 0.0)
+                {
+                    // the lab's jet colours are display values; the fire target stores linear radiance
+                    color = lerp(color, SRGBToLinear(color), jetWeight);
+                    accum.rgb = lerp(accum.rgb, SRGBToLinear(mapped) * accum.a, jetWeight);
+                }
+                color *= _FireQuality.z;
 
                 float cutoff = lerp(.11, .28, _FireCel.x);
                 float opacity = smoothstep(cutoff - .15, cutoff + .15, accum.a) * (.70 + .30 * accum.a);
@@ -274,16 +295,25 @@ Shader "Crescendo/Volumetric Fire"
 
                 float stepLength = (end - start) / _FireQuality.x;
                 float4 accum = 0;
+                float jetContribution = 0;
+                bool swept = _FireShape.x > 4.5 && _FireShape.x < 5.5;
                 [loop] for (int i = 0; i < 128; ++i)
                 {
                     if (i >= _FireQuality.x || accum.a > 0.995) break;
-                    float2 field = FireField(origin + direction * (start + (i + 0.5) * stepLength));
+                    float3 samplePosition = origin + direction * (start + (i + 0.5) * stepLength);
+                    float3 field;
+                    [branch] if (swept)
+                        field = SweptFire(samplePosition);
+                    else
+                        field = float3(FireField(samplePosition), 0.0);
                     if (field.x <= 0.0) continue;
                     float alpha = 1.0 - exp(-field.x * stepLength * 3.4);
                     float contribution = (1.0 - accum.a) * alpha;
-                    accum += contribution * float4(Palette(field.y), 1.0);
+                    float heat = field.z > 0.0 ? floor(field.y * 5.0 + .5) / 5.0 : field.y;
+                    accum += contribution * float4(Palette(heat), 1.0);
+                    jetContribution += contribution * field.z;
                 }
-                return SoftCel(accum);
+                return SoftCel(accum, jetContribution);
             }
             ENDHLSL
         }

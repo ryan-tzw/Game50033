@@ -14,12 +14,12 @@ float FireSweepLaneDistance(float radius, float lag, float pitch)
 
 // Positive distances are inside the jet or the union of recently swept lanes.
 // The same arrival and angular tolerance determine gameplay coverage.
-float3 EvaluateFireSweep(float radius, float angle, float4 shape, float4 timing, float4 trail)
+float3 EvaluateFireSweep(float radius, float angle, float4 shape, float4 timing, float4 trail, out float nearest)
 {
     float localTime = timing.x - radius / shape.w;
     float latest = clamp(localTime, 0.0, timing.w);
     float lag = FireSweepLag(angle, timing.y + latest * timing.z, shape.z);
-    float nearest = FireSweepLaneDistance(radius, lag, shape.z);
+    nearest = FireSweepLaneDistance(radius, lag, shape.z);
     float jet = min(min(shape.x - radius, shape.y - nearest),
         min(localTime, timing.w - localTime) * shape.w);
 
@@ -37,6 +37,12 @@ float3 EvaluateFireSweep(float radius, float angle, float4 shape, float4 timing,
     if (first > latest || localTime < 0.0) coverage = -1.0;
     if (arrival < 0.0 || localTime < 0.0 || radius > shape.x) age = 1e5;
     return float3(jet, coverage, age);
+}
+
+float3 EvaluateFireSweep(float radius, float angle, float4 shape, float4 timing, float4 trail)
+{
+    float nearest;
+    return EvaluateFireSweep(radius, angle, shape, timing, trail, nearest);
 }
 
 #endif
