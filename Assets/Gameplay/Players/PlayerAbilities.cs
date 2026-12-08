@@ -87,6 +87,7 @@ namespace Game50033
         public virtual PlayerAttackPhase AnimationPhase => PlayerAttackPhase.None;
         internal virtual bool CanInterruptAttack => false;
         internal virtual void InterruptAttack() => Cancel();
+        internal virtual void InterruptForDamage() => Cancel();
         internal virtual bool TryParryHit(Vector3 incomingFrom) => false;
 
         protected virtual void OnDisable()

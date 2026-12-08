@@ -38,4 +38,4 @@ MonoBehaviour:
     interactions: 3
     revType: 4
     conditionalInteractions: 2
-    description: Press to charge, then press again to fire a shot that leaves a Burst REV. At full charge, firing spends Flow to make it resonate.
+    description: Press to prepare an orb. Keep moving smoothly to charge it faster, then press again to fire and leave a Burst REV. A fully charged orb spends 25 Flow when available to become Resonating.

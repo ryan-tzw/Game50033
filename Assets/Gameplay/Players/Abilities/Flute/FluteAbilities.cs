@@ -58,7 +58,7 @@ namespace Game50033
         private float _recoveryDuration;
         private float _chargeElapsed;
         private int _chargeStartedFrame;
-        private bool _chargeReadyPlayed;
+        private bool _chargeResonating;
         private float _speedRewardUntil;
         private bool _gameplayReady;
         private bool _evasionRewarded;
@@ -77,7 +77,8 @@ namespace Game50033
             ? (tuning.defensive.invulnerabilityDuration - Player.Health.AbilityInvulnerabilityRemaining,
                 Player.Health.AbilityInvulnerabilityRemaining) : default;
         public bool EvasionSucceeded => IsEvasive && _evasionRewarded;
-        public Vector3 ChargePosition => ProjectilePosition;
+        internal Vector3 ChargePosition { get; private set; }
+        internal bool ChargeResonating => IsCharging && _chargeResonating;
         public float SpecialFlowCost => tuning.special.flowCost;
         public float ChargeNormalized => IsCharging
             ? Mathf.Clamp01(_chargeElapsed / Mathf.Max(0.01f, tuning.special.chargeDuration)) : 0f;
@@ -88,10 +89,13 @@ namespace Game50033
         public float DefensiveCooldownRemaining => Mathf.Max(0f, _defensiveReadyAt - Time.time);
 
         public override bool BlocksDefensive => IsEvasive || (CurrentAction != Action.None && !CanInterruptAttack);
-        internal override bool CanInterruptAttack => AnimationPhase is PlayerAttackPhase.Windup or PlayerAttackPhase.Recovery;
+        internal override bool CanInterruptAttack => AttackPhase is PlayerAttackPhase.Windup or PlayerAttackPhase.Recovery;
         public override float MovementSpeedMultiplier => Player.Hitstop.ActionTime < _speedRewardUntil
             ? tuning.defensive.successSpeedMultiplier : 1f;
-        public override PlayerAttackPhase AnimationPhase
+        public override PlayerAttackPhase AnimationPhase => CurrentAction == Action.Primary && flow.IsMoving
+            ? PlayerAttackPhase.None : AttackPhase;
+
+        private PlayerAttackPhase AttackPhase
         {
             get
             {
@@ -127,13 +131,6 @@ namespace Game50033
                 _movementVelocity = Vector3.zero;
                 return _movementVelocity;
             }
-            if (Player.Movement.IsDisplacing)
-            {
-                // Keep Defensive's existing raw-input walking plus fixed displacement.
-                _movementVelocity = desiredVelocity;
-                return _movementVelocity;
-            }
-
             var settings = tuning.movement;
             var desiredSpeed = desiredVelocity.magnitude;
             var speed = _movementVelocity.magnitude;
@@ -221,20 +218,35 @@ namespace Game50033
             }
             if (IsCharging)
             {
-                // the press that starts charging is still visible during this frame's LateUpdate.
-                if (Time.frameCount != _chargeStartedFrame && Player.SpecialPressedThisFrame)
+                if (Time.frameCount == _chargeStartedFrame) return;
+
+                if (flow.IsMoving)
+                {
+                    var rate = flow.IsGainingFromMovement ? 1f : tuning.special.roughMovementChargeRate;
+                    _chargeElapsed = Mathf.Min(tuning.special.chargeDuration,
+                        _chargeElapsed + Player.Hitstop.ActionDeltaTime * rate);
+                }
+                if (!_chargeResonating && ChargeNormalized >= 1f && flow.CanConsume(tuning.special.flowCost))
+                {
+                    _chargeResonating = true;
+                    flow.TryConsume(tuning.special.flowCost);
+                    if (IsCharging)
+                    {
+                        _visual?.PlayChargeUpgrade();
+                        PlayVoice(ref _chargeReadyVoice, "Flute charge ready voice", audioTuning?.chargeReady,
+                            audioTuning?.specialShaping, sfxSource);
+                    }
+                }
+
+                if (!IsCharging) return;
+                if (Player.SpecialPressedThisFrame)
                 {
                     ReleaseChargedAttack();
                 }
                 else
                 {
-                    _chargeElapsed = Mathf.Min(tuning.special.chargeDuration,
-                        _chargeElapsed + Player.Hitstop.ActionDeltaTime);
-                    if (!_chargeReadyPlayed && _chargeElapsed >= tuning.special.chargeDuration)
-                    {
-                        _chargeReadyPlayed = true;
-                        PlayVoice(ref _chargeReadyVoice, "Flute charge ready voice", audioTuning?.chargeReady, audioTuning?.specialShaping, sfxSource);
-                    }
+                    var blend = 1f - Mathf.Exp(-tuning.visuals.orbFollowSharpness * Player.Hitstop.ActionDeltaTime);
+                    ChargePosition = Vector3.Lerp(ChargePosition, ChargeFollowTarget(), blend);
                 }
             }
             else if (CurrentAction != Action.None && ActionProgress >= 1f)
@@ -350,7 +362,8 @@ namespace Game50033
             _chargeStartedFrame = Time.frameCount;
             _specialRequiresRelease = true;
             BeginAction(Action.Charge, Player.AimDirection, tuning.special.chargeDuration, 0f);
-            _chargeReadyPlayed = false;
+            _chargeResonating = false;
+            ChargePosition = ChargeFollowTarget();
             // the charge source is stopped by release
             if (audioTuning != null)
             {
@@ -358,6 +371,15 @@ namespace Game50033
                     chargeSource != null ? chargeSource : sfxSource);
             }
             return true;
+        }
+
+        private Vector3 ChargeFollowTarget()
+        {
+            var facing = _movementVelocity.sqrMagnitude > 0.01f
+                ? _movementVelocity.normalized : Player.Movement.FacingDirection;
+            var position = transform.position - facing * tuning.visuals.orbFollowDistance;
+            position.y = ProjectilePosition.y + tuning.visuals.orbHeightOffset;
+            return position;
         }
 
         private void StopChargeSound()
@@ -369,8 +391,9 @@ namespace Game50033
             && specialReverberationPrefab != null && specialReverberationPrefab.gameObject.activeSelf
             && specialReverberationPrefab.Effect is BurstEffect;
 
-        private void ReleaseChargedAttack()
+        private void ReleaseChargedAttack(bool playGesture = true)
         {
+            if (!IsCharging) return;
             if (!IsSpecialConfigured)
             {
                 Cancel();
@@ -379,26 +402,28 @@ namespace Game50033
 
             var charge = ChargeNormalized;
             var settings = tuning.special;
-            var position = ProjectilePosition;
+            var position = ChargePosition;
+            var canResonate = ChargeResonating;
             var direction = Player.GetAttackDirection(position, chargedProjectilePrefab.MaximumTravelDistance,
                 chargedProjectilePrefab.CollisionMask, chargedProjectilePrefab.HitVolume);
-            var projectile = Spawn(chargedProjectilePrefab, position, direction);
 
-            // Spend Flow only after release, cancelled charges shouldn't spend or create REV.
-            var canResonate = charge >= 1f && flow.TryConsume(settings.flowCost);
+            // Clear the prepared shot before spawning so a second interruption cannot release it again.
+            _specialReadyAt = IgnoreCooldowns ? 0f : Time.time + settings.cooldown;
+            _specialRequiresRelease = true;
+            if (playGesture) BeginAction(Action.Release, direction, settings.activeTime, settings.recovery);
+            else EndAction();
+            _chargeElapsed = 0f;
+            _chargeResonating = false;
+            StopChargeSound();
+
+            var projectile = Spawn(chargedProjectilePrefab, position, direction);
             projectile.InitializeCharged(Player, direction,
                 Mathf.Lerp(settings.minimumDamage, settings.maximumDamage, charge), canResonate,
                 specialReverberationPrefab, Mathf.Lerp(settings.minimumRevStrength, settings.maximumRevStrength, charge),
                 chargedProjectilePrefab);
-            projectile.SetChargePresentation(charge);
-            _specialReadyAt = IgnoreCooldowns ? 0f : Time.time + settings.cooldown;
-            BeginAction(Action.Release, direction, settings.activeTime, settings.recovery);
-            StopChargeSound();
+            projectile.SetChargePresentation(charge, canResonate);
             PlayVoice(ref _chargeReleaseVoice, "Flute release voice", audioTuning?.chargeRelease, audioTuning?.specialShaping, sfxSource);
-            if (_visual != null)
-            {
-                _visual.PlayRelease(charge);
-            }
+            _visual?.PlayRelease(charge, position, direction);
         }
 
         public override bool TryUseDefensive()
@@ -417,14 +442,7 @@ namespace Game50033
             direction.y = 0f;
             direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.back;
 
-            if (tuning.defensive.distance > 0f && !Player.Movement.TryStartDisplacement(direction,
-                tuning.defensive.distance, tuning.defensive.movementDuration, tuning.defensive.movementCurve))
-            {
-                return false;
-            }
-
-            // Replace a charge or flourish without refunding already-spent attack cooldowns.
-            _chargeElapsed = 0f;
+            if (IsCharging) ReleaseChargedAttack(playGesture: false);
             _evasionRewarded = false;
             _defensiveReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.defensive.cooldown;
             BeginAction(Action.Evasive, direction, tuning.defensive.invulnerabilityDuration, tuning.defensive.recovery);
@@ -479,7 +497,6 @@ namespace Game50033
             _actionStartedAt = Player.Hitstop.ActionTime;
             _activeDuration = activeDuration;
             _recoveryDuration = recoveryDuration;
-            BlocksMovement = action == Action.Evasive;
             BlocksAbilities = true;
             BlocksDodge = action != Action.Primary;
         }
@@ -490,16 +507,23 @@ namespace Game50033
             if (IsEvasive)
             {
                 Player.Health.ClearAbilityInvulnerability();
-                Player.Movement.CancelDisplacement();
             }
             CurrentAction = Action.None;
             _chargeElapsed = 0f;
+            _chargeResonating = false;
             BlocksMovement = false;
             BlocksDodge = false;
             BlocksAbilities = false;
         }
 
         internal override void InterruptAttack() => CancelAction(preserveSpeedReward: CurrentAction == Action.Primary);
+
+        internal override void InterruptForDamage()
+        {
+            if (IsCharging && HasControl && Player.SpecialInputEnabled)
+                ReleaseChargedAttack(playGesture: false);
+            Cancel();
+        }
 
         public override void Cancel() => CancelAction(preserveSpeedReward: false);
 
@@ -546,7 +570,7 @@ namespace Game50033
         public override AbilityInteraction GetReadyInteractions(PlayerAbility ability) =>
             ability == PlayerAbility.Secondary && secondaryProjectilePrefab != null && secondaryProjectilePrefab.IsConfigured
                 ? AbilityInteraction.Resonance : ability == PlayerAbility.Special && IsSpecialConfigured
-                && ChargeNormalized >= 1f && flow.CanConsume(tuning.special.flowCost)
+                && ChargeResonating
                 // charged release is RES and also leaves a burst REV
                 ? AbilityInteraction.Resonance | AbilityInteraction.Reverberation : AbilityInteraction.None;
 
