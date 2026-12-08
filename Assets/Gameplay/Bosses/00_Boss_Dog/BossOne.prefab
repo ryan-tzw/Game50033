@@ -482,5 +482,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossDiscordanceAura
   tuning: {fileID: 11400000, guid: b087d09f97b9a0e4fbd573f26fe79269, type: 2}
   body: {fileID: 7096824491534799466}
-  auraScale: 1
-  auraOffset: {x: 0, y: 0, z: 0}
+  auraReferenceHeight: 0.77
+  auraOffset: {x: 0, y: 0.385, z: 0}

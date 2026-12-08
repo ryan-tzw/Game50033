@@ -68,10 +68,10 @@ Shader "Crescendo/Boss Discordance Ink"
                     if (_InkImpression.w > 1.5)
                         output.uv.xy = input.positionOS.xy;
                 }
-                else if (input.uv.z > 1.5)
+                else if (input.uv.z > .5)
                 {
-                    // Keep the reference's projected disc shape, but test it at the arena
-                    // surface so the lower half isn't cut off by the floor.
+                    // Radiance and impact stay camera-facing, but test depth above the
+                    // arena surface so the floor doesn't clip the artwork at camera tilt.
                     float3 world = TransformObjectToWorld(input.positionOS);
                     float3 ray = GetWorldSpaceViewDir(world);
                     if (abs(ray.y) > .0001)

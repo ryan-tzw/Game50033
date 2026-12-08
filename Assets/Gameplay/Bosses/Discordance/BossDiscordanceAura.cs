@@ -7,6 +7,7 @@ namespace Game50033
 {
     [RequireComponent(typeof(BossDiscordance))]
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(100)] // Sample after the boss animation and scripted sprite lift.
     public sealed class BossDiscordanceAura : MonoBehaviour
     {
         private static readonly List<BossDiscordanceAura> Active = new();
@@ -20,15 +21,16 @@ namespace Game50033
 
         [SerializeField] private DiscordanceVisualTuning tuning;
         [SerializeField] private SpriteRenderer body;
-        [SerializeField, Min(.1f)] private float auraScale = 1f;
-        [SerializeField] private Vector3 auraOffset;
+        [SerializeField, Min(.05f), Tooltip("Fixed reference body height in world units.")]
+        private float auraReferenceHeight = 2.2f;
+        [SerializeField, Tooltip("World-space offset from the boss root to the body centre.")]
+        private Vector3 auraOffset;
 
         private readonly DiscordanceVisualFeedback _feedback = new();
         private readonly List<Vector3> _vertices = new(2400);
         private readonly List<Color32> _colors = new(2400);
         private readonly List<Vector4> _uvs = new(2400);
         private readonly List<int> _indices = new(2400);
-        private readonly List<Vector2> _spriteOutline = new(128);
         private readonly Dictionary<Sprite, (Vector4 X, Vector4 Y, Vector4 Bounds)> _spriteUVs = new();
         private readonly SpriteRenderer[] _impressions = new SpriteRenderer[2];
         private BossDiscordance _meter;
@@ -37,12 +39,11 @@ namespace Game50033
         private Mesh _mesh, _rearMesh, _outlineMesh, _volumeMesh;
         private MaterialPropertyBlock _properties, _bodyProperties, _outlineProperties, _volumeProperties, _fieldProperties;
         private Matrix4x4 _worldToInk;
-        private Vector3 _centre, _volumeCentre, _cameraForward, _cameraRight, _cameraUp;
+        private Vector3 _centre, _visualLift, _cameraForward, _cameraRight, _cameraUp;
         private float _unit, _time;
-        private Sprite _measuredSprite, _uvSprite;
+        private Sprite _uvSprite;
         private bool _hasSpriteUV;
         private Vector4 _uvX, _uvY, _uvBounds;
-        private Bounds _spriteBounds, _smoothedBounds;
 
         internal static Material VolumeCompositeMaterial
         {
@@ -53,6 +54,8 @@ namespace Game50033
                 return null;
             }
         }
+
+        internal void SetVisualLift(Vector3 worldOffset) => _visualLift = worldOffset;
 
         private void Awake()
         {
@@ -117,19 +120,12 @@ namespace Game50033
                 _ink = CreateInk("Discordance strokes and shards", body.sortingOrder + 1, out _mesh);
                 _rear = CreateInk("Discordance radiance and ink", body.sortingOrder - 3, out _rearMesh);
             }
-            var source = body.transform;
-            var scale = source.lossyScale;
-            var bounds = MeasureBody(body.sprite);
-            var height = Mathf.Max(.05f, bounds.size.y * Mathf.Abs(scale.y));
             var camera = _camera.transform;
             _cameraForward = camera.forward;
             _cameraRight = camera.right;
             _cameraUp = camera.up;
-            _centre = source.position + _cameraRight * (bounds.center.x * Mathf.Abs(scale.x) * (body.flipX ? -1f : 1f))
-                + camera.up * (bounds.center.y * Mathf.Abs(scale.y) * (body.flipY ? -1f : 1f)) + auraOffset;
-            _unit = height / 2.2f * auraScale;
-            _volumeCentre = source.TransformPoint(new Vector3(bounds.center.x * (body.flipX ? -1f : 1f),
-                bounds.center.y * (body.flipY ? -1f : 1f), 0f)) + auraOffset;
+            _centre = transform.position + auraOffset + _visualLift;
+            _unit = auraReferenceHeight / 2.2f;
             _time = Time.time * tuning.motionSpeed;
             var level = _meter.Level;
             var release = Ease(_feedback.ReleaseProgress(tuning.resonanceDuration));
@@ -138,7 +134,7 @@ namespace Game50033
 
             BeginMesh(_rear, body.sortingOrder - 3);
             if (level >= tuning.glowStage)
-                SoftQuad(0f, -.05f, 1.15f * 1.22f, 2.65f * .62f * 1.22f, .95f,
+                SoftQuad(0f, -.05f, 1.15f * 1.22f, 2.65f * .62f * 1.22f, 0f,
                     Color.white, strength, 1f, tuning.glowStrength);
             if (level >= tuning.inkStage) DrawEruptingInk(strength);
             if (impact < 1f && tuning.impactStrength > 0f)
@@ -162,7 +158,7 @@ namespace Game50033
                 for (var track = 0; track < 2; track++) DrawStroke(track, strength, level >= tuning.shardStage && tuning.shardDensity > 0f);
             if (impact < .77f) DrawImpactShards(impact / .77f, strength);
             Upload(_ink, _mesh);
-            PresentImpressions(level >= tuning.printStage ? strength : 0f, bounds.center);
+            PresentImpressions(level >= tuning.printStage ? strength : 0f);
             PresentOutlineAndVolume(level, strength);
         }
 
@@ -188,40 +184,7 @@ namespace Game50033
             mesh.SetTriangles(_indices, 0);
         }
 
-        private Bounds MeasureBody(Sprite sprite)
-        {
-            var first = !_measuredSprite;
-            if (_measuredSprite != sprite)
-            {
-                _measuredSprite = sprite;
-                _spriteBounds = sprite.bounds;
-                var largestArea = 0f;
-                // Trim transparent padding and ignore disconnected specks without reading atlas pixels.
-                for (var shape = 0; shape < sprite.GetPhysicsShapeCount(); shape++)
-                {
-                    sprite.GetPhysicsShape(shape, _spriteOutline);
-                    if (_spriteOutline.Count < 3) continue;
-                    var min = _spriteOutline[0];
-                    var max = min;
-                    foreach (var point in _spriteOutline)
-                    {
-                        min = Vector2.Min(min, point);
-                        max = Vector2.Max(max, point);
-                    }
-                    var size = max - min;
-                    var area = size.x * size.y;
-                    if (area <= largestArea) continue;
-                    largestArea = area;
-                    _spriteBounds = new Bounds((min + max) * .5f, size);
-                }
-            }
-            var blend = first ? 1f : 1f - Mathf.Exp(-Time.deltaTime * 24f);
-            _smoothedBounds.center = Vector3.Lerp(_smoothedBounds.center, _spriteBounds.center, blend);
-            _smoothedBounds.size = Vector3.Lerp(_smoothedBounds.size, _spriteBounds.size, blend);
-            return _smoothedBounds;
-        }
-
-        private Vector3 Behind(float x, float y, float depth = .85f) =>
+        private Vector3 FieldPoint(float x, float y, float depth) =>
             _centre + (_cameraRight * x + _cameraUp * y + _cameraForward * depth) * _unit;
 
         private void SoftQuad(float x, float y, float width, float height, float depth, Color tint,
@@ -231,10 +194,10 @@ namespace Game50033
             var first = _vertices.Count;
             var color = WithAlpha(tint, alpha);
             Vector2 xy = shape == 1f ? Vector2.one * 1.22f : new Vector2(width, height);
-            Vertex(Behind(x - width, y - height, depth), color, new Vector4(-xy.x, -xy.y, shape, parameter));
-            Vertex(Behind(x + width, y - height, depth), color, new Vector4(xy.x, -xy.y, shape, parameter));
-            Vertex(Behind(x + width, y + height, depth), color, new Vector4(xy.x, xy.y, shape, parameter));
-            Vertex(Behind(x - width, y + height, depth), color, new Vector4(-xy.x, xy.y, shape, parameter));
+            Vertex(FieldPoint(x - width, y - height, depth), color, new Vector4(-xy.x, -xy.y, shape, parameter));
+            Vertex(FieldPoint(x + width, y - height, depth), color, new Vector4(xy.x, -xy.y, shape, parameter));
+            Vertex(FieldPoint(x + width, y + height, depth), color, new Vector4(xy.x, xy.y, shape, parameter));
+            Vertex(FieldPoint(x - width, y + height, depth), color, new Vector4(-xy.x, xy.y, shape, parameter));
             Triangle(first, first + 1, first + 2);
             Triangle(first, first + 2, first + 3);
         }
@@ -252,8 +215,8 @@ namespace Game50033
                 var length = Mathf.Max(.02f, Mathf.Min(1.94f - y, .38f + Hash(seed + 4f) * .62f));
                 var direction = Radial(Tau * Hash(seed + 5f));
                 var radius = (.45f + Hash(seed + 7f) * .55f) * .82f;
-                var a = _volumeCentre + (Vector3.up * y + direction * (radius + life * .13f)) * _unit;
-                var b = _volumeCentre + (Vector3.up * (y + length)
+                var a = _centre + (Vector3.up * y + direction * (radius + life * .13f)) * _unit;
+                var b = _centre + (Vector3.up * (y + length)
                     + direction * (radius + .10f + Hash(seed + 8f) * .18f)) * _unit;
                 var alpha = Ease(life / .12f) * Ease((1f - life) / .26f) * strength * .83f * tuning.inkStrength;
                 var width = (.056f + Hash(seed + 9f) * .09f) * 1.05f * tuning.inkWidth * _unit;
@@ -278,7 +241,7 @@ namespace Game50033
                 var radial = Radial(Hash(seed + 1f) * Tau);
                 var direction = (radial * ((.24f + Hash(seed + 7f) * .46f) * tuning.shardSpread)
                     + Vector3.up * (.83f + Hash(seed + 6f) * .17f)).normalized;
-                var a = _volumeCentre + (radial * (.52f + Hash(seed + 5f) * .24f)
+                var a = _centre + (radial * (.52f + Hash(seed + 5f) * .24f)
                     + Vector3.up * (-.75f + Hash(seed + 2f) * 1.44f) + direction * (life * .62f)) * _unit;
                 var b = a + direction * ((.22f + Hash(seed + 9f) * .30f) * size * (1f - life * .32f) * _unit);
                 var alpha = Ease(life / .09f) * Mathf.Pow(1f - life, .58f) * strength;
@@ -340,7 +303,7 @@ namespace Game50033
                 Blade(a, b, (.012f + Hash(seed + 13f) * .015f) * energy * _unit, tuning.brightInk, alpha);
             }
 
-            Vector3 Sample(float u) => _volumeCentre + Radial(phase + u * span) * radius + Vector3.up * (baseY + (u - .5f) * rise);
+            Vector3 Sample(float u) => _centre + Radial(phase + u * span) * radius + Vector3.up * (baseY + (u - .5f) * rise);
 
             Vector3 Tangent(float u)
             {
@@ -385,7 +348,7 @@ namespace Game50033
             {
                 var angle = Tau * (i + Hash(i + 71f) * .55f) / 15f;
                 var direction = (Radial(angle) + Vector3.up * (.38f + Hash(i + 76f) * .35f)).normalized;
-                var a = _volumeCentre + (direction * radius - Vector3.up * .60f) * _unit;
+                var a = _centre + (direction * radius - Vector3.up * .60f) * _unit;
                 var b = a + direction * ((.25f + Hash(i + 82f) * .34f) * (1f - life * .35f) * _unit);
                 var width = (.062f + Hash(i + 87f) * .046f) * (1f - life * .25f) * _unit;
                 var dark = i % 4 == 0;
@@ -510,7 +473,7 @@ namespace Game50033
             _volume.sharedMaterial = tuning.volumeMaterial;
             BeginMesh(_volume, body.sortingOrder);
             // Bound the proxy by the projected ellipsoid. The shader resolves the actual ray interval.
-            var centre = _volumeCentre + Vector3.up * (.11f * _unit);
+            var centre = _centre + Vector3.up * (.11f * _unit);
             var yaw = Quaternion.Euler(0f, this.transform.eulerAngles.y, 0f);
             var inverse = Quaternion.Inverse(yaw);
             var radii = new Vector3(1.10f, 1.43f, .91f) * (tuning.shellSize * _unit * 2.20f);
@@ -528,7 +491,7 @@ namespace Game50033
 
             _volumeProperties ??= new MaterialPropertyBlock();
             _volumeProperties.SetMatrix("_VolumeWorldToLocal",
-                Matrix4x4.TRS(_volumeCentre, yaw, Vector3.one * _unit).inverse);
+                Matrix4x4.TRS(_centre, yaw, Vector3.one * _unit).inverse);
             _volumeProperties.SetVector("_ShellShape", new Vector4(tuning.shellDensity * strength,
                 tuning.shellSize, tuning.shellReach, tuning.shellTaper));
             _volumeProperties.SetVector("_ShellNoise", new Vector4(tuning.shellTexture,
@@ -634,7 +597,7 @@ namespace Game50033
             }
         }
 
-        private void PresentImpressions(float strength, Vector2 centre)
+        private void PresentImpressions(float strength)
         {
             if (strength <= .001f || tuning.printOpacity <= 0f)
             {
@@ -645,6 +608,8 @@ namespace Game50033
 
             _properties ??= new MaterialPropertyBlock();
             var rotation = BodyRotation(out var pivot);
+            // The current sprite still supplies the silhouette, but print growth uses the fixed body anchor.
+            var centre = body.transform.InverseTransformPoint(_centre);
             for (var i = 0; i < _impressions.Length; i++)
             {
                 var order = body.sortingOrder - 1 - i;
@@ -672,7 +637,7 @@ namespace Game50033
                 _properties.SetColor(InkTint, tint);
                 _properties.SetVector(Impression, new Vector4(flipX, flipY, rotation, 1f));
                 _properties.SetVector(SpritePivot, pivot);
-                _properties.SetVector(InkScale, new Vector4(centre.x * flipX, centre.y * flipY, growth, 0f));
+                _properties.SetVector(InkScale, new Vector4(centre.x, centre.y, growth, 0f));
                 _properties.SetVector(InkOffset, new Vector4(distance * (i == 0 ? -1f : 1f),
                     .05f * _unit + distance * (.35f + .15f * i), (.12f + i * .055f) * _unit, 0f));
                 impression.SetPropertyBlock(_properties);
