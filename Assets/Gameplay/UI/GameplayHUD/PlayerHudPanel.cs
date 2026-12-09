@@ -620,7 +620,7 @@ namespace Game50033
             _inspectEffects.Clear();
             _abilitiesView.AddMechanicTags(_inspectEffects, preview);
             _inspectEffects.style.display = _inspectEffects.childCount == 0 ? DisplayStyle.None : DisplayStyle.Flex;
-            _inspectDescription.text = preview.description;
+            _abilitiesView.SetDescription(_inspectDescription, character, preview.description);
             _inspectExplainer?.RemoveFromHierarchy();
             _inspectExplainer = _abilitiesView.BuildExplainer(preview.revType, preview.interactions);
             if (_inspectExplainer != null) _inspector.Insert(0, _inspectExplainer);

@@ -1,5 +1,7 @@
 namespace Game50033
 {
+    using System.Collections.Generic;
+    using System.Text.RegularExpressions;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -7,6 +9,8 @@ namespace Game50033
     {
         private static readonly PlayerAbility[] AbilityOrder =
             { PlayerAbility.Primary, PlayerAbility.Secondary, PlayerAbility.Special, PlayerAbility.Defensive };
+        private const string RevPhrase = @"(?:(?:Amp|Burst|Encore|Reprise|Sustain) )?REVs?";
+        private const string ResPhrase = @"(?i:resonate|resonates|resonating)";
 
         private readonly CrescendoUiTheme theme;
         private readonly CrescendoUiPlaygroundTuning tuning;
@@ -146,7 +150,8 @@ namespace Game50033
             heading.Add(Type(string.IsNullOrWhiteSpace(preview.name) ? ability.ToString() : preview.name, theme.Heading, theme.Cream, tuning.typography.abilityName));
             heading.Add(AbilityCategory(ability, accent));
             info.Add(heading);
-            var description = Type(string.IsNullOrWhiteSpace(preview.description) ? "Details coming soon." : preview.description, theme.Body, theme.Cream, tuning.typography.abilityDescription);
+            var description = Type(string.Empty, theme.Body, theme.Cream, tuning.typography.abilityDescription);
+            SetDescription(description, character, preview.description);
             description.AddToClassList("instrument-card-description");
             info.Add(description);
             if (preview.interactions != AbilityInteraction.None)
@@ -157,6 +162,36 @@ namespace Game50033
             }
             row.Add(info);
             return row;
+        }
+
+        internal void SetDescription(Label label, CharacterDefinition character, string description)
+        {
+            label.enableRichText = true;
+            if (string.IsNullOrWhiteSpace(description))
+            {
+                label.text = "Details coming soon.";
+                return;
+            }
+
+            // Match complete phrases before shorter keywords such as Pressure or REV.
+            var abilityNames = new List<string>(AbilityOrder.Length);
+            foreach (var ability in AbilityOrder)
+            {
+                var name = character.GetAbilityPreview(ability).name;
+                if (!string.IsNullOrWhiteSpace(name)) abilityNames.Add(Regex.Escape(name));
+            }
+            abilityNames.Sort((left, right) => right.Length.CompareTo(left.Length));
+            abilityNames.Add(@"Primary|Secondary|Special|Defensive|(?:\d+\s+)?(?:Flow|Pressure)");
+
+            var accent = ColorUtility.ToHtmlStringRGB(character.Tint);
+            var rev = ColorUtility.ToHtmlStringRGB(hud.revBadgeColor);
+            var res = ColorUtility.ToHtmlStringRGB(hud.resBadgeColor);
+            var terms = $@"\b(?:(?<rev>{RevPhrase})|(?<res>{ResPhrase})|{string.Join("|", abilityNames)})\b";
+            label.text = Regex.Replace(description, terms, match =>
+            {
+                var color = match.Groups["rev"].Success ? rev : match.Groups["res"].Success ? res : accent;
+                return $"<color=#{color}>{match.Value}</color>";
+            });
         }
 
         internal void AddMechanicTags(VisualElement tags, CharacterDefinition.AbilityPreview preview)
@@ -191,7 +226,6 @@ namespace Game50033
             tag.style.backgroundColor = CrescendoDecorations.Alpha(Color.Lerp(theme.SecondarySurface, theme.Coral, 0.28f), 0.88f);
             const float badgeSize = 18f;
             var badge = HudAbilityIcon.CreatePreviewBadge(hud, kind, badgeSize);
-            if ((conditionalInteractions & kind) != 0) badge.style.opacity = 0.45f;
             tag.Add(badge);
             var title = kind == AbilityInteraction.Resonance ? "Resonating" : effect == RevPreviewType.None ? "Reverb" : "Reverb:";
             tag.Add(Type(title, theme.Subheading, theme.Cream, tuning.typography.mechanicTagLabel));
@@ -207,7 +241,70 @@ namespace Game50033
                 }
                 tag.Add(effectLabel);
             }
+            if ((conditionalInteractions & kind) != 0)
+            {
+                var suffix = Type("· Conditional", theme.Body, theme.Cream, tuning.typography.mechanicTagEffect);
+                suffix.style.fontSize = tuning.typography.mechanicTagEffect.size * tuning.typeScale * 0.8f;
+                tag.Add(suffix);
+                var outline = kind == AbilityInteraction.Resonance ? hud.resBadgeColor : hud.revBadgeColor;
+                tag.generateVisualContent += context => DrawConditionalOutline(context, tag.layout.size,
+                    tag.resolvedStyle.borderTopLeftRadius, outline);
+            }
             return tag;
+        }
+
+        private static void DrawConditionalOutline(MeshGenerationContext context, Vector2 size, float radius, Color color)
+        {
+            const float inset = 0.75f;
+            var width = size.x - inset * 2f;
+            var height = size.y - inset * 2f;
+            if (width <= 0f || height <= 0f) return;
+
+            var corner = Mathf.Clamp(radius - inset, 0f, Mathf.Min(width, height) * 0.5f);
+            var horizontal = width - corner * 2f;
+            var vertical = height - corner * 2f;
+            var arc = Mathf.PI * corner * 0.5f;
+            var perimeter = 2f * (horizontal + vertical) + arc * 4f;
+            var count = Mathf.Max(1, Mathf.RoundToInt(perimeter / 7f));
+            var spacing = perimeter / count;
+
+            var painter = context.painter2D;
+            painter.strokeColor = color;
+            painter.lineWidth = 1f;
+            painter.lineJoin = LineJoin.Round;
+            painter.BeginPath();
+            for (var i = 0; i < count; i++)
+            {
+                var start = i * spacing;
+                painter.MoveTo(PointAt(start));
+                for (var sample = 1; sample <= 4; sample++)
+                    painter.LineTo(PointAt(start + spacing * 0.58f * sample / 4f));
+            }
+            painter.Stroke();
+
+            Vector2 PointAt(float distance)
+            {
+                if (distance <= horizontal) return new Vector2(inset + corner + distance, inset);
+                distance -= horizontal;
+                if (distance < arc) return ArcPoint(width - corner, corner, -90f, distance);
+                distance -= arc;
+                if (distance <= vertical) return new Vector2(inset + width, inset + corner + distance);
+                distance -= vertical;
+                if (distance < arc) return ArcPoint(width - corner, height - corner, 0f, distance);
+                distance -= arc;
+                if (distance <= horizontal) return new Vector2(inset + width - corner - distance, inset + height);
+                distance -= horizontal;
+                if (distance < arc) return ArcPoint(corner, height - corner, 90f, distance);
+                distance -= arc;
+                if (distance <= vertical) return new Vector2(inset, inset + height - corner - distance);
+                return ArcPoint(corner, corner, 180f, distance - vertical);
+            }
+
+            Vector2 ArcPoint(float x, float y, float startAngle, float distance)
+            {
+                var angle = startAngle * Mathf.Deg2Rad + distance / Mathf.Max(corner, 0.001f);
+                return new Vector2(inset + x + Mathf.Cos(angle) * corner, inset + y + Mathf.Sin(angle) * corner);
+            }
         }
 
         private VisualElement BuildPrompt(PlayerAbility ability, bool keyboard, bool playStation)
