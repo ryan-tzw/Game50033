@@ -60,7 +60,8 @@ Shader "Game50033/Resonance/Layered Aura"
                 float _FieldShapeKind;
                 float4 _ShapeOriginDirection, _ShapeGeometry, _ShapeStretch;
                 float4x4 _FieldWorldToLocal, _RevBodyInverse;
-                float4 _IdentityBody;
+                float4x4 _RepriseFunnelPose;
+                float4 _IdentityBody, _RepriseFunnel;
                 float _RevIdentityGain, _RevIdentityAge;
                 float _NoiseScale, _FlowSpeed, _Turbulence, _EdgeFalloff, _Layer;
             CBUFFER_END
@@ -76,6 +77,8 @@ Shader "Game50033/Resonance/Layered Aura"
             {
                 Varyings output;
                 output.positionWS = TransformObjectToWorld(input.positionOS);
+                if (_RepriseFunnel.w > 0)
+                    output.positionWS = mul(_RepriseFunnelPose, float4(output.positionWS, 1)).xyz;
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.uv = input.uv;
                 output.screenPosition = ComputeScreenPos(output.positionCS);
@@ -103,7 +106,20 @@ Shader "Game50033/Resonance/Layered Aura"
                 if (_IdentityBody.x > .5)
                 {
                     positionWS = mul(_RevBodyInverse, float4(positionWS, 1)).xyz;
-                    if (_RevFlow.x == 4)
+                    if (_RepriseFunnel.w > 0)
+                    {
+                        // Turn the currents in ellipse space while the field mask retains the beam axis.
+                        float2 axis = _RepriseFunnel.xy;
+                        float2 side = float2(-axis.y, axis.x);
+                        float2 offset = positionWS.xz - _RevGlyphCenter.xz;
+                        float2 dimensions = float2(_RepriseFunnel.w, max(_ShapeGeometry.y, .01));
+                        float2 local = float2(dot(offset, axis), dot(offset, side)) / dimensions;
+                        float si, co;
+                        sincos(_RepriseFunnel.z, si, co);
+                        local = float2(co * local.x - si * local.y, si * local.x + co * local.y) * dimensions;
+                        positionWS.xz = _RevGlyphCenter.xz + axis * local.x + side * local.y;
+                    }
+                    else if (_RevFlow.x == 4)
                     {
                         float twist = 3.8 * _IdentityBody.w;
                         float si, co;
@@ -495,6 +511,7 @@ Shader "Game50033/Resonance/Layered Aura"
                     + flow * _RevFlow.z * (0.10 + 0.12 * concentration);
 
                 float envelope = FieldEnvelope(input.uv, warp, input.positionWS);
+                float funnelFront = 0.;
                 if (_IdentityBody.x > .5)
                 {
                     envelope *= _IdentityBody.y;
@@ -505,7 +522,16 @@ Shader "Game50033/Resonance/Layered Aura"
                         float front = lerp(1.08, -.08, _IdentityBody.w);
                         envelope *= 1. - smoothstep(front - .06, front + .06, phase);
                     }
-                    if (_RevFlow.x == 3)
+                    if (_RepriseFunnel.w > 0)
+                    {
+                        float2 local = mul(_RevBodyInverse, float4(input.positionWS, 1)).xz - _RevGlyphCenter.xz;
+                        float axial = abs(dot(local, _RepriseFunnel.xy)) / _RepriseFunnel.w;
+                        float2 beat = saturate((_RevIdentityAge - float2(.025, .145)) / .155);
+                        float2 travel = smoothstep(0., 1., beat);
+                        float2 offset = (axial - lerp(.95, .10, travel)) / .075;
+                        funnelFront = dot(exp(-offset * offset), max(0., sin(PI * beat)));
+                    }
+                    else if (_RevFlow.x == 3)
                     {
                         float2 local = mul(_RevBodyInverse, float4(input.positionWS, 1)).xz - _RevGlyphCenter.xz;
                         float r = length(local) / max(.1, _ShapeGeometry.y);
@@ -562,6 +588,9 @@ Shader "Game50033/Resonance/Layered Aura"
                 combinedColor += flowColor * (flowLight * 0.65 * (1 - suppression));
                 combinedAlpha += (1 - combinedAlpha) * envelope * flowLight * 0.24;
 
+                if (_RepriseFunnel.w > 0)
+                    CompositeInk(combinedColor, combinedAlpha, lerp(fieldTint, half3(1, .92, .80), .25) * 1.5,
+                        saturate(funnelFront * envelope * .78));
                 float discharge = _RevDischarge.x;
                 half3 flashColor = lerp(_RevDischargeGold.rgb, half3(1, 1, 1), brightness * _RevDischarge.z);
                 float dischargeLight = discharge * (1 - suppression);

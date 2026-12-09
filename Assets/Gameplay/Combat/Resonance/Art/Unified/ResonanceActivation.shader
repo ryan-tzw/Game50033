@@ -139,10 +139,11 @@ Shader "Game50033/Resonance/Procedural Activation"
                 float core = exp(-pow(length(cp - View(float3(0., .10, 0.))) / coreRadius, 2.)) * exp(-age * 18.);
                 float body = GlowBand(length(cp - View(float3(0., .12 + q * .35, 0.))), .40 + q * .24) * exp(-age * 8.);
                 float recoil = age - .19;
-                float returning = recoil > 0. ? GlowBand(r - (.96 - Ease(recoil / .35) * .65), .10) * exp(-recoil * 7.)
+                float returning = recoil > 0. ? GlowBand(r - (.96 - Ease(recoil / .35) * .65), .10) * min(exp(-recoil * 7.), live * live)
                     * (.45 + .55 * Noise(ground / size * 8. + age)) : 0.;
-                float residue = GlowBand(r - (.52 + q * .39), .22) * exp(-age / (duration * .44))
-                    * Noise(ground * 5. + float2(age * 2.4, -age * 1.1));
+                float residue = GlowBand(r - (.52 + q * .39), .22) * min(exp(-age / (duration * .44)), live)
+                    * Noise(ground * 5. + float2(age * 2.4, -age * 1.1))
+                    * smoothstep(.28, .63, Noise(ground * 3.8 + age * .6));
                 float3 ink = lerp(_Tint.rgb, float3(1., .83, .53), .24);
                 float3 hot = lerp(_Tint.rgb, float3(1., .88, .65), .76);
                 return (ink * (wave * 1.2 + wake * .75 + body * 2.5 + returning * .45 + residue * .55)

@@ -143,6 +143,10 @@ namespace Game50033
             [Min(.02f)] public float encoreRiseTime = .34f;
             public Vector2 encoreHeight = new(.79f, .36f);
             [Min(.1f)] public float repriseTwist = .72f;
+            [Tooltip("Capsule length including both caps, divided by its width.")]
+            [Min(1f)] public float repriseFunnelAspect = 5f;
+            [Tooltip("Maximum world-space radius of the elongated Reprise spiral.")]
+            [Min(.01f)] public float repriseFunnelRadius = 1.65f;
             [Min(.05f)] public float sustainConversion = .46f;
             [Range(0, 120)] public int sustainConversionMotes = 92;
             [Min(.05f)] public float sustainPulseTime = .36f;
@@ -164,6 +168,9 @@ namespace Game50033
 
             internal static float Ease(float age, float start, float end) =>
                 Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, age));
+
+            internal bool UsesRepriseFunnel(float radius, float halfLength) =>
+                (halfLength + radius) / Mathf.Max(.0001f, radius) >= repriseFunnelAspect;
 
             internal static float RewindScale(float age) =>
                 (1f - .45f * Ease(age, .01f, .12f)) * (1f - .74f * Ease(age, .12f, .28f));

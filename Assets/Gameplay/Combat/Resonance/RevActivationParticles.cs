@@ -9,7 +9,7 @@ namespace Game50033
     // and keep visual randomness independent of combat RNG.
     internal sealed class RevActivationParticles
     {
-        internal enum Pattern { Amp, Burst, Encore, Reprise, Conversion, Cinders, Reconstruction, Recall }
+        internal enum Pattern { Amp, Burst, Encore, Reprise, RepriseFunnel, Conversion, Cinders, Reconstruction, Recall }
 
         private struct Mote
         {
@@ -39,7 +39,7 @@ namespace Game50033
                 Pattern.Amp => Mathf.RoundToInt(108f * tuning.ampMoteDensity / .76f),
                 Pattern.Burst => 28,
                 Pattern.Encore => 66,
-                Pattern.Reprise => 92,
+                Pattern.Reprise or Pattern.RepriseFunnel => 92,
                 Pattern.Conversion => tuning.sustainConversionMotes,
                 Pattern.Cinders => Mathf.CeilToInt(_rate * 1.18f) + 1,
                 _ => 30
@@ -75,7 +75,20 @@ namespace Game50033
                     source = Vector3.Lerp(inside, outside, across) + offset;
                 }
                 bool second = (i & 1) == 1;
-                if (pattern == Pattern.Conversion)
+                if (pattern == Pattern.RepriseFunnel)
+                {
+                    var axis = footprint.direction.normalized;
+                    var along = new Vector3(axis.x, 0f, axis.y);
+                    var across = new Vector3(-axis.y, 0f, axis.x);
+                    float angle = i * 2.399963f;
+                    f = Hash(i + 6f);
+                    g = Hash(i + 33f);
+                    h = Hash(i + 9f);
+                    source = (along * (Mathf.Cos(angle) * reach) + across * (Mathf.Sin(angle) * footprint.outerRadius))
+                        * (Mathf.Sqrt(f) * .98f);
+                    second = i >= 46;
+                }
+                else if (pattern == Pattern.Conversion)
                 {
                     float angle = Hash(i + 63f) * Mathf.PI * 2f;
                     f = Hash(i + 307f);
@@ -98,6 +111,7 @@ namespace Game50033
                     Pattern.Burst => (.04f + g * .12f, Mathf.Max(.18f, tuning.burstRelease * .90f + .32f * f)),
                     Pattern.Encore => (.15f + (second ? tuning.encoreDelay : 0f) + g * .08f, .24f + h * .18f),
                     Pattern.Reprise => ((second ? .15f : .015f) + g * .05f, .44f + h * .28f),
+                    Pattern.RepriseFunnel => (.015f + g * .025f, .44f + .28f * Hash(i + 89f)),
                     Pattern.Conversion => (.012f + g * .048f, .56f + h * .08f),
                     Pattern.Cinders => (i / Mathf.Max(.001f, _rate), .56f + h * .58f),
                     Pattern.Recall => (g * .045f, .17f + h * .14f),
@@ -138,9 +152,10 @@ namespace Game50033
                     birth += period * Mathf.Floor((Mathf.Min(time, end) - birth) / period);
                 if (birth < start || birth >= end || (pattern == Pattern.Cinders && _rate <= 0f)) continue;
                 float age = time - birth;
-                if (age < 0f || age >= mote.life) continue;
+                float fadeAge = pattern == Pattern.RepriseFunnel && mote.second ? Mathf.Max(0f, age - .135f) : age;
+                if (age < 0f || fadeAge >= mote.life) continue;
                 var position = Position(pattern, time, birth, age, mote, forward, reach, tuning);
-                float u = age / mote.life;
+                float u = fadeAge / mote.life;
                 float opacity = Identity.Ease(age, 0f, .018f) * (1f - Identity.Ease(u, .51f, 1f));
                 float size = tuning.moteSize * .65f * Mathf.Lerp(.78f, 1.24f, mote.seed);
                 var color = tint;
@@ -175,11 +190,12 @@ namespace Game50033
                 {
                     color.a = pattern switch
                     {
-                        Pattern.Reprise => Identity.Ease(age, 0f, .025f) * (1f - Identity.Ease(u, .30f, 1f)),
+                        Pattern.Reprise or Pattern.RepriseFunnel => Identity.Ease(age, 0f, .025f) * (1f - Identity.Ease(u, .30f, 1f)),
                         Pattern.Cinders => Identity.Ease(age, 0f, .035f) * (1f - Identity.Ease(u, .70f, 1f)),
                         _ => opacity
                     };
                     if (pattern == Pattern.Reprise) size = .031f + .023f * mote.extra;
+                    if (pattern == Pattern.RepriseFunnel) size = .031f + .023f * Hash(mote.index + 7f);
                 }
                 AddMote(position, right, up, size * 2.65f, color);
             }
@@ -334,6 +350,8 @@ namespace Game50033
                     float sheet = Identity.Ease(birth - (mote.second ? tuning.encoreDelay : 0f), 0f, tuning.encoreRiseTime);
                     return offset + Rotate(radial, .6f) * reach * (.11f + .24f * mote.seed) * u
                         + Vector3.up * reach * (height * sheet + (.12f + .30f * mote.side) * ease);
+                case Pattern.RepriseFunnel:
+                    return RepriseFunnelPosition(age, mote, radial, Mathf.Min(reach, tuning.repriseFunnelRadius));
                 case Pattern.Reprise:
                     float release = (mote.second ? .17f : .06f) + .05f * mote.extra;
                     float held = Mathf.Min(age, release);
@@ -425,6 +443,29 @@ namespace Game50033
             if (inner > 0f) distance = Mathf.Min(distance, within ? Mathf.Abs(r - inner) : (q - side * inner).magnitude);
             distance = Mathf.Min(distance, (q - side * Mathf.Clamp(Vector2.Dot(q, side), inner, radius)).magnitude);
             return within && r >= inner && r <= radius ? -distance : distance;
+        }
+
+        private static Vector3 RepriseFunnelPosition(float age, Mote mote, Vector3 radial, float limit)
+        {
+            float release = (mote.second ? .285f : .135f) + .045f * Hash(mote.index + 19f);
+            float rate = (mote.second ? 25f : 34f) + 4f * mote.seed;
+            float held = Mathf.Min(age, release);
+            float drift = Mathf.Max(0f, age - release);
+            float gather = Identity.Ease(held, 0f, Mathf.Min(.095f, release * .72f));
+            float contraction = Identity.Ease(held / release, .18f, 1f);
+            float spin = rate * (.75f * held + .25f * held * held / release);
+            spin += 1.25f * rate * .18f * (1f - Mathf.Exp(-drift / .18f));
+            float radius = Mathf.Min(mote.offset.magnitude, limit)
+                * Mathf.Lerp(1f, mote.second ? .14f : .60f, contraction);
+            float outward = limit * (.62f + .72f * Hash(mote.index + 15f));
+            float travel = outward * (drift - .028f * (1f - Mathf.Exp(-drift / .028f)));
+            float room = Mathf.Max(limit - radius, .0001f);
+            radius += room * (1f - Mathf.Exp(-travel / room));
+
+            // Distant motes curve toward a rotating target inside the cap, without orbiting at their source radius.
+            var orbit = Rotate(radial, spin) * radius;
+            return Vector3.Lerp(mote.offset, orbit, gather)
+                + Vector3.up * (limit * ((.05f + .18f * mote.side) * contraction + .28f * drift));
         }
 
         private static Vector3 Rotate(Vector3 p, float radians)

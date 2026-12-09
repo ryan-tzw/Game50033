@@ -4204,6 +4204,8 @@ MonoBehaviour:
     encoreRiseTime: 0.34
     encoreHeight: {x: 0.79, y: 0.36}
     repriseTwist: 0.72
+    repriseFunnelAspect: 5
+    repriseFunnelRadius: 1.65
     sustainConversion: 0.46
     sustainConversionMotes: 92
     sustainPulseTime: 0.36

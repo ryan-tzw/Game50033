@@ -62,6 +62,8 @@ namespace Game50033.Examples
         private Label _clock, _naturalLabel;
         private Button _play;
         private Footprint _footprint;
+        private DropdownField _tromboneLengthDropdown;
+        private int _tromboneLength = 1;
         private RevFootprintMotion _sparks;
         private bool _playing, _loop, _armed, _built;
         private bool _showField = true, _showMotes = true, _showRelease = true, _showReaction = true;
@@ -145,6 +147,8 @@ namespace Game50033.Examples
             Dropdown(options, new[] { "All five", "Amp", "Burst", "Encore", "Reprise", "Sustain" },
                 _selected + 1, x => { _selected = x - 1; Layout(); });
             Dropdown(options, Footprints, (int)_footprint, x => { _footprint = (Footprint)x; Layout(); });
+            _tromboneLengthDropdown = Dropdown(options, new[] { "1× length", "2× length", "3× length" }, _tromboneLength - 1,
+                x => { _tromboneLength = x + 1; Layout(); });
             Dropdown(options, new[] { "From left", "From right", "From near", "From far" },
                 _incoming, x => { _incoming = x; _built = false; });
             Dropdown(options, new[] { "Orbit", "Slow flicker", "Orbit + slow flicker" },
@@ -165,13 +169,14 @@ namespace Game50033.Examples
             var heading = previewCamera.transform.right;
             heading.y = 0f;
             heading.Normalize();
+            _tromboneLengthDropdown.style.display = _footprint == Footprint.TromboneSpecial ? DisplayStyle.Flex : DisplayStyle.None;
             _shape = _footprint switch
             {
                 Footprint.GuitarDefensive => guitar.defensive.RevFootprint(heading),
                 Footprint.GuitarSpecial => ReverberationFieldShape.Circle(guitar.special.radius),
                 Footprint.FluteSpecial => ReverberationFieldShape.Circle(flute.special.revFieldRadius),
                 Footprint.TromboneSpecial => ReverberationFieldShape.Capsule(heading,
-                    Mathf.Max(.01f, trombone.special.beamWidth), trombone.special.projectile.maximumDistance),
+                    Mathf.Max(.01f, trombone.special.beamWidth), trombone.special.projectile.maximumDistance * _tromboneLength),
                 Footprint.CymbalsParry => cymbals.parry.RevFootprint(heading),
                 _ => ReverberationFieldShape.Circle(1.65f)
             };
@@ -327,11 +332,12 @@ namespace Game50033.Examples
             return button;
         }
 
-        private static void Dropdown(VisualElement parent, string[] choices, int index, Action<int> change)
+        private static DropdownField Dropdown(VisualElement parent, string[] choices, int index, Action<int> change)
         {
             var dropdown = new DropdownField(new List<string>(choices), index);
             dropdown.RegisterValueChangedCallback(_ => change(dropdown.index));
             parent.Add(dropdown);
+            return dropdown;
         }
 
         private static void Toggle(VisualElement parent, string label, bool value, Action<bool> change)

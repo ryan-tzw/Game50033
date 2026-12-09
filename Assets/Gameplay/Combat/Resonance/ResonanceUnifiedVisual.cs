@@ -1,5 +1,6 @@
 namespace Game50033
 {
+    using Examples;
     using UnityEngine;
     using Identity = ResonanceUnifiedTuning.RevIdentitySettings;
     using UnityEngine.Rendering;
@@ -299,6 +300,7 @@ namespace Game50033
                 block.SetVector("_RevContact", Vector4.zero);
                 var pose = Matrix4x4.identity;
                 block.SetVector("_IdentityBody", Vector4.zero);
+                block.SetVector("_RepriseFunnel", Vector4.zero);
                 if (consuming)
                 {
                     float scale = 1f, turn = 0f, lift = 0f;
@@ -336,9 +338,30 @@ namespace Game50033
                     }
 
                     var centre = transform.position;
+                    var geometry = block.GetVector("_ShapeGeometry");
+                    bool funnel = shape.glyph == ReverberationGlyph.Reprise
+                        && block.GetFloat("_FieldShapeKind") == (int)ReverberationFieldShapeKind.Capsule
+                        && identity.UsesRepriseFunnel(geometry.y, geometry.w);
                     var rotation = Quaternion.AngleAxis(turn * Mathf.Rad2Deg, Vector3.up);
                     pose = Matrix4x4.Translate(centre) * Matrix4x4.TRS(Vector3.up * lift, rotation,
                         Vector3.one * scale) * Matrix4x4.Translate(-centre);
+                    if (funnel)
+                    {
+                        var frame = block.GetVector("_ShapeOriginDirection");
+                        var axis = new Vector3(frame.z, 0f, frame.w);
+                        var alignment = Quaternion.LookRotation(axis, Vector3.up);
+                        float across = (1f - .12f * Identity.Ease(age, .01f, .12f))
+                            * (1f - .48f * Identity.Ease(age, .12f, .28f));
+                        // Use the same view-aligned ground projection as the footprint on every tilted sheet.
+                        var projection = layerProjections[i];
+                        var unproject = projection.inverse;
+                        var localCentre = new Vector3(frame.x, 0f, frame.y);
+                        pose = unproject * Matrix4x4.TRS(localCentre, alignment, new Vector3(across, 1f, scale))
+                            * Matrix4x4.Rotate(Quaternion.Inverse(alignment)) * Matrix4x4.Translate(-localCentre) * projection;
+                        var worldAxis = unproject.MultiplyVector(axis).normalized;
+                        block.SetMatrix("_RepriseFunnelPose", pose);
+                        block.SetVector("_RepriseFunnel", new Vector4(worldAxis.x, worldAxis.z, turn * .83f, fieldReach));
+                    }
                     block.SetFloat("_RevIdentityGain", gain);
                     block.SetFloat("_RevIdentityAge", age);
                     block.SetVector("_IdentityBody", new Vector4(1f, body, smooth, conversion));
@@ -375,7 +398,7 @@ namespace Game50033
                             block.SetVector("_RevPlayback", new Vector4(_previewTime ?? Time.time, 1f, 0f, 0f));
                         }
                     }
-                    ApplyLayerPose(layer, i, pose, rotation, scale, block);
+                    ApplyLayerPose(layer, i, pose, rotation, scale, block, shaderPose: funnel);
                     continue;
                 }
                 ApplyLayerPose(layer, i, pose, Quaternion.identity, 1f, block);
@@ -383,10 +406,11 @@ namespace Game50033
         }
 
         private void ApplyLayerPose(MeshRenderer layer, int index, Matrix4x4 pose, Quaternion rotation, float scale,
-            MaterialPropertyBlock block)
+            MaterialPropertyBlock block, bool shaderPose = false)
         {
-            layer.transform.SetPositionAndRotation(pose.MultiplyPoint3x4(layerPositions[index]), rotation * layerRotations[index]);
-            WorldScale(layer.transform, layerScales[index] * scale);
+            layer.transform.SetPositionAndRotation(shaderPose ? layerPositions[index] : pose.MultiplyPoint3x4(layerPositions[index]),
+                shaderPose ? layerRotations[index] : rotation * layerRotations[index]);
+            WorldScale(layer.transform, layerScales[index] * (shaderPose ? 1f : scale));
             var inverse = pose.inverse;
             block.SetMatrix("_FieldWorldToLocal", layerProjections[index] * inverse);
             block.SetMatrix("_RevBodyInverse", inverse);

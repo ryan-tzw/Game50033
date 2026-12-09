@@ -168,6 +168,8 @@ namespace Game50033
                 ReverberationGlyph.Amp => Pattern.Amp,
                 ReverberationGlyph.Burst => Pattern.Burst,
                 ReverberationGlyph.Encore => Pattern.Encore,
+                ReverberationGlyph.Reprise when shape.kind == ReverberationFieldShapeKind.Capsule
+                    && identity.UsesRepriseFunnel(shape.outerRadius, shape.halfLength) => Pattern.RepriseFunnel,
                 ReverberationGlyph.Reprise => Pattern.Reprise,
                 _ => Pattern.Conversion
             };
