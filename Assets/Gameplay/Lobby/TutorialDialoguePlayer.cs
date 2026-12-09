@@ -42,6 +42,14 @@ namespace Game50033
         private CutsceneTuning.SpeakerStyle _speakerStyle;
         private int _lettersSinceBlip;
 
+        private void Awake()
+        {
+            if (!view) return;
+            // The cutscene document starts with a black overlay. Mount it only when the lobby runs.
+            view.GetComponent<UIDocument>().enabled = true;
+            view.enabled = true;
+        }
+
         private void Start()
         {
             if (view == null) return;

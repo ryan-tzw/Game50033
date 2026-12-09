@@ -13,6 +13,7 @@ namespace Game50033
         private static readonly int Style = Shader.PropertyToID("_Style");
         private static readonly int ZoneTint = Shader.PropertyToID("_ZoneTint");
         private static readonly int Highlight = Shader.PropertyToID("_Highlight");
+        private static readonly int CurtainOpacity = Shader.PropertyToID("_CurtainOpacity");
 
         [SerializeField] private LobbyTuning tuning;
         [SerializeField] private Material material;
@@ -25,6 +26,7 @@ namespace Game50033
         private MaterialPropertyBlock _properties;
         private Vector4 _geometry;
         private float _completedAt = -1f;
+        private float _unreadyBlend;
 
         private void Awake()
         {
@@ -51,6 +53,7 @@ namespace Game50033
 
         private void OnDisable()
         {
+            _unreadyBlend = 0f;
             if (_renderer) _renderer.enabled = false;
         }
 
@@ -82,7 +85,18 @@ namespace Game50033
                 _properties.SetVector(Geometry, geometry);
             }
 
-            float progress = _start ? _start.CountdownProgress : (_unready.IsCountingDown ? 1f : 0f);
+            float progress = _start ? _start.CountdownProgress : 1f;
+            float curtainOpacity = 1f;
+            if (_unready)
+            {
+                bool active = _unready.IsCountingDown;
+                float target = active ? 1f : 0f;
+                float duration = active ? settings.unreadyFadeInSeconds : settings.unreadyFadeOutSeconds;
+                _unreadyBlend = duration > 0f
+                    ? Mathf.MoveTowards(_unreadyBlend, target, Time.deltaTime / duration)
+                    : target;
+                curtainOpacity = Mathf.SmoothStep(0f, 1f, _unreadyBlend);
+            }
             var title = _start ? tuning.onwardTitle : tuning.changeClassTitle;
             _properties.SetVector(State, new Vector4(progress, _start && !complete ? 1f : 0f,
                 complete ? Mathf.Sin(age * Mathf.PI) : 0f, 1f - Mathf.SmoothStep(0f, 1f, age)));
@@ -91,6 +105,7 @@ namespace Game50033
             _properties.SetVector(Style, new Vector4(settings.intensity, settings.idleHaloVisibility,
                 settings.toonStylisation, settings.lightLevels));
             _properties.SetFloat("_CrestIntensity", settings.crestIntensity);
+            _properties.SetFloat(CurtainOpacity, curtainOpacity);
             _properties.SetColor(ZoneTint, title.tint);
             _properties.SetColor(Highlight, title.highlight);
             _renderer.SetPropertyBlock(_properties);

@@ -31,6 +31,8 @@ namespace Game50033
         {
             [Min(.01f)] public float curtainHeight = .85f;
             [Min(.01f)] public float unreadyHeightMultiplier = .85f;
+            [Min(0f)] public float unreadyFadeInSeconds = .22f;
+            [Min(0f)] public float unreadyFadeOutSeconds = .28f;
             [Min(.01f)] public float haloHalfWidth = .24f;
             [Range(0f, 1f)] public float idleHaloVisibility = .20f;
             [Min(0f)] public float intensity = 1.1f;

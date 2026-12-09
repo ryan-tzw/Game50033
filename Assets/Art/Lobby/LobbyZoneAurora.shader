@@ -9,6 +9,7 @@ Shader "Game50033/Lobby/Zone Aurora"
         _Rings ("Upward Speed, Count, Ring Width, Crest Width", Vector) = (1, 2.8, 0.19, 0.17)
         _Style ("Intensity, Idle Halo, Stylisation, Light Levels", Vector) = (1.1, 0.2, 0.85, 4)
         _CrestIntensity ("Crest Intensity", Float) = 0.16
+        _CurtainOpacity ("Curtain Opacity", Range(0, 1)) = 1
     }
 
     SubShader
@@ -30,7 +31,7 @@ Shader "Game50033/Lobby/Zone Aurora"
             CBUFFER_START(UnityPerMaterial)
                 half4 _ZoneTint, _Highlight;
                 float4 _Geometry, _State, _Rings, _Style;
-                float _CrestIntensity;
+                float _CrestIntensity, _CurtainOpacity;
             CBUFFER_END
 
             struct Attributes
@@ -84,12 +85,12 @@ Shader "Game50033/Lobby/Zone Aurora"
                     float halo = core * .38 + soft * .14;
                     float edgeDistance = (angle - progress) * 95;
                     light = lerp(halo, Stepped(halo / .52) * .52, _Style.z * .7)
-                        * lerp(_Style.y, 1, lit) + exp(-edgeDistance * edgeDistance) * crestEnabled * core * .35;
+                        * lerp(_Style.y, 1, lit * _CurtainOpacity) + exp(-edgeDistance * edgeDistance) * crestEnabled * core * .35;
                     colour = lerp(_ZoneTint.rgb, _Highlight.rgb, lerp(core * .37, Stepped(core * .37), _Style.z));
                 }
                 else
                 {
-                    clip(lit - .0001);
+                    clip(lit * _CurtainOpacity - .0001);
                     float motion = _Time.y * _Rings.x;
                     float fade = 1 - smoothstep(.40, 1, v);
                     float phase = frac(v - motion * .48);
@@ -100,7 +101,7 @@ Shader "Game50033/Lobby/Zone Aurora"
                     float curtain = max(.20 + .06 * sweep, .05 + .22 * band);
                     float value = fade * (curtain + crest * crestEnabled * _CrestIntensity);
                     light = (lerp(value, Stepped(value / .40) * .40, _Style.z * .72)
-                        + exp(-v * 15) * .075) * lit;
+                        + exp(-v * 15) * .075) * lit * _CurtainOpacity;
                     colour = lerp(_Highlight.rgb, _ZoneTint.rgb, lerp(v, Stepped(v), _Style.z));
                 }
 

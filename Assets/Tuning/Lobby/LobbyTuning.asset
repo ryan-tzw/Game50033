@@ -26,6 +26,8 @@ MonoBehaviour:
   zoneAurora:
     curtainHeight: 0.85
     unreadyHeightMultiplier: 0.85
+    unreadyFadeInSeconds: 0.22
+    unreadyFadeOutSeconds: 0.28
     haloHalfWidth: 0.24
     idleHaloVisibility: 0.2
     intensity: 1.1
