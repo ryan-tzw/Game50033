@@ -8,12 +8,25 @@ Shader "Hidden/Crescendo/PauseBackdropBlur"
         {
             CGPROGRAM
             #pragma target 3.0
-            #pragma vertex vert_img
+            #pragma vertex BackdropVertex
             #pragma fragment Blur
             #include "UnityCG.cginc"
 
             sampler2D _MainTex;
             float2 _BlurRadiusUV;
+            // implement fix for pause menu flipping background upside down
+            
+            // reference:
+            // https://docs.unity.com/en-us/engine/6000.3/manual/materials-and-shaders/shaders/writing-custom/shader-writing/sl/writing-shader-writing-shader-programs-hlsl/sl-platform-differences#check-for-upside-down-render-textures
+
+            v2f_img BackdropVertex(appdata_img vertex)
+            {
+                v2f_img output = vert_img(vertex);
+                #if UNITY_UV_STARTS_AT_TOP
+                    output.uv.y = 1.0 - output.uv.y;
+                #endif
+                return output;
+            }
 
             fixed4 Blur(v2f_img input) : SV_Target
             {
