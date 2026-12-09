@@ -169,6 +169,12 @@ namespace Game50033
             if (crashWaves != null) crashWaves.Play(tip, direction);
         }
 
+        // the hit area the slam will cover, filling over the windup. It shows only on frames it is called.
+        public void ShowCrashPreview(Vector3 tip, Vector3 direction, float progress)
+        {
+            if (crashWaves != null) crashWaves.ShowPreview(tip, direction, progress);
+        }
+
         public void SetThrowWindup(Vector3 direction, float progress)
         {
             Cancel();
@@ -280,7 +286,9 @@ namespace Game50033
             }
             if (_camera == null) _camera = Camera.main;
             var view = _camera != null ? _camera.transform.forward : Vector3.forward;
-            _plates.Apply(_leftNormal, _rightNormal, _rightSpin, _player.Movement.FacingDirection, transform.position, view, Time.deltaTime);
+            // the plates turn on the player's action clock, so hitstop holds them still like the rest of the pose.
+            _plates.Apply(_leftNormal, _rightNormal, _rightSpin, _player.Movement.FacingDirection, transform.position, view,
+                _player.Hitstop.ActionDeltaTime);
         }
 
         // guard position: the original floating ring, or in the hands when a held-plate style is on.
@@ -464,6 +472,7 @@ namespace Game50033
         {
             var weapon = tuning.weapon;
             var combo = tuning.combo;
+            var crash = tuning.crash;
             if (!_crashCaptured)
             {
                 _leftCrashFrom = leftCymbal.transform.position - transform.position;
@@ -472,7 +481,7 @@ namespace Game50033
             }
 
             var side = Vector3.Cross(Vector3.up, _crashDirection);
-            var overhead = Vector3.up * (weapon.restHeight + 0.65f) + _crashDirection * 0.05f;
+            var overhead = Vector3.up * (weapon.restHeight + crash.windupRaise) - _crashDirection * crash.windupPullBack;
             var hit = Offset(_crashDirection, 0f, combo.hitDistance, combo.hitHeight, 0f);
             var spacing = side * (weapon.clashSpacing * 0.5f);
             var scale = weapon.spriteScale;
@@ -481,10 +490,10 @@ namespace Game50033
             {
                 case CymbalsAbilities.Phase.Windup:
                 {
-                    // raise both cymbals overhead, slightly apart, from wherever they were.
+                    // raise both cymbals overhead, pulled back and wide apart like an opening jaw, from wherever they were.
                     var t = weapon.windupEasing.Evaluate(_crashProgress);
-                    left = Vector3.LerpUnclamped(_leftCrashFrom, overhead - side * 0.18f, t);
-                    right = Vector3.LerpUnclamped(_rightCrashFrom, overhead + side * 0.18f, t);
+                    left = Vector3.LerpUnclamped(_leftCrashFrom, overhead - side * crash.windupSpread, t);
+                    right = Vector3.LerpUnclamped(_rightCrashFrom, overhead + side * crash.windupSpread, t);
                     _leftNormal = Vector3.Slerp(HoldNormal(_crashDirection, -1f), Biased(side), t);
                     _rightNormal = Vector3.Slerp(HoldNormal(_crashDirection, 1f), Biased(-side), t);
                     break;

@@ -12,6 +12,8 @@ namespace Game50033
         public ParrySettings parry = new();
         public WeaponSettings weapon = new();
         public PlateSettings plates = new();
+        [Tooltip("The Cymbals class colours. Every Cymbals effect takes its colours from here, not from its own section.")]
+        public PaletteSettings palette = new();
 
         [Header("Debug")]
         [Tooltip("Draw the hit areas as gizmos in play mode, following the aim. Turn on Gizmos in the Game view toolbar to see them there.")]
@@ -48,6 +50,8 @@ namespace Game50033
             [Min(0f)] public float lungeDistance;
             [Tooltip("Uses the hit effect's big-hit style (bigger impact, damage number and sound).")]
             public HitEffectRequest.Type bigHit;
+            [Tooltip("Seconds the attacker freezes when this hit lands on something; nothing on a miss.")]
+            [Min(0f)] public float hitstop;
             [Tooltip("Held-plate styles only: how a swinging plate is turned. Circle faces the camera like a slashing disc; "
                 + "Clash turns the plates upright and face to face; Shield turns the face toward the aim.")]
             public PlateFacing plateFacing;
@@ -63,35 +67,35 @@ namespace Game50033
                 new Hit
                 {
                     label = "Right forward bash",
-                    windup = 0.12f, approach = 0.08f, followThrough = 0.08f, recovery = 0.16f,
+                    windup = 0.12f, approach = 0.08f, followThrough = 0.08f, recovery = 0.16f, hitstop = 0.06f,
                     damage = 1f, lungeDistance = 0.25f,
                     right = new HandMotion { swings = true, startPose = new Vector2(25f, 0.2f), endPose = new Vector2(5f, 0.9f) },
                 },
                 new Hit
                 {
                     label = "Left slash to right",
-                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f,
+                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f,
                     damage = 1f, lungeDistance = 0.2f,
                     left = new HandMotion { swings = true, startPose = new Vector2(-80f, 0.7f), endPose = new Vector2(80f, 0.65f) },
                 },
                 new Hit
                 {
                     label = "Right slash to left",
-                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f,
+                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f,
                     damage = 1f, lungeDistance = 0.2f,
                     right = new HandMotion { swings = true, startPose = new Vector2(80f, 0.7f), endPose = new Vector2(-80f, 0.65f) },
                 },
                 new Hit
                 {
                     label = "Left slash to right",
-                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f,
+                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f,
                     damage = 1f, lungeDistance = 0.2f,
                     left = new HandMotion { swings = true, startPose = new Vector2(-80f, 0.7f), endPose = new Vector2(80f, 0.65f) },
                 },
                 new Hit
                 {
                     label = "Both cymbals clash",
-                    windup = 0.18f, approach = 0.08f, followThrough = 0.12f, recovery = 0.3f,
+                    windup = 0.18f, approach = 0.08f, followThrough = 0.12f, recovery = 0.3f, hitstop = 0.1f,
                     damage = 2.5f, lungeDistance = 0.35f, bigHit = HitEffectRequest.Type.Big,
                     left = new HandMotion { swings = true, startPose = new Vector2(-75f, 0.55f), endPose = new Vector2(0f, 0.85f) },
                     right = new HandMotion { swings = true, startPose = new Vector2(75f, 0.55f), endPose = new Vector2(0f, 0.85f) },
@@ -184,12 +188,14 @@ namespace Game50033
             [Min(0.1f)] public float rechargeTime = 6f;
 
             [Header("Timing")]
-            [Tooltip("Cymbals rise overhead. A dash cancels it and no charge is spent.")]
+            [Tooltip("Cymbals rise overhead, pulled back and apart. A dash cancels it and no charge is spent.")]
             [Min(0.01f)] public float windup = 0.25f;
             [Tooltip("Committed time after the slam; a dash cannot interrupt it.")]
             [Min(0.01f)] public float impactHold = 0.1f;
             [Tooltip("Back to guard. A dash may cancel it.")]
             [Min(0.01f)] public float recovery = 0.35f;
+            [Tooltip("Seconds the attacker freezes when the slam lands on something; nothing on a miss.")]
+            [Min(0f)] public float hitstop = 0.12f;
 
             [Header("Area")]
             [Tooltip("Damage once per target in the triangle or in the combo hit circle at its tip.")]
@@ -199,17 +205,16 @@ namespace Game50033
             [Tooltip("Full width of the triangle at its far end.")]
             [Min(0.1f)] public float width = 3f;
 
-            [Header("Waves")]
-            [Tooltip("Unlit, vertex-coloured material for the slanted shockwaves.")]
-            public Material waveMaterial;
-            [Min(1)] public int waveCount = 3;
-            [Min(0.01f)] public float waveDuration = 0.35f;
-            [Tooltip("Delay between successive waves.")]
-            [Min(0f)] public float waveStagger = 0.07f;
-            [Tooltip("How far each wave's centre leads its side ends, giving the slant.")]
-            public float waveSlant = 0.45f;
-            [Min(0f)] public float waveWidth = 0.08f;
-            public Color waveColor = new(1f, 0.95f, 0.75f, 0.9f);
+            [Header("Windup pose (presentation only)")]
+            [Tooltip("How far above the resting height the cymbals rise.")]
+            public float windupRaise = 0.65f;
+            [Tooltip("How far behind the player, against the aim, the cymbals are pulled.")]
+            public float windupPullBack = 0.25f;
+            [Tooltip("Sideways distance of each cymbal from the centre: wider reads as a jaw opening.")]
+            [Min(0f)] public float windupSpread = 0.38f;
+
+            [Header("Impact effect (presentation only)")]
+            public CrashEffectSettings effect = new();
 
             // triangle corners on the ground plane: tip at the hitting point, base at the far end.
             public void GetTriangle(Vector3 tip, Vector3 aim, out Vector3 left, out Vector3 right)
@@ -219,6 +224,100 @@ namespace Game50033
                 left = far - side;
                 right = far + side;
             }
+        }
+
+        // the Cymbals class colours (jade green, matching Character_Cymbals' tint and the Cymbals ability
+        // palette). Guitar owns yellow, so Cymbals effects use these instead of authoring their own colours.
+        [Serializable]
+        public sealed class PaletteSettings
+        {
+            [Tooltip("Brightest: flashes, leading edges, hot points.")]
+            public Color hot = new(0.9f, 0.96f, 0.93f, 1f);
+            [Tooltip("Lit surfaces and bright rims.")]
+            public Color light = new(0.7f, 0.9f, 0.8f, 1f);
+            [Tooltip("The class colour itself: fills and the main body of effects.")]
+            public Color body = new(0.4392157f, 0.7882353f, 0.6117647f, 1f);
+            [Tooltip("Shadowed sides and dark accents.")]
+            public Color deep = new(0.24f, 0.43f, 0.34f, 1f);
+            [Tooltip("Lingering dust and smoke; its alpha is the dust's opacity.")]
+            public Color dust = new(0.78f, 0.86f, 0.82f, 0.75f);
+        }
+
+        // the look of the Crash impact. Damage resolves once at the clash; nothing here can hit.
+        [Serializable]
+        public sealed class CrashEffectSettings
+        {
+            [Header("Materials")]
+            [Tooltip("Game50033/Cymbals Crash Bands: the pressure wave across the triangle.")]
+            public Material bandMaterial;
+            [Tooltip("Game50033/Cymbals Crash Particle: copied per particle shape at runtime.")]
+            public Material particleMaterial;
+
+            [Header("Pressure bands")]
+            [Tooltip("Seconds for a band to sweep from the tip to the far end of the triangle.")]
+            [Min(0.01f)] public float travelTime = 0.08f;
+            [Tooltip("Seconds the bands and wash take to fade after they arrive.")]
+            [Min(0.01f)] public float decayTime = 0.5f;
+            [Range(1, 4)] public int bandCount = 3;
+            [Tooltip("Delay between successive bands.")]
+            [Min(0f)] public float bandStagger = 0.035f;
+            [Tooltip("Band thickness as a fraction of the triangle's reach.")]
+            [Range(0.02f, 0.5f)] public float bandThickness = 0.16f;
+            [Tooltip("Opacity of the faint fill behind the lead band.")]
+            [Range(0f, 1f)] public float washOpacity = 0.18f;
+            [Tooltip("How much each band's tail breaks into pieces.")]
+            [Range(0f, 1f)] public float breakup = 0.45f;
+            [Tooltip("Size of a breakup cell in metres.")]
+            [Min(0.005f)] public float breakupCell = 0.06f;
+            [Tooltip("Height of the band mesh above the ground.")]
+            public float groundOffset = 0.02f;
+
+            [Header("Clash burst")]
+            [Tooltip("Height of the burst above the triangle's tip.")]
+            public float burstHeight = 0.3f;
+            [Min(0.01f)] public float burstSize = 1.1f;
+            [Min(0.01f)] public float burstTime = 0.22f;
+            [Min(3)] public int burstShards = 11;
+
+            [Header("Windup preview")]
+            [Tooltip("Opacity of the hit-area fill that grows from the tip to the far edge over the windup.")]
+            [Range(0f, 1f)] public float previewFill = 0.2f;
+            [Tooltip("Opacity of the hit-area outline during the windup.")]
+            [Range(0f, 1f)] public float previewOutline = 0.6f;
+            [Tooltip("Width of the hit-area outline, in metres.")]
+            [Min(0.005f)] public float previewOutlineWidth = 0.04f;
+
+            [Header("Ground spikes")]
+            [Tooltip("Places where spikes burst up as the lead band passes them.")]
+            [Min(0)] public int spikeSites = 7;
+            [Min(1)] public int spikesPerSite = 2;
+            [Tooltip("Spike height range in metres.")]
+            public Vector2 spikeHeight = new(0.22f, 0.42f);
+            [Tooltip("Base radius as a fraction of the height.")]
+            [Range(0.05f, 1f)] public float spikeWidth = 0.32f;
+            [Tooltip("Degrees each spike leans from vertical toward the triangle's far edge.")]
+            [Range(0f, 80f)] public float spikeLean = 35f;
+            [Tooltip("Random turn of each spike's lean around the aim, in degrees.")]
+            [Range(0f, 90f)] public float spikeYawJitter = 25f;
+            [Min(0.01f)] public float spikeLife = 0.45f;
+            [Tooltip("Keeps spikes away from the tip, as a fraction of the reach.")]
+            [Range(0f, 0.9f)] public float spikeStart = 0.25f;
+
+            [Header("Dust")]
+            [Tooltip("Puffs released at each spike site; they linger after the wave.")]
+            [Min(0)] public int dustPerSite = 2;
+            public Vector2 dustSize = new(0.12f, 0.22f);
+            public Vector2 dustLife = new(0.5f, 0.8f);
+            [Min(0f)] public float dustSpeed = 0.5f;
+
+            [Header("Sidewash")]
+            [Tooltip("Streaks thrown outward off each side of the triangle as the wave passes.")]
+            [Min(0)] public int sidewashPerSide = 5;
+            [Min(0f)] public float sidewashSpeed = 2.2f;
+            [Tooltip("Backward kick toward the clash, as a fraction of the outward speed.")]
+            [Range(0f, 1f)] public float sidewashKick = 0.3f;
+            [Min(0.01f)] public float sidewashLife = 0.26f;
+            [Min(0.01f)] public float sidewashSize = 0.07f;
         }
 
         [Serializable]

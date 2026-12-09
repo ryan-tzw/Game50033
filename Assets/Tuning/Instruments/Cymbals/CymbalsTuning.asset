@@ -22,6 +22,7 @@ MonoBehaviour:
       damage: 16
       lungeDistance: 0.2
       bigHit: 0
+      hitstop: 0.06
       plateFacing: 0
       left:
         swings: 0
@@ -39,6 +40,7 @@ MonoBehaviour:
       damage: 10
       lungeDistance: 0.15
       bigHit: 0
+      hitstop: 0.06
       plateFacing: 0
       left:
         swings: 1
@@ -56,6 +58,7 @@ MonoBehaviour:
       damage: 10
       lungeDistance: 0.15
       bigHit: 0
+      hitstop: 0.06
       plateFacing: 0
       left:
         swings: 0
@@ -73,6 +76,7 @@ MonoBehaviour:
       damage: 10
       lungeDistance: 0.15
       bigHit: 0
+      hitstop: 0.06
       plateFacing: 0
       left:
         swings: 1
@@ -90,6 +94,7 @@ MonoBehaviour:
       damage: 24
       lungeDistance: 0.3
       bigHit: 1
+      hitstop: 0.1
       plateFacing: 1
       left:
         swings: 1
@@ -230,20 +235,53 @@ MonoBehaviour:
     windup: 0.25
     impactHold: 0.1
     recovery: 0.35
+    hitstop: 0.12
     damage: 240
     length: 2
     width: 1.5
-    waveMaterial: {fileID: 2100000, guid: a9669291b16dafa46b90709e5f5e22af, type: 2}
-    waveCount: 3
-    waveDuration: 0.35
-    waveStagger: 0.07
-    waveSlant: 0.45
-    waveWidth: 0.08
-    waveColor: {r: 1, g: 0.95, b: 0.75, a: 0.9}
+    windupRaise: 0.65
+    windupPullBack: 0.25
+    windupSpread: 0.38
+    effect:
+      bandMaterial: {fileID: 2100000, guid: 8449e9b6b6fe72a4080da8cb417d3c15, type: 2}
+      particleMaterial: {fileID: 2100000, guid: 65d2f6f233f51f94b8fda166a3b06a4e, type: 2}
+      travelTime: 0.08
+      decayTime: 0.5
+      bandCount: 3
+      bandStagger: 0.035
+      bandThickness: 0.16
+      washOpacity: 0.18
+      breakup: 0.45
+      breakupCell: 0.06
+      groundOffset: 0.02
+      burstHeight: 0.3
+      burstSize: 1.1
+      burstTime: 0.22
+      burstShards: 11
+      previewFill: 0.2
+      previewOutline: 0.6
+      previewOutlineWidth: 0.04
+      spikeSites: 7
+      spikesPerSite: 2
+      spikeHeight: {x: 0.22, y: 0.42}
+      spikeWidth: 0.32
+      spikeLean: 35
+      spikeYawJitter: 25
+      spikeLife: 0.45
+      spikeStart: 0.25
+      dustPerSite: 2
+      dustSize: {x: 0.12, y: 0.22}
+      dustLife: {x: 0.5, y: 0.8}
+      dustSpeed: 0.5
+      sidewashPerSide: 5
+      sidewashSpeed: 2.2
+      sidewashKick: 0.3
+      sidewashLife: 0.26
+      sidewashSize: 0.07
   parry:
-    duration: 0.2
+    duration: 1
     cooldown: 10
-    raiseTime: 0.08
+    raiseTime: 0.04
     coneAngle: 120
     range: 1.25
     crashChargeReward: 1
@@ -407,10 +445,18 @@ MonoBehaviour:
     holdForward: 0.1
     holdHeadAngle: 45
     headHeight: 0.2
+    bobHeight: 0.02
+    bobSpeed: 0.8
     minimumCameraFacing: 0
     diameter: 0.45
     rotationSharpness: 22
     spriteMaterial: {fileID: 2100000, guid: 7fc663757a6ec7a478169887349ccc7e, type: 2}
     spriteLayer: WeaponVisual
+  palette:
+    hot: {r: 0.9, g: 0.96, b: 0.93, a: 1}
+    light: {r: 0.7, g: 0.9, b: 0.8, a: 1}
+    body: {r: 0.4392157, g: 0.7882353, b: 0.6117647, a: 1}
+    deep: {r: 0.24, g: 0.43, b: 0.34, a: 1}
+    dust: {r: 0.78, g: 0.86, b: 0.82, a: 0.75}
   showHitboxes: 1
   hitboxFlashTime: 0.5
