@@ -26,6 +26,7 @@ namespace Game50033
         private readonly VisualElement _board, _left, _right;
         private readonly Label _leftLabel, _rightLabel;
         private readonly bool _playerMap;
+        private readonly bool _allowUnconfirm;
         private readonly Action _onConfirmed, _onRejected;
         private int _start;
         private int _tie;
@@ -36,7 +37,8 @@ namespace Game50033
         // a player moved their pick to the other option
         public event Action Moved;
 
-        public VoteBoard(VisualElement root, CrescendoUiTheme theme, bool playerMap = false, Action onConfirmed = null, Action onRejected = null)
+        public VoteBoard(VisualElement root, CrescendoUiTheme theme, bool playerMap = false,
+            Action onConfirmed = null, Action onRejected = null, bool allowUnconfirm = false)
         {
             _board = root.Q("vote-board");
             _left = root.Q("vote-left");
@@ -44,6 +46,7 @@ namespace Game50033
             _leftLabel = _left.Q<Label>();
             _rightLabel = _right.Q<Label>();
             _playerMap = playerMap;
+            _allowUnconfirm = allowUnconfirm;
             _onConfirmed = onConfirmed;
             _onRejected = onRejected;
 
@@ -110,7 +113,7 @@ namespace Game50033
                 {
                     connected++;
                     var wasConfirmed = vote.Confirmed;
-                    if (!vote.Confirmed) Read(ref vote);
+                    if (!vote.Confirmed || _allowUnconfirm) Read(ref vote);
                     if (vote.Confirmed && !wasConfirmed) PopIcon(_icons[index]);
                     if (vote.Confirmed)
                     {
@@ -230,8 +233,19 @@ namespace Game50033
                 pressed = submit.WasPressedThisFrame();
             }
 
-            if (Mathf.Abs(navigation) >= .5f) Pick(ref vote, navigation > 0f);
+            if (!vote.Confirmed) ReadChoice(ref vote, navigation);
 
+            if (!held) vote.ConfirmReleased = true;
+            else if (vote.ConfirmReleased && pressed)
+            {
+                vote.Confirmed = !vote.Confirmed;
+                vote.ConfirmReleased = false;
+            }
+        }
+
+        private void ReadChoice(ref Vote vote, float navigation)
+        {
+            if (Mathf.Abs(navigation) >= .5f) Pick(ref vote, navigation > 0f);
             foreach (var device in vote.Input.devices)
             {
                 if (device is not Mouse mouse || !mouse.leftButton.wasPressedThisFrame || _board.panel == null) continue;
@@ -242,8 +256,6 @@ namespace Game50033
                 if (_right.worldBound.Contains(point)) Pick(ref vote, true);
             }
 
-            if (!held) vote.ConfirmReleased = true;
-            else if (vote.ConfirmReleased && pressed) vote.Confirmed = true;
         }
 
         private void Pick(ref Vote vote, bool right)

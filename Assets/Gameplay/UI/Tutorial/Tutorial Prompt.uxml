@@ -7,7 +7,7 @@
             <ui:VisualElement name="tutorial-options" style="padding: 12px 22px;">
                 <ui:Label text="Play the tutorial?" name="tutorial-title" class="crescendo-menu-heading" style="-unity-text-align: middle-center; margin: 0 0 4px 0;"/>
                 <ui:Instance template="vote-board" name="tutorial-vote"/>
-                <ui:Label text="Move to choose. Confirm to vote." name="vote-instructions" style="-unity-text-align: middle-center; margin: 8px 0 0 0;"/>
+                <ui:Label text="Move to choose. Press confirm to vote or undo your vote." name="vote-instructions" style="-unity-text-align: middle-center; margin: 8px 0 0 0;"/>
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

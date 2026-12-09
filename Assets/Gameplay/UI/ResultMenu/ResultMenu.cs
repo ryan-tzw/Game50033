@@ -255,7 +255,7 @@ namespace Game50033
             choices.style.display = DisplayStyle.Flex;
             // the board starts on retry and a tie means voting again
             var lobbyAudio = FindFirstObjectByType<LobbyAudio>();
-            _vote = new VoteBoard(choices, theme, playerMap: true, onRejected: () => lobbyAudio?.PlayInvalid());
+            _vote = new VoteBoard(choices, theme, playerMap: true, onRejected: () => lobbyAudio?.PlayInvalid(), allowUnconfirm: true);
             _vote.Open("Retry Encounter", "Back to Lobby", 0, -1);
             _vote.Moved += () => _gameManager?.NotifyDefeatPick();
             _voteCount = -1;
@@ -570,7 +570,7 @@ namespace Game50033
         {
             var count = $"{ready}/{total} ready";
             if (_readyCount != null) _readyCount.text = count;
-            else if (_vote != null) SetContinueText($"Confirm  ({count})");
+            else if (_vote != null) SetContinueText($"Confirm / Unselect  ({count})");
             else SetContinueText($"Return to the lobby  ({count})");
         }
 
