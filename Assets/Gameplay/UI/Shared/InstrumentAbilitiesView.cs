@@ -192,7 +192,9 @@ namespace Game50033
                 if (match.Groups["rev"].Success)
                 {
                     var type = match.Groups["revType"];
-                    return WithKeywordIcon(type.Success ? type.Value : "REV", rev, match.Value);
+                    return type.Success
+                        ? WithKeywordIcon(type.Value, rev, type.Value)
+                        : WithKeywordIcon("REV", rev, match.Value);
                 }
                 if (match.Groups["res"].Success)
                     return WithKeywordIcon("RES", res, match.Value);
