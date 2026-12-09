@@ -27,10 +27,10 @@ Shader "Game50033/Resonance/Procedural Activation"
             {
                 float4 positionCS : SV_POSITION;
                 float3 world : TEXCOORD0;
-                float3 uv : TEXCOORD1;
+                float4 uv : TEXCOORD1;
                 float4 color : COLOR;
             };
-            Varyings Vert(float3 position : POSITION, float3 uv : TEXCOORD0, float4 color : COLOR)
+            Varyings Vert(float3 position : POSITION, float4 uv : TEXCOORD0, float4 color : COLOR)
             {
                 Varyings result;
                 result.world = TransformObjectToWorld(position);
@@ -335,8 +335,15 @@ Shader "Game50033/Resonance/Procedural Activation"
                         else if (shape < 2.5)
                             rgb = tint * GlowBand(r, .48) * lerp(.35, 1.6, input.uv.y);
                         else
-                            rgb = (tint * halo * .85 + lerp(tint, _Hot.rgb, .27) * GlowBand(r, .38) * 2.4)
-                                * lerp(.55, 1., input.uv.y);
+                        {
+                            float segment = input.uv.w;
+                            float along = input.uv.y * (segment + 2.) - 1.;
+                            float distance = length(float2(uv.x, along - clamp(along, 0., segment)));
+                            float edge = 1. - smoothstep(.79, 1., distance);
+                            rgb = (tint * GlowBand(distance, .65) * .85
+                                + lerp(tint, _Hot.rgb, .27) * GlowBand(distance, .38) * 2.4)
+                                * edge * lerp(.55, 1., input.uv.y);
+                        }
                         rgb *= input.color.a * _Identity.w;
                         break;
                     }

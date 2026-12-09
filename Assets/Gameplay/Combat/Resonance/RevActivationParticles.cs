@@ -20,7 +20,7 @@ namespace Game50033
 
         private readonly List<Mote> _motes = new(144);
         private readonly List<Vector3> _vertices = new(1152);
-        private readonly List<Vector3> _uv = new(1152);
+        private readonly List<Vector4> _uv = new(1152);
         private readonly List<Color> _colors = new(1152);
         private readonly List<int> _indices = new(1728);
         private float _rate;
@@ -146,9 +146,11 @@ namespace Game50033
                 var color = tint;
                 if (pattern == Pattern.Burst)
                 {
-                    color.a = (1f - Identity.Ease(age, .16f, mote.life)) * 1.4f;
-                    var tail = position - (mote.offset * .12f + Vector3.up * .08f) * (reach * color.a / 1.4f);
-                    AddStroke(position, tail, normal, reach * (.018f + .019f * mote.seed), color, 3f);
+                    float remaining = 1f - Identity.Ease(age, .16f, mote.life);
+                    color.a = remaining * 1.4f;
+                    var tail = position - (mote.offset * .12f + Vector3.up * .08f) * (reach * remaining);
+                    float radius = reach * (.013f + .010f * mote.seed) * Mathf.Lerp(.58f, 1f, remaining);
+                    AddBurstFragment(position, tail, normal, radius, color);
                     continue;
                 }
                 if (pattern == Pattern.Conversion)
@@ -214,12 +216,36 @@ namespace Game50033
             AddQuad(mode, tint, i);
         }
 
-        private void AddQuad(float mode, Color tint, int i)
+        private void AddBurstFragment(Vector3 tip, Vector3 tail, Vector3 normal, float radius, Color tint)
         {
-            _uv.Add(new Vector3(0f, 0f, mode));
-            _uv.Add(new Vector3(1f, 0f, mode));
-            _uv.Add(new Vector3(1f, 1f, mode));
-            _uv.Add(new Vector3(0f, 1f, mode));
+            var direction = Vector3.ProjectOnPlane(tip - tail, normal);
+            float length = direction.magnitude;
+            if (length < .0005f) return;
+            direction /= length;
+
+            // The front cap is anchored to the advancing tip, so the rear cap retracts into it.
+            radius = Mathf.Min(radius, length * .5f);
+            float segment = length - radius * 2f;
+            float support = radius * 2.2f;
+            var front = tip - direction * radius;
+            var back = front - direction * segment;
+            var across = Vector3.Cross(normal, direction) * support;
+            var lead = front + direction * support;
+            var rear = back - direction * support;
+            int i = _vertices.Count;
+            _vertices.Add(rear - across);
+            _vertices.Add(rear + across);
+            _vertices.Add(lead + across);
+            _vertices.Add(lead - across);
+            AddQuad(3f, tint, i, segment / support);
+        }
+
+        private void AddQuad(float mode, Color tint, int i, float aspect = 0f)
+        {
+            _uv.Add(new Vector4(0f, 0f, mode, aspect));
+            _uv.Add(new Vector4(1f, 0f, mode, aspect));
+            _uv.Add(new Vector4(1f, 1f, mode, aspect));
+            _uv.Add(new Vector4(0f, 1f, mode, aspect));
             for (int j = 0; j < 4; j++) _colors.Add(tint);
             _indices.Add(i);
             _indices.Add(i + 1);
@@ -256,8 +282,8 @@ namespace Game50033
                 var edge = across * width * reach * 2.1f;
                 _vertices.Add(point - edge);
                 _vertices.Add(point + edge);
-                _uv.Add(new Vector3(0f, .5f, 1f));
-                _uv.Add(new Vector3(1f, .5f, 1f));
+                _uv.Add(new Vector4(0f, .5f, 1f, 0f));
+                _uv.Add(new Vector4(1f, .5f, 1f, 0f));
                 tint.a = retreat * Mathf.Lerp(.45f, 1f, Mathf.Sin(Mathf.PI * z));
                 _colors.Add(tint);
                 _colors.Add(tint);

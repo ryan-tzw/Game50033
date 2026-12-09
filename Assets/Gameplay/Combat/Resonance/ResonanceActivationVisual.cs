@@ -345,7 +345,11 @@ namespace Game50033
                 return;
             }
             if (_study == Study.Burst)
-                SetGround(_origin, _size * 3.7f);
+            {
+                // Allow for the 1.5x wavefront, its serration and the Gaussian halo in stretched footprint space.
+                float stretch = Mathf.Max(1f, _shape.stretchFactor);
+                SetGround(_burstCentre, _size * (3f + 1.75f * stretch));
+            }
             else if (_study == Study.Ignition)
             {
                 if (_liveAttack && _liveAttack.HitVolume) _origin = _liveAttack.HitVolume.bounds.center;
