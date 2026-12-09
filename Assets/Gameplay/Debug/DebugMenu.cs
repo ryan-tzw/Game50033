@@ -399,6 +399,20 @@ namespace Game50033
             _bossControls.Add(_dashHint);
             content.Add(_bossControls);
 
+            var hud = new Foldout { text = "Combat HUD", value = false };
+            hud.AddToClassList("debug-foldout");
+            content.Add(hud);
+
+            var dashPosition = new Toggle("Dash meters beside character") { focusable = false };
+            dashPosition.SetValueWithoutNotify(_session.Debug.DashMetersBesideCharacter);
+            dashPosition.RegisterValueChangedCallback(evt => _session.Debug.DashMetersBesideCharacter = evt.newValue);
+            hud.Add(dashPosition);
+
+            var resourcePosition = new Toggle("Flow / Pressure beside character") { focusable = false };
+            resourcePosition.SetValueWithoutNotify(_session.Debug.ResourceMeterBesideCharacter);
+            resourcePosition.RegisterValueChangedCallback(evt => _session.Debug.ResourceMeterBesideCharacter = evt.newValue);
+            hud.Add(resourcePosition);
+
             var visualizations = new Foldout { text = "Visualizations", value = false };
             visualizations.AddToClassList("debug-foldout");
             content.Add(visualizations);

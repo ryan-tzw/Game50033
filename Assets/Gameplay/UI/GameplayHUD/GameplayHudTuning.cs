@@ -29,6 +29,8 @@ namespace Game50033
         [Min(3f)] public float attachedResourceWidth = 12f;
         [Tooltip("Zero matches the height of the dodge stack.")]
         [Min(0f)] public float attachedResourceHeight;
+        [Min(0f)] public float attachedDodgeRowGap = 4f;
+        [Min(0f)] public float attachedResourceRowGap = 4f;
         [Min(0f)] public float attachedDodgeOffset = 30f;
         [Min(0f)] public float attachedResourceOffset = 48f;
         public float attachedMeterBottom = 7f;

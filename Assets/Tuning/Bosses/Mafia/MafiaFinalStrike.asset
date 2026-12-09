@@ -39,7 +39,7 @@ MonoBehaviour:
   coarseAshSizeMultiplier: 2.34
   fineAshSizeMultiplier: 3.86
   ashLifetimeShrinkage: 0.25
-  ashMinimumBrightness: 0.13
+  ashMinimumBrightness: 0.012
   ashAccentChance: 0.08
   ashAccentBoost: 0.22
   ashEmission: 0.1

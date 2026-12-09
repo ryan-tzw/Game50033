@@ -17,6 +17,8 @@ namespace Game50033
         [SerializeField] private CrescendoUiTheme theme;
         [SerializeField] private CrescendoUiPlaygroundTuning decorations;
         [SerializeField] private CutsceneTuning tuning;
+        [SerializeField, Min(1f)] private float imageSize = 32f;
+        [SerializeField, Min(0f)] private float imageGap = 8f;
 
         private VisualElement _dialogue;
         private VisualElement _surface, _backing, _dither, _speakerTag, _note;
@@ -30,6 +32,8 @@ namespace Game50033
         private VisualElement _fade;
         private CrescendoPanelTransition _transition;
         private string _text = string.Empty;
+        private Image _image;
+        private string _imagePrefix = string.Empty;
 
         private void OnEnable() => Bind(GetComponent<UIDocument>().rootVisualElement);
 
@@ -51,6 +55,18 @@ namespace Game50033
                 return;
             }
 
+            if (_image == null)
+            {
+                _image = new Image { name = "dialogue-image", scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+                _image.style.position = Position.Absolute;
+                _image.style.left = 0f;
+                _image.style.top = 0f;
+                _image.style.width = imageSize;
+                _image.style.height = imageSize;
+                _image.style.display = DisplayStyle.None;
+                _line.Add(_image);
+            }
+
             _speakerAccent = null;
             if (theme != null && decorations != null && tuning != null)
                 ApplyPresentation(root);
@@ -58,6 +74,16 @@ namespace Game50033
                 _continue.Add(new Label("Continue") { pickingMode = PickingMode.Ignore });
             _transition = new CrescendoPanelTransition(_dialogue, decorations?.transitions, theme != null ? theme.Coral : Color.clear);
             _transition.Reset(false);
+        }
+
+        public void ShowImage(Sprite sprite)
+        {
+            if (_image == null) return;
+            _image.sprite = sprite;
+            _image.style.display = sprite != null ? DisplayStyle.Flex : DisplayStyle.None;
+
+            // invisible space at the start of the first line, as wide as the icon plus the gap
+            _imagePrefix = sprite != null ? $"<space={imageSize + imageGap}px>" : string.Empty;
         }
 
         private void ApplyPresentation(VisualElement root)
@@ -155,7 +181,8 @@ namespace Game50033
         {
             if (_line == null) return;
             count = Mathf.Clamp(count, 0, _text.Length);
-            _line.text = count >= _text.Length ? _text : _text.Substring(0, count) + HiddenTag + _text.Substring(count);
+            var typed = count >= _text.Length ? _text : _text.Substring(0, count) + HiddenTag + _text.Substring(count);
+            _line.text = _imagePrefix + typed;   // the space sits before the typed text, so typing never cuts it
             _continue.style.visibility = count >= _text.Length ? Visibility.Visible : Visibility.Hidden;
         }
 

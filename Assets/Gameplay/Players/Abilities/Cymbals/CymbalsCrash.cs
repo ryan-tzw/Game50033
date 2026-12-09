@@ -85,9 +85,11 @@ namespace Game50033
         internal void RecordCircle(DebugState debug) =>
             debug.RecordAttack(DebugAttackSnapshot.Capsule(_circleBottom, _circleTop, _radius));
 
-        internal void Resolve(float damageMultiplier, Collider[] colliders, int count, HashSet<IHittable> hitTargets,
+        // returns whether any target took damage.
+        internal bool Resolve(float damageMultiplier, Collider[] colliders, int count, HashSet<IHittable> hitTargets,
             CymbalsAbilities live = null)
         {
+            var landedAny = false;
             var liveImpact = live != null;
             var damage = _damage * damageMultiplier;
             var resonated = !liveImpact || damageMultiplier > 1f;
@@ -113,7 +115,8 @@ namespace Game50033
                 hitTargets.Add(target);
                 var landed = target.TakeHit(HitInfo.FromResonatingAttack(_owner.gameObject, damage, _direction, _damage,
                     isReplay: !liveImpact));
-                if (_owner == null || liveImpact && (live == null || !live.isActiveAndEnabled || _owner.Health.IsDowned)) return;
+                landedAny |= landed > 0f;
+                if (_owner == null || liveImpact && (live == null || !live.isActiveAndEnabled || _owner.Health.IsDowned)) return landedAny;
                 if (_hitEffect != null && landed > 0f)
                 {
                     var point = _tip + _direction * (_length * 0.4f);
@@ -121,6 +124,7 @@ namespace Game50033
                     _hitEffect.Play(new HitEffectRequest(contact, _direction, landed, hitType));
                 }
             }
+            return landedAny;
         }
 
         private bool Contains(Vector3 point)

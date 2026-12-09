@@ -267,7 +267,7 @@ namespace Game50033
 
             ComboStep = _nextHitIndex + 1;
             CurrentPhase = Phase.Windup;
-            _startedAt = Time.time;
+            _startedAt = Player.Hitstop.ActionTime;
             _lungeRequested = false;
             _impactResolved = false;
             _hitThisStrike.Clear();
@@ -287,6 +287,9 @@ namespace Game50033
                 UpdateParry();
                 return;
             }
+
+            // hitstop holds a strike or Crash exactly where it is; the throw and parry keep world time.
+            if ((IsAttacking || IsCrashing) && Player.Hitstop.IsStopped) return;
 
             if (IsCrashing)
             {
@@ -322,7 +325,7 @@ namespace Game50033
                 return;
             }
 
-            var elapsed = Time.time - _startedAt;
+            var elapsed = Player.Hitstop.ActionTime - _startedAt;
             var impactAt = _hit.windup + _hit.approach;
             var followEndsAt = impactAt + _hit.followThrough;
 
@@ -386,15 +389,18 @@ namespace Game50033
             // the hitting point follows the player through the lunge, so read the position now.
             var point = combo.GetHitPoint(transform.position, _direction);
             _lastHitPoint = point;
-            DamageColumn(point, combo.hitRadius, _hitThisStrike, _hit.damage, _direction, _hit.bigHit);
+            if (!DamageColumn(point, combo.hitRadius, _hitThisStrike, _hit.damage, _direction, _hit.bigHit, out var landed)) return;
+            if (landed) Player.Hitstop.Request(_hit.hitstop);
         }
 
         // gameplay is on the XZ plane: a damage circle extends as a column so target height does not matter.
         // triggers are ignored because they are detection/range volumes (the boss has a 10-unit one), not bodies.
         // returns false when a hit callback downed or disabled this player, so the caller stops.
+        // landed reports whether any target took damage.
         private bool DamageColumn(Vector3 point, float radius, HashSet<IHittable> alreadyHit, float damage,
-            Vector3 direction, HitEffectRequest.Type big, bool live = false)
+            Vector3 direction, HitEffectRequest.Type big, out bool landed, bool live = false)
         {
+            landed = false;
             var combo = tuning.combo;
             var bottom = new Vector3(point.x, transform.position.y + radius, point.z);
             var top = bottom + Vector3.up * Mathf.Max(0f, combo.hitColumnHeight - 2f * radius);
@@ -421,11 +427,12 @@ namespace Game50033
                     || target is Behaviour behaviour && !behaviour.isActiveAndEnabled) continue;
 
                 alreadyHit.Add(target);
-                var landed = target.TakeHit(new HitInfo(gameObject, damage, direction));
+                var dealt = target.TakeHit(new HitInfo(gameObject, damage, direction));
+                landed |= dealt > 0f;
 
                 if (!isActiveAndEnabled || Player.Health.IsDowned) return false;
-                if (combo.hitEffect != null && landed > 0f)
-                    combo.hitEffect.Play(new HitEffectRequest(ContactPoint(candidate, point), direction, landed, big));
+                if (combo.hitEffect != null && dealt > 0f)
+                    combo.hitEffect.Play(new HitEffectRequest(ContactPoint(candidate, point), direction, dealt, big));
             }
             return true;
         }
@@ -570,7 +577,7 @@ namespace Game50033
                 var combo = tuning.combo;
                 var point = combo.GetHitPoint(transform.position, _dashDirection);
                 if (!DamageColumn(point, combo.hitRadius, _hitThisPass, settings.dashDamage, _dashDirection,
-                    big: HitEffectRequest.Type.Big, live: true)) return;
+                    HitEffectRequest.Type.Big, out _, live: true)) return;
                 _flightSpeed = 0f;
                 if (weaponVisual != null) weaponVisual.SetCharge(_dashDirection);
                 if (!Player.Movement.IsDisplacing || elapsed >= _dashDuration + 0.1f)
@@ -585,7 +592,7 @@ namespace Game50033
         }
 
         private bool FlightDamage(CymbalsTuning.ThrowSettings settings, Vector3 direction) =>
-            DamageColumn(_cymbalPosition, settings.hitRadius, _hitThisPass, settings.damage, direction, big: HitEffectRequest.Type.Normal, live: true);
+            DamageColumn(_cymbalPosition, settings.hitRadius, _hitThisPass, settings.damage, direction, HitEffectRequest.Type.Normal, out _, live: true);
 
         // normalised flight speed for presentation: the curve's slope, where 2 is the default peak.
         private static float Slope(AnimationCurve curve, float t)
@@ -761,7 +768,7 @@ namespace Game50033
             _crashDirection.y = 0f;
             _crashDirection = _crashDirection.sqrMagnitude > 0.0001f ? _crashDirection.normalized : Player.Movement.FacingDirection;
             CurrentCrash = CrashState.Windup;
-            _crashPhaseStartedAt = Time.time;
+            _crashPhaseStartedAt = Player.Hitstop.ActionTime;
             _hitThisCrash.Clear();
             BlocksMovement = true;
             BlocksDodge = false;
@@ -801,7 +808,7 @@ namespace Game50033
             }
 
             var settings = tuning.crash;
-            var elapsed = Time.time - _crashPhaseStartedAt;
+            var elapsed = Player.Hitstop.ActionTime - _crashPhaseStartedAt;
             switch (CurrentCrash)
             {
                 case CrashState.Windup:
@@ -811,10 +818,11 @@ namespace Game50033
                         return;
                     }
                     SetCrashPose(Phase.Windup, elapsed / settings.windup);
+                    if (weaponVisual != null) weaponVisual.ShowCrashPreview(CrashTip(), _crashDirection, elapsed / settings.windup);
                     if (elapsed < settings.windup) return;
 
                     CurrentCrash = CrashState.Impact;
-                    _crashPhaseStartedAt = Time.time;
+                    _crashPhaseStartedAt = Player.Hitstop.ActionTime;
                     BlocksDodge = true;
                     ResolveCrash();
                     if (!IsCrashing || !isActiveAndEnabled) return;
@@ -825,7 +833,7 @@ namespace Game50033
                     SetCrashPose(Phase.FollowThrough, elapsed / settings.impactHold);
                     if (elapsed < settings.impactHold) return;
                     CurrentCrash = CrashState.Recovery;
-                    _crashPhaseStartedAt = Time.time;
+                    _crashPhaseStartedAt = Player.Hitstop.ActionTime;
                     BlocksDodge = false;
                     return;
 
@@ -845,6 +853,14 @@ namespace Game50033
             if (weaponVisual != null) weaponVisual.SetCrashPose(_crashDirection, phase, Mathf.Clamp01(progress));
         }
 
+        // the triangle's tip: the combo hitting point, on the ground under it.
+        private Vector3 CrashTip()
+        {
+            var tip = tuning.combo.GetHitPoint(transform.position, _crashDirection);
+            tip.y = transform.position.y;
+            return tip;
+        }
+
         private void ResolveCrash()
         {
             Play(audioTuning?.crashImpact);
@@ -859,8 +875,7 @@ namespace Game50033
             }
             _crashCharges--;
 
-            _crashTip = combo.GetHitPoint(transform.position, _crashDirection);
-            _crashTip.y = transform.position.y;
+            _crashTip = CrashTip();
             _debugCrashAt = Time.time;
             if (weaponVisual != null) weaponVisual.PlayCrashWaves(_crashTip, _crashDirection);
             if (!_crashVolumeReady) return;
@@ -897,7 +912,9 @@ namespace Game50033
                     if (!isActiveAndEnabled || Player.Health.IsDowned) return;
                 }
 
-                crash.Resolve(crashVolume.DamageMultiplier, _crashBuffer, count, _hitThisCrash, this);
+                if (crash.Resolve(crashVolume.DamageMultiplier, _crashBuffer, count, _hitThisCrash, this)
+                    && isActiveAndEnabled && !Player.Health.IsDowned)
+                    Player.Hitstop.Request(settings.hitstop);
             }
             finally
             {

@@ -1,5 +1,6 @@
 namespace Game50033
 {
+    using System;
     using UnityEngine;
     using UnityEngine.Events;
 
@@ -17,6 +18,7 @@ namespace Game50033
         [SerializeField, Min(0f)] private float shakeDistance = 0.08f;
         [SerializeField, Min(0.01f)] private float shakeDuration = 0.2f;
         [SerializeField] private UnityEvent<int> onHit = new();
+        [SerializeField] private LobbyTutorial lobbyTutorial;
 
         private MaterialPropertyBlock _properties;
         private Vector3 _visualRestPosition;
@@ -24,6 +26,8 @@ namespace Game50033
         private float _hitTime = float.NegativeInfinity;
 
         public int HitCount { get; private set; }
+
+        public event Action<HitInfo, float> Hit;
 
         private void Awake()
         {
@@ -33,14 +37,17 @@ namespace Game50033
 
         public float TakeHit(in HitInfo hit)
         {
+            Debug.Log($"[Dummy] TakeHit {hit.Damage}, listeners: {(Hit != null)}");
             HitCount++;
             _hitTime = Time.time;
             _shakeDirection = transform.InverseTransformDirection(hit.Direction);
             if (hitAnimator) hitAnimator.Play(HitState, 0, 0f);
             onHit.Invoke(HitCount);
             DebugState.RecordPlayerDamage(gameObject.scene, hit, hit.Damage, hit.Damage);
+            Hit?.Invoke(hit, hit.Damage);
             return hit.Damage;
         }
+
 
         private void Update()
         {
@@ -58,5 +65,7 @@ namespace Game50033
             var wobble = shake > 0f ? Mathf.Sin(elapsed * 60f) * shake * shakeDistance : 0f;
             visual.transform.localPosition = _visualRestPosition + _shakeDirection * wobble;
         }
+
+
     }
 }

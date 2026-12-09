@@ -108,6 +108,11 @@ namespace Game50033
         public bool IsGamePaused { get; private set; }
         internal float CinematicTimeScale => _cinematicTimeScale;
         [SerializeField] private GameObject pauseMenu;
+        [SerializeField] private GameObject tutorialPromptMenu;
+        private bool _tutorialPromptOpen;
+        private bool _tutorialPromptShown;
+        public bool IsTutorialPromptOpen => _tutorialPromptOpen;
+        public event Action TutorialAccepted;
 
         private void Awake()
         {
@@ -188,6 +193,7 @@ namespace Game50033
 
         private void Update()
         {
+            if (IsTutorialPromptOpen) Debug.Log($"prompt open, timeScale = {Time.timeScale}");
             if (IsSceneLoading) return;
             if ((Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
             {
@@ -401,7 +407,7 @@ namespace Game50033
 
         public void TogglePauseMenu()
         {
-            if (!pauseMenu || _loading || IsSceneLoading) return;
+            if (!pauseMenu || _loading || IsSceneLoading || IsTutorialPromptOpen) return;
             IsGamePaused = !IsGamePaused;
             if (pauseMenu.TryGetComponent(out PauseMenu presentation))
             {
@@ -432,7 +438,8 @@ namespace Game50033
         private void LoadScene(string sceneName)
         {
             if (_loading || IsSceneLoading || string.IsNullOrEmpty(sceneName)) return;
-            if (IsGamePaused) TogglePauseMenu();
+            if (IsTutorialPromptOpen) CloseTutorialPrompt();
+            else if (IsGamePaused) TogglePauseMenu();
             if (_cinematicTimeScale != 1f) SetCinematicTimeScale(1f);
             _loading = LoadSceneAsync(sceneName, flow != null ? flow.transitions : null);
         }
@@ -491,6 +498,64 @@ namespace Game50033
             var previous = State;
             State = next;
             StateChanged?.Invoke(previous, next);
+        }
+
+        public void OpenTutorialPrompt()
+        {
+            if (!tutorialPromptMenu || _tutorialPromptShown || IsGamePaused || _loading) return;
+
+            // the scene wipe may still be running: wait for it instead of silently doing nothing
+            if (IsSceneLoading)
+            {
+                StartCoroutine(OpenTutorialPromptWhenReady());
+                return;
+            }
+
+            _tutorialPromptShown = true;
+            _tutorialPromptOpen = true;
+            IsGamePaused = true;
+
+            tutorialPromptMenu.SetActive(true);
+
+            Time.timeScale = 0f;
+            var inputType = "UI";
+            foreach (var player in PlayerInput.all)
+                player.SwitchCurrentActionMap(inputType);
+        }
+
+        private IEnumerator OpenTutorialPromptWhenReady()
+        {
+            while (IsSceneLoading) yield return null;   // unscaled wait: yield return null still runs at timeScale 0
+            OpenTutorialPrompt();
+        }
+
+        private void CloseTutorialPrompt()
+        {
+            if (!tutorialPromptMenu || !_tutorialPromptOpen) return;
+            _tutorialPromptOpen = false;
+            IsGamePaused = false;
+
+            if (tutorialPromptMenu.TryGetComponent(out TutorialPrompt presentation))
+                presentation.Close();               
+            else
+                tutorialPromptMenu.SetActive(false);
+
+            Time.timeScale = _cinematicTimeScale;
+            var inputType = "Player";
+            foreach (var player in PlayerInput.all)
+                player.SwitchCurrentActionMap(inputType);
+        }
+        
+        public void SkipTutorial()
+        {
+            CloseTutorialPrompt();
+            StartRun();
+        }
+
+        public void StartTutorial()
+        {
+            CloseTutorialPrompt();
+            TutorialAccepted?.Invoke();
         }
     }
 }
