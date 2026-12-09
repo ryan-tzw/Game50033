@@ -422,7 +422,7 @@ namespace Game50033
                         info.Angle = Mathf.Abs(angle) * 2f;
                         info.Radius = maxDistance;
                     }
-                    telegraph.Begin(info);
+                    telegraph.Begin(ConfigureWarning(info));
                 }
 
                 float waited = 0f;
@@ -453,6 +453,8 @@ namespace Game50033
             projectile.InitializeProjectile(player, boss, end, this);
             
         }
+
+        protected virtual TelegraphInfo ConfigureWarning(TelegraphInfo info) => info;
 
         protected float GetShotAngle(int shot, int projCount)
         {

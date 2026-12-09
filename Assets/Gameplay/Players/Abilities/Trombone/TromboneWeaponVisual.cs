@@ -30,6 +30,7 @@ namespace Game50033
         private Gesture _gesture;
 
         private Vector3 _direction = Vector3.forward;
+        private Vector3 _guardDirection = Vector3.forward;
         private Vector3 _shotOffset;
         private Vector3 _blockOffset;
         private Vector3 _guardFrom;
@@ -178,7 +179,7 @@ namespace Game50033
             if (!isActiveAndEnabled) return;
             _gesture = Gesture.None;
             _anticipation = 0f;
-            _direction = direction;
+            _guardDirection = direction;
             _guardFrom = weaponPivot.position - transform.position;
             _guardRotation = weaponPivot.rotation;
             _impacted = false;
@@ -229,13 +230,12 @@ namespace Game50033
                 || (_gesture == Gesture.Zone && !_abilities.IsInCommandZone)) _gesture = Gesture.None;
 
             var preparingSpecial = _abilities.IsPreparingSpecial;
-            var bracing = (_abilities.IsGuarding || _abilities.IsPreparingGuard) && _gesture == Gesture.None;
-            var aiming = _gesture != Gesture.None || bracing || preparingSpecial;
-            var direction = aiming ? _direction : _player.AimDirection;
+            var bracing = _abilities.IsGuarding || _abilities.IsPreparingGuard;
+            var direction = bracing ? _guardDirection
+                : _gesture != Gesture.None || preparingSpecial ? _direction : _player.AimDirection;
 
             // Project XZ gameplay aim into the camera plane where the weapon sprite rotates.
-            var viewDirection = new Vector2(Vector3.Dot(direction, _camera.transform.right),
-                Vector3.Dot(direction, _camera.transform.up)).normalized;
+            var viewDirection = ProjectDirection(direction);
             var side = viewDirection.x >= 0f ? 1f : -1f;
             var aimAngle = Mathf.Atan2(viewDirection.y, viewDirection.x) * Mathf.Rad2Deg;
             var angle = aimAngle + side * settings.restingTilt;
@@ -254,12 +254,7 @@ namespace Game50033
                 rotation = UpdateGuardPose(direction, side, out position, out poseScale);
                 snap = true;
             }
-            if (!bracing && _wasBracing) _releaseUntil = Clock + 0.3f;
-            DrawShockwave();
-            var guardFade = 1f - Mathf.Clamp01((Clock - _guardFadeAt) / .3f);
-            if (!bracing && guardFade > 0f) DrawGuardBoundary(guardFade);
-
-            if (_gesture == Gesture.Zone)
+            else if (_gesture == Gesture.Zone)
             {
                 angle = UpdateZonePose(age, aimAngle, side, ref position);
                 rotation = CameraPlaneRotation(angle);
@@ -271,17 +266,22 @@ namespace Game50033
                 snap = true;
             }
 
-            var releasing = _gesture == Gesture.None && !bracing && Clock < _releaseUntil;
-            if (releasing)
+            if (!bracing && _wasBracing) _releaseUntil = Clock + 0.3f;
+            DrawShockwave();
+            var guardFade = 1f - Mathf.Clamp01((Clock - _guardFadeAt) / .3f);
+            if (!bracing && guardFade > 0f) DrawGuardBoundary(guardFade);
+
+            var releasing = !bracing && Clock < _releaseUntil;
+            if (releasing && _gesture == Gesture.None)
                 position += Vector3.up * (settings.anticipationLift * 0.5f
                     * Mathf.Sin(Mathf.PI * (1f - (_releaseUntil - Clock) / 0.3f)));
 
-            ApplyBlockFeedback(direction, ref position);
-            ApplyWeaponPose(position, rotation, poseScale, snap, releasing);
+            ApplyBlockFeedback(_guardDirection, ref position);
+            ApplyWeaponPose(position, rotation, poseScale, snap && !releasing, releasing);
             UpdateSpriteGrip(side, bracing);
 
             if (_gesture == Gesture.Primary || _gesture == Gesture.Special)
-                DrawRelease(age, _gesture == Gesture.Special, side, viewDirection);
+                DrawRelease(age, _gesture == Gesture.Special, side, bracing ? ProjectDirection(_direction) : viewDirection);
             else if (_gesture == Gesture.None && !bracing && _anticipation > 0f && preparingSpecial)
                 DrawSpecialWindup(side);
 
@@ -293,10 +293,16 @@ namespace Game50033
 
         private void UpdateAnticipation(bool preparingSpecial, bool bracing)
         {
+            if (bracing)
+            {
+                _anticipation = 0f;
+                return;
+            }
+
             var settings = tuning.presentation;
             var preparation = 0f;
             if (preparingSpecial) preparation = _abilities.SpecialWindupProgress;
-            else if (_gesture == Gesture.None && !bracing && _player.CanUseAbilities
+            else if (_gesture == Gesture.None && _player.CanUseAbilities
                 && !_player.Movement.IsDodging && _player.Movement.MoveDirection.sqrMagnitude < 0.0001f)
             {
                 var state = _abilities.GetAbilityState(PlayerAbility.Primary);
@@ -515,6 +521,10 @@ namespace Game50033
 
         private Quaternion CameraPlaneRotation(float angle) =>
             _camera.transform.rotation * Quaternion.AngleAxis(angle, Vector3.forward);
+
+        private Vector2 ProjectDirection(Vector3 direction) =>
+            new Vector2(Vector3.Dot(direction, _camera.transform.right),
+                Vector3.Dot(direction, _camera.transform.up)).normalized;
 
         private void DrawRelease(float age, bool special, float side, Vector2 viewDirection)
         {

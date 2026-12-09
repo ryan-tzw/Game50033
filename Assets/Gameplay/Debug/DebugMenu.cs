@@ -30,6 +30,8 @@ namespace Game50033
         private Button _restartEncounter;
         private Button _returnToLobby;
         private Button _resetDiscordance;
+        private Slider _bossDiscordance;
+        private int _shownDiscordancePercent = -1;
         private Button _damageBossButton;
         private Button _killBossButton;
         private Button _restoreBossButton;
@@ -176,6 +178,16 @@ namespace Game50033
             { name = "disable-discordance-increase", focusable = false };
             _discordanceGain.RegisterValueChangedCallback(evt => _session.Debug.DisableDiscordanceIncrease = evt.newValue);
             _encounterControls.Add(_discordanceGain);
+            _bossDiscordance = new Slider("Boss Discordance", 0f, 100f)
+            { name = "boss-discordance", focusable = false };
+            _bossDiscordance.SetEnabled(false);
+            _bossDiscordance.RegisterValueChangedCallback(evt =>
+            {
+                var boss = SelectedBoss;
+                if (!GameManager.IsSceneLoading && boss && boss.TryGetComponent(out BossDiscordance meter))
+                    meter.SetDebugValue(meter.Maximum * (evt.newValue / 100f));
+            });
+            _encounterControls.Add(_bossDiscordance);
             _resetDiscordance = new Button(() => _encounter?.ResetDiscordance())
             { name = "reset-discordance", text = "Reset Discordance", focusable = false };
             _encounterControls.Add(_resetDiscordance);
@@ -386,6 +398,20 @@ namespace Game50033
             _dashHint.style.display = DisplayStyle.None;
             _bossControls.Add(_dashHint);
             content.Add(_bossControls);
+
+            var hud = new Foldout { text = "Combat HUD", value = false };
+            hud.AddToClassList("debug-foldout");
+            content.Add(hud);
+
+            var dashPosition = new Toggle("Dash meters beside character") { focusable = false };
+            dashPosition.SetValueWithoutNotify(_session.Debug.DashMetersBesideCharacter);
+            dashPosition.RegisterValueChangedCallback(evt => _session.Debug.DashMetersBesideCharacter = evt.newValue);
+            hud.Add(dashPosition);
+
+            var resourcePosition = new Toggle("Flow / Pressure beside character") { focusable = false };
+            resourcePosition.SetValueWithoutNotify(_session.Debug.ResourceMeterBesideCharacter);
+            resourcePosition.RegisterValueChangedCallback(evt => _session.Debug.ResourceMeterBesideCharacter = evt.newValue);
+            hud.Add(resourcePosition);
 
             var visualizations = new Foldout { text = "Visualizations", value = false };
             visualizations.AddToClassList("debug-foldout");
@@ -638,6 +664,19 @@ namespace Game50033
             if (show) _hitboxOverlay.MarkDirtyRepaint();
         }
 
+        private void RefreshDiscordanceSlider(BaseBoss boss)
+        {
+            var meter = boss ? boss.GetComponent<BossDiscordance>() : null;
+            var active = meter && meter.IsActive && meter.Maximum > 0f;
+            _bossDiscordance.SetEnabled(active);
+            var value = active ? 100f * (meter.Value / meter.Maximum) : 0f;
+            _bossDiscordance.SetValueWithoutNotify(value);
+            var percent = active ? Mathf.FloorToInt(value) : -1;
+            if (_shownDiscordancePercent == percent) return;
+            _shownDiscordancePercent = percent;
+            _bossDiscordance.label = active ? $"Boss Discordance ({percent}%)" : "Boss Discordance";
+        }
+
         private void Update()
         {
             if (_session == null || _panel == null) return;
@@ -681,6 +720,7 @@ namespace Game50033
                 _discordanceGain.SetValueWithoutNotify(_session.Debug.DisableDiscordanceIncrease);
 
                 var bossAvailable = boss != null && boss.Health != null && !boss.IsDefeated && !GameManager.IsSceneLoading;
+                RefreshDiscordanceSlider(bossAvailable ? boss : null);
 
                 _damageBossButton.SetEnabled(bossAvailable);
                 _killBossButton.SetEnabled(bossAvailable);

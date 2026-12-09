@@ -7,7 +7,7 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
   - **Main menu:** Play opens the mode picker. Use W/S, the arrow keys, the controller stick or the mouse. Select with E or the bottom face button. Settings saves Master, Music and SFX volumes.
   - **Story intro:** Press the confirm input to finish a line or advance dialogue. Hold it to skip to the Lobby.
   - Players carry their instruments and device pairings into every encounter. Fresh encounters reset health, charges and cooldowns.
-  - **Victory:** The team grade and fight time appear over the arena. Stand together in the glowing circle to continue. Final Full Set victories use the run summary and ready-up instead.
+  - **Victory:** The team grade and fight time appear over the arena. Stand together in the glowing circle to continue. After the final Full Set victory, the circle leads to the run summary and lobby ready-up.
   - **Defeat:** The results panel opens once the whole team has been downed and their death animations have finished. Each player confirms the selected action.
   - **Discordance** starts at 0 every fight, rises over time and when players are hit, and drops with each successful Resonance. The boss HUD shows the meter and active buffs. At 33%, conventional damage is reduced. At 66%, the boss waits less between attacks. At 100%, Overcharge strengthens the resistance, further shortens the attack interval, cuts mandatory recovery to one quarter, and removes optional post-attack idle time. These effects lift as Discordance drops. Telegraphs, active attacks and projectile speeds keep their authored timing. Each boss has its own tuning asset in `Assets/Tuning/Encounters/`.
   - Back in the Lobby, everyone keeps their character and stands at their spawn point, ready. Stand in the cyan ring to pick again; new players can join.
@@ -20,7 +20,7 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
 
 Choose a mode after selecting **Play**. **Band Practice** lets the team retry the current encounter after defeat or restart it from pause. On defeat, use left/right to choose Retry Encounter or Back to Lobby, then have everyone confirm with E or the controller's bottom face button. Changing the choice clears all votes.
 
-**Full Set** runs through the three encounters in order. A team defeat or the final victory shows the run summary. Everyone confirms to return to the lobby. The selected mode stays active in the lobby until you go back to the main menu.
+**Full Set** runs through the three encounters in order. A team defeat opens the run summary immediately. After the final victory, stand together in the glowing circle to open it. Everyone confirms to return to the lobby. The selected mode stays active in the lobby until you go back to the main menu.
 
 ## 1. One-time setup on each machine
 
@@ -100,9 +100,9 @@ Cheats also apply to newly joined players. Closing the panel or changing scenes 
 
 ### Gameplay HUD
 
-After picking a class, press **Tab** or **LT** to toggle ability inspection in the lobby or during an encounter. Hover an icon with the mouse or press D-pad left/right to browse. Press Tab/LT again to close. Disable **Toggle Ability Inspection** in `Assets/Tuning/UI/GameplayHUD.asset` to use hold-to-inspect instead. Each player controls their own card. Damage, cooldowns, and charge capacity reflect the instrument's tuning. The compact icons still show live cooldowns and charges.
+After picking a class, hold **Tab** or **LT** to inspect abilities in the lobby or during an encounter. Hover an icon with the mouse or press D-pad left/right to browse. Release Tab/LT to close. Enable **Toggle Ability Inspection** in `Assets/Tuning/UI/GameplayHUD.asset` to use press-to-toggle. Each player controls their own card. Damage, cooldowns, and charge capacity reflect the instrument's tuning. The compact icons still show live cooldowns and charges.
 
-On results screens, hover an award to read its tooltip. On Victory, open the usual **Tab / LT** inspection and press up to select your award or down to return to abilities. On Defeat and Full Set results, **Tab / LT** inspects your awards, and up/down cycles through them when you have more than one. While inspecting a modal result, that player's choose and confirm inputs are reserved for the inspection.
+Encounter victories award each player a medal panel with its description visible. On a Full Set summary, badges record awards from cleared encounters. Hover a badge or hold **Tab / LT** to inspect your awards. Use up/down to cycle through them. While inspecting the summary, that player's confirm input is reserved for inspection.
 
 
 
@@ -158,6 +158,18 @@ Auto-targeted bosses and training targets show one shared lock-on indicator at t
 Tune minimum radius, footprint clearance, thickness, coverage, arc count, rotation, opacity, and acquisition duration and scale in `Assets/Tuning/Combat/LockOnIndicatorTuning.asset`. **Editor Preview Players** is a bit mask: `1`, `3`, `7`, `15` preview the first 1–4 slots on the indicator prefab without Play mode; return it to `0` to hide the preview. It is ignored at runtime. The indicator uses the existing `PixelWorldVFX` transparent path, with ordinary depth testing and no extra render pass.
 
 The shared session prefab creates indicators from player auto-target events. No scene setup is needed. The indicator starts from the selected target’s collider or combat hurtbox, with its own world-space scale. Add **Lock On Indicator Anchor** to the target only if it needs a specific feet transform or world-unit radius.
+
+### Valentino’s fire attacks
+
+Use F1 Encounter Testing to load Valentino. Queue **MolotovAttack** in Phase 1 to see the locked warning and bottle arc. In Phase 2, queue **SpecialSpiralAttack_P2** to test the four rotating emitters, travelling flames and short ground trails. During the phase change, move into the marked safe circle before the fire reaches it.
+
+Tune the cast’s volume height and density, Molotov flight and pool, jet travel speed, trail lifetime and fade, and the exterior ring, warning and damage in `Assets/Tuning/Bosses/Mafia/MafiaFire.asset`. The scene’s arena wall references bound the exterior hazard and flame sweep.
+
+### Volumetric fire showcase
+
+Open `Assets/Scenes/TestScenes/VolumetricFireShowcase.unity` in Play Mode. Pick a preset or use **Overlap** to show the five volumes together. **Replay** restarts ignition, **Extinguish** fades the current fire, and **Pause** freezes its clock. Use **Rotate Camera** and **Toggle Occluders** to check the same volumes against props and character sprites from different angles.
+
+Tune shared flame height, noise, palette, density, fade times and ray samples in `Assets/Tuning/Rendering/VolumetricFire.asset`. **Inspect Trail** isolates the stationary volumetric trail. **Closing Ring** shows the arena warning, contraction and scorch. The showcase has no combat hazards.
 
 ## 3. Testing local multiplayer
 

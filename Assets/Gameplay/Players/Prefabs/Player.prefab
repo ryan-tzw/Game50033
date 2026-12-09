@@ -389,9 +389,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.PlayerRevivalVFX
   downedPrefab: {fileID: 5239038102475906352, guid: 73e613ead94bf44828a3bb74240de439, type: 3}
   revivalPrefab: {fileID: 2112698215750022522, guid: ce119136777f742caa1ffe085c1af800, type: 3}
-  beamLeadSeconds: 2
-  pillarWidth: 1.63125
-  pillarHeight: 1.8
+  tuning: {fileID: 11400000, guid: 55e713304dc674cb884413b8fb133c54, type: 2}
 --- !u!114 &5360019622382832642
 MonoBehaviour:
   m_ObjectHideFlags: 0

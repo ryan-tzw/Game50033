@@ -34,7 +34,7 @@ namespace Game50033
         [Serializable]
         public sealed class SecondarySettings
         {
-            [Min(0f)] public float cooldown = 0.5f;
+            [Min(0f)] public float cooldown = 7f;
             [Min(0f)] public float damage = 2f;
             [Min(0f)] public float resonanceFlowGain = 15f;
             [Min(0.01f)] public float speed = 26f;
@@ -51,8 +51,11 @@ namespace Game50033
         {
             [Min(0f)] public float cooldown = 2f;
             [Min(0.01f)] public float chargeDuration = 1.75f;
+            [Range(0f, 1f)] public float roughMovementChargeRate = 0.5f;
             [Min(0f)] public float minimumDamage = 1f;
             [Min(0f)] public float maximumDamage = 5f;
+            [Tooltip("Radius in world units of the field left by the shot, including its Resonance activation footprint.")]
+            [Min(0.01f)] public float revFieldRadius = 0.5f;
             [Min(0.01f)] public float minimumRevStrength = 0.5f;
             [Min(0.01f)] public float maximumRevStrength = 1.5f;
             [Min(0f)] public float flowCost = 25f;
@@ -69,9 +72,6 @@ namespace Game50033
             [Min(0f)] public float cooldown = 8f;
             [Min(0.01f)] public float invulnerabilityDuration = 0.32f;
             [Min(0f)] public float recovery = 0.1f;
-            [Min(0f)] public float distance = 0.65f;
-            [Min(0.01f)] public float movementDuration = 0.18f;
-            public AnimationCurve movementCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
             [Min(0f)] public float successFlowGain = 15f;
             [Min(1f)] public float successSpeedMultiplier = 1.35f;
             [Min(0f)] public float successSpeedDuration = 1.5f;
@@ -185,11 +185,17 @@ namespace Game50033
             [Min(0f)] public float primaryRecoil = 0.06f;
             [Min(1f)] public float chargedScale = 2.8f;
             [Min(0.01f)] public float flowRadius = 0.55f;
-            [Min(0.01f)] public float chargeRadius = 0.34f;
-            [Tooltip("Camera-right offset and world height above the player's feet; keep the ring outside the body.")]
-            public Vector2 chargeIndicatorOffset = new(0.55f, 1.2f);
-            [Min(0.01f)] public float minimumChargeRadius = 0.16f;
-            [Min(0.001f)] public float chargeLineWidth = 0.055f;
+            [Min(0f)] public float orbFollowDistance = 0.7f;
+            [Tooltip("Vertical offset from the projectile origin. This also affects the shot launch height.")]
+            public float orbHeightOffset;
+            [Min(0.01f)] public float orbFollowSharpness = 9f;
+            [Min(0.01f)] public float orbMinimumRadius = 0.1f;
+            [Min(0.01f)] public float orbMaximumRadius = 0.27f;
+            [Min(0f)] public float orbPulseFrequency = 1.6f;
+            [Range(0f, 0.25f)] public float orbPulseAmount = 0.055f;
+            [Min(0.01f)] public float orbRibbonDuration = 0.26f;
+            [Min(0.001f)] public float orbRibbonWidth = 0.12f;
+            [Min(0.01f)] public float orbUpgradeFlashDuration = 0.28f;
             [Range(0f, 1f)] public float evasionEchoOpacity = 0.4f;
         }
     }

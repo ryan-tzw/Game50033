@@ -58,8 +58,6 @@
 }
 .boss-discordance__marker.boss-marker--reached { background-color: rgb(234, 191, 255); }
 .boss-discordance__marker.boss-marker--pulse { background-color: rgb(255, 246, 255); }
-.boss-discordance__surge { display: none; }
-.boss-discordance--overcharged .boss-discordance__surge { display: flex; }
 .boss-meter__value {
     position: absolute;
     top: 0;

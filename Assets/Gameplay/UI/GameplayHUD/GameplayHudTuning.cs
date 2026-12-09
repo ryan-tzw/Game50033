@@ -29,6 +29,8 @@ namespace Game50033
         [Min(3f)] public float attachedResourceWidth = 12f;
         [Tooltip("Zero matches the height of the dodge stack.")]
         [Min(0f)] public float attachedResourceHeight;
+        [Min(0f)] public float attachedDodgeRowGap = 4f;
+        [Min(0f)] public float attachedResourceRowGap = 4f;
         [Min(0f)] public float attachedDodgeOffset = 30f;
         [Min(0f)] public float attachedResourceOffset = 48f;
         public float attachedMeterBottom = 7f;
@@ -116,7 +118,11 @@ namespace Game50033
         [Min(0f)] public float healthShakeFrequency = 24f;
         public AnimationCurve healthShakeDecay = AnimationCurve.Linear(0f, 1f, 1f, 0f);
         [Header("Downed status")]
-        [Range(0, 1)] public float downedAbilityOpacity = 0.3f;
+        [Range(0f, 1f)] public float downedHudOpacity = 0.62f;
+        public Font revivalCountdownFont;
+        [Min(1f)] public float revivalCountdownSize = 64f;
+        [Min(0f)] public float revivalFlashSeconds = 0.42f;
+        [Range(0f, 1f)] public float revivalFlashOpacity = 0.55f;
         [Header("Typography")]
         public Font font;
         public Font headingFont;
@@ -144,7 +150,7 @@ namespace Game50033
         [Range(1f, 1.25f)] public float portraitHighlightScale = 1.14f;
         [Min(0f)] public float portraitHighlightDuration = 0.22f;
         [Header("Ability Inspection")]
-        public bool toggleAbilityInspection = true;
+        public bool toggleAbilityInspection;
         [Range(0f, 1f)] public float inspectBackingScale = 0.42f;
         [Range(0f, 1f)] public float inspectDitherStrength = 0.38f;
         [Min(0f)] public float inspectGap = 12f;

@@ -119,6 +119,21 @@ namespace Game50033
         [Header("Victory banner")]
         [SerializeField] internal VictoryBannerStyle victoryBanner = new();
 
+        [Serializable]
+        internal sealed class ScoreMeterSpacing
+        {
+            [Tooltip("Gap between the battle duration and the first meter.")]
+            [Min(0f)] public float durationGap = 8f;
+            [Tooltip("Vertical gap between meter rows.")]
+            [Min(0f)] public float rowGap = 6f;
+            [Tooltip("Horizontal gap between each icon and its meter.")]
+            [Min(0f)] public float iconGap = 7f;
+        }
+
+        [Header("Score Meter Spacing")]
+        [SerializeField] internal ScoreMeterSpacing victoryScoreMeters = new();
+        [SerializeField] internal ScoreMeterSpacing fullSetScoreMeters = new() { durationGap = 6f, rowGap = 4f };
+
         [Header("Full Set summary")]
         [Tooltip("Vertical spacing between the label and time row. Negative values tighten the visible gap left by the fonts.")]
         [SerializeField] internal float fullSetTotalLabelGap = -12f;

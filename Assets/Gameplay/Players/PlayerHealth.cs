@@ -45,6 +45,7 @@ namespace Game50033
         internal event Action<IEncounterBoss, int> DamagedByBoss;
         public event Action Downed;
         public event Action Revived;
+        internal event Action RevivalCompleted;
         // Report real hit attempts rejected specifically by ability immunity.
         public event Action AbilityHitAvoided;
         internal event Action DodgeHitAvoided;
@@ -88,6 +89,7 @@ namespace Game50033
             _immuneUntil = Time.time + tuning.revivalImmunityDuration;
             HealthChanged?.Invoke(CurrentHealth, MaxHealth);
             Revived?.Invoke();
+            RevivalCompleted?.Invoke();
         }
 
         internal void CompleteDeathAnimation()

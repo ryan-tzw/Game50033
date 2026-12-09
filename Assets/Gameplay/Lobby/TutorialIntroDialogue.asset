@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfd8fa96918083141aa2d419a94b6479, type: 3}
+  m_Name: TutorialIntroDialogue
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.DialogueScript
+  lines:
+  - id: tutorial_intro_one
+    speaker: 6
+    text: WAITTT...
+  - id: tutorial_intro_two
+    speaker: 6
+    text: Before you leave, I think your instruments needs some tuning...
+  - id: tutorial_walk
+    speaker: 6
+    text: Gather round here kids.
+  - id: tutorial_walkComplete
+    speaker: 6
+    text: Hmm...could have been faster.
+  - id: tutorial_tryDash
+    speaker: 6
+    text: Try using [Space/RT] to dash.
+  - id: tutorial_dash
+    speaker: 6
+    text: Try it out!
+  - id: tutorial_dashComplete
+    speaker: 6
+    text: Much better... Use your dashes wisely though.
+  - id: tutorial_dash_info
+    speaker: 6
+    text: 'They can save you from taking damage but you only have 2 charges before
+      you need to start recharging. '
+  - id: tutorial_abilities
+    speaker: 6
+    text: Now, on to the abilities.
+  - id: tutorial_abilities_info
+    speaker: 6
+    text: 'On the bottom of the screen, you can see that you all each have 4 different
+      abilities.
+
+      3 attacks and 1 defensive abilities.'
+  - id: tutorial_abilities_read
+    speaker: 6
+    text: You can press Tab/LB to read each of your abilities.
+  - id: tutorial_abilities_test
+    speaker: 6
+    text: Now, test it on me. Play me some music!
+  - id: tutorial_abilities_complete
+    speaker: 6
+    text: 'Great job!
+
+      Now, I am sure you noticed that there are 2 different
+      badges above some of your abilities.'
+  - id: tutorial_rev_icon
+    speaker: 6
+    text: 'icon represents reverberation abilities.
+
+      It allows you to set up
+      opportunities for your teammates to do additional damage.'
+  - id: tutorial_res_icon
+    speaker: 6
+    text: 'icon represents resonance abilities.
+
+      It allows you to trigger your
+      teammates reverberation abilities '
+  - id: tutorial_rev_res_info
+    speaker: 6
+    text: Take note that you cannot trigger your own reverberation attacks.
+  - id: tutorial_rev_res_test
+    speaker: 6
+    text: Now go ahead, give it a try on me.
+  - id: tutorial_discordance
+    speaker: 6
+    text: 'Nicely Done.
+
+      Each boss will have a discordance bar, that will fill
+      gradually throughout the fight.
+
+      Taking damage also increases the meter.'
+  - id: tutorial_discordance_phaseOne
+    speaker: 6
+    text: When the discordance meter passes 33%, the boss will start taking less
+      damage from your attacks
+  - id: tutorial_discordance_phaseTwo
+    speaker: 6
+    text: When the discordance meter passes 66%, the boss will start attacking more
+      frequently.
+  - id: tutorial_discordance_phaseThree
+    speaker: 6
+    text: And finally 100%, the bosses's number and speed of projectile will increase
+      significantly.
+  - id: tutorial_discordance_counter
+    speaker: 6
+    text: "However, fear not! \nSuccessful Reverberation\u2013Resonance interactions
+      reduces the bosses discordance meter. "
+  - id: tutorial_discordance_demo
+    speaker: 6
+    text: Give it a shot, Let it rip!
+  - id: tutorial_discordance_info
+    speaker: 6
+    text: 'Awesome~
+
+      Just remember to always time your abilites with your teammates
+      and you will be fine.'
+  - id: tutorial_end
+    speaker: 6
+    text: Thats all I got folks. Off you go...

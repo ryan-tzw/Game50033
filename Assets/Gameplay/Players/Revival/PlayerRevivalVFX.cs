@@ -1,6 +1,8 @@
 namespace Game50033
 {
     using UnityEngine;
+    using UnityEngine.InputSystem;
+    using UnityEngine.InputSystem.Utilities;
     using UnityEngine.SceneManagement;
 
     [DisallowMultipleComponent, RequireComponent(typeof(PlayerHealth), typeof(Player))]
@@ -9,10 +11,11 @@ namespace Game50033
     {
         [SerializeField] private DownedIndicator downedPrefab;
         [SerializeField] private RevivalEffect revivalPrefab;
-        [SerializeField, Min(0.01f)] private float beamLeadSeconds = 2f;
-        [SerializeField, Min(0.01f)] private float pillarWidth = 1.63125f;
-        [SerializeField, Min(0.01f)] private float pillarHeight = 1.8f;
+        [SerializeField] private PlayerRevivalTuning tuning;
         private Player _player;
+        private PlayerInput _input;
+        private Gamepad _rumbling;
+        private float _rumbleEnds;
         private PlayerHealth _health;
         private DownedIndicator _downed;
         private RevivalEffect _revival;
@@ -23,13 +26,14 @@ namespace Game50033
         {
             _player = GetComponent<Player>();
             _health = GetComponent<PlayerHealth>();
+            _input = GetComponent<PlayerInput>();
         }
 
         private void OnEnable()
         {
-            if (downedPrefab == null || revivalPrefab == null || !revivalPrefab.IsConfigured)
+            if (tuning == null || downedPrefab == null || revivalPrefab == null || !revivalPrefab.IsConfigured)
             {
-                Debug.LogError("Assign the downed and revival prefabs", this);
+                Debug.LogError("Assign the revival tuning and both prefabs.", this);
                 enabled = false;
                 return;
             }
@@ -37,7 +41,7 @@ namespace Game50033
             if (_revival == null) _revival = Instantiate(revivalPrefab, transform);
             Clear();
             _health.Downed += HandleDowned;
-            _health.Revived += HandleRevived;
+            _health.RevivalCompleted += HandleRevived;
             _health.HealthReset += Clear;
             SceneManager.activeSceneChanged += SceneChanged;
             if (_health.IsDowned) HandleDowned();
@@ -53,39 +57,59 @@ namespace Game50033
 
         private void HandleRevived()
         {
-            var successfulRevival = _awaitingRevival && _player.isActiveAndEnabled && !_health.RevivalPrevented;
-            // HealthReset clears the pending revival before Revived fires
             Clear();
-            if (!successfulRevival) return;
+            if (!_player.isActiveAndEnabled || GameManager.IsSceneLoading) return;
             _finishing = true;
             _revival.gameObject.SetActive(true);
-            _revival.PlayFinish();
+            _revival.PlayFinish(tuning.finishIntensity);
+            if (Application.isFocused) PlayPairedRumble();
+        }
+
+        private void PlayPairedRumble()
+        {
+            if (!_player.HasActiveInput || tuning.rumbleSeconds <= 0f) return;
+            foreach (var device in _input.devices)
+            {
+                if (device is not Gamepad pad || !pad.native || !pad.added) continue;
+                _rumbling = pad;
+                _rumbleEnds = Time.unscaledTime + tuning.rumbleSeconds;
+                pad.SetMotorSpeeds(tuning.rumbleLow, tuning.rumbleHigh);
+                break;
+            }
         }
 
         private void LateUpdate()
         {
-            if (!_player.isActiveAndEnabled || !_health.isActiveAndEnabled) { Clear(); return; }
+            if (!_player.isActiveAndEnabled || !_health.isActiveAndEnabled || GameManager.IsSceneLoading) { Clear(); return; }
+            if (_rumbling != null && (Time.unscaledTime >= _rumbleEnds || !_rumbling.added
+                || !_player.HasActiveInput || !_input.devices.ContainsReference(_rumbling))) StopRumble();
+            var camera = Camera.main;
             _downed.transform.rotation = Quaternion.identity;
-            _revival.SetBillboard(Camera.main, pillarWidth, pillarHeight);
+            _revival.SetBillboard(camera, tuning.pillarWidth, tuning.pillarHeight);
             if (_health.IsDowned)
             {
                 if (!_awaitingRevival) HandleDowned();
                 _downed.gameObject.SetActive(true);
                 var remaining = _health.RevivalRemaining;
-                _downed.Refresh(_player.CharacterTint, 1 - remaining / _downedDuration, _health.RevivalPrevented, remaining, remaining <= beamLeadSeconds, Camera.main);
-                var showBeam = !_health.RevivalPrevented && remaining <= beamLeadSeconds;
+                var showBeam = !_health.RevivalPrevented && remaining <= tuning.beamLeadSeconds;
+                _downed.Refresh(_player.CharacterTint, 1 - remaining / _downedDuration, _health.RevivalPrevented,
+                    remaining, showBeam, camera, tuning);
                 if (showBeam)
                 {
                     _revival.gameObject.SetActive(true);
-                    _revival.SetApproach(1 - Mathf.Clamp01(remaining / Mathf.Max(0.01f, beamLeadSeconds)));
+                    _revival.SetApproach(1 - Mathf.Clamp01(remaining / Mathf.Max(0.01f, tuning.beamLeadSeconds)),
+                        tuning.initialIntensity, tuning.peakIntensity);
                 }
                 else HideRevival();
             }
             else if (_finishing)
             {
-                if (_revival.FinishComplete) Clear();
+                if (_revival.FinishComplete)
+                {
+                    _finishing = false;
+                    HideRevival();
+                }
             }
-            else Clear();
         }
 
         private void HideRevival()
@@ -96,6 +120,7 @@ namespace Game50033
 
         private void Clear()
         {
+            StopRumble();
             _awaitingRevival = _finishing = false;
             if (_downed != null) _downed.gameObject.SetActive(false);
             if (_revival != null) HideRevival();
@@ -103,12 +128,23 @@ namespace Game50033
 
         private void SceneChanged(Scene oldScene, Scene newScene) => Clear();
 
+        private void StopRumble()
+        {
+            if (_rumbling != null && _rumbling.added) _rumbling.SetMotorSpeeds(0f, 0f);
+            _rumbling = null;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) StopRumble();
+        }
+
         private void OnDisable()
         {
             if (_health != null)
             {
                 _health.Downed -= HandleDowned;
-                _health.Revived -= HandleRevived;
+                _health.RevivalCompleted -= HandleRevived;
                 _health.HealthReset -= Clear;
             }
             SceneManager.activeSceneChanged -= SceneChanged;

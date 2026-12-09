@@ -85,7 +85,7 @@ namespace Game50033
             _hitAt = Time.time;
             _stunUntil = _hitAt + tuning.hitstunDuration;
             _player.Hitstop.Clear();
-            _player.Abilities?.Cancel();
+            _player.Abilities?.InterruptForDamage();
             _player.Movement.CancelDisplacement();
 
             _flashing = tuning.flashDuration > 0f;

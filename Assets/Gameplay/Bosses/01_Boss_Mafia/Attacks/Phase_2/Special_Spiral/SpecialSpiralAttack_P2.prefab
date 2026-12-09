@@ -42,9 +42,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 8657998892964492826}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 83480484681c3524baed5920682d1d02, type: 3}
+  m_Script: {fileID: 11500000, guid: 56307da142f646a75bfb64f9a1ee394c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game50033.SpecialSpiralAttack
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.MafiaFlamethrowerAttack
   windUpTime: 1
   activeTime: 5
   recoveryTime: 2
@@ -57,12 +57,12 @@ MonoBehaviour:
   audioTuning: {fileID: 11400000, guid: 0815c408da6eb48b3b281944df47f660, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
-  lingeringObject: {fileID: 5133259734487143826, guid: 7c8ba24a31e7a874089c703ba5d0930d, type: 3}
+  lingeringObject: {fileID: 0}
   homing: 0
   destroyOnArrival: 0
   bouncy: 0
   blockedByObstacles: 0
-  lingeringEffect: 1
+  lingeringEffect: 0
   piercing: 0
   projectileSpeed: 0
   projectileSpeedMultiplier: 1
@@ -74,19 +74,6 @@ MonoBehaviour:
   maxDistance: 30
   bossWindUpAnimationName: WindUp
   bossAttackAnimationName: Spin
-  numberOfPoints: 4
-  radius: 15
-  rotating: 1
-  _rotating: 0
-  rotationSpeed: 3.5
-  newMaterial: {fileID: 2100000, guid: b44b6b1b0af3f9e4da1d09f37d7bc2c9, type: 2}
-  pointsOnLine: 30
-  amplitude: 1.5
-  frequency: 2
-  startWidth: 0.5
-  endWidth: 5
-  waveAngle: 100
-  material: {fileID: 2100000, guid: 29eb871e21830c94d8a35b6f8d5457bc, type: 2}
 --- !u!54 &4448901404150190987
 Rigidbody:
   m_ObjectHideFlags: 0

@@ -12,5 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5ff84830af0f5498d834f6c22c6b524e, type: 3}
   m_Name: DogChargeTuning
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.DogChargeTuning
-  windUpDuration: 0.4
+  windUpDuration: 0.8
   distancePastTarget: 1

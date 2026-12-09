@@ -1,176 +1,188 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
 namespace Game50033
 {
-    using Unity.VisualScripting;
-    using UnityEngine;
-    public class SpecialSpiralAttack : CircularBossAttack
+    public sealed class SpecialSpiralAttack : TargetedBossAttack
     {
-        [Header("Line Attack")]
-        public int pointsOnLine = 8;
-        public float amplitude = 1.5f;
-        public float frequency = 2.0f;
-        public float startWidth;
-        public float endWidth;
-        [Min(90)] public float waveAngle;
-        public Material material;
+        [SerializeField] private MafiaSpiralTuning tuning;
+        private static readonly int AnimationFinishedId = Animator.StringToHash("FinishedAttack");
 
-        private LineRenderer _lr;
+        private MafiaBoss _mafia;
+        private MafiaSpiralProjectiles _projectiles;
+        private Animator _animator;
+        private Vector3 _origin;
+        private float _initialAngle, _rotateAt, _interval;
+        private double _startedAt;
+        private int _emittedWaves, _streams;
+        private bool _running, _released;
+        private Mesh _warningMesh;
+        private MeshRenderer _warning;
+        private RotatingTelegraphArrow _directionArrow;
+        private MaterialPropertyBlock _warningProperties;
+        private Vector3[] _vertices;
+        private Vector2[] _laneData;
 
-        protected override Vector3 CastOrigin => boss.transform.position;
+        internal override float CastDuration => windUpTime + activeTime;
+        public override bool CanStart => tuning && tuning.bullet
+            && tuning.tracerMaterial && tuning.warningAppearance && boss is MafiaBoss;
 
-        protected override void AttackTowardPoint(Vector3 pointOnCircumference)
+        protected override void FireAttack(Player player)
         {
-            GameObject lineRendererObject = new GameObject("Line Attack");
-            _lr = lineRendererObject.AddComponent<LineRenderer>();
-            MeshRenderer _meshRenderer = lineRendererObject.AddComponent<MeshRenderer>();
-            MeshFilter _meshFilter = lineRendererObject.AddComponent<MeshFilter>();
-            Mesh _mesh = new Mesh();
-            lineRendererObject.transform.SetParent(transform);
+            if (!CanStart || _running) return;
 
-            _lr.positionCount = pointsOnLine;
-            _lr.SetPosition(0, transform.position);
-            _lr.SetPosition(pointsOnLine - 1, pointOnCircumference);
-            _lr.startWidth = startWidth;
-            _lr.endWidth = endWidth;
-            _lr.alignment = LineAlignment.TransformZ;
-            _lr.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-
-            CalculateSpirals(pointOnCircumference);
-            _lr.Simplify(0.05f);
-            CreateCollisions();
-
-            _lr.BakeMesh(_mesh, true);
-
-            _meshFilter.mesh = _mesh;
-            _meshRenderer.material = material;
-            lineRendererObject.transform.position += new Vector3(0f, 0.01f, 0f);
-            lineRendererObject.transform.rotation = Quaternion.Euler(0f, 0f, 0f);
-            Destroy(_lr);
-
-            _matColor = material.color;
-            _matColorTranslucent = material.color;
-            _matColorTranslucent.a = 0.5f;
-
-            _meshRenderers.Add(_meshRenderer);
+            _mafia = (MafiaBoss)boss;
+            _projectiles = _mafia.GetSpiralProjectiles(tuning);
+            _origin = boss.transform.position;
+            _origin.y = _mafia.FireGroundY;
+            _streams = Mathf.Clamp(tuning.streams, 1, 12);
+            _interval = Mathf.Max(.01f, tuning.shotInterval);
+            _initialAngle = 60f * Random.Range(0, 6);
+            _rotateAt = Mathf.Max(0f, windUpTime - tuning.rotatingWindup);
+            _startedAt = Time.timeAsDouble;
+            _emittedWaves = 0;
+            _running = true;
+            _released = false;
+            _animator = boss.GetComponentInChildren<Animator>();
+            if (_animator) _animator.SetBool(AnimationFinishedId, false);
+            if (bossWindUpAnimationId != 0) boss.PlayAnimationTrigger(bossWindUpAnimationId);
+            CreateWarning();
+            PresentWarning(0f);
         }
 
-        void OnTriggerEnter(Collider other)
+        private new void Update()
         {
-            if (_rotating && _alreadyBlinked && other.TryGetComponent(out Player player))
+            if (!_running) return;
+            var age = Time.timeAsDouble - _startedAt;
+            if (age < windUpTime)
             {
-                player.Health.TryTakeDamage(1, transform.position - player.transform.position);
-                Debug.Log("Player damaged");
+                PresentWarning((float)age);
+                return;
             }
+            if (!_released)
+            {
+                _released = true;
+                HideWarning();
+                if (bossAttackAnimationId != 0) boss.PlayAnimationTrigger(bossAttackAnimationId);
+            }
+            EmitThrough(age - windUpTime);
+            if (age < CastDuration) PlayReleaseSound();
+            else Finish();
         }
 
-        private void CalculateSpirals(Vector3 pointOnCircumference)
+        private void EmitThrough(double firingAge)
         {
-            GameObject linger = new GameObject("Linger Line");
-            float t;
-            Vector3 direction = (pointOnCircumference - transform.position).normalized;
-            Vector3 offsetDir = Quaternion.AngleAxis(waveAngle, Vector3.up) * direction;
-
-            if (_lingering) linger.transform.SetParent(lingerHolder.transform);
-            else Destroy(linger);
-
-            for (int i = 1; i < pointsOnLine - 1; i++)
+            if (!_projectiles || !_mafia || _mafia.IsDefeated) return;
+            // A late frame catches up at the original emission times and angles.
+            for (var emitted = _emittedWaves * (double)_interval;
+                emitted <= firingAge && emitted < activeTime;
+                emitted = ++_emittedWaves * (double)_interval)
             {
-                t = (float)i / (pointsOnLine - 1);
-                Vector3 point = Vector3.Lerp(transform.position, pointOnCircumference, t);
-                float wave = Mathf.Sin(t * Mathf.PI * frequency) * amplitude;
-                float x = offsetDir.x * wave;
-                float z = offsetDir.z * wave;
-                Vector3 newPoint = new Vector3(point.x + x, point.y, point.z + z);
-
-                _lr.SetPosition(i, newPoint);
-                if (_lingering)
+                var age = windUpTime + (float)emitted;
+                var origin = _origin + Vector3.up * tuning.projectileHeight;
+                for (var arm = 0; arm < _streams; arm++)
                 {
-                    GameObject lingerObject = Instantiate(lingeringObject, newPoint, Quaternion.identity);
-                    lingerObject.transform.SetParent(linger.transform);
+                    var direction = DirectionAt(age, arm);
+                    _projectiles.Launch(origin, direction, _startedAt + windUpTime + emitted, _attackDamage);
                 }
             }
         }
 
-        private void CreateCollisions()
+        private Vector3 DirectionAt(float age, int arm)
         {
-            var debug = _rotating ? FindAnyObjectByType<GameSession>()?.Debug : null;
-            float cumulativeDistance = 0f;
-            float[] distances = new float[_lr.positionCount];
-            float totalDistance = 0f;
-            for (int i = 0; i < _lr.positionCount - 1; i++)
-            {
-                float distance = Vector3.Distance(_lr.GetPosition(i), _lr.GetPosition(i + 1));
-                distances[i] = distance;
-                totalDistance += distance;
-            }
-
-            for (int i = 0; i < _lr.positionCount - 1; i++)
-            {
-                Vector3 startPoint = _lr.GetPosition(i);
-                Vector3 endPoint = _lr.GetPosition(i + 1);
-                Vector3 direction = endPoint - startPoint;
-                Vector3 normalizedDirection = direction.normalized;
-                normalizedDirection.y = 0f;
-                float distance = distances[i];
-
-                GameObject boxColObject = InstantiateBoxCollider();
-                BoxCollider boxCollider = boxColObject.GetComponent<BoxCollider>();
-
-                float excess = 0f;
-                float t;
-                float xSize;
-                Vector3 worldPos;
-                Vector3 sectionedCenter = new Vector3();
-
-                if (distance > 1.0f)
-                {
-                    int count = Mathf.FloorToInt(distance);
-                    excess = distance - count;
-                    sectionedCenter = startPoint + normalizedDirection / 2;
-                    for (int j = 0; j < count; j++)
-                    {
-                        GameObject sectionedBox = InstantiateBoxCollider();
-                        BoxCollider sectionedBoxCol = sectionedBox.GetComponent<BoxCollider>();
-                        if (j > 0) sectionedCenter += normalizedDirection;
-                        cumulativeDistance += 1.0f;
-                        t = cumulativeDistance / totalDistance;
-                        xSize = _lr.widthCurve.Evaluate(t) * _lr.widthMultiplier * 0.9f;
-                        sectionedBoxCol.size = new Vector3(xSize, 1, 1.0f);
-                        sectionedBox.transform.rotation = Quaternion.LookRotation(normalizedDirection);
-                        worldPos = new Vector3(sectionedCenter.x, 0f, sectionedCenter.z);
-                        sectionedBox.transform.position = worldPos;
-                        sectionedBox.transform.SetParent(transform, true);
-                        debug?.RegisterBossCollider(this, sectionedBoxCol);
-                    }
-                }
-
-                if (excess > 0f && excess < 0.2f)
-                {
-                    Destroy(boxColObject);
-                    continue;
-                }
-
-                Vector3 centerPoint = (distance > 1.0f) ? sectionedCenter + normalizedDirection * (1 - excess) : (startPoint + direction / 2);
-
-                cumulativeDistance += (excess > 0f) ? excess : distance;
-                t = cumulativeDistance / totalDistance;
-                xSize = _lr.widthCurve.Evaluate(t) * _lr.widthMultiplier * 0.9f;
-                float zSize = (excess > 0f) && (distance > 1.0f) ? excess : distance;
-                boxCollider.size = new Vector3(xSize, 1, zSize);
-                boxColObject.transform.rotation = Quaternion.LookRotation(normalizedDirection);
-
-                worldPos = new Vector3(centerPoint.x, 0f, centerPoint.z);
-                boxColObject.transform.position = worldPos;
-                boxColObject.transform.SetParent(transform, true);
-                debug?.RegisterBossCollider(this, boxCollider);
-            }
+            var degrees = _initialAngle + Mathf.Max(0f, age - _rotateAt) * tuning.rotationSpeed + arm * 360f / _streams;
+            var radians = degrees * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Sin(radians), 0f, Mathf.Cos(radians));
         }
 
-        private GameObject InstantiateBoxCollider()
+        private void CreateWarning()
         {
-            GameObject boxColObject = new GameObject("Box Collider");
-            BoxCollider boxCollider = boxColObject.AddComponent<BoxCollider>();
-            boxCollider.isTrigger = true;
-            return boxColObject;
+            var visual = new GameObject("Spiral tracer warning") { layer = LayerMask.NameToLayer("PixelWorldVFX") };
+            visual.transform.SetParent(transform, false);
+            visual.transform.SetPositionAndRotation(_origin + Vector3.up * .035f, Quaternion.identity);
+            _warningMesh = new Mesh { name = "Spiral tracer lanes" };
+            _warningMesh.MarkDynamic();
+            _vertices = new Vector3[_streams * 4];
+            _laneData = new Vector2[_vertices.Length];
+            var uv = new Vector2[_vertices.Length];
+            var indices = new int[_streams * 6];
+            for (var arm = 0; arm < _streams; arm++)
+            {
+                var vertex = arm * 4;
+                var index = arm * 6;
+                uv[vertex] = Vector2.zero;
+                uv[vertex + 1] = Vector2.up;
+                uv[vertex + 2] = Vector2.right;
+                uv[vertex + 3] = Vector2.one;
+                indices[index] = vertex;
+                indices[index + 1] = vertex + 2;
+                indices[index + 2] = vertex + 1;
+                indices[index + 3] = vertex + 1;
+                indices[index + 4] = vertex + 2;
+                indices[index + 5] = vertex + 3;
+            }
+            _warningMesh.vertices = _vertices;
+            _warningMesh.uv = uv;
+            _warningMesh.triangles = indices;
+            visual.AddComponent<MeshFilter>().sharedMesh = _warningMesh;
+            _warning = visual.AddComponent<MeshRenderer>();
+            _warning.sharedMaterial = tuning.tracerMaterial;
+            _warning.shadowCastingMode = ShadowCastingMode.Off;
+            _warning.receiveShadows = false;
+            _warningProperties = new MaterialPropertyBlock();
+            if (tuning.rotationSpeed != 0f && tuning.warningAppearance.RotatingArrowMaterial)
+                _directionArrow = new RotatingTelegraphArrow(visual.transform, tuning.warningAppearance.RotatingArrowMaterial);
+        }
+
+        private void PresentWarning(float age)
+        {
+            var length = _projectiles.TravelDistance;
+            for (var arm = 0; arm < _streams; arm++)
+            {
+                var direction = DirectionAt(age, arm);
+                var side = Vector3.Cross(Vector3.up, direction) * (tuning.laneWidth * .5f);
+                var end = direction * length;
+                var vertex = arm * 4;
+                _vertices[vertex] = -side;
+                _vertices[vertex + 1] = side;
+                _vertices[vertex + 2] = end - side;
+                _vertices[vertex + 3] = end + side;
+                var lane = new Vector2(length, arm / (float)_streams);
+                for (var corner = 0; corner < 4; corner++) _laneData[vertex + corner] = lane;
+            }
+            _warningMesh.vertices = _vertices;
+            _warningMesh.uv2 = _laneData;
+            _warningMesh.RecalculateBounds();
+            _warningProperties.SetVector("_TelegraphColor", tuning.warningAppearance.Pulse(age));
+            _warningProperties.SetVector("_Tracer", new Vector4(age, tuning.tracersPerLane, tuning.tracerLength, tuning.tracerSpeed));
+            _warning.SetPropertyBlock(_warningProperties);
+            var angle = _initialAngle + Mathf.Sign(tuning.rotationSpeed) * Mathf.InverseLerp(0f, windUpTime, age) * 360f;
+            _directionArrow?.Present(_origin + Vector3.up * .02f, angle, 1.4f,
+                tuning.rotationSpeed, tuning.warningAppearance.Pulse(age));
+        }
+
+        private void HideWarning()
+        {
+            if (_warning) _warning.gameObject.SetActive(false);
+        }
+
+        private void Finish()
+        {
+            _running = false;
+            if (_animator) _animator.SetBool(AnimationFinishedId, true);
+        }
+
+        public override void Cancel()
+        {
+            if (_running && _released && Time.timeAsDouble >= _startedAt + CastDuration) EmitThrough(activeTime);
+            HideWarning();
+            if (_warning) Destroy(_warning.gameObject);
+            if (_warningMesh) Destroy(_warningMesh);
+            _warning = null;
+            _directionArrow = null;
+            _warningMesh = null;
+            if (_running) Finish();
+            base.Cancel();
         }
     }
 }

@@ -27,6 +27,11 @@ Shader "Experimental/2D Sprite Lit"
         _EdgeColor("Edge Color", Color)                     = (1.0,0.32,0.32,1.0)
         _EdgeBrightness("Edge Brightness", Float)           = 3.0
         _EdgeSaturation("Edge Saturation", Float)           = 1.311 
+        [HideInInspector] [NoScaleOffset] _BossAshMask("Boss Ash Threshold Mask", 2D) = "white" {}
+        [HideInInspector] _BossAshUV("Boss Ash UV", Vector) = (1,1,0,0)
+        [HideInInspector] _BossAshProgress("Boss Ash Progress", Float) = -1
+        [HideInInspector] _BossAshEdgeWidth("Boss Ash Edge Width", Float) = 0
+        [HideInInspector] _BossAshEdgeColor("Boss Ash Edge Color", Color) = (1,1,1,1)
 
         _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
 
@@ -223,6 +228,12 @@ Shader "Experimental/2D Sprite Lit"
             half4 _EdgeColor;
             half _EdgeBrightness;
             half _EdgeSaturation;            
+            TEXTURE2D(_BossAshMask);
+            SAMPLER(sampler_BossAshMask);
+            float4 _BossAshUV;
+            float _BossAshProgress;
+            float _BossAshEdgeWidth;
+            half4 _BossAshEdgeColor;
             
             #include "2DSpriteLitForwardPass.hlsl"
             ENDHLSL
@@ -281,6 +292,10 @@ Shader "Experimental/2D Sprite Lit"
             half _DissolveAmount;
             float4 _NoiseOffset;
             float _NoiseScale;
+            TEXTURE2D(_BossAshMask);
+            SAMPLER(sampler_BossAshMask);
+            float4 _BossAshUV;
+            float _BossAshProgress;
             
             // this fragment shader is a modification of the ShadowPassFragment, taken from
             // Library/PackageCache/com.unity.render-pipelines.universal@37583deabdbe/Shaders/ShadowCasterPass.hlsl
@@ -299,6 +314,12 @@ Shader "Experimental/2D Sprite Lit"
                 
                     float dissolveThreshold = lerp(-0.001, 1.0, _DissolveAmount);
                     clip(dissolveNoise - dissolveThreshold);
+                    if (_BossAshProgress >= 0)
+                    {
+                        float2 ashUV = (dissolveUV - _NoiseOffset.xy) * _BossAshUV.xy + _BossAshUV.zw;
+                        float ashThreshold = SAMPLE_TEXTURE2D(_BossAshMask, sampler_BossAshMask, ashUV).r;
+                        clip(ashThreshold - _BossAshProgress - 0.00001);
+                    }
                     // ====================================================================== 
                 
                 #endif

@@ -400,7 +400,7 @@ namespace Game50033
                 var endHz = tuning.knifeTrackingPulseHz.y;
                 var cycles = elapsed * (startHz + 0.5f * (endHz - startHz) * trackingProgress);
                 var red = _locked ? LowRed + 0.35f : Mathf.Lerp(LowRed, HighRed, 0.5f - 0.5f * Mathf.Cos(cycles * 2f * Mathf.PI));
-                _warningProperties.SetVector(TelegraphColorId, new Vector4(red, red * 0.035f, red * 0.055f, 0.90f));
+                _warningProperties.SetVector(TelegraphColorId, tuning.GetWarningColor(red));
                 foreach (var warning in _warningRenderers) warning.SetPropertyBlock(_warningProperties);
 
                 if (!_locked)

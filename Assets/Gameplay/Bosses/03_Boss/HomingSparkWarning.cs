@@ -40,7 +40,7 @@ namespace Game50033
             {
                 inner.SetColor(tuning.GetWarningPulseColor(_windup));
                 inner.FlashAndFade(0f, _fadeDuration);
-                outer.SetClosing(1f, tuning.sparkWarningOutlineStartScale, tuning.warningGlow.y);
+                outer.SetClosing(1f, tuning.sparkWarningOutlineStartScale, tuning.WarningPeakRed);
                 outer.FlashAndFade(tuning.sparkWarningFlashDuration, _fadeDuration, tuning.sparkWarningFlashIntensity);
             }
 
@@ -79,7 +79,7 @@ namespace Game50033
                 if (_launched) continue;
 
                 inner.SetColor(innerColor);
-                outer.SetClosing(progress, tuning.sparkWarningOutlineStartScale, tuning.warningGlow.y);
+                outer.SetClosing(progress, tuning.sparkWarningOutlineStartScale, tuning.WarningPeakRed);
             }
         }
     }

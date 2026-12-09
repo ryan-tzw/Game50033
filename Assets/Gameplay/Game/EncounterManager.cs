@@ -62,6 +62,7 @@ namespace Game50033
         [Min(1), Tooltip("Target fight duration in seconds for full clear-time points.")]
         public int TargetFightTime = 120;
         internal EncounterScore TeamScore { get; private set; }
+        internal string ResultBossName => _bosses.OfType<BaseBoss>().FirstOrDefault()?.DisplayName;
 
         public IReadOnlyList<Player> LivingPlayers => _session != null ? _session.LivingPlayers : Array.Empty<Player>();
         private IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
@@ -316,9 +317,7 @@ namespace Game50033
                     if (next == GameState.Victory)
                     {
                         FreezeBosses();
-                        ClearEnemyObjects<BaseBossAttack>();
-                        ClearEnemyObjects<BaseBossProjectile>();
-                        ClearEnemyObjects<BaseTelegraphEffect>();
+                        ClearHostileEffects(gameObject.scene);
                     }
                     if (resultMenu) resultMenu.SetActive(true);
                     RefreshReadyLabels();
@@ -340,7 +339,7 @@ namespace Game50033
 
             var index = gameManager.Flow.RunIndex(gameObject.scene.name);
             if (index < 0) return;
-            var bossName = _bosses.OfType<BaseBoss>().FirstOrDefault()?.DisplayName ?? gameManager.Flow.FullSetBossName(index);
+            var bossName = ResultBossName ?? gameManager.Flow.FullSetBossName(index);
             var participants = Players.Where(player => player != null).Select(player => new RunPlayerResult(player.PlayerIndex,
                 player.Character, AwardFor(player.PlayerIndex))).ToArray();
             _session.RecordFullSetEncounter(new RunEncounterResult(index, bossName, TeamScore, participants));
@@ -459,12 +458,19 @@ namespace Game50033
                 if (boss != null) boss.enabled = false;
         }
 
-        private void ClearEnemyObjects<T>() where T : MonoBehaviour
+        internal static void ClearHostileEffects(UnityEngine.SceneManagement.Scene scene)
+        {
+            ClearEnemyObjects<BaseBossAttack>(scene);
+            ClearEnemyObjects<BaseBossProjectile>(scene);
+            ClearEnemyObjects<BaseTelegraphEffect>(scene);
+        }
+
+        private static void ClearEnemyObjects<T>(UnityEngine.SceneManagement.Scene scene) where T : MonoBehaviour
         {
             // Hide attacks now because Destroy waits until the end of the frame
             foreach (var instance in FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (instance == null || instance.gameObject.scene != gameObject.scene) continue;
+                if (instance == null || instance.gameObject.scene != scene) continue;
                 instance.CancelInvoke();
                 instance.StopAllCoroutines();
                 instance.gameObject.SetActive(false);
@@ -476,7 +482,9 @@ namespace Game50033
         {
             return Mathf.RoundToInt(_damage.TryGetValue(player, out var damage) ? damage : 0f);
         }
-        internal EncounterAward AwardFor(int playerSlot) => _awards.GetValueOrDefault(playerSlot);
+        internal EncounterAward? AwardFor(int playerSlot) => TeamScore.Victory
+            ? _awards.GetValueOrDefault(playerSlot)
+            : null;
 
         public string GetBattleScoreGrade() => TeamScore.Grade;
 
@@ -490,7 +498,9 @@ namespace Game50033
                 text = $"Press A / E to {action}  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
             }
             else if (gameManager.State == GameState.Victory)
-                text = "Everyone stand in the glowing circle to continue.";
+                text = gameManager.VictoryLeadsToFullSetSummary
+                    ? "Everyone stand in the glowing circle to view the run summary."
+                    : "Everyone stand in the glowing circle to continue.";
             else return;
             if (resultMenu != null && resultMenu.TryGetComponent<ResultMenu>(out var view))
             {

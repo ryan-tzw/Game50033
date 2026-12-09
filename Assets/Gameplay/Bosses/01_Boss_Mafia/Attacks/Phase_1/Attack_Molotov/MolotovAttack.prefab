@@ -41,13 +41,13 @@ MonoBehaviour:
   m_GameObject: {fileID: 6827079397414142632}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9f84c3e1209467f44a247eb2347738c7, type: 3}
+  m_Script: {fileID: 11500000, guid: 6c11df6627f49bf37a0eca5963f241ec, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game50033.TargetedBossAttack
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.MafiaMolotovAttack
   windUpTime: 1
   activeTime: 0.8
   recoveryTime: 0.2
-  _projectile: {fileID: 3230519977743985606, guid: ba01bf2a15b21734ca3b5bf4e34efce0, type: 3}
+  _projectile: {fileID: 0}
   _numberOfProjectiles: 1
   _numberOfTargets: 4
   _numberOfInterval: 1
@@ -56,19 +56,19 @@ MonoBehaviour:
   audioTuning: {fileID: 11400000, guid: 9026a6b3648f34673a7a7375df8a8fe7, type: 2}
   TriggerAttack: 0
   _targetedPlayers: []
-  lingeringObject: {fileID: 5133259734487143826, guid: 54d8d7139a9254e4f814e8917a5699f4, type: 3}
+  lingeringObject: {fileID: 0}
   homing: 0
   destroyOnArrival: 1
   bouncy: 0
   blockedByObstacles: 1
-  lingeringEffect: 1
+  lingeringEffect: 0
   piercing: 0
   projectileSpeed: 7
   projectileSpeedMultiplier: 1
   projectileHomingHeight: 0
   spreadAngle: 0
   spreadRadius: 0
-  telegraphPrefab: {fileID: 7529340598903449224, guid: 12d5e5c9c8499824780a1a601f527cc6, type: 3}
+  telegraphPrefab: {fileID: 0}
   extendToWall: 0
   maxDistance: 30
   bossWindUpAnimationName: 

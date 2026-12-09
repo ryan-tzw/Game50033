@@ -1,7 +1,6 @@
 namespace Game50033
 {
     using System.Collections.Generic;
-    // using NUnit.Framework;
     using UnityEngine;
 
     [System.Serializable]
@@ -13,7 +12,6 @@ namespace Game50033
         [Min(0f)] public float focusTime;
 
     }
-    /// Timing and player placement for the arena entry
     [CreateAssetMenu(menuName = "Game50033/Tuning/Boss Intro", fileName = "BossIntros")]
     public sealed class BossIntroTuning : ScriptableObject
     {
@@ -21,13 +19,19 @@ namespace Game50033
 
         [Header("Player entrance")]
         [Min(0f)] public float playerSpacing = 1.5f;
-        [Tooltip("How fast players walk through the gap and into place")]
+        [Tooltip("Maximum scripted walk speed in units per second.")]
         [Min(0.1f)] public float walkSpeed = 2f;
-        [Tooltip("Time cap for catching up outside the fence")]
-        [Min(0.1f)] public float entranceWalkDuration = 1.25f;
+        [Tooltip("Optional source for the walk duration and easing.")]
+        [SerializeField] private BossIntroTuning sharedWalkTiming;
+        [Tooltip("Shared arrival time after the scripted walk begins.")]
+        [Min(0.1f)] public float entranceWalkDuration = 1.65f;
         [Tooltip("How close players need to get before moving to the next point")]
         [Min(0.01f)] public float entranceArrivalDistance = 0.05f;
-        [Tooltip("Fraction used to speed up and slow down at each end")]
+        [Tooltip("Fraction of the walk used to accelerate.")]
+        [Range(0.05f, 0.45f)] public float entranceEaseInFraction = 0.12f;
+        [Tooltip("Fraction of the walk used to slow down into the final position.")]
         [Range(0.05f, 0.45f)] public float entranceEaseFraction = 0.25f;
+
+        internal BossIntroTuning WalkTiming => sharedWalkTiming != null ? sharedWalkTiming : this;
     }
 }

@@ -148,12 +148,9 @@ namespace Game50033
         public Color dashDustColor = new(0.77f, 0.69f, 0.59f, 0.92f);
         public Material dashDustMaterial;
 
-        [Header("Warning Pulse")]
-        [Tooltip("Minimum and peak red brightness for beam, orb and spiral warnings. Peak must be at least the minimum.")]
-        [UnityEngine.Serialization.FormerlySerializedAs("spiralWarningGlow")]
-        public Vector2 warningGlow = new(1.7f, 3.4f);
-        [UnityEngine.Serialization.FormerlySerializedAs("spiralWarningPulseHz")]
-        [Min(0f)] public float warningPulseHz = 3.6f;
+        [Header("Warning Appearance")]
+        [SerializeField] private BossTelegraphAppearance warningAppearance;
+        internal float WarningPeakRed => warningAppearance.PeakRed;
 
         [Min(1)] public int beamDamage = 1;
         [InspectorName("Post-Attack Idle"), Min(0f), Tooltip("Seconds spent idle after this attack’s recovery. Zero skips the idle window.")]
@@ -498,8 +495,6 @@ namespace Game50033
         {
             phaseTwoHealth = Mathf.Clamp(phaseTwoHealth, 0f, maxHealth);
             runStopDistance = Mathf.Clamp(runStopDistance, 0f, Mathf.Max(0f, runStartDistance - 0.01f));
-            warningGlow.x = Mathf.Max(0f, warningGlow.x);
-            warningGlow.y = Mathf.Max(warningGlow.x, warningGlow.y);
             lightningFlashDuration.x = Mathf.Clamp(lightningFlashDuration.x, 0f, lightningFlashInterval);
             lightningFlashDuration.y = Mathf.Clamp(lightningFlashDuration.y, lightningFlashDuration.x, lightningFlashInterval);
             spiralDashStartDistance = Mathf.Max(spiralCloseRange, spiralDashStartDistance);
@@ -514,11 +509,9 @@ namespace Game50033
             knifeTrackingPulseHz.y = Mathf.Max(knifeTrackingPulseHz.x, knifeTrackingPulseHz.y);
         }
 
-        internal Vector4 GetWarningPulseColor(float elapsed, float amplitudeScale = 1f)
-        {
-            var pulse = 0.5f - 0.5f * amplitudeScale * Mathf.Cos(elapsed * warningPulseHz * 2f * Mathf.PI);
-            var red = Mathf.Lerp(warningGlow.x, warningGlow.y, pulse);
-            return new Vector4(red, red * 0.035f, red * 0.055f, 0.90f);
-        }
+        internal Vector4 GetWarningPulseColor(float elapsed, float amplitudeScale = 1f) =>
+            warningAppearance.Pulse(elapsed, amplitudeScale);
+
+        internal Vector4 GetWarningColor(float red) => warningAppearance.ColorAt(red);
     }
 }

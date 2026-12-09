@@ -31,6 +31,8 @@ Shader "Game50033/Lightning"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            #include "BossWarningShading.hlsl"
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _CoreColor, _GlowColor, _TelegraphColor;
                 float _Thickness, _GlowIntensity, _Jaggedness, _NoiseScale, _FlickerFrequency;
@@ -76,17 +78,15 @@ Shader "Game50033/Lightning"
                 float distance = abs(y - offset);
                 float core = 1 - smoothstep(_Thickness * 0.55, _Thickness, distance);
                 float band = 1 - smoothstep(0.42, 0.84, distance);
-                float edge = 1 - smoothstep(0.68, 1, abs(y));
+                float edge = BossWarningEdge(abs(y));
                 float flicker = lerp(0.82, 1, Hash(frame + 0.31));
                 half3 bright = _CoreColor.rgb * core + _GlowColor.rgb * band * _GlowIntensity * flicker;
 
                 // the warning uses the full lane continuously, including its corners.
-                float warningBorder = smoothstep(0.55, 0.74, abs(y));
-                float warningAlpha = _TelegraphColor.a * lerp(0.52, 1, warningBorder);
-                half3 warning = _TelegraphColor.rgb * warningAlpha;
+                float4 warning = BossWarningInk(_TelegraphColor, abs(y));
                 float alpha = edge * input.color.a * _Opacity * _Fade;
-                return half4(lerp(bright, warning, _Telegraph) * input.color.rgb * alpha,
-                    lerp(max(core, band * 0.5), warningAlpha, _Telegraph) * alpha);
+                return half4(lerp(bright, warning.rgb, _Telegraph) * input.color.rgb * alpha,
+                    lerp(max(core, band * 0.5), warning.a, _Telegraph) * alpha);
             }
             ENDHLSL
         }

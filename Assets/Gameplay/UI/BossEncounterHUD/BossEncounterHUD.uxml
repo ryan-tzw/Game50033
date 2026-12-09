@@ -37,7 +37,7 @@
             </ui:VisualElement>
             <ui:VisualElement name="haste-status" class="boss-status" picking-mode="Ignore">
                 <ui:VisualElement class="boss-status__icon boss-status__icon--fast-forward" picking-mode="Ignore" />
-                <ui:Label text="Shorter Waits" picking-mode="Ignore" />
+                <ui:Label text="Haste" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:VisualElement name="overcharge-status" class="boss-status" picking-mode="Ignore">
                 <ui:VisualElement class="boss-status__icon boss-status__icon--zap" picking-mode="Ignore" />

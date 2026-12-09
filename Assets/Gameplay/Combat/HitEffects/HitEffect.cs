@@ -32,7 +32,7 @@ namespace Game50033
     }
 
     /// <summary>
-    /// Presentation played where a hit lands: impact sprite, particles, damage number and sound.
+    /// Presentation played where a hit lands: impact, particles, damage number and sound.
     /// One asset per weapon under Assets/Tuning. Shared by every player using that weapon, so it holds no
     /// per-player state; spawned objects belong to the active (encounter) scene and remove themselves.
     /// Each section has a normal and a big-hit style; an empty big style falls back to the normal one.
@@ -41,6 +41,8 @@ namespace Game50033
     public sealed class HitEffect : ScriptableObject
     {
         public RenderingSettings rendering = new();
+        [Tooltip("Shared procedural impact. Leave empty for sprite-based accents.")]
+        public ProceduralHitImpactTuning proceduralImpact;
         public ImpactSpriteSettings impactSprite = new();
         public ParticleSettings particles = new();
         public DamageNumberSettings damageNumbers = new();
@@ -144,7 +146,10 @@ namespace Game50033
             if (layer < 0) layer = 0;
             var facing = hit.Direction.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(hit.Direction) : Quaternion.identity;
 
-            PlayImpactSprite(hit, layer);
+            if (proceduralImpact != null && proceduralImpact.material != null)
+                ProceduralHitImpact.Play(hit, proceduralImpact, layer);
+            else
+                PlayImpactSprite(hit, layer);
 
             var particlePrefab = hit.DamageType switch {
                 HitEffectRequest.Type.Big => particles.bigPrefab,

@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 875852414cdd4b578ca1843cca1684a0, type: 3}
+  m_Name: BlackBoltFinalStrike
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.FinalStrikeTuning
+  slowTimeScale: 0.35
+  slowHoldDuration: 1
+  slowRecoveryDuration: 1
+  cameraSizeScale: 0.65
+  cameraPanDuration: 0.26
+  cameraReturnDuration: 0.35
+  cameraShakeDuration: 0.18
+  cameraShakeAmplitude: 0.12
+  fatalFlashDuration: 0.22
+  spriteShakeDuration: 0.25
+  spriteShakeDistance: 0.18
+  poseHoldDuration: 0.27
+  animationSpeed: 1
+  knockbackDistance: 0.55
+  knockbackDuration: 0.2
+  ashParticleShader: {fileID: 4800000, guid: be49ec14103a42ed916b26f5575346f6, type: 3}
+  dissolveDuration: 1.3
+  erosionNoiseScale: 0.29
+  erosionNoiseWeight: 0.28
+  erosionGrain: 0.14
+  erosionEdgeDuration: 0.115
+  erosionEdgeColor: {r: 0.843, g: 0.788, b: 0.659, a: 1}
+  fineAshParticlesPerPixel: 2
+  ashParticleSize: 1
+  coarseAshSizeMultiplier: 2.07
+  fineAshSizeMultiplier: 2.98
+  ashLifetimeShrinkage: 0.25
+  ashMinimumBrightness: 0.055
+  ashAccentChance: 0.08
+  ashAccentBoost: 0.22
+  ashEmission: 0.06
+  ashFadeStart: 0.45
+  minAshLifetime: 0.55
+  maxAshLifetime: 1.42
+  ashWindDirection: {x: 1, y: 0.4}
+  ashWindStrength: 1.04
+  ashLiftStrength: 1
+  ashTurbulence: 1
+  ashDispersalSpeed: 1.34

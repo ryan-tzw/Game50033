@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7faabbc382e61761a21555d54e1b062, type: 3}
+  m_Name: MafiaSpiral
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.MafiaSpiralTuning
+  streams: 5
+  rotationSpeed: 65
+  shotInterval: 0.035
+  projectileSpeed: 8
+  projectileLength: 0.3
+  projectileWidth: 0.12
+  projectileLifetime: 3
+  projectileHeight: 0.25
+  warningAppearance: {fileID: 11400000, guid: 7591cc6b826908365b15ec4fb338ff69, type: 2}
+  tracerMaterial: {fileID: 2100000, guid: 2ae06c27119704ac183e53030b3d670c, type: 2}
+  rotatingWindup: 0.35
+  laneWidth: 0.22
+  tracersPerLane: 3
+  tracerLength: 0.65
+  tracerSpeed: 8
+  bullet: {fileID: 1560855627, guid: fc16b6a8f136ad54f90f23436353f958, type: 3}
+  impactFrames:
+  - {fileID: 51474201, guid: fc16b6a8f136ad54f90f23436353f958, type: 3}
+  - {fileID: -1518795130, guid: fc16b6a8f136ad54f90f23436353f958, type: 3}
+  - {fileID: -709712439, guid: fc16b6a8f136ad54f90f23436353f958, type: 3}
+  - {fileID: -374227938, guid: fc16b6a8f136ad54f90f23436353f958, type: 3}
+  - {fileID: -1329898308, guid: fc16b6a8f136ad54f90f23436353f958, type: 3}
+  impactDuration: 0.1
+  impactSize: 0.32

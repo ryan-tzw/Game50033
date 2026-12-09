@@ -16,6 +16,11 @@ namespace Game50033
         private readonly TromboneAbilities _trombone;
         private readonly CymbalsAbilities _cymbals;
         private readonly VisualElement _abilityRow;
+        private readonly VisualElement _dodgeRow;
+        private readonly VisualElement _resourceRow;
+        private bool _worldMetersVisible;
+        private float _resourceValue, _resourceFlash;
+        private readonly bool _hasResourceMeter;
         private readonly HudAbilityIcon[] _icons = new HudAbilityIcon[4];
         private readonly PlayerAbility[] _slots = new PlayerAbility[4];
         private readonly PlayerAbilityState[] _previous = new PlayerAbilityState[4];
@@ -37,6 +42,7 @@ namespace Game50033
         private Vector3 _world, _anchor;
         private float _rear;
         private bool _visible;
+        private bool _downed;
         internal static int VisibleMeterCount { get; private set; }
         private int _revision = -1;
         private Color _accent;
@@ -51,6 +57,7 @@ namespace Game50033
             _flute = player.Abilities as FluteAbilities;
             _trombone = player.Abilities as TromboneAbilities;
             _cymbals = player.Abilities as CymbalsAbilities;
+            _hasResourceMeter = (_flute != null && _flow != null) || _trombone != null;
             _abilityRow = new VisualElement { name = "character-abilities-" + player.PlayerIndex, pickingMode = PickingMode.Ignore };
             _abilityRow.style.position = Position.Absolute;
             _abilityRow.style.flexDirection = FlexDirection.Row;
@@ -60,6 +67,10 @@ namespace Game50033
                 _icons[i] = new HudAbilityIcon();
                 _abilityRow.Add(_icons[i]);
             }
+
+            _dodgeRow = CreateMeterRow("character-dodge-meters", PaintDodgeMeters);
+            if (_hasResourceMeter)
+                _resourceRow = CreateMeterRow("character-resource-meter", PaintResourceMeter);
 
             // capture in the resting-weapon order; composite the surviving ink after scene post-processing.
             _meters = new GameObject("Rear combat meters", typeof(MeshFilter), typeof(MeshRenderer));
@@ -77,7 +88,17 @@ namespace Game50033
             renderer.sharedMaterial = _material;
             if (_avatar != null) renderer.sortingLayerID = _avatar.sortingLayerID;
 
+            _meters.SetActive(false);
             player.Movement.DodgeChargeRestored += OnDodgeChargeRestored;
+        }
+
+        private VisualElement CreateMeterRow(string name, System.Action<MeshGenerationContext> paint)
+        {
+            var row = new VisualElement { name = name, pickingMode = PickingMode.Ignore };
+            row.style.position = Position.Absolute;
+            row.generateVisualContent += paint;
+            _abilityRow.Add(row);
+            return row;
         }
 
         internal void Refresh(Camera camera, Vector2 panelSize, PlayerHudPanel bottomHud)
@@ -105,6 +126,16 @@ namespace Game50033
             }
 
             _bottomHud = bottomHud;
+            var downed = _player.Health.IsDowned;
+            var seedFlashes = !_visible || downed || _downed;
+            if (seedFlashes)
+            {
+                _dodgeFlashAt.Clear();
+                _lastDodgeRestoreAt = _fullPressureFlashAt = float.NegativeInfinity;
+            }
+            _downed = downed;
+            _abilityRow.EnableInClassList("hud-downed", downed);
+            _abilityRow.style.opacity = downed ? _tuning.downedHudOpacity : 1f;
             var now = Time.time;
             var scale = _tuning.attachedScale;
             var iconSize = _tuning.attachedIconSize * scale;
@@ -128,7 +159,7 @@ namespace Game50033
                 var index = (int)slot;
                 var state = _player.Abilities != null ? _player.Abilities.GetAbilityState(slot) : default;
                 var previous = _previous[index];
-                if (!_visible)
+                if (seedFlashes)
                 {
                     _abilityFlashAt[index] = float.NegativeInfinity;
                 }
@@ -156,64 +187,169 @@ namespace Game50033
             if (!_visible)
             {
                 _abilityRow.style.display = DisplayStyle.Flex;
-                VisibleMeterCount++;
             }
-            _abilityRow.style.left = point.x * panelSize.x + _tuning.attachedAbilityOffset.x * scale
-                - (iconSize * _icons.Length + iconGap * (_icons.Length - 1)) * 0.5f;
-            _abilityRow.style.top = (1f - point.y) * panelSize.y + _tuning.attachedAbilityOffset.y * scale - iconSize * 0.5f;
+            var debug = _player.Session?.Debug;
+            var dodgeBeside = debug?.DashMetersBesideCharacter == true;
+            var resourceBeside = debug?.ResourceMeterBesideCharacter == true;
+            var resourceAbove = _hasResourceMeter && !resourceBeside;
+            var resourceRowOffset = (_tuning.attachedResourceRowGap + ResourceThickness) * scale;
+            var abilityWidth = AbilityRowWidth * scale;
+            var abilityTop = (1f - point.y) * panelSize.y + _tuning.attachedAbilityOffset.y * scale - iconSize * 0.5f;
+            if (resourceAbove)
+            {
+                if (_avatar != null && _avatar.sprite != null)
+                {
+                    // The avatar shader projects its local sprite Y along the camera's up axis.
+                    var spriteScale = _avatar.transform.TransformVector(Vector3.up).magnitude;
+                    var bounds = _avatar.sprite.bounds;
+                    var localBottom = _avatar.flipY ? -bounds.max.y : bounds.min.y;
+                    var spriteBottom = _avatar.transform.position + camera.transform.up * (localBottom * spriteScale);
+                    var spriteBottomY = (1f - camera.WorldToViewportPoint(spriteBottom).y) * panelSize.y;
+                    abilityTop = Mathf.Max(abilityTop, spriteBottomY + _tuning.attachedResourceRowGap * scale);
+                }
+                abilityTop += resourceRowOffset;
+            }
+            _abilityRow.style.left = point.x * panelSize.x + _tuning.attachedAbilityOffset.x * scale - abilityWidth * 0.5f;
+            _abilityRow.style.top = abilityTop;
 
-            DrawMeters(camera, panelSize, point, accent, now);
-            _meters.SetActive(true);
+            var count = _player.Movement.MaxDodgeCharges;
+            var dodgeWidth = Mathf.Max(0f, DodgeStackHeight(count) + count * MeterSlant(_tuning.attachedDodgeHeight));
+            LayoutMeterRow(_dodgeRow, !dodgeBeside, abilityWidth, dodgeWidth, _tuning.attachedDodgeWidth,
+                iconSize + _tuning.attachedDodgeRowGap * scale);
+
+            if (_hasResourceMeter)
+            {
+                UpdateResource(now);
+                LayoutMeterRow(_resourceRow, resourceAbove, abilityWidth, AbilityRowWidth, ResourceThickness,
+                    -resourceRowOffset);
+            }
+
+            var showWorldMeters = (dodgeBeside && count > 0) || (_hasResourceMeter && resourceBeside);
+            if (showWorldMeters) DrawWorldMeters(camera, panelSize, point, now, dodgeBeside, resourceBeside);
+            SetWorldMetersVisible(showWorldMeters);
             _visible = true;
         }
 
-        private void DrawMeters(Camera camera, Vector2 panelSize, Vector3 point, Color accent, float now)
+        private void LayoutMeterRow(VisualElement row, bool show, float abilityWidth, float width, float height, float top)
         {
-            _vertices.Clear();
-            _colors.Clear();
-            _triangles.Clear();
+            row.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!show) return;
+            var scale = _tuning.attachedScale;
+            row.style.left = (abilityWidth - width * scale) * 0.5f;
+            row.style.top = top;
+            row.style.width = width * scale;
+            row.style.height = height * scale;
+            row.MarkDirtyRepaint();
+        }
+
+        private float DodgeStackHeight(int count) =>
+            count * (_tuning.attachedDodgeHeight + _tuning.attachedDodgeGap) - _tuning.attachedDodgeGap;
+
+        private float MeterSlant(float length) => Mathf.Min(_tuning.attachedMeterSlant, length * 0.3f);
+        private float AbilityRowWidth =>
+            _tuning.attachedIconSize * _icons.Length + _tuning.attachedIconGap * (_icons.Length - 1);
+
+        // The slanted end is part of the visible width.
+        private float ResourceRowLength => Mathf.Max(AbilityRowWidth - _tuning.attachedMeterSlant, AbilityRowWidth / 1.3f);
+
+        private float SideResourceLength => _tuning.attachedResourceHeight > 0f
+            ? _tuning.attachedResourceHeight : Mathf.Max(4f, DodgeStackHeight(_player.Movement.MaxDodgeCharges));
+        private float ResourceThickness => _tuning.attachedResourceWidth + (_flute != null ? 3f : 0f);
+
+        private void PaintDodgeMeters(MeshGenerationContext context)
+        {
+            if (!_visible || !_player) return;
+            ClearGeometry();
+            DrawDodgeMeters(Time.time, forUi: true);
+            PaintMeterGeometry(context);
+        }
+
+        private void PaintResourceMeter(MeshGenerationContext context)
+        {
+            if (!_visible || !_player) return;
+            ClearGeometry();
+            DrawResourceMeter(forUi: true);
+            PaintMeterGeometry(context);
+        }
+
+        private void DrawDodgeMeters(float now, bool forUi)
+        {
             var movement = _player.Movement;
             var count = movement.MaxDodgeCharges;
             while (_dodgeFlashAt.Count < count) _dodgeFlashAt.Add(float.NegativeInfinity);
             var cream = _tuning.Foreground;
             var mutedCream = Color.Lerp(cream, _tuning.Ink, 0.27f);
             var recharge = Mathf.Clamp01(1f - movement.DodgeRechargeRemaining / movement.DodgeRechargeTime);
-            var height = _tuning.attachedDodgeHeight;
-            var step = height + _tuning.attachedDodgeGap;
-            var bottom = _tuning.attachedMeterBottom;
-            var stackHeight = count * step - _tuning.attachedDodgeGap;
+            var thickness = _tuning.attachedDodgeWidth;
+            var length = _tuning.attachedDodgeHeight;
+            var step = length + (forUi ? MeterSlant(length) : 0f) + _tuning.attachedDodgeGap;
+            var x = forUi ? thickness * 0.5f : _rear * _tuning.attachedDodgeOffset;
+            var bottom = forUi ? 0f : _tuning.attachedMeterBottom;
             for (var i = 0; i < count; i++)
             {
                 var fraction = i < movement.DodgeCharges ? 1f : i == movement.DodgeCharges ? recharge : 0f;
                 var flash = _tuning.dodgeMeterFlash.Evaluate(now - _dodgeFlashAt[i]);
                 var fill = i < movement.DodgeCharges ? cream : mutedCream;
-                AddMeter(_rear * _tuning.attachedDodgeOffset, bottom + i * step,
-                    _tuning.attachedDodgeWidth, height, fraction, fill, flash);
+                AddMeter(x, bottom + i * step, thickness, length, fraction, fill, flash, forUi);
             }
+        }
 
-            if ((_flute != null && _flow != null) || _trombone != null)
+        private void PaintMeterGeometry(MeshGenerationContext context)
+        {
+            if (_vertices.Count == 0) return;
+            var mesh = context.Allocate(_vertices.Count, _triangles.Count);
+            var scale = _tuning.attachedScale;
+            for (var i = 0; i < _vertices.Count; i++)
             {
-                var resourceHeight = _tuning.attachedResourceHeight > 0f ? _tuning.attachedResourceHeight : stackHeight;
-                var resourceBottom = bottom + (stackHeight - resourceHeight) * 0.5f;
-                var x = _rear * _tuning.attachedResourceOffset;
-                var value = _trombone != null ? Mathf.Clamp01(_trombone.PressureNormalized) : _flow.Normalized;
-                var flash = 0f;
-                if (_trombone != null)
+                var point = _vertices[i];
+                mesh.SetNextVertex(new Vertex
                 {
-                    var full = value >= 1f;
-                    if (_visible && full && !_pressureWasFull) _fullPressureFlashAt = now;
-                    _pressureWasFull = full;
-                    flash = _tuning.fullPressureFlash.Evaluate(now - _fullPressureFlashAt);
-                }
-                AddMeter(x, resourceBottom, _tuning.attachedResourceWidth, resourceHeight, value, accent, flash);
-                if (_flow != null && _flute != null)
-                {
-                    var cost = Mathf.Clamp01(_flute.SpecialFlowCost / Mathf.Max(0.01f, _flow.Maximum));
-                    var width = _tuning.attachedResourceWidth + 3f;
-                    var y = resourceBottom + resourceHeight * cost;
-                    AddRoundedQuadrilateral(x, y - 0.65f, width, 1.3f, _tuning.attachedMeterSlant, 0f, 1f, cream);
-                }
+                    position = new Vector3(point.y * scale, point.x * scale, Vertex.nearZ),
+                    tint = _colors[i]
+                });
             }
+            foreach (var index in _triangles) mesh.SetNextIndex((ushort)index);
+        }
+
+        private void ClearGeometry()
+        {
+            _vertices.Clear();
+            _colors.Clear();
+            _triangles.Clear();
+        }
+
+        private void UpdateResource(float now)
+        {
+            _resourceValue = _trombone != null ? Mathf.Clamp01(_trombone.PressureNormalized) : _flow.Normalized;
+            if (_trombone == null) return;
+            var full = _resourceValue >= 1f;
+            if (_visible && !_downed && full && !_pressureWasFull) _fullPressureFlashAt = now;
+            _pressureWasFull = full;
+            _resourceFlash = _tuning.fullPressureFlash.Evaluate(now - _fullPressureFlashAt);
+        }
+
+        private void DrawResourceMeter(bool forUi)
+        {
+            var length = forUi ? ResourceRowLength : SideResourceLength;
+            var bottom = forUi ? 0f : _tuning.attachedMeterBottom
+                + (DodgeStackHeight(_player.Movement.MaxDodgeCharges) - length) * 0.5f;
+            var x = forUi ? ResourceThickness * 0.5f : _rear * _tuning.attachedResourceOffset;
+            AddMeter(x, bottom, _tuning.attachedResourceWidth, length, _resourceValue, _accent, _resourceFlash, forUi);
+            if (_flow == null || _flute == null) return;
+            var cost = Mathf.Clamp01(_flute.SpecialFlowCost / Mathf.Max(0.01f, _flow.Maximum));
+            var marker = bottom + length * cost;
+            var halfMarker = forUi ? Mathf.Min(0.65f, length * 0.5f) : 0.65f;
+            if (forUi) marker = Mathf.Clamp(marker, halfMarker, length - halfMarker);
+            AddRoundedQuadrilateral(x, marker - halfMarker, ResourceThickness, halfMarker * 2f,
+                forUi ? MeterSlant(length) : _tuning.attachedMeterSlant, 0f, 1f, _tuning.Foreground, forUi);
+        }
+
+        private void DrawWorldMeters(Camera camera, Vector2 panelSize, Vector3 point, float now,
+            bool drawDodge, bool drawResource)
+        {
+            ClearGeometry();
+            if (drawDodge) DrawDodgeMeters(now, forUi: false);
+            if (drawResource && _hasResourceMeter) DrawResourceMeter(forUi: false);
 
             // project to the avatar's depth to keep sizing matched to the panel at any camera zoom.
             var avatarDepth = _avatar != null ? camera.WorldToViewportPoint(_avatar.bounds.center).z : point.z;
@@ -233,33 +369,38 @@ namespace Game50033
             _mesh.SetTriangles(_triangles, 0);
         }
 
-        private void AddMeter(float x, float bottom, float width, float height, float fraction, Color fill, float flash)
+        private void AddMeter(float x, float bottom, float width, float height, float fraction, Color fill, float flash, bool forUi = false)
         {
             var border = Mathf.Min(_tuning.attachedMeterOutline, Mathf.Min(width, height) * 0.3f);
             var radius = _tuning.attachedMeterRadius;
             var slant = Mathf.Min(_tuning.attachedMeterSlant, height * 0.3f);
             var cream = _tuning.Foreground;
-            AddRoundedQuadrilateral(x, bottom, width, height, slant, radius, 1f, cream);
+            AddRoundedQuadrilateral(x, bottom, width, height, slant, radius, 1f, cream, forUi);
             var insetSlant = slant * (width - 2f * border) / width;
             var insetHeight = height - 2f * border;
             var insetWidth = width - 2f * border;
             var insetRadius = Mathf.Max(0f, radius - border);
             var ink = _tuning.Ink;
             AddRoundedQuadrilateral(x, bottom + border, insetWidth, insetHeight, insetSlant,
-                insetRadius, 1f, Color.Lerp(ink, cream, flash * 0.45f));
+                insetRadius, 1f, Color.Lerp(ink, cream, flash * 0.45f), forUi);
             if (fraction > 0f)
             {
                 var fillColor = Color.Lerp(fill, cream, flash);
                 // A brief slightly brighter cream makes the flash visible even on a fully cream fill.
                 fillColor = Color.Lerp(fillColor, Color.white, flash * 0.6f);
                 AddRoundedQuadrilateral(x, bottom + border, insetWidth, insetHeight, insetSlant,
-                    insetRadius, fraction, fillColor);
+                    insetRadius, fraction, fillColor, forUi);
             }
         }
 
         private void AddRoundedQuadrilateral(float x, float bottom, float width, float height, float slant,
-            float radius, float fraction, Color color)
+            float radius, float fraction, Color color, bool forUi = false)
         {
+            if (_downed)
+            {
+                var value = color.grayscale;
+                color = new Color(value, value, value, color.a * (forUi ? 1f : _tuning.downedHudOpacity));
+            }
             var left = x - width * 0.5f;
             var right = x + width * 0.5f;
             var top = height * fraction;
@@ -270,7 +411,7 @@ namespace Game50033
             _corners[3] = new Vector2(right, bottom + slant);
 
             if (top <= 0f) return;
-            var vertexColor = QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color;
+            var vertexColor = !forUi && QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color;
             var start = _vertices.Count;
             for (var i = 0; i < _corners.Length; i++)
             {
@@ -307,12 +448,19 @@ namespace Game50033
             if (_hitReaction != null) _hitReaction.PlayDodgeRecharge(_tuning);
         }
 
+        private void SetWorldMetersVisible(bool visible)
+        {
+            if (_worldMetersVisible == visible) return;
+            _worldMetersVisible = visible;
+            VisibleMeterCount += visible ? 1 : -1;
+            if (_meters != null) _meters.SetActive(visible);
+        }
+
         internal void Hide()
         {
-            if (_visible) VisibleMeterCount--;
+            SetWorldMetersVisible(false);
             _visible = false;
             _abilityRow.style.display = DisplayStyle.None;
-            if (_meters != null) _meters.SetActive(false);
             _dodgeFlashAt.Clear();
             _lastDodgeRestoreAt = float.NegativeInfinity;
             _fullPressureFlashAt = float.NegativeInfinity;

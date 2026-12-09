@@ -16,6 +16,7 @@ namespace Game50033
         private Vector3 _followTarget;
 
         protected override Rect LocalBounds => new Rect(-_radius, -_radius, _radius * 2f, _radius * 2f);
+        protected override bool UsesDefinedBoundary => true;
 
         protected override void Place(TelegraphInfo info)
         {
@@ -44,12 +45,20 @@ namespace Game50033
                 transform.position = Vector3.Lerp(transform.position, _followTarget, 1f - Mathf.Exp(-followSmoothing * Time.deltaTime));
         }
 
-        protected override bool Sample(Vector2 local, out float edgeDistance, out float fillOrder)
+        protected override Vector4 WarningShape => new(2f, _radius, 0f, 0f);
+
+        protected override float ResolveHeight(float authoredOffset)
         {
-            float r = local.magnitude;
-            edgeDistance = _radius - r;
-            fillOrder = r / _radius;   // fills from the centre outward
-            return edgeDistance >= 0f;
+            if (!snapToGround || authoredOffset >= 0f) return authoredOffset;
+
+            // The snap ray can hit the tracked character. Keep the negative offset
+            // where it works and prevent the visual from crossing the opaque floor.
+            var actorLayers = LayerMask.GetMask("Player", "Boss", "BossBody", "Minions");
+            var groundMask = InvisibleWall.ExcludeFrom(Physics.AllLayers) & ~actorLayers;
+            if (!Physics.Raycast(transform.position + Vector3.up * .05f, Vector3.down,
+                out var floor, 5f, groundMask, QueryTriggerInteraction.Ignore)) return authoredOffset;
+
+            return Mathf.Max(authoredOffset, floor.point.y - transform.position.y + .02f);
         }
 
         // Finds the floor directly below a point, so the warning lies on the ground.

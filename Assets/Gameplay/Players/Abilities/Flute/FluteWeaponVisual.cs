@@ -20,8 +20,12 @@ namespace Game50033
         [SerializeField] private TrailRenderer _trail;
         [SerializeField] private Transform abilityCue;
         [SerializeField] private Transform flowNotes;
-        private LineRenderer _chargeRing;
-        private LineRenderer _chargeProgress;
+        private const int OrbSegments = 24;
+        private Mesh _orbMesh;
+        private MeshRenderer _orb;
+        private TrailRenderer _orbRibbon;
+        private SpriteRenderer _orbNote;
+        private readonly Color[] _orbColors = new Color[2 * OrbSegments + 1];
         private LineRenderer _evasionRing;
         private FluteAbilities.Action _previousAction;
         private float _displayedFlow;
@@ -33,13 +37,11 @@ namespace Game50033
         private int _noteSequence;
         private float _noteRate;
         private float _noteEmission;
-        private float _chargeNoteVisibility;
         private LineRenderer _melodyRibbon;
         private MelodyNote[] _evasionEchoes;
         private int _echoesEmitted;
         private int _projectileVisualIndex;
-        private float _fullChargeStartedAt = float.NegativeInfinity;
-        private bool _wasFullyCharged;
+        private float _upgradeStartedAt = float.NegativeInfinity;
         private float _scatterReadyAt;
 
         private struct MelodyNote
@@ -90,8 +92,7 @@ namespace Game50033
             _trail.shadowCastingMode = ShadowCastingMode.Off;
             _trail.emitting = false;
 
-            _chargeRing = CreateLine(abilityCue, "Charge", settings.material, 0.035f);
-            _chargeProgress = CreateLine(abilityCue, "Charge progress", settings.material, 0.02f);
+            BuildChargeOrb();
             _evasionRing = CreateLine(abilityCue, "Evasive state", settings.material, 0.045f);
 
             WarmMelody();
@@ -101,6 +102,57 @@ namespace Game50033
                 renderer.gameObject.layer = _tube.gameObject.layer;
             }
             _root.gameObject.SetActive(false);
+        }
+
+        private void BuildChargeOrb()
+        {
+            var orbObject = new GameObject("Special charge orb");
+            orbObject.transform.SetParent(abilityCue, false);
+            orbObject.AddComponent<MeshFilter>().sharedMesh = _orbMesh = new Mesh { name = "Flute charge orb" };
+            _orbMesh.MarkDynamic();
+            var points = new Vector3[_orbColors.Length];
+            var triangles = new int[9 * OrbSegments];
+            for (var index = 0; index < OrbSegments; index++)
+            {
+                var angle = index * Mathf.PI * 2f / OrbSegments;
+                var rim = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                var inner = 1 + index;
+                var next = 1 + (index + 1) % OrbSegments;
+                points[inner] = rim * 0.67f;
+                points[inner + OrbSegments] = rim;
+                var t = index * 9;
+                triangles[t] = 0;
+                triangles[t + 1] = next;
+                triangles[t + 2] = inner;
+                triangles[t + 3] = inner;
+                triangles[t + 4] = next;
+                triangles[t + 5] = inner + OrbSegments;
+                triangles[t + 6] = next;
+                triangles[t + 7] = next + OrbSegments;
+                triangles[t + 8] = inner + OrbSegments;
+            }
+            _orbMesh.vertices = points;
+            _orbMesh.triangles = triangles;
+            _orb = orbObject.AddComponent<MeshRenderer>();
+            _orb.sharedMaterial = tuning.visuals.material;
+            _orb.shadowCastingMode = ShadowCastingMode.Off;
+            _orb.receiveShadows = false;
+            _orb.enabled = false;
+
+            var ribbon = new GameObject("Charge orb ribbon");
+            ribbon.transform.SetParent(abilityCue, false);
+            _orbRibbon = ribbon.AddComponent<TrailRenderer>();
+            _orbRibbon.sharedMaterial = tuning.visuals.material;
+            _orbRibbon.minVertexDistance = 0.025f;
+            _orbRibbon.endWidth = 0f;
+            _orbRibbon.numCornerVertices = 2;
+            _orbRibbon.shadowCastingMode = ShadowCastingMode.Off;
+            _orbRibbon.receiveShadows = false;
+            _orbRibbon.emitting = false;
+            _orbRibbon.enabled = false;
+
+            if (tuning.melody.noteSprite != null)
+                _orbNote = CreateNoteRenderer("Charge orb note");
         }
 
         private void OnEnable()
@@ -196,7 +248,8 @@ namespace Game50033
                 _previousAction = action;
                 _displayedFlow = Mathf.Lerp(_displayedFlow, _flow.Normalized, blend);
                 PlaceWeapon(camera, blend);
-                DrawAbilityCues(camera, blend);
+                UpdateChargeOrb(camera, blend);
+                DrawEvasionCue();
             }
 
             // Let detached notes drift on world time while the weapon holds its hitstop pose.
@@ -257,8 +310,8 @@ namespace Game50033
             _weapon.localScale = Vector3.one * emphasis;
             _placed = true;
             var restingTint = Color.Lerp(Color.white, settings.color, _displayedFlow * 0.25f);
-            _tube.color = Color.Lerp(restingTint, settings.fullChargeColor,
-                _abilities.IsCharging ? _abilities.ChargeNormalized * 0.8f : 0f);
+            _tube.color = _abilities.ChargeResonating ? Color.Lerp(restingTint, settings.fullChargeColor, 0.8f)
+                : restingTint;
             var ribbonColor = settings.color;
             ribbonColor.a = Mathf.Lerp(0.3f, 0.85f, _displayedFlow);
             _trail.startColor = ribbonColor;
@@ -268,55 +321,62 @@ namespace Game50033
                 || action == FluteAbilities.Action.Release;
         }
 
-        private void DrawAbilityCues(Camera camera, float blend)
+        private void UpdateChargeOrb(Camera camera, float blend)
+        {
+            if (!_abilities.IsCharging)
+            {
+                if (_orb.enabled) ClearChargeOrb();
+                return;
+            }
+
+            var settings = tuning.visuals;
+            var time = _player.Hitstop.ActionTime;
+            var charge = _abilities.ChargeNormalized;
+            _displayedCharge = Mathf.Lerp(_displayedCharge, charge, blend);
+            var position = _abilities.ChargePosition;
+            var radius = Mathf.Lerp(settings.orbMinimumRadius, settings.orbMaximumRadius, _displayedCharge);
+            if (charge >= 1f)
+                radius *= 1f + Mathf.Sin(time * settings.orbPulseFrequency * 2f * Mathf.PI) * settings.orbPulseAmount;
+            var flash = Mathf.Clamp01(1f - (time - _upgradeStartedAt) / settings.orbUpgradeFlashDuration);
+            radius *= 1f + flash * 0.22f;
+            var color = _abilities.ChargeResonating ? settings.fullChargeColor : settings.color;
+            _orb.transform.SetPositionAndRotation(position, camera.transform.rotation);
+            _orb.transform.localScale = Vector3.one * radius;
+            _orbColors[0] = Color.Lerp(color, Color.white, 0.5f + 0.5f * flash);
+            var rim = Color.Lerp(color, _orbColors[0], flash);
+            rim.a = 0.8f;
+            var edge = new Color(color.r, color.g, color.b, 0f);
+            for (var index = 0; index < OrbSegments; index++)
+            {
+                _orbColors[index + 1] = rim;
+                _orbColors[index + 1 + OrbSegments] = edge;
+            }
+            _orbMesh.colors = _orbColors;
+            _orb.enabled = true;
+
+            _orbRibbon.transform.position = position;
+            _orbRibbon.time = settings.orbRibbonDuration;
+            _orbRibbon.startWidth = settings.orbRibbonWidth * Mathf.Lerp(0.5f, 1f, _displayedCharge);
+            _orbRibbon.startColor = color;
+            _orbRibbon.endColor = edge;
+            _orbRibbon.enabled = true;
+            _orbRibbon.emitting = true;
+            if (_orbNote != null)
+            {
+                _orbNote.transform.SetPositionAndRotation(position - camera.transform.forward * 0.015f,
+                    camera.transform.rotation * Quaternion.AngleAxis(Mathf.Sin(time * 3f) * 10f, Vector3.forward));
+                _orbNote.transform.localScale = Vector3.one * (radius * 1.15f / _orbNote.sprite.bounds.size.y);
+                _orbNote.color = _abilities.ChargeResonating
+                    ? new Color(0.25f, 0.15f, 0.07f) : new Color(0.09f, 0.16f, 0.18f);
+                _orbNote.enabled = true;
+            }
+        }
+
+        private void DrawEvasionCue()
         {
             var settings = tuning.visuals;
             var evasionCenter = transform.position + Vector3.up * 0.055f;
             var ground = Quaternion.Euler(90f, 0f, 0f);
-            var releasing = _abilities.CurrentAction == FluteAbilities.Action.Release;
-            var chargeCenter = transform.position + camera.transform.right * settings.chargeIndicatorOffset.x
-                + Vector3.up * settings.chargeIndicatorOffset.y;
-            _chargeRing.enabled = _abilities.IsCharging || releasing;
-            _chargeProgress.enabled = _abilities.IsCharging;
-            if (_abilities.IsCharging)
-            {
-                _displayedCharge = Mathf.Lerp(_displayedCharge, _abilities.ChargeNormalized, blend);
-                var charge = _abilities.ChargeNormalized;
-                var radius = Mathf.Lerp(settings.minimumChargeRadius, settings.chargeRadius, _displayedCharge);
-                var full = charge >= 1f;
-                if (full && !_wasFullyCharged)
-                {
-                    _fullChargeStartedAt = _player.Hitstop.ActionTime;
-                }
-                _wasFullyCharged = full;
-                var shimmer = Mathf.Clamp01(1f - (_player.Hitstop.ActionTime - _fullChargeStartedAt) / 0.22f);
-                _chargeRing.widthMultiplier = settings.chargeLineWidth * (1f + shimmer);
-                _chargeProgress.widthMultiplier = settings.chargeLineWidth;
-                if (full)
-                {
-                    radius *= 1f + 0.05f * Mathf.Sin(_player.Hitstop.ActionTime * 22f);
-                }
-                var chargeColor = full ? settings.fullChargeColor : settings.color;
-                DrawArc(_chargeRing, chargeCenter, camera.transform.rotation, radius, 1f, chargeColor);
-                DrawArc(_chargeProgress, chargeCenter, camera.transform.rotation,
-                    radius * 1.3f, charge, chargeColor);
-            }
-            else if (releasing)
-            {
-                var progress = _abilities.ActionProgress;
-                var releaseColor = Color.Lerp(settings.color, settings.fullChargeColor, _releaseStrength);
-                releaseColor.a = 1f - progress;
-                var radius = Mathf.Lerp(settings.minimumChargeRadius, settings.chargeRadius, _releaseStrength)
-                    * (1f + progress * 0.5f);
-                DrawArc(_chargeRing, chargeCenter + _abilities.ActionDirection * (progress * 0.35f),
-                    camera.transform.rotation, radius, 1f, releaseColor);
-            }
-            else
-            {
-                _displayedCharge = 0f;
-                _wasFullyCharged = false;
-            }
-
             _evasionRing.enabled = _abilities.IsEvasive && _player.Health.AbilityInvulnerabilityRemaining > 0f;
             if (_evasionRing.enabled)
             {
@@ -435,31 +495,28 @@ namespace Game50033
 
         private void UpdateChargeNotes(Camera camera)
         {
-            var deltaTime = _player.Hitstop.IsStopped ? 0f : _player.Hitstop.ActionDeltaTime;
-            var blend = 1f - Mathf.Exp(-12f * deltaTime);
-            _chargeNoteVisibility = Mathf.Lerp(_chargeNoteVisibility, _abilities.IsCharging ? 1f : 0f, blend);
             var charge = _displayedCharge;
-            var radius = Mathf.Lerp(tuning.melody.spiralRadius, 0.1f, charge);
+            var color = _abilities.ChargeResonating ? tuning.visuals.fullChargeColor : tuning.visuals.color;
+            var time = _player.Hitstop.ActionTime;
             var count = _notes.Length - _driftingNoteCount;
             for (var index = 0; index < count; index++)
             {
                 var renderer = _notes[_driftingNoteCount + index].Renderer;
-                renderer.enabled = _chargeNoteVisibility > 0.01f;
-                if (!renderer.enabled)
-                {
-                    continue;
-                }
+                renderer.enabled = _orb.enabled;
+                if (!renderer.enabled) continue;
+
                 var fraction = (float)index / count;
-                var angle = _player.Hitstop.ActionTime * 3f + fraction * Mathf.PI * 2f;
+                var inward = Mathf.Repeat(time * 0.9f + fraction, 1f);
+                var angle = time * 4f + fraction * Mathf.PI * 2f + inward * 1.6f;
+                var radius = Mathf.Lerp(tuning.melody.spiralRadius + 0.24f,
+                    tuning.visuals.orbMaximumRadius * 0.65f, inward);
                 var offset = camera.transform.right * (Mathf.Cos(angle) * radius)
-                    + camera.transform.up * (Mathf.Sin(angle) * radius * 0.55f)
-                    + Vector3.up * ((fraction - 0.5f) * 0.2f * (1f - charge));
-                renderer.transform.SetPositionAndRotation(_weapon.position + offset,
+                    + camera.transform.up * (Mathf.Sin(angle) * radius * 0.72f);
+                renderer.transform.SetPositionAndRotation(_abilities.ChargePosition + offset,
                     camera.transform.rotation * Quaternion.AngleAxis(Mathf.Sin(angle) * 20f, Vector3.forward));
                 renderer.transform.localScale = Vector3.one * (tuning.melody.noteSize
                     / Mathf.Max(0.001f, renderer.sprite.bounds.size.y));
-                var color = Color.Lerp(tuning.visuals.color, tuning.visuals.fullChargeColor, charge);
-                color.a = _chargeNoteVisibility * 0.65f;
+                color.a = Mathf.Sin(inward * Mathf.PI) * Mathf.Lerp(0.55f, 0.85f, charge);
                 renderer.color = color;
             }
         }
@@ -533,7 +590,6 @@ namespace Game50033
             _melodyRibbon.enabled = false;
             _noteRate = 0f;
             _noteEmission = 0f;
-            _chargeNoteVisibility = 0f;
         }
 
         private void HandleSceneChanged(Scene previous, Scene current)
@@ -547,14 +603,20 @@ namespace Game50033
             return _projectileVisualIndex++ % 2 == 0 ? 1f : -1f;
         }
 
-        public void PlayRelease(float charge)
+        internal void PlayChargeUpgrade()
+        {
+            _upgradeStartedAt = _player.Hitstop.ActionTime;
+        }
+
+        public void PlayRelease(float charge, Vector3 position, Vector3 direction)
         {
             if (!isActiveAndEnabled)
             {
                 return;
             }
             _releaseStrength = charge;
-            PlayAccent(_abilities.ChargePosition, _abilities.ActionDirection);
+            ClearChargeOrb();
+            PlayAccent(position, direction);
         }
 
         public void PlayEvasionSuccess()
@@ -577,10 +639,30 @@ namespace Game50033
             }
         }
 
+        private void ClearChargeOrb()
+        {
+            _displayedCharge = 0f;
+            _upgradeStartedAt = float.NegativeInfinity;
+            if (_orb == null) return;
+            _orb.enabled = false;
+            _orbRibbon.emitting = false;
+            _orbRibbon.enabled = false;
+            _orbRibbon.Clear();
+            if (_orbNote != null) _orbNote.enabled = false;
+            if (_notes != null)
+                for (var index = _driftingNoteCount; index < _notes.Length; index++)
+                    _notes[index].Renderer.enabled = false;
+        }
+
+        private void OnDestroy()
+        {
+            if (_orbMesh != null) Destroy(_orbMesh);
+        }
+
         public override void Cancel()
         {
             // Keep the current transform so interrupted gestures blend back into idle.
-            _displayedCharge = 0f;
+            ClearChargeOrb();
             _releaseStrength = 0f;
             _previousAction = FluteAbilities.Action.None;
             if (_trail != null)

@@ -55,7 +55,7 @@ namespace Game50033
             base.OnTriggerEnter(other);
         }
 
-        private void GetBox(BoxCollider box, Vector3 position, out Vector3 center, out Vector3 halfSize)
+        internal void GetBox(BoxCollider box, Vector3 position, out Vector3 center, out Vector3 halfSize)
         {
             var scale = transform.lossyScale;
             center = position + Vector3.Scale(box.center, scale);

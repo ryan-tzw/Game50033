@@ -10,6 +10,7 @@ namespace Game50033
         public float Angle;
         public float Radius;
         public float Width;
+        public Vector2 SweepHalfSize;
 
         public TelegraphInfo(Vector3 from, Vector3 to, float duration)
         {
@@ -19,6 +20,7 @@ namespace Game50033
             Angle = 0f;
             Radius = 0f;
             Width = 0f;
+            SweepHalfSize = Vector2.zero;
         }
     }
     public abstract class BaseTelegraphEffect : MonoBehaviour

@@ -2704,9 +2704,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cb990c2a94a77cf4ebd87f221e8c5fa8, type: 3}
+  m_Script: {fileID: 11500000, guid: 07071f383eed47598e15518f9903c00c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BaseBoss
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.DogBoss
 --- !u!1 &1532305780
 GameObject:
   m_ObjectHideFlags: 0
