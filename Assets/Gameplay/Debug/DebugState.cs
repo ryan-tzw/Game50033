@@ -78,6 +78,8 @@ namespace Game50033
         }
 
         public bool DisableDiscordanceIncrease { get; set; }
+        internal bool DashMetersBesideCharacter { get; set; }
+        internal bool ResourceMeterBesideCharacter { get; set; }
         public bool ShowHitboxes { get; set; }
         public bool ShowInvisibleWalls { get; set; }
         public bool ShowEnemyHurtboxes { get; set; } = true;

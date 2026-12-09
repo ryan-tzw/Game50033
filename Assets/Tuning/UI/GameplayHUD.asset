@@ -24,6 +24,8 @@ MonoBehaviour:
   attachedDodgeGap: 4
   attachedResourceWidth: 12
   attachedResourceHeight: 0
+  attachedDodgeRowGap: 4
+  attachedResourceRowGap: 4
   attachedDodgeOffset: 30
   attachedResourceOffset: 48
   attachedMeterBottom: 7
