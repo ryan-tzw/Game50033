@@ -79,24 +79,6 @@ Shader "Game50033/Resonance/Procedural Activation"
                 return _Tint.rgb * trail * .85 + _Hot.rgb * exp(-length(p) / max(.016, width * .12)) * 1.2;
             }
 
-            float3 Contact(float2 p, float2 d, float t)
-            {
-                float angle = atan2(p.y, p.x) - atan2(d.y, d.x);
-                float radius = length(p);
-                float live = 1. - smoothstep(.24, 1., t);
-                float spark = pow(abs(cos(angle * 3.)), 12.) * Band(radius - .03, .10 * (1. - t * .65));
-                if (_RevisedContact.w > 0.)
-                {
-                    float front = Band(radius - (.035 + Ease(t) * .32), .036);
-                    float corona = exp(-radius * 9.) * (.65 + .35 * cos(angle * 5. + radius * 29. + t * 8.));
-                    float white = exp(-radius * 24.) * (1. - smoothstep(.04, .55, t));
-                    return (_Tint.rgb * (corona * 1.1 + front * .55)
-                        + _Hot.rgb * (white * 2.3 + spark * .85)) * live * _RevisedContact.x;
-                }
-                return (_Hot.rgb * (spark * 1.8 + exp(-radius * 40.))
-                    + _Tint.rgb * Band(radius - .02 - t * .11, .018)) * live;
-            }
-
             float Hash(float2 p)
             {
                 float3 h = frac(p.xyx * .1031);
@@ -311,7 +293,6 @@ Shader "Game50033/Resonance/Procedural Activation"
                 switch ((int)_TimeAndMode.z)
                 {
                     case 0: rgb = Trail(p, f, size, width, age); break;
-                    case 1: rgb = Contact(p / size, f, e); break;
                     case 3: rgb = Burst(ground, View(input.world - _FieldCentre.xyz), forward, size, age, duration); break;
                     case 4:
                     {

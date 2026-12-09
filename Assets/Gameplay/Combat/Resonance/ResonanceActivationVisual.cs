@@ -11,7 +11,7 @@ namespace Game50033
     [DefaultExecutionOrder(1100)]
     internal sealed class ResonanceActivationVisual : MonoBehaviour
     {
-        private enum Study { Trail = 0, Contact = 1, Burst = 3, Standing = 4, Beacon = 9, Particles = 10, Ignition = 11 }
+        private enum Study { Trail = 0, Burst = 3, Standing = 4, Beacon = 9, Particles = 10, Ignition = 11 }
 
         private static readonly Stack<ResonanceActivationVisual> Pool = new();
         private static readonly Dictionary<Shader, Material> Materials = new();
@@ -140,22 +140,18 @@ namespace Game50033
             var visuals = activation.Effect.Visuals;
             var tint = activation.Creator.CharacterTint;
             PlayActivation(visuals, activation.Effect.Glyph, activation.Footprint, activation.VisualEdges,
-                activation.VisualReach, activation.GroundOrigin, activation.GroundAimPoint, activation.AttackDirection,
-                activation.VisualContact, activation.Resonator.CharacterTint, tint);
+                activation.VisualReach, activation.GroundOrigin, activation.GroundAimPoint, activation.AttackDirection, tint);
         }
 
-        internal static (ResonanceActivationVisual Contact, ResonanceActivationVisual Release,
-            ResonanceActivationVisual Motes) PlayActivation(ResonanceVisualTuning visuals, ReverberationGlyph glyph,
+        internal static (ResonanceActivationVisual Release, ResonanceActivationVisual Motes) PlayActivation(ResonanceVisualTuning visuals, ReverberationGlyph glyph,
             ReverberationFieldShape shape, Vector3[] edges, float reach, Vector3 groundOrigin, Vector3 groundAimPoint,
-            Vector3 direction, Vector3 contact, Color incomingTint, Color fieldTint)
+            Vector3 direction, Color fieldTint)
         {
             if (!IsAvailable(visuals)) return default;
-            var t = visuals.unified;
-            var identity = t.revIdentity;
+            var identity = visuals.unified.revIdentity;
             var centre = groundAimPoint;
             centre.y = visuals.rendering.groundHeight;
             groundOrigin.y = centre.y;
-            var spark = Play(visuals, Study.Contact, contact, direction, t.contactDuration, t.impactSize * .62f, incomingTint);
             ResonanceActivationVisual release = null;
             if (glyph == ReverberationGlyph.Amp)
                 release = Play(visuals, Study.Beacon, centre, direction, .34f, reach, fieldTint);
@@ -178,7 +174,7 @@ namespace Game50033
             float delay = glyph == ReverberationGlyph.Burst ? identity.burstCharge : 0f;
             var motes = PlayMotes(visuals, pattern, centre, direction, reach, fieldTint, edges, groundOrigin - centre,
                 .94f + identity.encoreDelay, delay, shape);
-            return (spark, release, motes);
+            return (release, motes);
         }
 
         internal static ResonanceActivationVisual Reconstruct(ResonanceVisualTuning visuals, Vector3 origin,
@@ -354,12 +350,6 @@ namespace Game50033
             {
                 if (_liveAttack && _liveAttack.HitVolume) _origin = _liveAttack.HitVolume.bounds.center;
                 SetBillboard(_origin, _size * 2.2f, _size * 1.65f, _direction, true);
-            }
-            else
-            {
-                var camera = Camera.main;
-                var towardCamera = camera ? -camera.transform.forward : Vector3.up;
-                SetBillboard(_origin + towardCamera * .08f, _size * 1.8f, _size * 1.4f, _direction, false);
             }
             Draw(_origin, _direction);
         }

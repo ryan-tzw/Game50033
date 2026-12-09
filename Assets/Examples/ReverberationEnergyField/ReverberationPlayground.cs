@@ -41,19 +41,18 @@ namespace Game50033.Examples
         {
             internal ReverberationEnergyField Field;
             internal ResonanceUnifiedVisual Body;
-            internal ResonanceActivationVisual Contact, Release, Motes, Reaction, Reconstruction;
+            internal ResonanceActivationVisual Release, Motes, Reaction, Reconstruction;
             internal Transform Origin;
             internal Label Label;
             internal Color Tint;
 
             internal void StopEffects()
             {
-                if (Contact) Contact.Stop();
                 if (Motes) Motes.Stop();
                 if (Reconstruction) Reconstruction.Stop();
                 if (Release) Release.Stop();
                 if (Reaction) Reaction.Stop();
-                Contact = Release = Motes = Reaction = Reconstruction = null;
+                Release = Motes = Reaction = Reconstruction = null;
             }
         }
 
@@ -64,11 +63,11 @@ namespace Game50033.Examples
         private Button _play;
         private Footprint _footprint;
         private RevFootprintMotion _sparks;
-        private bool _playing, _loop, _armed, _built, _centreContact;
-        private bool _showField = true, _showContact = true, _showMotes = true, _showRelease = true, _showReaction = true;
-        private int _selected = -1, _incoming, _incomingColour;
+        private bool _playing, _loop, _armed, _built;
+        private bool _showField = true, _showMotes = true, _showRelease = true, _showReaction = true;
+        private int _selected = -1, _incoming;
         private float _time, _speed = 1f, _baseSize, _aspect;
-        private Vector3 _incomingDirection, _aimOffset;
+        private Vector3 _aimOffset;
         private ReverberationFieldShape _shape;
         private Vector3[] _edges;
         private float _reach;
@@ -146,18 +145,13 @@ namespace Game50033.Examples
             Dropdown(options, new[] { "All five", "Amp", "Burst", "Encore", "Reprise", "Sustain" },
                 _selected + 1, x => { _selected = x - 1; Layout(); });
             Dropdown(options, Footprints, (int)_footprint, x => { _footprint = (Footprint)x; Layout(); });
-            Dropdown(options, new[] { "Edge contact", "Central contact" }, _centreContact ? 1 : 0,
-                x => { _centreContact = x == 1; _built = false; });
             Dropdown(options, new[] { "From left", "From right", "From near", "From far" },
                 _incoming, x => { _incoming = x; _built = false; });
-            Dropdown(options, new[] { "Guitar incoming", "Cymbals incoming", "Trombone incoming", "Flute incoming" },
-                _incomingColour, x => { _incomingColour = x; _built = false; });
             Dropdown(options, new[] { "Orbit", "Slow flicker", "Orbit + slow flicker" },
                 (int)_sparks, x => _sparks = (RevFootprintMotion)x);
 
             var layers = Row(controls);
             Toggle(layers, "Field", _showField, x => _showField = x);
-            Toggle(layers, "Contact", _showContact, x => _showContact = x);
             Toggle(layers, "Motes", _showMotes, x => _showMotes = x);
             Toggle(layers, "Release", _showRelease, x => _showRelease = x);
             Toggle(layers, "REV reaction", _showReaction, x => _showReaction = x);
@@ -246,64 +240,28 @@ namespace Game50033.Examples
             right.y = 0f;
             right.Normalize();
             var forward = Vector3.Cross(right, Vector3.up);
-            _incomingDirection = _incoming switch { 1 => -right, 2 => forward, 3 => -forward, _ => right };
+            var direction = _incoming switch { 1 => -right, 2 => forward, 3 => -forward, _ => right };
             for (int i = 0; i < _samples.Length; ++i)
             {
                 var sample = _samples[i];
                 sample.StopEffects();
                 if (_selected >= 0 && i != _selected || !_armed) continue;
                 var centre = sample.Field.transform.position;
-                var contact = centre + ContactOffset();
-                contact.y = visuals.rendering.groundHeight;
-                var direction = _incomingDirection;
                 float radius = _shape.outerRadius;
                 var glyph = Glyphs[i];
-                (sample.Contact, sample.Release, sample.Motes) = ResonanceActivationVisual.PlayActivation(
-                    visuals, glyph, _shape, _edges, _reach, sample.Origin.position, centre, direction, contact,
-                    palette[_incomingColour].Tint, sample.Tint);
+                (sample.Release, sample.Motes) = ResonanceActivationVisual.PlayActivation(
+                    visuals, glyph, _shape, _edges, _reach, sample.Origin.position, centre, direction, sample.Tint);
                 var replayOrigin = _footprint == Footprint.TromboneSpecial
                     ? sample.Origin.position - new Vector3(_shape.direction.x, 0f, _shape.direction.y) * _shape.halfLength
                     : centre;
                 replayOrigin.y = visuals.rendering.groundHeight;
                 if (glyph is ReverberationGlyph.Reprise or ReverberationGlyph.Encore)
                     sample.Reconstruction = ResonanceActivationVisual.Reconstruct(visuals, replayOrigin, direction, radius, sample.Tint, glyph == ReverberationGlyph.Reprise);
-                sample.Reaction = glyph switch
-                {
-                    ReverberationGlyph.Amp => ResonanceActivationVisual.Ignite(visuals, contact, direction, radius * .3f),
-                    ReverberationGlyph.Sustain => ResonanceActivationVisual.StandingWave(sample.Origin.position, visuals,
-                        _shape, _edges, _reach, SustainDuration, empowered: false, revTint: sample.Tint),
-                    _ => null
-                };
+                if (glyph == ReverberationGlyph.Sustain)
+                    sample.Reaction = ResonanceActivationVisual.StandingWave(sample.Origin.position, visuals,
+                        _shape, _edges, _reach, SustainDuration, empowered: false, revTint: sample.Tint);
             }
             _built = true;
-        }
-
-        private Vector3 ContactOffset()
-        {
-            if (_centreContact || _edges.Length < 4) return Vector3.zero;
-            var ray = -_incomingDirection;
-            float farthest = 0f;
-            for (int i = 0; i < _edges.Length - 2; i += 2)
-            {
-                CheckEdge(_edges[i], _edges[i + 2]);
-                CheckEdge(_edges[i + 1], _edges[i + 3]);
-            }
-            CheckEdge(_edges[0], _edges[1]);
-            CheckEdge(_edges[^2], _edges[^1]);
-            return ray * farthest;
-
-            void CheckEdge(Vector3 a, Vector3 b)
-            {
-                var edge = b - a;
-                float det = Cross(ray, edge);
-                if (Mathf.Abs(det) < .00001f) return;
-                var start = a - _aimOffset;
-                float across = Cross(start, ray) / det;
-                if (across >= 0f && across <= 1f)
-                    farthest = Mathf.Max(farthest, Cross(start, edge) / det);
-            }
-
-            static float Cross(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;
         }
 
         private void Update()
@@ -323,7 +281,6 @@ namespace Game50033.Examples
                 if (!sample.Field.gameObject.activeSelf) continue;
                 sample.Body.FootprintMotionOverride = _sparks;
                 sample.Body.SamplePreview(fieldTime, _armed ? _time : -1f, _showField, _footprint == Footprint.TromboneSpecial, _reach);
-                sample.Contact?.Sample(_time, _showContact);
                 sample.Motes?.Sample(_time, _showMotes);
                 sample.Reconstruction?.Sample(_time, _showReaction);
                 sample.Release?.Sample(_time, _showRelease);
