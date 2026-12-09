@@ -25,6 +25,8 @@ MonoBehaviour:
   selectionRumbleStrength: 0.22
   zoneAurora:
     curtainHeight: 0.85
+    startFadeInSeconds: 0.2
+    startRewindSpeedMultiplier: 2
     unreadyHeightMultiplier: 0.85
     unreadyFadeInSeconds: 0.22
     unreadyFadeOutSeconds: 0.28

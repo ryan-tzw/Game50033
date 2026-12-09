@@ -26,6 +26,7 @@ namespace Game50033
         private MaterialPropertyBlock _properties;
         private Vector4 _geometry;
         private float _completedAt = -1f;
+        private float _startSweep;
         private float _unreadyBlend;
 
         private void Awake()
@@ -53,6 +54,7 @@ namespace Game50033
 
         private void OnDisable()
         {
+            _startSweep = 0f;
             _unreadyBlend = 0f;
             if (_renderer) _renderer.enabled = false;
         }
@@ -85,9 +87,20 @@ namespace Game50033
                 _properties.SetVector(Geometry, geometry);
             }
 
-            float progress = _start ? _start.CountdownProgress : 1f;
+            float progress = 1f;
             float curtainOpacity = 1f;
-            if (_unready)
+            if (_start)
+            {
+                float countdown = _start.CountdownProgress;
+                float duration = Mathf.Max(.001f, _start.CountdownSeconds);
+                // During re-entry the curtain meets the new countdown without snapping to zero.
+                _startSweep = Mathf.Max(countdown,
+                    _startSweep - Time.deltaTime * settings.startRewindSpeedMultiplier / duration);
+                progress = _startSweep;
+                if (!complete && settings.startFadeInSeconds > 0f)
+                    curtainOpacity = Mathf.SmoothStep(0f, 1f, progress * duration / settings.startFadeInSeconds);
+            }
+            else if (_unready)
             {
                 bool active = _unready.IsCountingDown;
                 float target = active ? 1f : 0f;

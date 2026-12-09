@@ -85,7 +85,8 @@ Shader "Game50033/Lobby/Zone Aurora"
                     float halo = core * .38 + soft * .14;
                     float edgeDistance = (angle - progress) * 95;
                     light = lerp(halo, Stepped(halo / .52) * .52, _Style.z * .7)
-                        * lerp(_Style.y, 1, lit * _CurtainOpacity) + exp(-edgeDistance * edgeDistance) * crestEnabled * core * .35;
+                        * lerp(_Style.y, 1, lit * _CurtainOpacity)
+                        + exp(-edgeDistance * edgeDistance) * crestEnabled * core * .35 * _CurtainOpacity;
                     colour = lerp(_ZoneTint.rgb, _Highlight.rgb, lerp(core * .37, Stepped(core * .37), _Style.z));
                 }
                 else

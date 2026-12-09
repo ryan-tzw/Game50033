@@ -32,6 +32,8 @@ namespace Game50033
         public sealed class ZoneAuroraSettings
         {
             [Min(.01f)] public float curtainHeight = .85f;
+            [Min(0f)] public float startFadeInSeconds = .2f;
+            [Min(1f)] public float startRewindSpeedMultiplier = 2f;
             [Min(.01f)] public float unreadyHeightMultiplier = .85f;
             [Min(0f)] public float unreadyFadeInSeconds = .22f;
             [Min(0f)] public float unreadyFadeOutSeconds = .28f;

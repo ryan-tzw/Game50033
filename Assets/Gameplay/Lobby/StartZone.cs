@@ -24,6 +24,7 @@ namespace Game50033
         internal float CountdownProgress => _started ? 1f : _counting
             ? Mathf.Clamp01(1f - _remaining / Mathf.Max(.001f, countdownSeconds)) : 0f;
         internal float Radius => radius;
+        internal float CountdownSeconds => countdownSeconds;
         internal int JoinedCount { get; private set; }
         internal int SpawnedMask { get; private set; }
         internal int InsideMask { get; private set; }
