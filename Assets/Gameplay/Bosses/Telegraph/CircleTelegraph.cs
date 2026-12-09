@@ -12,7 +12,11 @@ namespace Game50033
         [SerializeField] private bool followTarget;
         [SerializeField] private float followSmoothing = 15f;
 
-        private float _radius, _groundY;
+        private const string FloorTag = "Floor";
+        private static RaycastHit[] _groundHits = new RaycastHit[8];
+
+        private float _radius;
+        private int _groundMask;
         private Vector3 _followTarget;
 
         protected override Rect LocalBounds => new Rect(-_radius, -_radius, _radius * 2f, _radius * 2f);
@@ -22,8 +26,9 @@ namespace Game50033
         {
             _radius = info.Radius > 0f ? info.Radius : radius;
 
-            Vector3 centre = snapToGround ? SnapToGround(info.To) : info.To;
-            _groundY = centre.y;
+            if (snapToGround) _groundMask = LayerMask.GetMask("Default", "ToonShading", "Floor");
+            var centre = info.To;
+            if (snapToGround) centre.y = FindGroundHeight(centre);
             _followTarget = centre;
 
             transform.position = centre;
@@ -32,43 +37,45 @@ namespace Game50033
 
         public override void SetTarget(Vector3 from, Vector3 to)
         {
-            // only follow on the ground plane; keep the floor height found in Place
-            if (followTarget) _followTarget = new Vector3(to.x, _groundY, to.z);
+            if (followTarget) _followTarget = to;
         }
 
         protected override void Update()
         {
             base.Update();
+            if (!followTarget) return;
 
-            // glide toward the target instead of snapping, so small jitters are smoothed out
-            if (followTarget)
-                transform.position = Vector3.Lerp(transform.position, _followTarget, 1f - Mathf.Exp(-followSmoothing * Time.deltaTime));
+            // Follow horizontally first, then sample beneath the displayed circle.
+            var current = transform.position;
+            var next = Vector3.Lerp(current, _followTarget, 1f - Mathf.Exp(-followSmoothing * Time.deltaTime));
+            next.y = current.y;
+            if (snapToGround && next != current) next.y = FindGroundHeight(next);
+            transform.position = next;
         }
 
         protected override Vector4 WarningShape => new(2f, _radius, 0f, 0f);
 
-        protected override float ResolveHeight(float authoredOffset)
+        private float FindGroundHeight(Vector3 point)
         {
-            if (!snapToGround || authoredOffset >= 0f) return authoredOffset;
+            var origin = point + Vector3.up * 5f;
+            int count;
+            while ((count = Physics.RaycastNonAlloc(origin, Vector3.down, _groundHits, 20f,
+                _groundMask, QueryTriggerInteraction.Ignore)) == _groundHits.Length)
+            {
+                // Saturated results can omit the floor and are not guaranteed to be sorted.
+                System.Array.Resize(ref _groundHits, _groundHits.Length * 2);
+            }
 
-            // The snap ray can hit the tracked character. Keep the negative offset
-            // where it works and prevent the visual from crossing the opaque floor.
-            var actorLayers = LayerMask.GetMask("Player", "Boss", "BossBody", "Minions");
-            var groundMask = InvisibleWall.ExcludeFrom(Physics.AllLayers) & ~actorLayers;
-            if (!Physics.Raycast(transform.position + Vector3.up * .05f, Vector3.down,
-                out var floor, 5f, groundMask, QueryTriggerInteraction.Ignore)) return authoredOffset;
-
-            return Mathf.Max(authoredOffset, floor.point.y - transform.position.y + .02f);
-        }
-
-        // Finds the floor directly below a point, so the warning lies on the ground.
-        private static Vector3 SnapToGround(Vector3 point)
-        {
-            Vector3 rayStart = point + Vector3.up * 5f;
-            if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, 20f,
-                InvisibleWall.ExcludeFrom(Physics.AllLayers), QueryTriggerInteraction.Ignore))
-                return hit.point;
-            return point;
+            var nearestDistance = float.PositiveInfinity;
+            var groundY = point.y;
+            for (var i = 0; i < count; i++)
+            {
+                var hit = _groundHits[i];
+                if (hit.distance >= nearestDistance || !hit.collider.CompareTag(FloorTag)) continue;
+                nearestDistance = hit.distance;
+                groundY = hit.point.y;
+            }
+            return groundY;
         }
     }
 }

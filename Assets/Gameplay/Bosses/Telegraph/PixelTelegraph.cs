@@ -35,7 +35,6 @@ namespace Game50033
         protected abstract void Place(TelegraphInfo info);
         protected abstract Rect LocalBounds { get; }
         protected abstract Vector4 WarningShape { get; }
-        protected virtual float ResolveHeight(float authoredOffset) => authoredOffset;
         protected virtual bool UsesRadialFill => false;
         protected bool ShowFill => showFill;
         protected virtual bool UsesDefinedBoundary => false;
@@ -55,7 +54,7 @@ namespace Game50033
             var bounds = LocalBounds;
             var scale = new Vector3(bounds.width, bounds.height, 1f);
             _area.transform.localScale = scale;
-            _area.transform.localPosition = new Vector3(bounds.center.x, ResolveHeight(heightAboveGround), bounds.center.y);
+            _area.transform.localPosition = new Vector3(bounds.center.x, heightAboveGround, bounds.center.y);
             if (_fill)
             {
                 _fill.transform.localScale = scale;
