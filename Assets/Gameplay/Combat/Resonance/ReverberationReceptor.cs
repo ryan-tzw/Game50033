@@ -41,8 +41,8 @@ namespace Game50033
                 float legacy = _tuning.activation.completeDuration + _tuning.activation.snapDuration
                     + _tuning.activation.holdDuration;
                 var unified = _tuning.unified;
-                return _unified != null && unified != null && unified.useRevisedActivation && unified.revisedActivation != null
-                    ? Mathf.Max(legacy, unified.revisedActivation.FieldEnd) : legacy;
+                return _unified != null && ResonanceActivationVisual.IsAvailable(_tuning)
+                    ? Mathf.Max(legacy, unified.revIdentity.BodyEnd(_glyph) + .05f) : legacy;
             }
         }
 
@@ -65,7 +65,7 @@ namespace Game50033
                 activation.Attack.GetComponent<ResonanceAttackAccent>()?.SuccessfulContact();
                 if (field.Receptor != null && field.Receptor._unified != null)
                 {
-                    field.Receptor._unified.FadeConsumed(activation.VisualContact);
+                    field.Receptor._unified.FadeConsumed(activation.VisualReach);
                     field.Receptor.enabled = false;
                 }
                 else if (field.Receptor != null)

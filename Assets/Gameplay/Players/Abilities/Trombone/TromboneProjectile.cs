@@ -305,7 +305,7 @@ namespace Game50033
                 _remainingLifetime = remainingLifetime;
             }
 
-            public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise)
+            public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint)
             {
                 if (_owner == null || _prefab == null) return;
                 if (_owner.Abilities is TromboneAbilities voice) voice.PlayReplayEcho(_prefab.kind);
@@ -316,6 +316,7 @@ namespace Game50033
                 shot._isReplay = true;
                 shot.Initialize(_owner, _direction, _damage * damageMultiplier, canResonate: false, pressure: _pressure);
                 ResonanceActivationVisual.FollowProjectile(visuals, shot.transform, _direction, Mathf.Max(shot._hitVolume.bounds.extents.x * 2f, .15f), amplification: false, reprise: reprise);
+                ResonanceActivationVisual.Reconstruct(visuals, shot.transform.position, _direction, shot._hitVolume.bounds.extents.x, fieldTint, reprise);
             }
         }
     }

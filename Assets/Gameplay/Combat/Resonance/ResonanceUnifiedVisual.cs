@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using UnityEngine;
+    using Identity = ResonanceUnifiedTuning.RevIdentitySettings;
     using UnityEngine.Rendering;
 
     /// <summary>unified shaped aura, matching token and discharge</summary>
@@ -14,6 +15,11 @@ namespace Game50033
         float fieldStartedAt;
         MeshRenderer[] sourceLayers;
         MeshRenderer[] fieldLayers;
+        MeshRenderer[] echoLayers;
+        Vector3[] layerPositions, layerScales;
+        Quaternion[] layerRotations;
+        Matrix4x4[] layerProjections;
+        float fieldReach;
         MaterialPropertyBlock[] layerProperties;
         bool[] layerVisible;
         Vector3[] layerOpacities;
@@ -30,8 +36,6 @@ namespace Game50033
         float? _previewTime;
         float _previewAge = -1f;
         bool _previewVisible = true;
-        Vector3 _contact;
-        ResonanceUnifiedTuning.ActivationSettings _revision;
 
         internal RevFootprintMotion? FootprintMotionOverride { get; set; }
         internal static ResonanceUnifiedVisual Create(Transform parent, ResonanceVisualTuning visuals, ReverberationGlyph glyph, bool filled = false)
@@ -102,30 +106,37 @@ namespace Game50033
             ApplyShape();
         }
 
-        internal void FadeConsumed(Vector3 contact)
+        internal void FadeConsumed(float reach)
         {
             if (fieldLayers != null) CaptureOriginalLayers();
             _activation = true;
             _elapsed = 0f;
-            _contact = contact;
-            _revision = tuning.useRevisedActivation ? tuning.revisedActivation : null;
+            fieldReach = reach;
             ApplyShape();
         }
 
-        internal void SamplePreview(float fieldTime, float activationAge, bool visible, Vector3 contact,
-            ResonanceUnifiedTuning.ActivationSettings revision, bool keepSourceHue)
+        internal void SamplePreview(float fieldTime, float activationAge, bool visible,
+            bool keepSourceHue, float reach)
         {
             _previewTime = fieldTime;
             _previewAge = activationAge;
             _previewVisible = visible;
-            _contact = contact;
-            _revision = revision;
             preserveFieldHue = keepSourceHue;
+            fieldReach = reach;
         }
 
-        private float FieldOpacity(float age) => age < 0f ? 1f : _revision == null
-            ? 1f - Mathf.Clamp01(age / (shape.glyph == ReverberationGlyph.Sustain ? .07f : .15f))
-            : 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_revision.ReleaseStart, _revision.FieldEnd, age));
+        private float FieldOpacity(float age)
+        {
+            if (age < 0f) return 1f;
+            var identity = tuning.revIdentity;
+            return shape.glyph switch
+            {
+                ReverberationGlyph.Amp => 1f - Identity.Ease(age, identity.ampBodyEnd * .66f, identity.ampBodyEnd),
+                ReverberationGlyph.Burst => 1f - Identity.Ease(age, identity.burstCharge + .015f, identity.BodyEnd(shape.glyph)),
+                ReverberationGlyph.Reprise => 1f - Identity.Ease(age, .18f, identity.BodyEnd(shape.glyph)),
+                _ => age < identity.BodyEnd(shape.glyph) ? 1f : 0f
+            };
+        }
 
         internal void PresentField(Reverberation field)
         {
@@ -144,6 +155,10 @@ namespace Game50033
             layerProperties = new MaterialPropertyBlock[sourceLayers.Length];
             layerVisible = new bool[sourceLayers.Length];
             layerOpacities = new Vector3[sourceLayers.Length];
+            layerPositions = new Vector3[sourceLayers.Length];
+            layerRotations = new Quaternion[sourceLayers.Length];
+            layerScales = new Vector3[sourceLayers.Length];
+            layerProjections = new Matrix4x4[sourceLayers.Length];
 
             for (int i = 0; i < sourceLayers.Length; i++)
             {
@@ -191,13 +206,14 @@ namespace Game50033
 
                 layerVisible[i] = source.enabled && source.gameObject.activeInHierarchy;
 
-                var target = fieldLayers[i];
-                target.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
-                WorldScale(target.transform, source.transform.lossyScale);
+                layerPositions[i] = source.transform.position;
+                layerRotations[i] = source.transform.rotation;
+                layerScales[i] = source.transform.lossyScale;
 
                 layerProperties[i].Clear();
                 var block = layerProperties[i];
                 source.GetPropertyBlock(block);
+                layerProjections[i] = block.GetMatrix("_FieldWorldToLocal");
                 layerOpacities[i] = new Vector3(block.GetFloat("_LayerOpacity"),
                     block.GetFloat("_BackgroundLayerOpacity"), block.GetFloat("_MidgroundLayerOpacity"));
 
@@ -217,22 +233,15 @@ namespace Game50033
             float opacity = _previewTime.HasValue ? FieldOpacity(age) : _opacity;
             bool visible = layersCaptured && opacity > 0f && _previewVisible;
             var fieldAge = _previewTime ?? Time.time - fieldStartedAt;
-            float compression = consuming && _revision != null
-                ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_revision.fieldRetention, _revision.CompressionEnd, age))
-                : 0f;
-            float disturbance = consuming && _revision != null ? Mathf.Clamp01(age / _revision.CompressionEnd) : -1f;
-            float flowAdvance = _revision != null && consuming
-                ? Mathf.Max(0f, age - _revision.fieldRetention) * (_revision.compressionFlowSpeed - 1f) * compression : 0f;
             var footprintSeed = Mathf.Repeat(GetInstanceID() * 0.0618f, 1f);
             var footprintMotion = FootprintMotionOverride ?? tuning.footprintMotion;
             var orbit = new Vector4(tuning.footprintOrbitCount, tuning.footprintOrbitSpeed, (int)footprintMotion, 0f);
             var orbitFlicker = new Vector4(tuning.footprintOrbitFlickerMinimum, tuning.footprintOrbitFlickerPeak, 0f, 0f);
-            var flow = new Vector4((int)shape.glyph, (fieldAge + flowAdvance) * tuning.FieldSpeed(shape.glyph),
+            var flow = new Vector4((int)shape.glyph, fieldAge * tuning.FieldSpeed(shape.glyph),
                 tuning.fieldFlowStrength, tuning.fieldFlowDistortion);
-            var discharge = new Vector4(compression * .45f, tuning.hueRetention, tuning.coreWhiteness, 0f);
             var glyph = tuning.GlyphMask(shape.glyph, out var glyphUv);
             var glyphAvailable = tuning.fieldGlyphOpacity > 0f && glyph != null;
-            var suppression = new Vector4(glyphAvailable ? tuning.glyphSuppressionStrength * opacity * (1f - compression) : 0f,
+            var suppression = new Vector4(glyphAvailable ? tuning.glyphSuppressionStrength * opacity : 0f,
                 tuning.glyphSuppressionRadius, tuning.glyphSuppressionSoftness, 0f);
             var glyphFlow = new Vector4(tuning.glyphDistortionStrength, tuning.glyphBrightnessVariation,
                 tuning.minimumGlyphBrightness, tuning.glyphEdgeDistortionMultiplier);
@@ -248,18 +257,19 @@ namespace Game50033
             {
                 var layer = fieldLayers[i];
                 layer.enabled = visible && layerVisible[i];
+                if (echoLayers != null && echoLayers[i]) echoLayers[i].enabled = false;
                 if (!layer.enabled) continue;
 
                 var block = layerProperties[i];
 
                 if (consuming)
                 {
-                    block.SetFloat("_LayerOpacity", layerOpacities[i].x * opacity * (1f + compression * .85f));
+                    block.SetFloat("_LayerOpacity", layerOpacities[i].x * opacity);
                     block.SetFloat("_BackgroundLayerOpacity", layerOpacities[i].y * opacity);
-                    block.SetFloat("_MidgroundLayerOpacity", layerOpacities[i].z * opacity * (1f + compression * .65f));
+                    block.SetFloat("_MidgroundLayerOpacity", layerOpacities[i].z * opacity);
                 }
                 float overlayOpacity = i == overlayLayer && !(consuming && shape.glyph == ReverberationGlyph.Sustain)
-                    ? opacity * (1f - compression) : 0f;
+                    ? opacity : 0f;
                 if (sourceLayers[i] != null)
                     layer.sortingOrder = sourceLayers[i].sortingOrder + (i == overlayLayer ? 1 : 0);
                 block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize, glyphAvailable ? overlayOpacity * tuning.fieldGlyphOpacity : 0f,
@@ -283,14 +293,103 @@ namespace Game50033
                 block.SetVector("_RevFlow", flow);
                 block.SetVector("_RevFieldColour", new Vector4(tuning.fieldSaturation, preserveFieldHue ? 0f : tuning.fieldFlowWhiteMix,
                     tuning.FlowStrengthMultiplier(shape.glyph), 0f));
-                block.SetVector("_RevDischarge", discharge);
+                block.SetVector("_RevDischarge", Vector4.zero);
                 block.SetColor("_RevDischargeGold", tuning.whiteGold);
-                block.SetVector("_RevPlayback", new Vector4(_previewTime ?? 0f, _previewTime.HasValue ? 1f : 0f,
-                    compression * (_revision?.compressionStrength ?? 0f), flowAdvance));
-                block.SetVector("_RevContact", new Vector4(_contact.x, _contact.z, disturbance,
-                    disturbance >= 0f ? Mathf.Max(.35f, layer.bounds.extents.magnitude) : 0f));
-                layer.SetPropertyBlock(block);
+                block.SetVector("_RevPlayback", new Vector4(_previewTime ?? 0f, _previewTime.HasValue ? 1f : 0f, 0f, 0f));
+                block.SetVector("_RevContact", Vector4.zero);
+                var pose = Matrix4x4.identity;
+                block.SetVector("_IdentityBody", Vector4.zero);
+                if (consuming)
+                {
+                    float scale = 1f, turn = 0f, lift = 0f;
+                    float body = 1f, smooth = 0f, rewind = 0f, conversion = 0f, gain = 1f;
+                    var identity = tuning.revIdentity;
+                    switch (shape.glyph)
+                    {
+                        case ReverberationGlyph.Amp:
+                            float collapse = Identity.Ease(age, .012f, identity.ampContraction);
+                            scale = Mathf.Lerp(1f, .075f, collapse);
+                            turn = -2.1f * collapse;
+                            gain += .16f * collapse;
+                            break;
+                        case ReverberationGlyph.Burst:
+                            float charge = Mathf.Pow(Mathf.Clamp01(age / identity.burstCharge), 2.1f);
+                            scale = Mathf.Lerp(1f - .65f * charge, 1.34f, Identity.Ease(age, identity.burstCharge, identity.burstCharge + .13f));
+                            turn = -.12f * charge;
+                            gain += charge * .65f;
+                            break;
+                        case ReverberationGlyph.Encore:
+                            lift = fieldReach * identity.encoreHeight.x * Identity.Ease(age, 0f, identity.encoreRiseTime);
+                            body = (1f - Identity.Ease(age, .20f, .43f)) * Mathf.Lerp(1f, .70f, Identity.Ease(age, .07f, .18f));
+                            smooth = Identity.Ease(age, .12f, .24f);
+                            break;
+                        case ReverberationGlyph.Reprise:
+                            scale = Identity.RewindScale(age);
+                            turn = identity.RewindAngle(age);
+                            rewind = -age * 5f;
+                            gain += .24f * Identity.Ease(age, .12f, .28f);
+                            break;
+                        case ReverberationGlyph.Sustain:
+                            conversion = Identity.Ease(age, 0f, identity.sustainConversion);
+                            break;
+                    }
+
+                    var centre = transform.position;
+                    var rotation = Quaternion.AngleAxis(turn * Mathf.Rad2Deg, Vector3.up);
+                    pose = Matrix4x4.Translate(centre) * Matrix4x4.TRS(Vector3.up * lift, rotation,
+                        Vector3.one * scale) * Matrix4x4.Translate(-centre);
+                    block.SetFloat("_RevIdentityGain", gain);
+                    block.SetFloat("_RevIdentityAge", age);
+                    block.SetVector("_IdentityBody", new Vector4(1f, body, smooth, conversion));
+                    block.SetVector("_RevPlayback", new Vector4((_previewTime ?? Time.time) + rewind, 1f, 0f, 0f));
+                    block.SetVector("_RevFlow", new Vector4(flow.x, flow.y + rewind * tuning.FieldSpeed(shape.glyph), flow.z, flow.w));
+                    block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize,
+                        glyphAvailable ? overlayOpacity * tuning.fieldGlyphOpacity * (1f - Identity.Ease(age, .02f, .13f)) : 0f,
+                        tuning.fieldGlyphIntensity, shape.glyph == ReverberationGlyph.Burst ? 1f : 0f));
+                    block.SetVector("_RevOutline", Vector4.zero);
+                    if (shape.glyph == ReverberationGlyph.Encore && age >= identity.encoreDelay)
+                    {
+                        echoLayers ??= new MeshRenderer[fieldLayers.Length];
+                        if (!echoLayers[i])
+                        {
+                            var echo = Instantiate(layer.gameObject, transform);
+                            echo.name = "Encore energy sheet " + i;
+                            echoLayers[i] = echo.GetComponent<MeshRenderer>();
+                        }
+                        var echoLayer = echoLayers[i];
+                        float echoAge = age - identity.encoreDelay;
+                        float alpha = .72f * Identity.Ease(echoAge, 0f, .055f) * (1f - Identity.Ease(echoAge, .20f, .43f));
+                        if (alpha > 0f)
+                        {
+                            float echoLift = fieldReach * identity.encoreHeight.y * Identity.Ease(echoAge, 0f, identity.encoreRiseTime);
+                            var echoPose = Matrix4x4.Translate(Vector3.up * echoLift);
+                            block.SetVector("_IdentityBody", new Vector4(1f, alpha, Identity.Ease(echoAge, .12f, .24f), 0f));
+                            block.SetVector("_RevGlyph", Vector4.zero);
+                            block.SetVector("_RevGlyphSuppression", Vector4.zero);
+                            block.SetVector("_RevPlayback", new Vector4((_previewTime ?? Time.time) - identity.encoreDelay, 1f, 0f, 0f));
+                            ApplyLayerPose(echoLayer, i, echoPose, Quaternion.identity, 1f, block);
+                            echoLayer.enabled = true;
+                            block.SetVector("_IdentityBody", new Vector4(1f, body, smooth, 0f));
+                            block.SetVector("_RevGlyphSuppression", suppression);
+                            block.SetVector("_RevPlayback", new Vector4(_previewTime ?? Time.time, 1f, 0f, 0f));
+                        }
+                    }
+                    ApplyLayerPose(layer, i, pose, rotation, scale, block);
+                    continue;
+                }
+                ApplyLayerPose(layer, i, pose, Quaternion.identity, 1f, block);
             }
+        }
+
+        private void ApplyLayerPose(MeshRenderer layer, int index, Matrix4x4 pose, Quaternion rotation, float scale,
+            MaterialPropertyBlock block)
+        {
+            layer.transform.SetPositionAndRotation(pose.MultiplyPoint3x4(layerPositions[index]), rotation * layerRotations[index]);
+            WorldScale(layer.transform, layerScales[index] * scale);
+            var inverse = pose.inverse;
+            block.SetMatrix("_FieldWorldToLocal", layerProjections[index] * inverse);
+            block.SetMatrix("_RevBodyInverse", inverse);
+            layer.SetPropertyBlock(block);
         }
 
         internal void DrawIncoming(Vector3 direction)
@@ -313,7 +412,7 @@ namespace Game50033
             _clock += Time.unscaledDeltaTime;
             if (_activation)
             {
-                _elapsed += Time.unscaledDeltaTime;
+                _elapsed += Time.deltaTime;
                 _opacity = FieldOpacity(_elapsed);
             }
             ApplyShape();

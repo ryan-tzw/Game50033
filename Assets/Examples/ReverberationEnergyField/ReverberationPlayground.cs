@@ -2,7 +2,6 @@ namespace Game50033.Examples
 {
     using System;
     using System.Collections.Generic;
-    using System.Reflection;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -34,7 +33,7 @@ namespace Game50033.Examples
         {
             "Generic circle", "Guitar Defensive", "Guitar Special", "Flute Special", "Trombone Special", "Cymbals Parry"
         };
-        private const float TimelineDuration = 3.5f;
+        private const float TimelineDuration = 3.85f;
         private const float Frame = 1f / 60f;
         private const float SustainDuration = 3f;
 
@@ -42,7 +41,7 @@ namespace Game50033.Examples
         {
             internal ReverberationEnergyField Field;
             internal ResonanceUnifiedVisual Body;
-            internal ResonanceActivationVisual Contact, Transfer, Release, Reaction;
+            internal ResonanceActivationVisual Contact, Release, Motes, Reaction, Reconstruction;
             internal Transform Origin;
             internal Label Label;
             internal Color Tint;
@@ -50,23 +49,23 @@ namespace Game50033.Examples
             internal void StopEffects()
             {
                 if (Contact) Contact.Stop();
-                if (Transfer) Transfer.Stop();
+                if (Motes) Motes.Stop();
+                if (Reconstruction) Reconstruction.Stop();
                 if (Release) Release.Stop();
                 if (Reaction) Reaction.Stop();
-                Contact = Transfer = Release = Reaction = null;
+                Contact = Release = Motes = Reaction = Reconstruction = null;
             }
         }
 
         private readonly Sample[] _samples = new Sample[Glyphs.Length];
-        private ResonanceUnifiedTuning.ActivationSettings _parameters;
-        private VisualElement _view, _tuningPanel;
+        private VisualElement _view;
         private Slider _timeline;
         private Label _clock, _naturalLabel;
         private Button _play;
         private Footprint _footprint;
         private RevFootprintMotion _sparks;
-        private bool _revised = true, _playing, _loop, _armed, _built, _centreContact;
-        private bool _showField = true, _showContact = true, _showTransfer = true, _showRelease = true, _showReaction = true;
+        private bool _playing, _loop, _armed, _built, _centreContact;
+        private bool _showField = true, _showContact = true, _showMotes = true, _showRelease = true, _showReaction = true;
         private int _selected = -1, _incoming, _incomingColour;
         private float _time, _speed = 1f, _baseSize, _aspect;
         private Vector3 _incomingDirection, _aimOffset;
@@ -91,7 +90,6 @@ namespace Game50033.Examples
             _armed = _playing = _built = false;
             _baseSize = previewCamera.orthographicSize;
             _sparks = visuals.unified.footprintMotion;
-            _parameters = CopyDefaults();
             BuildControls(document.rootVisualElement);
             for (int i = 0; i < _samples.Length; ++i)
             {
@@ -148,7 +146,6 @@ namespace Game50033.Examples
             Dropdown(options, new[] { "All five", "Amp", "Burst", "Encore", "Reprise", "Sustain" },
                 _selected + 1, x => { _selected = x - 1; Layout(); });
             Dropdown(options, Footprints, (int)_footprint, x => { _footprint = (Footprint)x; Layout(); });
-            Dropdown(options, new[] { "Current A", "Revised B" }, _revised ? 1 : 0, x => { _revised = x == 1; _built = false; });
             Dropdown(options, new[] { "Edge contact", "Central contact" }, _centreContact ? 1 : 0,
                 x => { _centreContact = x == 1; _built = false; });
             Dropdown(options, new[] { "From left", "From right", "From near", "From far" },
@@ -161,68 +158,11 @@ namespace Game50033.Examples
             var layers = Row(controls);
             Toggle(layers, "Field", _showField, x => _showField = x);
             Toggle(layers, "Contact", _showContact, x => _showContact = x);
-            Toggle(layers, "Transfer", _showTransfer, x => _showTransfer = x);
-            Toggle(layers, "Eruption", _showRelease, x => _showRelease = x);
+            Toggle(layers, "Motes", _showMotes, x => _showMotes = x);
+            Toggle(layers, "Release", _showRelease, x => _showRelease = x);
             Toggle(layers, "REV reaction", _showReaction, x => _showReaction = x);
-            AddButton(layers, "Revised tuning", () =>
-                _tuningPanel.style.display = _tuningPanel.style.display.value == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None);
             _naturalLabel = new Label();
             layers.Add(_naturalLabel);
-
-            _tuningPanel = new VisualElement();
-            _tuningPanel.style.position = Position.Absolute;
-            _tuningPanel.style.right = 12;
-            _tuningPanel.style.top = 136;
-            _tuningPanel.style.bottom = 12;
-            _tuningPanel.style.width = 340;
-            _tuningPanel.style.backgroundColor = new Color(.10f, .08f, .13f, .97f);
-            _tuningPanel.style.paddingLeft = _tuningPanel.style.paddingRight = 9;
-            _tuningPanel.style.color = Color.white;
-            _tuningPanel.style.display = DisplayStyle.None;
-            _view.Add(_tuningPanel);
-            BuildTuning();
-        }
-
-        private ResonanceUnifiedTuning.ActivationSettings CopyDefaults() =>
-            JsonUtility.FromJson<ResonanceUnifiedTuning.ActivationSettings>(
-                JsonUtility.ToJson(visuals.unified.revisedActivation ?? new ResonanceUnifiedTuning.ActivationSettings()));
-
-        private void BuildTuning()
-        {
-            _tuningPanel.Clear();
-            var buttons = Row(_tuningPanel);
-            AddButton(buttons, "Reset to asset defaults", () => { _parameters = CopyDefaults(); _built = false; BuildTuning(); });
-            var export = AddButton(buttons, "Copy tuning JSON", null);
-            export.clicked += () => { GUIUtility.systemCopyBuffer = JsonUtility.ToJson(_parameters, true); export.text = "Copied JSON"; };
-            var scroll = new ScrollView();
-            scroll.style.flexGrow = 1f;
-            _tuningPanel.Add(scroll);
-
-            foreach (var setting in typeof(ResonanceUnifiedTuning.ActivationSettings).GetFields(BindingFlags.Public | BindingFlags.Instance))
-            {
-                var limits = setting.GetCustomAttribute<RangeAttribute>();
-                if (limits == null) continue;
-                var label = System.Text.RegularExpressions.Regex.Replace(setting.Name, "([a-z])([A-Z])", "$1 $2");
-                var slider = new Slider(char.ToUpperInvariant(label[0]) + label[1..], limits.min, limits.max)
-                {
-                    value = Convert.ToSingle(setting.GetValue(_parameters)),
-                    showInputField = true
-                };
-                slider.labelElement.style.minWidth = 147;
-                slider.RegisterValueChangedCallback(evt =>
-                {
-                    if (setting.FieldType == typeof(int))
-                    {
-                        int count = Mathf.RoundToInt(evt.newValue);
-                        setting.SetValue(_parameters, count);
-                        slider.SetValueWithoutNotify(count);
-                    }
-                    else setting.SetValue(_parameters, evt.newValue);
-                    export.text = "Copy tuning JSON";
-                    _built = false;
-                });
-                scroll.Add(slider);
-            }
         }
 
         private void Layout()
@@ -317,17 +257,22 @@ namespace Game50033.Examples
                 contact.y = visuals.rendering.groundHeight;
                 var direction = _incomingDirection;
                 float radius = _shape.outerRadius;
-                var revision = _revised ? _parameters : null;
                 var glyph = Glyphs[i];
-                (sample.Contact, sample.Transfer, sample.Release) = ResonanceActivationVisual.PlayActivation(
-                    visuals, glyph, radius, centre, direction, contact, palette[_incomingColour].Tint, sample.Tint, revision);
+                (sample.Contact, sample.Release, sample.Motes) = ResonanceActivationVisual.PlayActivation(
+                    visuals, glyph, _shape, _edges, _reach, sample.Origin.position, centre, direction, contact,
+                    palette[_incomingColour].Tint, sample.Tint);
+                var replayOrigin = _footprint == Footprint.TromboneSpecial
+                    ? sample.Origin.position - new Vector3(_shape.direction.x, 0f, _shape.direction.y) * _shape.halfLength
+                    : centre;
+                replayOrigin.y = visuals.rendering.groundHeight;
+                if (glyph is ReverberationGlyph.Reprise or ReverberationGlyph.Encore)
+                    sample.Reconstruction = ResonanceActivationVisual.Reconstruct(visuals, replayOrigin, direction, radius, sample.Tint, glyph == ReverberationGlyph.Reprise);
                 sample.Reaction = glyph switch
                 {
                     ReverberationGlyph.Amp or ReverberationGlyph.Encore =>
                         ResonanceActivationVisual.PlayArea(visuals, centre, direction, radius, glyph == ReverberationGlyph.Amp),
-                    ReverberationGlyph.Burst => ResonanceActivationVisual.PlayBurst(visuals, centre, radius),
                     ReverberationGlyph.Reprise => ReplayAccent(centre, direction, sample.Tint),
-                    ReverberationGlyph.Sustain => ResonanceActivationVisual.StandingWave(sample.Origin, visuals,
+                    ReverberationGlyph.Sustain => ResonanceActivationVisual.StandingWave(sample.Origin.position, visuals,
                         _shape, _edges, _reach, SustainDuration, empowered: false),
                     _ => null
                 };
@@ -387,17 +332,15 @@ namespace Game50033.Examples
             }
 
             if (!_built) BuildPlayback();
-            var offset = ContactOffset();
             float fieldTime = _armed ? 1f + _time : Time.unscaledTime;
             foreach (var sample in _samples)
             {
                 if (!sample.Field.gameObject.activeSelf) continue;
                 sample.Body.FootprintMotionOverride = _sparks;
-                sample.Body.SamplePreview(fieldTime, _armed ? _time : -1f, _showField,
-                    sample.Field.transform.position + offset, _revised ? _parameters : null,
-                    _footprint == Footprint.TromboneSpecial);
+                sample.Body.SamplePreview(fieldTime, _armed ? _time : -1f, _showField, _footprint == Footprint.TromboneSpecial, _reach);
                 sample.Contact?.Sample(_time, _showContact);
-                sample.Transfer?.Sample(_time, _showTransfer);
+                sample.Motes?.Sample(_time, _showMotes);
+                sample.Reconstruction?.Sample(_time, _showReaction);
                 sample.Release?.Sample(_time, _showRelease);
                 sample.Reaction?.Sample(_time, _showReaction);
             }

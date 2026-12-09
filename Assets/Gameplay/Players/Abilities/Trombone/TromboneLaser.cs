@@ -196,12 +196,13 @@ namespace Game50033
                 _scene = SceneManager.GetActiveScene();
             }
 
-            public void Replay(float multiplier, ResonanceVisualTuning visuals, bool reprise)
+            public void Replay(float multiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint)
             {
                 if (!_source || !_source.isActiveAndEnabled || !_source.HasActiveInput || SceneManager.GetActiveScene() != _scene) return;
                 if (_source.Abilities is TromboneAbilities abilities) abilities.PlayLaserRelease(replay: true);
                 ResonanceActivationVisual.PlayLaser(visuals, _origin, _direction, _length, _width,
                     _tuning.special.beamVisualDuration, _source.CharacterTint);
+                ResonanceActivationVisual.Reconstruct(visuals, _origin, _direction, _width * 3f, fieldTint, reprise);
                 Fire(_source, _tuning, _origin, _direction, _length, _width, _damage * multiplier,
                     _pressure, true, _hitTerrain, null, null);
             }

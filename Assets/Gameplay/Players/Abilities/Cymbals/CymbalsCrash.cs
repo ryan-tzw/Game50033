@@ -43,11 +43,12 @@ namespace Game50033
         public void PresentAmplification(ResonanceVisualTuning visuals) =>
             ResonanceActivationVisual.PlayArea(visuals, _tip, _direction, Mathf.Max(_length, _width), amplification: true, left: _left, right: _right);
 
-        public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise)
+        public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint)
         {
             if (_owner == null || _volume == null || !_volume.enabled) return;
             if (_owner.Abilities is CymbalsAbilities voice) voice.PlayReplayEcho();
             ResonanceActivationVisual.PlayArea(visuals, _tip, _direction, Mathf.Max(_length, _width), amplification: false, reprise: reprise, left: _left, right: _right);
+            ResonanceActivationVisual.Reconstruct(visuals, _tip, _direction, _width * .5f, fieldTint, reprise);
             if (_owner.Session?.Debug is { ShowHitboxes: true, ShowReverberationAreas: true } debug)
             {
                 // replay places the existing collider at the stored impact pose.

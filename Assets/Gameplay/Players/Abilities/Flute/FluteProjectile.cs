@@ -644,7 +644,7 @@ namespace Game50033
                 PulseSpacing = shot.tuning.secondary.pulseSpacing;
             }
 
-            public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise)
+            public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint)
             {
                 if (_owner == null || _prefab == null) return;
                 if (_owner.Abilities is FluteAbilities voice) voice.PlayReplayEcho(_prefab.kind);
@@ -655,6 +655,7 @@ namespace Game50033
                 if (shot.kind == Kind.Charged) shot.SetChargePresentation(_charge, _chargedGold);
                 shot._bigHit = HitEffectRequest.Type.Resonance;
                 ResonanceActivationVisual.FollowProjectile(visuals, shot.transform, _direction, Mathf.Max(_radius * 2f, .15f), amplification: false, reprise: reprise);
+                ResonanceActivationVisual.Reconstruct(visuals, shot.transform.position, _direction, _radius, fieldTint, reprise);
             }
         }
 

@@ -126,6 +126,52 @@ namespace Game50033
         [Min(.01f)] public float impactSize = 1f, flashSize = 2.2f;
         public Color whiteGold = new(1, .88f, .62f, 1);
 
+        [Header("REV activation identity")]
+        public RevIdentitySettings revIdentity = new();
+
+        [Serializable]
+        public sealed class RevIdentitySettings
+        {
+            [Min(.02f)] public float ampContraction = .174f;
+            [Min(.02f)] public float ampBodyEnd = .205f;
+            [Min(.1f)] public float ampBeaconHeight = 1.85f;
+            [Range(0f, 1f)] public float ampMoteDensity = .76f;
+            [Range(.1f, 1.5f)] public float ampOrbit = .74f;
+            [Min(.02f)] public float burstCharge = .16f;
+            [Min(.2f)] public float burstRelease = .72f;
+            [Min(0f)] public float encoreDelay = .135f;
+            [Min(.02f)] public float encoreRiseTime = .34f;
+            public Vector2 encoreHeight = new(.79f, .36f);
+            [Min(.1f)] public float repriseTwist = .72f;
+            [Min(.05f)] public float sustainConversion = .46f;
+            [Range(0, 120)] public int sustainConversionMotes = 92;
+            [Min(.05f)] public float sustainPulseTime = .36f;
+            [Min(0f)] public float sustainPulseReach = .48f;
+            [Min(.05f)] public float sustainFlashTime = .24f;
+            [Min(.02f)] public float sustainFade = .16f;
+            [Range(0f, 60f)] public float sustainMotesPerSecond = 27f;
+            [Min(.01f)] public float moteSize = .047f;
+            [Min(0f)] public float moteIntensity = 1.35f;
+
+            internal float BodyEnd(ReverberationGlyph glyph) => glyph switch
+            {
+                ReverberationGlyph.Amp => ampBodyEnd,
+                ReverberationGlyph.Burst => burstCharge + .27f,
+                ReverberationGlyph.Encore => encoreDelay + .43f,
+                ReverberationGlyph.Reprise => .35f,
+                _ => sustainConversion
+            };
+
+            internal static float Ease(float age, float start, float end) =>
+                Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, age));
+
+            internal static float RewindScale(float age) =>
+                (1f - .45f * Ease(age, .01f, .12f)) * (1f - .74f * Ease(age, .12f, .28f));
+
+            internal float RewindAngle(float age) =>
+                (1.8f * Ease(age, .01f, .12f) + 2.7f * Ease(age, .12f, .28f)) * (repriseTwist / .72f);
+        }
+
         [Header("Revised activation")]
         public bool useRevisedActivation;
         public ActivationSettings revisedActivation = new();

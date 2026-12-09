@@ -4192,6 +4192,27 @@ MonoBehaviour:
   empoweredStandingIntensity: 1.3
   transferSeconds: 0.24
   whiteGold: {r: 1, g: 0.88, b: 0.62, a: 1}
+  revIdentity:
+    ampContraction: 0.174
+    ampBodyEnd: 0.205
+    ampBeaconHeight: 1.85
+    ampMoteDensity: 0.76
+    ampOrbit: 0.74
+    burstCharge: 0.16
+    burstRelease: 0.72
+    encoreDelay: 0.135
+    encoreRiseTime: 0.34
+    encoreHeight: {x: 0.79, y: 0.36}
+    repriseTwist: 0.72
+    sustainConversion: 0.46
+    sustainConversionMotes: 92
+    sustainPulseTime: 0.36
+    sustainPulseReach: 0.48
+    sustainFlashTime: 0.24
+    sustainFade: 0.16
+    sustainMotesPerSecond: 27
+    moteSize: 0.047
+    moteIntensity: 1.35
   useRevisedActivation: 0
   revisedActivation:
     fieldRetention: 0.1

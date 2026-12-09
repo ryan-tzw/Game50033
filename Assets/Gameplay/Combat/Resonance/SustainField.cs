@@ -81,7 +81,7 @@ namespace Game50033
             _damageStrength = strength * damageMultiplier;
             _expiresAt = Time.time + Mathf.Max(0.01f, duration);
 
-            _visual = ResonanceActivationVisual.StandingWave(transform, visuals, _shape, _edges, _reach, duration,
+            _visual = ResonanceActivationVisual.StandingWave(transform.position, visuals, _shape, _edges, _reach, duration,
                 damageMultiplier > 1f);
             if (_flow) _flow.EncounterReset += End;
             SetVisualActive(true);
@@ -112,7 +112,7 @@ namespace Game50033
 
             if (SourcePlayer == null || _flow != null && _flow.IsShowingResults || Time.time >= _expiresAt)
             {
-                End();
+                Finish(SourcePlayer != null && !(_flow != null && _flow.IsShowingResults) && Time.time >= _expiresAt);
                 return;
             }
 
@@ -173,21 +173,25 @@ namespace Game50033
                 sweep, stretch.normalized, Mathf.Max(1f, _shape.stretchFactor), live: true, reverberation: true);
         }
 
-        private void End()
+        private void End() => Finish(false);
+
+        private void Finish(bool expired)
         {
             _finished = true;
-            SetVisualActive(false);
+            if (_visual) _visual.FinishStanding(expired);
+            _visual = null;
             Destroy(gameObject);
         }
 
         private void OnDestroy()
         {
             if (_flow) _flow.EncounterReset -= End;
+            if (_visual) _visual.FinishStanding(false);
         }
 
         private void SetVisualActive(bool active)
         {
-            if (_visual) _visual.gameObject.SetActive(active);
+            if (_visual) _visual.SetStandingVisible(active);
         }
     }
 }

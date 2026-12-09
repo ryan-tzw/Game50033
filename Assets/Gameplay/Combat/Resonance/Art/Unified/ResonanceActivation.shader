@@ -24,19 +24,27 @@ Shader "Game50033/Resonance/Procedural Activation"
             CBUFFER_START(UnityPerMaterial)
             float4 _Tint, _Hot, _SourceTint;
             float4 _Origin, _Forward, _TimeAndMode, _Dimensions, _Left, _Right;
-            float4 _Footprint, _Stretch;
+            float4 _Footprint, _Stretch, _FieldCentre, _SustainTiming, _Identity;
             float4 _GhostOne, _GhostTwo, _GhostThree, _EchoOffset, _EchoSize, _EchoUV;
             float4 _RevisedContact, _Ribbons, _Energy, _DischargeDetail;
             float _FragmentLifetime;
             float _Projectile;
             CBUFFER_END
 
-            struct Varyings { float4 positionCS : SV_POSITION; float3 world : TEXCOORD0; };
-            Varyings Vert(float3 position : POSITION)
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 world : TEXCOORD0;
+                float2 uv : TEXCOORD1;
+                float4 color : COLOR;
+            };
+            Varyings Vert(float3 position : POSITION, float2 uv : TEXCOORD0, float4 color : COLOR)
             {
                 Varyings result;
                 result.world = TransformObjectToWorld(position);
                 result.positionCS = TransformWorldToHClip(result.world);
+                result.uv = uv;
+                result.color = color;
                 return result;
             }
 
@@ -212,69 +220,157 @@ Shader "Game50033/Resonance/Procedural Activation"
                     * Envelope(e) * strength;
             }
 
-            float3 Burst(float2 p, float age, float duration)
+            float Hash(float2 p)
             {
-                float r = length(p);
-                float a = atan2(p.y, p.x);
-                float e = saturate(age / (duration * .56));
-                float front = lerp(.09, 1., Ease(e));
-                float perturb = .89 + .11 * cos(a * 12. + .24 * sin(a * 7.));
-                float edge = r - front * perturb + .012 * sin(a * 17. + e * 4.) * (1. - e);
-                float shards = 0.;
-                [loop] for (int i = 0; i < 24; ++i)
-                {
-                    float seed = Hash(i + 3.);
-                    float ang = i * 2.39996;
-                    float2 d = float2(cos(ang), sin(ang));
-                    float start = front * (.68 + .22 * seed);
-                    float finish = min(1., start + .12 + .17 * Hash(i + 4.));
-                    shards += Band(Segment(p, d * start, d * finish), .009 + .008 * seed);
-                }
-                float footprint = 1. - smoothstep(.985, 1.015, r);
-                return (_Tint.rgb * (Band(edge, .041) * 1.3 + (1. - smoothstep(front - .04, front, r)) * .10)
-                    + _Hot.rgb * (Band(edge, .014) * .95 + shards * .85)) * Envelope(age / duration) * footprint;
+                float3 h = frac(p.xyx * .1031);
+                h += dot(h, h.yzx + 33.33);
+                return frac((h.x + h.y) * h.z);
+            }
+
+            float Noise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3. - 2. * f);
+                return lerp(lerp(Hash(i), Hash(i + float2(1., 0.)), f.x),
+                    lerp(Hash(i + float2(0., 1.)), Hash(i + 1.), f.x), f.y);
+            }
+
+            float2 Unstretch(float2 p)
+            {
+                return p - _Stretch.xy * dot(p, _Stretch.xy) * (1. - 1. / max(1., _Stretch.z));
             }
 
             float Boundary(float2 p, float2 forward)
             {
+                p = Unstretch(p);
+                float outer = _Footprint.z, inner = _Footprint.y;
                 if (_Footprint.x > 2.5)
-                {
-                    float halfLength = _Footprint.w;
-                    return length(p - forward * clamp(dot(p, forward), -halfLength, halfLength)) - _Footprint.z;
-                }
-                float2 axis = dot(_Stretch.xy, _Stretch.xy) > 1e-6 ? Unit(_Stretch.xy) : float2(0,1);
-                p -= axis * dot(p, axis) * (1. - 1. / _Stretch.z);
+                    return length(p - forward * clamp(dot(p, forward), -_Footprint.w, _Footprint.w)) - outer;
                 float r = length(p);
-                float edge = r - _Footprint.z;
-                if (_Footprint.x > 1.5)
+                if (_Footprint.x < 1.5) return r - outer;
+
+                float halfAngle = radians(_Stretch.w * .5);
+                if (halfAngle >= PI - .000001)
+                    return inner > 0. ? max(r - outer, inner - r) : r - outer;
+                float2 q = float2(abs(Cross(forward, p)), dot(forward, p));
+                float2 side = float2(sin(halfAngle), cos(halfAngle));
+                bool insideAngle = q.y >= r * side.y;
+                float distance = insideAngle ? abs(r - outer) : length(q - side * outer);
+                if (inner > 0.)
+                    distance = min(distance, insideAngle ? abs(r - inner) : length(q - side * inner));
+                distance = min(distance, length(q - side * clamp(dot(q, side), inner, outer)));
+                return insideAngle && r >= inner && r <= outer ? -distance : distance;
+            }
+
+            float3 Burst(float2 ground, float2 p, float2 forward, float size, float age, float duration)
+            {
+                float q = Ease(age / .30);
+                float live = 1. - smoothstep(.10, duration, age);
+                float2 centre = _FieldCentre.xz - _Origin.xz;
+                float r = length(ground - centre) / size;
+                float angle = atan2(ground.y - centre.y, ground.x - centre.x);
+                float front = .30 + q * 1.20;
+                float edge = Boundary(centre + (ground - centre) / front, forward) * front / size;
+                edge -= (.05 + .075 * q) * sin(angle * 9. + 1.6 * sin(angle * 4.) - age * 13.);
+                float wave = Band(edge, .11 + q * .10) * live;
+                float wake = Band(r - front * .76, .27) * live * (.35 + .65 * Noise(ground / size * 6. - age * 3.));
+                float coreRadius = max(.06, .38 * (1. - Ease(age / .25)));
+                float2 cp = p / size;
+                float core = exp(-pow(length(cp - View(float3(0., .10, 0.))) / coreRadius, 2.)) * exp(-age * 18.);
+                float body = Band(length(cp - View(float3(0., .12 + q * .35, 0.))), .40 + q * .24) * exp(-age * 8.);
+                float recoil = age - .19;
+                float returning = recoil > 0. ? Band(r - (.96 - Ease(recoil / .35) * .65), .10) * exp(-recoil * 7.)
+                    * (.45 + .55 * Noise(ground / size * 8. + age)) : 0.;
+                return _Tint.rgb * (wave * 1.2 + wake * .75 + body * 1.9 + returning * .45)
+                    + _Hot.rgb * (core * 3.8 + Band(edge, .032) * live * .9);
+            }
+
+            float3 Beacon(float2 p, float age, float size)
+            {
+                float collapse = smoothstep(.012, _Identity.x, age);
+                float height = _Identity.y * Ease((age - .043) / .145);
+                float2 axis = Unit(View(float3(0., 1., 0.)));
+                float2 local = float2(dot(p, float2(axis.y, -axis.x)), dot(p, axis)) / size;
+                float top = max(.001, length(View(float3(0., height, 0.))));
+                float y = local.y / top;
+                float body = smoothstep(0., .075, local.y) * (1. - smoothstep(.88, 1.02, y));
+                float width = lerp(.105, .027, collapse) * (1. - .35 * saturate(y));
+                float live = smoothstep(.025, .075, age) * (1. - smoothstep(.19, .31, age));
+                float streak = .70 + .30 * Noise(float2(local.x * 24., local.y * 9. - age * 36.));
+                float3 ink = live * body * (_Tint.rgb * (Band(local.x, width) * .95 + Band(local.x, width * 2.5) * .20)
+                    * streak + _Hot.rgb * Band(local.x, width * .38) * 1.05);
+
+                float spiralLive = smoothstep(.012, .043, age) * (1. - smoothstep(.13, .245, age));
+                if (spiralLive > .001)
                 {
-                    edge = max(edge, _Footprint.y - r);
-                    if (_Stretch.w < 359.99)
+                    float shell = 0., filament = 0.;
+                    float baseRadius = lerp(.68, .045, collapse);
+                    [loop] for (int strand = 0; strand < 3; ++strand)
                     {
-                        float a = abs(atan2(Cross(forward, p), dot(forward, p)));
-                        edge = max(edge, sin(clamp(a - radians(_Stretch.w * .5), -HALF_PI, HALF_PI)) * r);
+                        float angle = strand * 2.094395 + collapse * 4.2;
+                        float2 previous = View(float3(cos(angle), 0., sin(angle)) * baseRadius);
+                        [loop] for (int j = 1; j <= 12; j++)
+                        {
+                            float z = j / 12.;
+                            float th = angle + z * 5.4;
+                            float r = baseRadius * pow(1. - z, 1.35) + .012;
+                            float2 next = View(float3(cos(th) * r, height * z, sin(th) * r));
+                            float d = Segment(p / size, previous, next);
+                            float w = (.043 - .022 * z) * lerp(1., .55, collapse);
+                            float taper = 1. - smoothstep(.80, 1., z);
+                            shell = max(shell, Band(d, w * 1.5) * taper);
+                            filament = max(filament, Band(d, w * .46) * taper);
+                            previous = next;
+                        }
                     }
+                    ink += spiralLive * (_Tint.rgb * shell * .75 + lerp(_Tint.rgb, _Hot.rgb, .52) * filament * .65);
                 }
-                return edge;
+                return ink;
+            }
+
+            float FaultLines(float2 q, float t, float sheet)
+            {
+                float2 z = q * 2.4 + float2(sheet * .21, -sheet * .39);
+                float2 bend = float2(Noise(z * .68 + t * .19), Noise(z * .68 + float2(8., 4.) - t * .16)) - .5;
+                float f = Noise(z + bend * 2.9 + float2(t * .37, -t * .28));
+                float ridge = (f - .51) / .085;
+                float branch = (Noise(z * 1.51 - bend * 2. + float2(5., t * .31)) - .46) / .064;
+                return .08 + .92 * max(exp(-ridge * ridge), exp(-branch * branch) * .59);
             }
 
             float4 Standing(float2 p, float2 forward, float age, float duration, float tickAge)
             {
-                float size = max(.1, _Dimensions.x);
-                float2 local = float2(dot(p, Side(forward)), dot(p, forward)) / size;
-                float life = smoothstep(0., .07, age) * (1. - smoothstep(max(.08, duration - .14), duration, age));
-                float tick = exp(-tickAge * 19.);
-                float ignition = exp(-age * 13.);
-                float edge = Boundary(p, forward) / size;
-                float lane = round(local.y / .17);
-                float wave = sin(local.x * 19. + age * 7. + lane * .7) * (.025 + .018 * tick);
-                float lines = Band(local.y - lane * .17 - wave, .015) * step(abs(lane), 5.);
-                float outline = Band(edge, .023);
-                float pulse = Band(edge + .6 * (1. - Ease(tickAge / .22)), .017) * tick;
-                float start = Band(edge + .38, .026) * ignition;
-                float3 color = _Tint.rgb * (.11 + .12 * tick + lines * (.36 + .43 * tick) + outline * .65)
-                    + _Hot.rgb * (pulse * .65 + start * .5);
-                return float4(color * life, (.14 + lines * .10 + outline * .18) * life);
+                float radius = max(.05, _Footprint.z);
+                float fade = 1. - smoothstep(_Identity.z, duration, age);
+                float edge = Boundary(p, forward);
+                float phase = 1. - saturate(-edge / radius);
+                float conversion = smoothstep(0., _SustainTiming.x, age);
+                float front = lerp(1.08, -.08, conversion);
+                float cover = smoothstep(front - .06, front + .06, phase);
+                float tick = (age < _Identity.z) ? smoothstep(0., .036, tickAge)
+                    * (1. - smoothstep(_SustainTiming.w * .33, _SustainTiming.w, tickAge)) : 0.;
+                float pulseAge = saturate(tickAge / _SustainTiming.y);
+                float travel = Ease(pulseAge);
+                float pulse = age < _Identity.z ? step(0., edge) * Band(edge - travel * _SustainTiming.z * _Dimensions.x,
+                    radius * (.033 + .041 * travel)) * (1. - smoothstep(.08, 1., pulseAge)) : 0.;
+                float outline = (Band(edge, radius * .030) + Band(edge, radius * .09) * .58) * cover;
+                float body = (1. - smoothstep(-radius * .09, 0., edge)) * cover;
+                float3 ink = lerp(_Tint.rgb, _Hot.rgb, .44) * (outline * (.24 + .62 * tick) + pulse * .9);
+                float alpha = 0.;
+                if (body > .001)
+                {
+                    float2 loc = Unstretch(p);
+                    [unroll] for (int sheet = 0; sheet < 3; ++sheet)
+                    {
+                        float harmonic = FaultLines(loc, age, sheet);
+                        float opacity = body * (.11 + harmonic * .24);
+                        float3 current = lerp(_Tint.rgb, _Hot.rgb, harmonic * .22) * (.35 + harmonic * 1.2 + tick * .85);
+                        ink = ink * (1. - opacity) + current * opacity;
+                        alpha += (1. - alpha) * opacity;
+                    }
+                }
+                return float4(ink, alpha) * fade;
             }
 
             float3 Crosswind(float2 p, float2 forward, float time)
@@ -362,7 +458,7 @@ Shader "Game50033/Resonance/Procedural Activation"
                     case 1: rgb = Contact(p / size, f, e); break;
                     case 2: rgb = _RevisedContact.w > 0. ? Eruption(p / size, forward, e)
                         : ReleaseRibbons(p / size, forward, e, kind); break;
-                    case 3: rgb = Burst(ground / size, age, duration); break;
+                    case 3: rgb = Burst(ground, View(input.world - _FieldCentre.xyz), forward, size, age, duration); break;
                     case 4:
                     {
                         float4 wave = Standing(ground, forward, age, duration, _Dimensions.w);
@@ -403,6 +499,16 @@ Shader "Game50033/Resonance/Procedural Activation"
                         float3 ink = lerp(_SourceTint.rgb, _Tint.rgb, smoothstep(.01, .30, e));
                         rgb = (ink * Band(distanceToBeam, width * .5)
                             + _Hot.rgb * Band(distanceToBeam, width * .17)) * Envelope(e) * reveal;
+                        break;
+                    }
+                    case 9: rgb = Beacon(p, age, size); break;
+                    case 10:
+                    {
+                        float r = length(input.uv * 2. - 1.);
+                        float halo = Band(r, 1.) * .68;
+                        float core = Band(r, .55) * .78;
+                        rgb = (input.color.rgb * halo + lerp(input.color.rgb, _Hot.rgb, .48) * core)
+                            * input.color.a * _Identity.w;
                         break;
                     }
                 }

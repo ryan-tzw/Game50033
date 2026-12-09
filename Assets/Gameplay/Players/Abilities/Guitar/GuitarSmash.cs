@@ -42,11 +42,12 @@ namespace Game50033
         public void PresentAmplification(ResonanceVisualTuning visuals) =>
             ResonanceActivationVisual.PlayArea(visuals, _centre, _direction, _radius, amplification: true);
 
-        public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise)
+        public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint)
         {
             if (_owner == null) return;
             if (_owner.Abilities is GuitarAbilities voice) voice.PlayReplayEcho();
             ResonanceActivationVisual.PlayArea(visuals, _centre, _direction, _radius, amplification: false, reprise: reprise);
+            ResonanceActivationVisual.Reconstruct(visuals, _centre, _direction, _radius * .55f, fieldTint, reprise);
             _owner.Session?.Debug.RecordAttack(new DebugAttackSnapshot(_centre, _direction, 0f, _radius,
                 360f, Vector3.forward, 1f, _sweetSpotRadius, sweetSpotInside: true, reverberation: true));
             var colliders = new Collider[32];

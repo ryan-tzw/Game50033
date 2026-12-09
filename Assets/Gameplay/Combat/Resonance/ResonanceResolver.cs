@@ -21,7 +21,8 @@ namespace Game50033
         internal readonly Vector3 GroundAimPoint;
         internal readonly Vector3 AttackDirection;
         internal readonly Vector3 VisualContact;
-        internal readonly Vector3[] SustainEdges;
+        internal readonly Vector3[] VisualEdges;
+        internal readonly float VisualReach;
 
         internal ResonanceActivation(Reverberation reverberation, ResonatingAttack attack, Vector3 attackContact,
             Vector3 direction, Vector3 visualContact)
@@ -39,7 +40,13 @@ namespace Game50033
             GroundAimPoint = reverberation.GroundAimPoint;
             AttackDirection = direction;
             VisualContact = visualContact;
-            SustainEdges = Effect is SustainEffect ? ReverberationOverlap.CaptureEdges(reverberation) : null;
+            VisualEdges = Effect is SustainEffect || ResonanceActivationVisual.IsAvailable(Effect.Visuals)
+                ? ReverberationOverlap.CaptureEdges(reverberation) : null;
+            float reachSquared = 0f;
+            if (VisualEdges != null)
+                foreach (var edge in VisualEdges)
+                    reachSquared = Mathf.Max(reachSquared, (edge + GroundOrigin - GroundAimPoint).sqrMagnitude);
+            VisualReach = Mathf.Max(reverberation.FootprintShape.outerRadius * reverberation.FootprintScale, Mathf.Sqrt(reachSquared));
             Footprint = ReverberationOverlap.CaptureShape(reverberation);
         }
 

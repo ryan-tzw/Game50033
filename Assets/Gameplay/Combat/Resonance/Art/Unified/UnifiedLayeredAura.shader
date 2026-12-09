@@ -59,7 +59,9 @@ Shader "Game50033/Resonance/Layered Aura"
                 float _EdgeDistortionStrength, _EdgeDistortionSpeed, _InwardEdgeDistortion;
                 float _FieldShapeKind;
                 float4 _ShapeOriginDirection, _ShapeGeometry, _ShapeStretch;
-                float4x4 _FieldWorldToLocal;
+                float4x4 _FieldWorldToLocal, _RevBodyInverse;
+                float4 _IdentityBody;
+                float _RevIdentityGain, _RevIdentityAge;
                 float _NoiseScale, _FlowSpeed, _Turbulence, _EdgeFalloff, _Layer;
             CBUFFER_END
             struct Attributes { float3 positionOS : POSITION; float2 uv : TEXCOORD0; };
@@ -98,6 +100,18 @@ Shader "Game50033/Resonance/Layered Aura"
             float2 FieldWarp(float3 positionWS, out float2 p)
             {
                 float time = (lerp(_Time.y, _RevPlayback.x, _RevPlayback.y) + _RevPlayback.w) * _FlowSpeed;
+                if (_IdentityBody.x > .5)
+                {
+                    positionWS = mul(_RevBodyInverse, float4(positionWS, 1)).xyz;
+                    if (_RevFlow.x == 4)
+                    {
+                        float twist = sin(PI * _IdentityBody.w) * 2.5;
+                        float si, co;
+                        sincos(twist, si, co);
+                        float2 offset = positionWS.xz - _RevGlyphCenter.xz;
+                        positionWS.xz = _RevGlyphCenter.xz + float2(co * offset.x - si * offset.y, si * offset.x + co * offset.y);
+                    }
+                }
                 positionWS.xz += (positionWS.xz - _RevGlyphCenter.xz) * _RevPlayback.z;
                 float angle = _Layer * 1.73 + 0.4;
                 float2 direction = float2(cos(angle), sin(angle));
@@ -481,6 +495,30 @@ Shader "Game50033/Resonance/Layered Aura"
                     + flow * _RevFlow.z * (0.10 + 0.12 * concentration);
 
                 float envelope = FieldEnvelope(input.uv, warp, input.positionWS);
+                if (_IdentityBody.x > .5)
+                {
+                    envelope *= _IdentityBody.y;
+                    if (_RevFlow.x == 4 && _FieldShapeKind > .5)
+                    {
+                        float2 local = mul(_FieldWorldToLocal, float4(input.positionWS, 1)).xz - _ShapeOriginDirection.xy;
+                        float phase = 1. - saturate(-ProceduralDistance(local) / max(_ShapeGeometry.y, .05));
+                        float front = lerp(1.08, -.08, _IdentityBody.w);
+                        envelope *= 1. - smoothstep(front - .06, front + .06, phase);
+                    }
+                    if (_RevFlow.x == 3)
+                    {
+                        float2 local = mul(_RevBodyInverse, float4(input.positionWS, 1)).xz - _RevGlyphCenter.xz;
+                        float r = length(local) / max(.1, _ShapeGeometry.y);
+                        float a = _RevIdentityAge;
+                        float first = smoothstep(.01, .12, a);
+                        float second = smoothstep(.12, .28, a);
+                        float firstFront = (r - lerp(1., .18, first)) / .11;
+                        float secondFront = (r - lerp(.9, .12, second)) / .11;
+                        float front = exp(-firstFront * firstFront) * sin(PI * first)
+                            + exp(-secondFront * secondFront) * sin(PI * second);
+                        energy *= 1. + front * .45;
+                    }
+                }
                 if (_RevContact.z >= 0 && _RevContact.w > 0)
                 {
                     float fromContact = length(input.positionWS.xz - _RevContact.xy) / _RevContact.w;
@@ -497,7 +535,8 @@ Shader "Game50033/Resonance/Layered Aura"
                     suppressionRadius * (1 - _RevGlyphSuppression.z), suppressionRadius, length(glyphPosition)));
 
                 float bands = max(2, _BrightnessBands) - 1;
-                float brightness = floor(saturate(currents + flow * _RevFlow.z * 0.48) * bands + 0.5) / bands;
+                float rawBrightness = saturate(currents + flow * _RevFlow.z * 0.48);
+                float brightness = lerp(floor(rawBrightness * bands + 0.5) / bands, rawBrightness, _IdentityBody.z);
                 half3 fieldTint = FieldTint(_EnergyColor.rgb);
                 // settle the energy toward a steady coloured base while retaining each layer's opacity.
                 float emission = lerp(_Emission * lingeringEnergy, 0.60, suppression);
@@ -559,7 +598,7 @@ Shader "Game50033/Resonance/Layered Aura"
                 }
 
                 clip(combinedAlpha - 0.001);
-                return half4(combinedColor, combinedAlpha);
+                return half4(combinedColor * (_IdentityBody.x > .5 ? _RevIdentityGain : 1.), combinedAlpha);
             }
 
         ENDHLSL
