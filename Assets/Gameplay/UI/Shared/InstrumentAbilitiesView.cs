@@ -9,8 +9,9 @@ namespace Game50033
     {
         private static readonly PlayerAbility[] AbilityOrder =
             { PlayerAbility.Primary, PlayerAbility.Secondary, PlayerAbility.Special, PlayerAbility.Defensive };
-        private const string RevPhrase = @"(?:(?<revType>Amp|Burst|Encore|Reprise|Sustain) )?REVs?";
-        private const string ResPhrase = @"(?i:resonate|resonates|resonating)";
+        private const string RevPhrase = @"(?<revType>Amp|Burst|Encore|Reprise|Sustain)(?: REVs?)?|Reverberations?|REVs?";
+        private const string ResPhrase = @"(?i:resonance|resonate|resonates|resonating)";
+        private const string InstrumentMechanicPhrase = @"Command Zone|(?:\d+\s+)?(?:Flow|Pressure)";
 
         private readonly CrescendoUiTheme theme;
         private readonly CrescendoUiPlaygroundTuning tuning;
@@ -173,7 +174,7 @@ namespace Game50033
                 return;
             }
 
-            // Match complete phrases before shorter keywords such as Pressure or REV.
+            // Match complete ability names before category keywords.
             var abilityNames = new List<string>(AbilityOrder.Length);
             foreach (var ability in AbilityOrder)
             {
@@ -181,12 +182,12 @@ namespace Game50033
                 if (!string.IsNullOrWhiteSpace(name)) abilityNames.Add(Regex.Escape(name));
             }
             abilityNames.Sort((left, right) => right.Length.CompareTo(left.Length));
-            abilityNames.Add(@"Primary|Secondary|Special|Defensive|(?:\d+\s+)?(?:Flow|Pressure)");
+            abilityNames.Add(@"Primary|Secondary|Special|Defensive");
 
             var accent = ColorUtility.ToHtmlStringRGB(character.Tint);
             var rev = ColorUtility.ToHtmlStringRGB(hud.revBadgeColor);
             var res = ColorUtility.ToHtmlStringRGB(hud.resBadgeColor);
-            var terms = $@"\b(?:(?<rev>{RevPhrase})|(?<res>{ResPhrase})|{string.Join("|", abilityNames)})\b";
+            var terms = $@"\b(?:(?<rev>{RevPhrase})|(?<res>{ResPhrase})|{string.Join("|", abilityNames)}|{InstrumentMechanicPhrase})\b";
             label.text = Regex.Replace(description, terms, match =>
             {
                 if (match.Groups["rev"].Success)

@@ -22,12 +22,12 @@ MonoBehaviour:
   abilityPreviews:
   - name: Homing Note
     icon: {fileID: 2800000, guid: a5322a8747f343d868bc3f0f96fd15f7, type: 3}
-    description: Fire a curving note at the nearest target. Higher Flow boosts damage.
+    description: Fire a homing note at the nearest target. Higher Flow boosts damage.
   - name: Rapid Shot
     icon: {fileID: 2800000, guid: a2b90861119c36a30a890a45a0fabf5a, type: 3}
     interactions: 2
     conditionalInteractions: 0
-    description: Fire a fast projectile that resonates with REVs in its path.
+    description: Fire a fast projectile that resonates with Reverberations in its path.
   - name: Evasive Step
     icon: {fileID: 2800000, guid: 24cea2c2a40216cfb87008d769791930, type: 3}
     description: Evade with brief invulnerability. Avoiding a hit grants Flow and a short speed boost.
@@ -36,4 +36,4 @@ MonoBehaviour:
     interactions: 3
     revType: 4
     conditionalInteractions: 2
-    description: Press to prepare an orb. Smooth movement speeds charging. Press again to fire, leaving a Burst REV. At full charge, spend 25 Flow if available to become Resonating.
+    description: Charge an orb. Smooth movement speeds up charging. Recast to fire, leaving a Burst. At full charge, spend 25 Flow if available to gain Resonance.
