@@ -492,7 +492,7 @@ namespace Game50033
             var flash = 0f;
             if (_apexFlash)
             {
-                flash = throwSettings.apexFlashAmount * (0.5f + 0.5f * Mathf.Sin(Time.time * throwSettings.apexFlashRate * Mathf.PI * 2f));
+                flash = throwSettings.recastFlashAmount * (0.5f + 0.5f * Mathf.Sin(Time.time * throwSettings.recastFlashRate * Mathf.PI * 2f));
                 scale *= 1.15f;
             }
             rightCymbal.transform.position = _thrownPosition;
@@ -611,7 +611,7 @@ namespace Game50033
             rightCymbal.GetPropertyBlock(_rightProperties);
             _rightProperties.SetFloat(SpriteRotationId, rotation);
             _rightProperties.SetFloat(FlashAmountId, flash);
-            _rightProperties.SetColor(FlashColorId, tuning.cymbalThrow.apexFlashColor);
+            _rightProperties.SetColor(FlashColorId, tuning.cymbalThrow.recastFlashColor);
             rightCymbal.SetPropertyBlock(_rightProperties);
         }
 

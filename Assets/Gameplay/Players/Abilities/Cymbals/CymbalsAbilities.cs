@@ -94,7 +94,6 @@ namespace Game50033
         public Phase CurrentPhase { get; private set; }
         public ThrowState CurrentThrow { get; private set; }
         public bool IsThrowing => CurrentThrow != ThrowState.None;
-        public bool RecastUsed => _recastUsed;
         public Vector3 ThrownCymbalPosition => _cymbalPosition;
         public CrashState CurrentCrash { get; private set; }
         public bool IsCrashing => CurrentCrash != CrashState.None;
@@ -147,8 +146,7 @@ namespace Game50033
 
         public override AbilityInteraction GetReadyInteractions(PlayerAbility ability) =>
             ability == PlayerAbility.Special && crashVolume != null ? AbilityInteraction.Resonance
-                : ability == PlayerAbility.Secondary && !_recastUsed
-                && (CurrentThrow == ThrowState.Outbound || CurrentThrow == ThrowState.Returning)
+                : ability == PlayerAbility.Secondary && CanRecast
                 && tuning != null && tuning.cymbalThrow.burstReverberation != null
                 ? AbilityInteraction.Reverberation : AbilityInteraction.None;
 
@@ -188,17 +186,8 @@ namespace Game50033
 
         public float CrashRechargeRemaining => CrashCharges < MaxCrashCharges ? Mathf.Max(0f, _nextCrashChargeAt - Time.time) : 0f;
 
-        // the apex window spans the end of the outbound and the start of the return.
-        public bool InApexWindow
-        {
-            get
-            {
-                var half = tuning.cymbalThrow.apexWindow * 0.5f;
-                var elapsed = Time.time - _throwPhaseStartedAt;
-                return CurrentThrow == ThrowState.Outbound && elapsed >= tuning.cymbalThrow.outboundTime - half
-                    || CurrentThrow == ThrowState.Returning && elapsed <= half;
-            }
-        }
+        // the recast dash is open for the whole outbound flight, once per throw; never on the way back.
+        public bool CanRecast => CurrentThrow == ThrowState.Outbound && !_recastUsed;
 
         private void Awake()
         {
@@ -588,13 +577,12 @@ namespace Game50033
                 if (weaponVisual != null) weaponVisual.SetCharge(_dashDirection);
                 if (!Player.Movement.IsDisplacing || elapsed >= _dashDuration + 0.1f)
                 {
-                    Play(audioTuning?.catchCymbal);
-                    EndThrow(startCooldown: true);
+                    LandRecastDash();
                     return;
                 }
             }
 
-            if (weaponVisual != null) weaponVisual.SetThrownCymbal(_cymbalPosition, _flightSpeed, InApexWindow && !_recastUsed);
+            if (weaponVisual != null) weaponVisual.SetThrownCymbal(_cymbalPosition, _flightSpeed, CanRecast);
         }
 
         private bool FlightDamage(CymbalsTuning.ThrowSettings settings, Vector3 direction) =>
@@ -609,39 +597,31 @@ namespace Game50033
             return b > a ? Mathf.Clamp01(Mathf.Abs(curve.Evaluate(b) - curve.Evaluate(a)) / (b - a) * 0.5f) : 0f;
         }
 
+        // on the way out the recast stops the cymbal where it is and dashes the player to it. The dash's landing
+        // leaves the Burst and catches the cymbal. On the way back a recast does nothing.
         private bool TryRecast()
         {
-            if (_recastUsed) return false;
+            if (!CanRecast) return false;
             var settings = tuning.cymbalThrow;
-            var nearApex = InApexWindow;
-            _recastUsed = true;
-            Play(audioTuning?.recast);
-
-            // every recast leaves a Burst where the cymbal is.
-            if (settings.burstReverberation != null)
-            {
-                var burst = Instantiate(settings.burstReverberation, _cymbalPosition, Quaternion.identity);
-                burst.Initialize(Player, Mathf.Max(0.01f, settings.burstStrength));
-            }
-
-            if (!nearApex) return true;
-
-            // near the apex the player also dashes to the cymbal and catches it.
             var offset = _cymbalPosition - transform.position;
             offset.y = 0f;
             var distance = offset.magnitude - settings.catchOffset;
             if (distance <= 0.05f || offset.sqrMagnitude < 0.0001f)
             {
-                Play(audioTuning?.catchCymbal);
-                EndThrow(startCooldown: true);
+                // already within reach: land on the spot.
+                _recastUsed = true;
+                Play(audioTuning?.recast);
+                LandRecastDash();
                 return true;
             }
 
             _dashDirection = offset.normalized;
             _dashDuration = Mathf.Max(0.05f, distance / settings.dashSpeed);
             if (!Player.Movement.TryStartDisplacement(_dashDirection, distance, _dashDuration, settings.dashEasing))
-                return true; // could not dash; the Burst still happened and the cymbal flies on
+                return false; // could not dash; the recast stays available and the cymbal flies on
 
+            _recastUsed = true;
+            Play(audioTuning?.recast);
             CurrentThrow = ThrowState.Dashing;
             _throwPhaseStartedAt = Time.time;
             _hitThisPass.Clear();
@@ -649,6 +629,21 @@ namespace Game50033
             BlocksDodge = true;
             BlocksAbilities = true;
             return true;
+        }
+
+        // the dash has landed (or was stopped short): leave the Burst where the player is and catch the cymbal.
+        private void LandRecastDash()
+        {
+            var settings = tuning.cymbalThrow;
+            if (settings.burstReverberation != null)
+            {
+                var landing = transform.position;
+                landing.y = _cymbalPosition.y;
+                var burst = Instantiate(settings.burstReverberation, landing, Quaternion.identity);
+                burst.Initialize(Player, Mathf.Max(0.01f, settings.burstStrength));
+            }
+            Play(audioTuning?.catchCymbal);
+            EndThrow(startCooldown: true);
         }
 
         private void EndThrow(bool startCooldown)
@@ -1122,7 +1117,7 @@ namespace Game50033
             // the thrown cymbal's damage column.
             if (IsThrowing && CurrentThrow != ThrowState.Windup)
             {
-                Gizmos.color = InApexWindow ? new Color(1f, 0.95f, 0.5f) : new Color(1f, 0.5f, 0.3f);
+                Gizmos.color = CanRecast ? new Color(1f, 0.95f, 0.5f) : new Color(1f, 0.5f, 0.3f);
                 DrawColumn(new Vector3(_cymbalPosition.x, feet, _cymbalPosition.z), tuning.cymbalThrow.hitRadius, height);
             }
 

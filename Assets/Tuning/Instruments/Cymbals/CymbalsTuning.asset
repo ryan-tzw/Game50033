@@ -199,7 +199,6 @@ MonoBehaviour:
     cooldown: 5
     damage: 80
     hitRadius: 0.3
-    apexWindow: 0.3
     burstReverberation: {fileID: 2889904791511872818, guid: b9c3d9e891a3c6b46bcaa981eac63eaf, type: 3}
     burstStrength: 1
     dashSpeed: 10
@@ -231,9 +230,9 @@ MonoBehaviour:
       m_RotationOrder: 4
     spinSpeed: 1440
     minimumSpin: 0.2
-    apexFlashColor: {r: 1, g: 0.9801609, b: 0.8443396, a: 1}
-    apexFlashAmount: 0.4
-    apexFlashRate: 10
+    recastFlashColor: {r: 1, g: 0.9801609, b: 0.8443396, a: 1}
+    recastFlashAmount: 0.4
+    recastFlashRate: 10
   crash:
     maxCharges: 2
     rechargeTime: 6

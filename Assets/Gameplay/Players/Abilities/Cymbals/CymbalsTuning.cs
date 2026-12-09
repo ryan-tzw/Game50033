@@ -2,6 +2,7 @@ namespace Game50033
 {
     using System;
     using UnityEngine;
+    using UnityEngine.Serialization;
 
     [CreateAssetMenu(menuName = "Game50033/Tuning/Cymbals", fileName = "CymbalsTuning")]
     public sealed class CymbalsTuning : ScriptableObject
@@ -155,9 +156,7 @@ namespace Game50033
             [Min(0.01f)] public float hitRadius = 0.35f;
 
             [Header("Recast")]
-            [Tooltip("Total seconds, centred on the apex, in which a recast also dashes to the cymbal.")]
-            [Min(0f)] public float apexWindow = 0.5f;
-            [Tooltip("Spawned at the cymbal on any recast.")]
+            [Tooltip("Spawned where the recast dash lands. The recast (a dash to the cymbal) is only possible on the way out.")]
             public Reverberation burstReverberation;
             [Min(0.01f)] public float burstStrength = 1f;
 
@@ -174,11 +173,11 @@ namespace Game50033
             public float spinSpeed = 1440f;
             [Tooltip("Share of the spin kept at zero speed, so the cymbal never looks frozen.")]
             [Range(0f, 1f)] public float minimumSpin = 0.2f;
-            [Tooltip("Flash on the cymbal while the apex window is open.")]
-            public Color apexFlashColor = new(1f, 0.95f, 0.6f, 1f);
-            [Range(0f, 1f)] public float apexFlashAmount = 0.6f;
-            [Tooltip("Flash pulses per second while the apex window is open.")]
-            [Min(0f)] public float apexFlashRate = 10f;
+            [Tooltip("Flash on the cymbal while the recast dash is available (the whole way out).")]
+            [FormerlySerializedAs("apexFlashColor")] public Color recastFlashColor = new(1f, 0.95f, 0.6f, 1f);
+            [FormerlySerializedAs("apexFlashAmount")] [Range(0f, 1f)] public float recastFlashAmount = 0.6f;
+            [Tooltip("Flash pulses per second while the recast dash is available.")]
+            [FormerlySerializedAs("apexFlashRate")] [Min(0f)] public float recastFlashRate = 10f;
         }
 
         [Serializable]
