@@ -494,8 +494,8 @@ namespace Game50033
             string text;
             if (gameManager.UsesResultReadyUp)
             {
-                var action = gameManager.SelectedDefeatAction == DefeatAction.RetryEncounter ? "retry the encounter" : "return to the lobby";
-                text = $"Press A / E to {action}  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
+                text = gameManager.CanChooseDefeatAction ? "Vote to retry the encounter or return to the lobby"
+                    : $"Press A / E to return to the lobby  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
             }
             else if (gameManager.State == GameState.Victory)
                 text = gameManager.VictoryLeadsToFullSetSummary
@@ -504,7 +504,7 @@ namespace Game50033
             else return;
             if (resultMenu != null && resultMenu.TryGetComponent<ResultMenu>(out var view))
             {
-                if (gameManager.UsesResultReadyUp) view.SetDefeatReadyCount(gameManager.ReadyCount, gameManager.PlayerCount);
+                if (gameManager.UsesResultReadyUp && !gameManager.CanChooseDefeatAction) view.SetDefeatReadyCount(gameManager.ReadyCount, gameManager.PlayerCount);
                 else view.SetContinueText(text);
             }
             foreach (var label in readyLabels) if (label) label.text = text;

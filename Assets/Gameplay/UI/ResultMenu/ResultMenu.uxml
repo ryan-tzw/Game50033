@@ -1,4 +1,5 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Template name="vote-board" src="../Shared/VoteBoard.uxml" />
     <Style src="../Shared/CrescendoUI.uss" />
     <Style src="../Shared/CrescendoMenu.uss" />
     <Style src="ResultMenu.uss" />
@@ -30,7 +31,9 @@
         <ui:VisualElement name="result-frame" class="result-frame crescendo-panel" picking-mode="Ignore">
             <ui:VisualElement name="result-content" class="result-content" picking-mode="Ignore">
                 <ui:VisualElement name="defeat-players" class="result-player-row" picking-mode="Ignore" />
-                <ui:VisualElement name="defeat-actions" class="result-choice-row" picking-mode="Ignore" />
+                <ui:VisualElement name="defeat-actions" class="result-choice-row" picking-mode="Ignore">
+                    <ui:Instance template="vote-board" name="defeat-vote" style="flex-grow: 1; margin: 0 60px;" />
+                </ui:VisualElement>
                 <ui:VisualElement name="result-continue" class="result-continue" picking-mode="Ignore">
                     <ui:VisualElement name="continue-icon" class="result-continue-icon" picking-mode="Ignore" />
                     <ui:VisualElement name="defeat-buttons" class="input-prompt-options" picking-mode="Ignore" />

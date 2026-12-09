@@ -3,27 +3,23 @@ namespace Game50033
     using UnityEngine;
     using UnityEngine.UI;
 
-    /// <summary>
-    /// The lobby's exit circle. When every joined player has picked a character and is standing inside it,
-    /// counts down and then starts the game. Leaving the circle (or a new player joining, or anyone going back to
-    /// character select) cancels the countdown. A floor ring marks the circle and a label above it says what to do.
-    /// </summary>
     public sealed class StartZone : MonoBehaviour
     {
         private const int RingSegments = 64;
 
         [SerializeField] private LobbyManager lobby;
         [SerializeField] private StartGameSequence startSequence;
+        [SerializeField] private LobbyTuning tuning;
+        [SerializeField] private LobbyAudio lobbyAudio;
         [Tooltip("Radius of the circle on the floor, centred on this transform.")]
         [SerializeField, Min(0.1f)] private float radius = 1.35f;
-        [SerializeField, Min(0f)] private float countdownSeconds = 3f;
         [Tooltip("Floor ring drawn around the circle.")]
         [SerializeField] private LineRenderer ring;
         [Tooltip("Height of the ring above the floor, so paving and grass don't cover it.")]
         [SerializeField, Min(0f)] private float ringHeight = 0.12f;
-        [Tooltip("Ring colour while everyone is inside and the countdown runs. Idle colour comes from the ring's material.")]
+        [Tooltip("Ring colour while the band is ready for the tutorial choice.")]
         [SerializeField] private Color readyColor = new Color(0.45f, 1f, 0.55f, 1f);
-        [Tooltip("Screen-space label kept above the circle: what to do, how many are in, then the countdown.")]
+        [Tooltip("Screen-space instructions kept above the circle.")]
         [SerializeField] private Text statusLabel;
         [Tooltip("World height above the circle's far edge where the label sits, so it reads above the ring from the angled camera.")]
         [SerializeField] private float labelHeight = 0.8f;
@@ -31,12 +27,8 @@ namespace Game50033
         private Camera _camera;
         private MaterialPropertyBlock _ringBlock;
         private bool _ringLit;
-        private float _remaining;
-        private bool _counting;
-        private bool _started;
+        private float _heldFor;
         private int _lastTick;
-
-        public bool IsCountingDown => _counting;
 
         private void Awake() => BuildRing();
 
@@ -44,55 +36,47 @@ namespace Game50033
 
         private void Update()
         {
-            if (_started || lobby == null) return;
+            if (!lobby || !startSequence) return;
 
-            var total = lobby.Players.Count;
-            var inside = CountSpawnedPlayersInside();
-            // a player who is still choosing a character (including one who went back to the house) is not spawned.
-            var everyoneSpawned = lobby.AllPlayersSpawned;
-            var everyoneReady = everyoneSpawned && inside == total;
-
-            if (!everyoneReady)
+            if (startSequence.IsRunning)
             {
-                _counting = false;
-                _lastTick = 0;
-                SetRingLit(false);
-                SetStatus(total == 0 ? string.Empty
-                    : !everyoneSpawned ? "Everyone pick a character"
-                    : $"Gather here to start  {inside}/{total}");
+                SetStatus(string.Empty);
                 return;
             }
 
-            if (!_counting)
+            var total = lobby.Players.Count;
+            var inside = CountSpawnedPlayersInside();
+            var ready = total >= 2 && lobby.AllPlayersSpawned && inside == total;
+            SetRingLit(ready);
+            if (!ready)
             {
-                _counting = true;
-                _remaining = countdownSeconds;
+                _heldFor = 0f;
+                _lastTick = 0;
+                SetStatus(total == 0 ? string.Empty
+                    : total < 2 ? "You need one more friend!"
+                    : !lobby.AllPlayersSpawned ? "Everyone pick a character"
+                    : $"Gather here  {inside}/{total}");
+                return;
             }
 
-            _remaining -= Time.deltaTime;
-            SetRingLit(true);
-            var shownSecond = Mathf.Max(1, Mathf.CeilToInt(_remaining));
-            SetStatus($"Starting in {shownSecond}");
-            if (shownSecond != _lastTick)
+            if (!startSequence.CanOpenTutorialChoice) return;
+
+            _heldFor += Time.deltaTime;
+            var remaining = (tuning ? tuning.tutorialReadySeconds : 3f) - _heldFor;
+            if (remaining > 0f)
             {
-                _lastTick = shownSecond;
-                lobby.GetComponent<LobbyAudio>()?.PlayCountdownTick();
+                var second = Mathf.CeilToInt(remaining);
+                SetStatus($"Starts in {second}");
+                if (second != _lastTick) lobbyAudio?.PlayCountdownTick();
+                _lastTick = second;
+                return;
             }
 
-            if (_remaining > 0f) return;
+            if (!startSequence.Begin()) return;
 
-            _started = true;
-            _counting = false;
-            SetStatus("Starting!");
-
-            if (startSequence) 
-            {
-                startSequence.Begin();
-                SetStatus("");
-                gameObject.SetActive(false);
-            } 
-            
-            else Debug.LogError($"{nameof(StartZone)} has no {nameof(StartGameSequence)} assigned.", this);
+            lobby.LockSelection();
+            SetStatus(string.Empty);
+            if (ring) ring.enabled = false;
         }
 
         private void LateUpdate()

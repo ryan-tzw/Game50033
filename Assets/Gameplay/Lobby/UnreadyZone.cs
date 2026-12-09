@@ -47,6 +47,15 @@ namespace Game50033
 
         private void OnValidate() => BuildRing();
 
+        private void OnDisable()
+        {
+            foreach (var label in _labels.Values)
+                if (label) Destroy(label.gameObject);
+            _labels.Clear();
+            _elapsed.Clear();
+            if (zoneLabel) zoneLabel.gameObject.SetActive(false);
+        }
+
         private void Update()
         {
             if (lobby == null || tuning == null) return;

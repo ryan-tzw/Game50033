@@ -1,0 +1,16 @@
+REEBOO Labs - Dialogue Voice Blips (Free Sample) - License
+
+Copyright (c) REEBOO Labs. All rights reserved except as granted below.
+
+You may:
+ - Use the sounds, scripts, textures and fonts in commercial and non-commercial games and apps,
+   royalty-free, in any number of projects.
+ - Modify them for your own projects.
+Credit is appreciated but not required.
+
+You may not:
+ - Resell or redistribute the files as-is, alone or as part of an asset pack, sound library,
+   add-on, template or bundle (modified or not).
+
+The files are provided "as is", without warranty of any kind.
+Product page: https://reebo0.itch.io/dialogue-blips-godot

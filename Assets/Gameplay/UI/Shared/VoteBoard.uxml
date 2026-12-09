@@ -1,0 +1,34 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="vote-board" style="flex-direction: row;">
+        <ui:VisualElement name="vote-left" style="flex-grow: 1; flex-basis: 0; margin-right: 14px;">
+                <ui:VisualElement style="height: 108px;"/>
+                <ui:Label text="Yes" class="crescendo-menu-button vote-option" style="-unity-text-align: middle-center; border-color: rgba(243, 228, 207, 0.35);"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="vote-right" style="flex-grow: 1; flex-basis: 0; margin-left: 14px;">
+                <ui:VisualElement style="height: 108px;"/>
+                <ui:Label text="No" class="crescendo-menu-button vote-option" style="-unity-text-align: middle-center; border-color: rgba(243, 228, 207, 0.35);"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="vote-icons" picking-mode="Ignore" style="position: absolute; left: 0; right: 0; top: 0; height: 108px;">
+                    <ui:VisualElement name="vote-icon-p1" class="vote-icon" picking-mode="Ignore" style="display: none; position: absolute; top: 38px; left: 25%; width: 60px; height: 60px; margin-left: -30px; transition-property: left, translate, opacity, scale; transition-duration: 0.28s, 0.28s, 0.2s, 0.14s; transition-timing-function: ease-out-cubic;">
+                        <ui:Label text="P1" class="vote-number" picking-mode="Ignore" style="position: absolute; top: -32px; left: -10px; right: -10px; -unity-text-align: middle-center;"/>
+                        <ui:Image class="tutorial-player-icon" scale-mode="ScaleToFit" picking-mode="Ignore" style="width: 60px; height: 60px; border-radius: 30px; border-width: 3px; background-color: rgba(28, 23, 34, 0.94);"/>
+                        <ui:Label text="✓" class="vote-check" picking-mode="Ignore" style="display: none; position: absolute; right: -6px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; -unity-text-align: middle-center; background-color: rgb(243, 228, 207); color: rgb(28, 23, 34);"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="vote-icon-p2" class="vote-icon" picking-mode="Ignore" style="display: none; position: absolute; top: 38px; left: 25%; width: 60px; height: 60px; margin-left: -30px; transition-property: left, translate, opacity, scale; transition-duration: 0.28s, 0.28s, 0.2s, 0.14s; transition-timing-function: ease-out-cubic;">
+                        <ui:Label text="P2" class="vote-number" picking-mode="Ignore" style="position: absolute; top: -32px; left: -10px; right: -10px; -unity-text-align: middle-center;"/>
+                        <ui:Image class="tutorial-player-icon" scale-mode="ScaleToFit" picking-mode="Ignore" style="width: 60px; height: 60px; border-radius: 30px; border-width: 3px; background-color: rgba(28, 23, 34, 0.94);"/>
+                        <ui:Label text="✓" class="vote-check" picking-mode="Ignore" style="display: none; position: absolute; right: -6px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; -unity-text-align: middle-center; background-color: rgb(243, 228, 207); color: rgb(28, 23, 34);"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="vote-icon-p3" class="vote-icon" picking-mode="Ignore" style="display: none; position: absolute; top: 38px; left: 25%; width: 60px; height: 60px; margin-left: -30px; transition-property: left, translate, opacity, scale; transition-duration: 0.28s, 0.28s, 0.2s, 0.14s; transition-timing-function: ease-out-cubic;">
+                        <ui:Label text="P3" class="vote-number" picking-mode="Ignore" style="position: absolute; top: -32px; left: -10px; right: -10px; -unity-text-align: middle-center;"/>
+                        <ui:Image class="tutorial-player-icon" scale-mode="ScaleToFit" picking-mode="Ignore" style="width: 60px; height: 60px; border-radius: 30px; border-width: 3px; background-color: rgba(28, 23, 34, 0.94);"/>
+                        <ui:Label text="✓" class="vote-check" picking-mode="Ignore" style="display: none; position: absolute; right: -6px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; -unity-text-align: middle-center; background-color: rgb(243, 228, 207); color: rgb(28, 23, 34);"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="vote-icon-p4" class="vote-icon" picking-mode="Ignore" style="display: none; position: absolute; top: 38px; left: 25%; width: 60px; height: 60px; margin-left: -30px; transition-property: left, translate, opacity, scale; transition-duration: 0.28s, 0.28s, 0.2s, 0.14s; transition-timing-function: ease-out-cubic;">
+                        <ui:Label text="P4" class="vote-number" picking-mode="Ignore" style="position: absolute; top: -32px; left: -10px; right: -10px; -unity-text-align: middle-center;"/>
+                        <ui:Image class="tutorial-player-icon" scale-mode="ScaleToFit" picking-mode="Ignore" style="width: 60px; height: 60px; border-radius: 30px; border-width: 3px; background-color: rgba(28, 23, 34, 0.94);"/>
+                        <ui:Label text="✓" class="vote-check" picking-mode="Ignore" style="display: none; position: absolute; right: -6px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; -unity-text-align: middle-center; background-color: rgb(243, 228, 207); color: rgb(28, 23, 34);"/>
+                    </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

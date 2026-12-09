@@ -19,6 +19,7 @@ namespace Game50033
         [SerializeField] private CutsceneDialogueView view;
         [SerializeField] private CutsceneTuning tuning;
         [SerializeField] private DialogueScript script;
+        [SerializeField] private LobbyTuning lobbyTuning;
         [Tooltip("Lines played by Play() with no arguments. Tutorial steps pass their own lines instead.")]
         [SerializeField] private string[] lineIds = Array.Empty<string>();
         [Tooltip("Optional: an icon shown at the start of these lines.")]
@@ -37,10 +38,13 @@ namespace Game50033
         private int _page;
         private float _shownCharacters;
         private int _shownFrame;
+        private bool _voteOpen;
         private string _speakerName;
         private Color _speakerColor;
         private CutsceneTuning.SpeakerStyle _speakerStyle;
         private int _lettersSinceBlip;
+        private float _nextBlipAt;
+        private int _lastTutorialClip = -1;
 
         private void Start()
         {
@@ -81,7 +85,7 @@ namespace Game50033
 
         private void Update()
         {
-            if (!IsPlaying) return;
+            if (!IsPlaying || _voteOpen) return;
 
             // type the page out (unscaled, so it still works while the game is paused)
             var length = view.LineLength;
@@ -126,7 +130,9 @@ namespace Game50033
                 return;
             }
 
-            var style = tuning.GetSpeaker(line.speaker);
+            var tutorialSpeaker = lobbyTuning ? lobbyTuning.tutorialSpeaker : null;
+            var style = tutorialSpeaker != null && tutorialSpeaker.speaker == line.speaker
+                ? tutorialSpeaker : tuning.GetSpeaker(line.speaker);
             _speakerStyle = style;
             _speakerName = style != null ? style.Name : line.speaker.ToString();
             _speakerColor = style != null ? style.Color : Color.white;
@@ -144,27 +150,59 @@ namespace Game50033
         private void ShowPage(int page)
         {
             _page = page;
+            _shownFrame = Time.frameCount;
             _shownCharacters = 0f;
-            // the first letter of every page blips, then every few letters after it.
-            _lettersSinceBlip = int.MaxValue / 2;
+            _lettersSinceBlip = Mathf.Max(0, (_speakerStyle?.charactersPerBlip ?? 1) - 1);
             view.ShowLine(_speakerName, _speakerColor, _pages[page]);
         }
 
-        /// <summary>Gibberish talking: a voice blip every few letters while a page types out.</summary>
         private void Babble(int fromCharacter, int toCharacter)
         {
             var style = _speakerStyle;
-            if (voiceSource == null || style == null || style.voice == null) return;
+            if (!voiceSource || style == null) return;
+            var clips = lobbyTuning && style == lobbyTuning.tutorialSpeaker ? lobbyTuning.tutorialVoiceClips : null;
+            if (!style.voice && (clips == null || clips.Length == 0)) return;
 
             var text = _pages[_page];
             for (var i = fromCharacter; i < toCharacter && i < text.Length; i++)
             {
                 if (!char.IsLetterOrDigit(text[i])) continue;
-                if (++_lettersSinceBlip < style.charactersPerBlip) continue;
+                _lettersSinceBlip++;
+                if (_lettersSinceBlip < style.charactersPerBlip || Time.unscaledTime < _nextBlipAt
+                    || voiceSource.isPlaying) continue;
+
+                var clip = style.voice;
+                if (clips != null && clips.Length > 0)
+                {
+                    var hasPrevious = _lastTutorialClip >= 0 && _lastTutorialClip < clips.Length && clips.Length > 1;
+                    var index = UnityEngine.Random.Range(0, clips.Length - (hasPrevious ? 1 : 0));
+                    if (hasPrevious && index >= _lastTutorialClip) index++;
+                    _lastTutorialClip = index;
+                    if (clips[index]) clip = clips[index];
+                }
+
+                if (!clip) break;
                 _lettersSinceBlip = 0;
+                _nextBlipAt = Time.unscaledTime + (lobbyTuning ? lobbyTuning.tutorialVoiceInterval : 0.11f);
                 voiceSource.pitch = UnityEngine.Random.Range(style.voicePitch.x, style.voicePitch.y);
-                voiceSource.PlayOneShot(style.voice, style.voiceVolume);
+                voiceSource.PlayOneShot(clip, style.voiceVolume);
+                break;
             }
+        }
+
+        internal void SetVoteOpen(bool open)
+        {
+            _voteOpen = open;
+            _shownFrame = Time.frameCount;
+            if (open && voiceSource) voiceSource.Stop();
+        }
+
+        internal void Stop()
+        {
+            IsPlaying = false;
+            _voteOpen = false;
+            if (voiceSource) voiceSource.Stop();
+            if (view) view.HideLine();
         }
 
         private void Finish()

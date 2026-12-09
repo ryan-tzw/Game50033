@@ -38,16 +38,21 @@ namespace Game50033
             _meter.PresentationCleared += Clear;
         }
 
-        private void LevelChanged(int previous, int current)
+        private void LevelChanged(int previous, int current) => TrackLevel(previous, current, _meter.IsActive);
+
+        internal void TrackLevel(int previous, int current, bool active)
         {
-            if (current > previous && _meter.IsActive) _riseAt = Time.time;
+            if (current > previous && active) _riseAt = Time.time;
             else if (current < previous) _riseAt = float.NegativeInfinity;
         }
 
-        private void Reduced(float before, float after, Vector3 origin)
+        private void Reduced(float before, float after, Vector3 origin) =>
+            RecordReduction(before / _meter.Maximum, after / _meter.Maximum, origin);
+
+        internal void RecordReduction(float beforeFraction, float afterFraction, Vector3 origin)
         {
-            Before = before / _meter.Maximum;
-            After = after / _meter.Maximum;
+            Before = beforeFraction;
+            After = afterFraction;
             Origin = origin;
             _releaseAt = Time.time;
             _riseAt = float.NegativeInfinity;

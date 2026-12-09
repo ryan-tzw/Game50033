@@ -85,7 +85,6 @@ namespace Game50033
             _row.style.display = _hidden ? DisplayStyle.None : DisplayStyle.Flex;
             // hide the document's contents, not its component: panel instances and listeners survive the cutscene.
             if (_hidden) _joinHint.style.display = DisplayStyle.None;
-            _lobbyControls.style.display = _lobby != null ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         internal void EnableResultsLayout() => _resultsLayout = true;
@@ -164,6 +163,7 @@ namespace Game50033
                     order++;
                 }
             }
+            _lobbyControls.style.display = _lobby != null && !_lobby.SelectionLocked ? DisplayStyle.Flex : DisplayStyle.None;
             _joinHint.style.display = !_hidden && _lobby != null && _row.childCount < 4 ? DisplayStyle.Flex : DisplayStyle.None;
             _joinHint.style.left = _row.childCount == 0 ? new StyleLength(0f) : new StyleLength(StyleKeyword.Auto);
             _joinHint.style.right = _row.childCount == 0 ? 0 : 20;

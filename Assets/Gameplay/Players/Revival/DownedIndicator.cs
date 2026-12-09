@@ -21,7 +21,7 @@ namespace Game50033
             if (!blocked)
             {
                 var seconds = Mathf.CeilToInt(remaining);
-                countdown.text = seconds + "s";
+                countdown.text = seconds.ToString();
                 countdown.color = imminent ? Color.white : new Color(groundColor.r, groundColor.g, groundColor.b, 1);
                 var pivot = countdown.transform.parent;
                 if (camera != null && camera.pixelHeight > 0)
