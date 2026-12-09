@@ -162,8 +162,8 @@ namespace Game50033
             if ((_amp && _amp.Follows(_attack)) || _attack.HitVolume is not SphereCollider sphere) return;
             var scale = sphere.transform.lossyScale;
             float diameter = 2f * sphere.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
-            _amp = ResonanceActivationVisual.FollowProjectile(visuals, transform, direction,
-                Mathf.Max(visuals.unified.trailWidth, diameter), amplification: true, attack: _attack);
+            _amp = ResonanceActivationVisual.Ignite(visuals, sphere.bounds.center, direction,
+                Mathf.Max(visuals.unified.trailWidth, diameter), _attack);
         }
 
         private void StopAmp()

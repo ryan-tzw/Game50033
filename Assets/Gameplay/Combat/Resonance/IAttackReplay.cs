@@ -6,6 +6,6 @@ namespace Game50033
     internal interface IAttackReplay
     {
         void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint);
-        void PresentAmplification(ResonanceVisualTuning visuals) { }
+        void PresentAmpIgnition(ResonanceVisualTuning visuals) { }
     }
 }

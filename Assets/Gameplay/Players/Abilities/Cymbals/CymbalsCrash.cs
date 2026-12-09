@@ -40,14 +40,13 @@ namespace Game50033
             settings.GetTriangle(tip, direction, out _left, out _right);
         }
 
-        public void PresentAmplification(ResonanceVisualTuning visuals) =>
-            ResonanceActivationVisual.PlayArea(visuals, _tip, _direction, Mathf.Max(_length, _width), amplification: true, left: _left, right: _right);
+        public void PresentAmpIgnition(ResonanceVisualTuning visuals) =>
+            ResonanceActivationVisual.Ignite(visuals, _tip + Vector3.up * .08f, _direction, _width * .35f);
 
         public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint)
         {
             if (_owner == null || _volume == null || !_volume.enabled) return;
             if (_owner.Abilities is CymbalsAbilities voice) voice.PlayReplayEcho();
-            ResonanceActivationVisual.PlayArea(visuals, _tip, _direction, Mathf.Max(_length, _width), amplification: false, reprise: reprise, left: _left, right: _right);
             ResonanceActivationVisual.Reconstruct(visuals, _tip, _direction, _width * .5f, fieldTint, reprise);
             if (_owner.Session?.Debug is { ShowHitboxes: true, ShowReverberationAreas: true } debug)
             {

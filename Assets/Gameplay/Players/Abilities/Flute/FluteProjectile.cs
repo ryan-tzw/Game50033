@@ -654,7 +654,6 @@ namespace Game50033
                 shot.Initialize(_owner, _direction, _damage * damageMultiplier, false);      
                 if (shot.kind == Kind.Charged) shot.SetChargePresentation(_charge, _chargedGold);
                 shot._bigHit = HitEffectRequest.Type.Resonance;
-                ResonanceActivationVisual.FollowProjectile(visuals, shot.transform, _direction, Mathf.Max(_radius * 2f, .15f), amplification: false, reprise: reprise);
                 ResonanceActivationVisual.Reconstruct(visuals, shot.transform.position, _direction, _radius, fieldTint, reprise);
             }
         }

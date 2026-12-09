@@ -11,7 +11,7 @@ namespace Game50033
     [DefaultExecutionOrder(1100)]
     internal sealed class ResonanceActivationVisual : MonoBehaviour
     {
-        private enum Study { Trail, Contact, Release, Burst, Standing, Crosswind, Shred, Echo, Laser, Beacon, Particles }
+        private enum Study { Trail = 0, Contact = 1, Burst = 3, Standing = 4, Beacon = 9, Particles = 10, Ignition = 11 }
 
         private static readonly Stack<ResonanceActivationVisual> Pool = new();
         private static readonly Dictionary<Shader, Material> Materials = new();
@@ -24,7 +24,7 @@ namespace Game50033
         private ResonanceUnifiedTuning _tuning;
         private GameManager _flow;
         private Study _study;
-        private bool _leased, _unscaled;
+        private bool _leased;
         private bool _manual, _visualPaused;
         private ResonanceUnifiedTuning.ActivationSettings _revision;
         private Mesh _particleMesh;
@@ -33,17 +33,9 @@ namespace Game50033
         private ResonanceActivationVisual _cinders;
         private float _emissionEnd;
         private float _standingEnd;
-        private Transform _carrier;
-        private SpriteRenderer _carrierSprite;
-        private MeshRenderer _carrierMesh;
-        private LineRenderer _carrierLine;
         private ResonatingAttack _liveAttack;
-        private bool _followsCarrier;
-        private Vector3 _origin, _direction, _previous;
-        private Vector3 _triangleLeft, _triangleRight;
-        private float _size, _width, _delay, _duration, _age, _intensity, _tickAt, _kind;
-        private float _nextSample;
-        private readonly Vector3[] _ghosts = new Vector3[3];
+        private Vector3 _origin, _direction, _burstCentre;
+        private float _size, _width, _delay, _duration, _age, _intensity, _tickAt;
         private ReverberationFieldShape _shape;
         private Color _tint, _sourceTint;
 
@@ -98,22 +90,15 @@ namespace Game50033
             effect._tuning = tuning;
             effect._cinders = null;
             effect._emissionEnd = effect._standingEnd = float.PositiveInfinity;
-            effect._age = effect._delay = effect._kind = effect._nextSample = 0f;
+            effect._age = effect._delay = 0f;
             effect._width = 0f;
             effect._duration = float.PositiveInfinity;
             effect._intensity = 1f;
             effect._sourceTint = visuals.colors.activation;
             effect._tickAt = float.NegativeInfinity;
-            effect._carrier = null;
             effect._liveAttack = null;
-            effect._carrierSprite = null;
-            effect._carrierMesh = null;
-            effect._carrierLine = null;
-            effect._followsCarrier = false;
-            effect._unscaled = true;
             effect._manual = effect._visualPaused = false;
             effect._revision = null;
-            effect._triangleLeft = effect._triangleRight = Vector3.zero;
             effect._leased = true;
             effect.gameObject.SetActive(true);
             return effect;
@@ -126,13 +111,11 @@ namespace Game50033
             return trail;
         }
 
-        internal void DrawTrail(Vector3 head, Vector3 direction, Color hue, float clock, float transfer = 0f, float opacity = 1f)
+        internal void DrawTrail(Vector3 head, Vector3 direction, Color hue, float clock)
         {
             _age = clock;
-            _size = Mathf.Lerp(_tuning.trailLength, _tuning.trailLength * .65f, transfer);
+            _size = _tuning.trailLength;
             _width = _tuning.trailWidth;
-            _kind = transfer;
-            _intensity = opacity;
             _tint = hue;
             SetBillboard(head - direction.normalized * (_size * .35f), _size * 1.7f, _width * 2.8f, direction, true);
             Draw(head, direction);
@@ -182,7 +165,7 @@ namespace Game50033
                 release = Play(visuals, Study.Burst, groundOrigin, ShapeDirection(shape),
                     identity.burstRelease, reach, fieldTint, identity.burstCharge);
                 release._shape = shape;
-                release._previous = centre;
+                release._burstCentre = centre;
             }
 
             var pattern = glyph switch
@@ -230,54 +213,13 @@ namespace Game50033
             return direction.sqrMagnitude > .0001f ? direction.normalized : Vector3.forward;
         }
 
-        internal static ResonanceActivationVisual PlayArea(ResonanceVisualTuning visuals, Vector3 origin, Vector3 direction, float radius,
-            bool amplification, bool reprise = false, Vector3? left = null, Vector3? right = null)
+        internal static ResonanceActivationVisual Ignite(ResonanceVisualTuning visuals, Vector3 origin,
+            Vector3 direction, float radius, ResonatingAttack attack = null)
         {
             if (!IsAvailable(visuals)) return null;
-            origin.y = visuals.rendering.groundHeight;
-            var effect = Play(visuals, amplification ? Study.Shred : Study.Echo, origin, direction,
-                visuals.unified.areaAccentDuration, radius, visuals.colors.activation);
-            if (left.HasValue && right.HasValue)
-            {
-                effect._triangleLeft = left.Value - origin;
-                effect._triangleRight = right.Value - origin;
-                effect._kind = 1f;
-            }
-            if (reprise) effect._kind += 2f;
-            return effect;
-        }
-
-        internal static ResonanceActivationVisual PlayLaser(ResonanceVisualTuning visuals, Vector3 origin, Vector3 direction, float length,
-            float width, float duration, Color sourceTint)
-        {
-            if (!IsAvailable(visuals)) return null;
-            var effect = Play(visuals, Study.Laser, origin, direction, duration, length, visuals.colors.activation);
-            effect._width = width;
-            effect._sourceTint = sourceTint;
-            return effect;
-        }
-
-        internal static ResonanceActivationVisual FollowProjectile(ResonanceVisualTuning visuals, Transform carrier,
-            Vector3 direction, float width, bool amplification, bool reprise = false, ResonatingAttack attack = null)
-        {
-            if (!IsAvailable(visuals)) return null;
-            var effect = Play(visuals, amplification ? Study.Crosswind : Study.Echo, carrier.position, direction,
-                float.PositiveInfinity, visuals.unified.trailLength, visuals.colors.activation);
-            effect._followsCarrier = true;
-            effect._carrier = carrier;
+            var effect = Play(visuals, Study.Ignition, origin, direction, .18f,
+                Mathf.Clamp(radius, .16f, .72f), visuals.colors.activation);
             effect._liveAttack = attack;
-            effect._unscaled = false;
-            effect._width = width;
-            effect._kind = reprise ? 3f : 2f;
-            if (!amplification)
-            {
-                var sprite = carrier.GetComponentInChildren<SpriteRenderer>();
-                var mesh = carrier.GetComponentInChildren<MeshRenderer>();
-                if (sprite && sprite.enabled) effect._carrierSprite = sprite;
-                else if (mesh && mesh.enabled) effect._carrierMesh = mesh;
-                else effect._carrierLine = carrier.GetComponentInChildren<LineRenderer>();
-            }
-            for (int i = 0; i < effect._ghosts.Length; i++) effect._ghosts[i] = carrier.position;
             return effect;
         }
 
@@ -329,8 +271,6 @@ namespace Game50033
             effect.transform.position = origin;
             effect._direction = direction.sqrMagnitude > .0001f ? direction.normalized : Vector3.forward;
             effect._duration = duration;
-            if (study is Study.Standing or Study.Particles or Study.Beacon or Study.Burst or Study.Contact)
-                effect._unscaled = false;
             effect._delay = delay;
             effect._size = Mathf.Max(.02f, size);
             effect._tint = tint;
@@ -347,8 +287,8 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            if (!_leased || _manual || _visualPaused || _study == Study.Trail && float.IsPositiveInfinity(_duration)) return;
-            _age += _unscaled ? Time.unscaledDeltaTime : Time.deltaTime;
+            if (!_leased || _manual || _visualPaused || _study == Study.Trail) return;
+            _age += Time.deltaTime;
             RenderAtAge();
         }
 
@@ -375,9 +315,7 @@ namespace Game50033
         {
             if (_age < _delay) return;
             float age = _age - _delay;
-            if (age >= _duration || _followsCarrier && (!_carrier || !_carrier.gameObject.activeInHierarchy
-                || _liveAttack && !_liveAttack.IsReady || _carrierSprite && !_carrierSprite.enabled
-                || _carrierMesh && !_carrierMesh.enabled || _carrierLine && !_carrierLine.enabled))
+            if (age >= _duration || (_liveAttack && !_liveAttack.isActiveAndEnabled))
             {
                 Release();
                 return;
@@ -405,51 +343,18 @@ namespace Game50033
                 Draw(_origin, _direction);
                 return;
             }
-            if (_study == Study.Trail)
-            {
-                float progress = age / _duration;
-                float elapsed = _age;
-                DrawTrail(Vector3.Lerp(_origin, _previous, progress), _direction, _tint,
-                    _manual || _revision != null ? age : Time.unscaledTime,
-                    progress, 1f - Mathf.SmoothStep(0f, 1f, progress));
-                _age = elapsed;
-                return;
-            }
-            if (_followsCarrier)
-            {
-                var position = _carrier.position;
-                if (age >= _nextSample)
-                {
-                    for (int i = _ghosts.Length - 1; i > 0; i--) _ghosts[i] = _ghosts[i - 1];
-                    _ghosts[0] = _origin;
-                    _nextSample = age + _tuning.replayGhostInterval;
-                }
-                var motion = position - _origin;
-                if (motion.sqrMagnitude > .000001f) _direction = motion.normalized;
-                _origin = position;
-                var span = Mathf.Max(_size, Vector3.Distance(_origin, _ghosts[^1]));
-                if (_carrierLine && _carrierLine.positionCount >= 2)
-                    span += Vector3.Distance(_carrierLine.GetPosition(0), _carrierLine.GetPosition(1));
-                SetBillboard(_origin - _direction * (span * .5f), span * 2f + _width,
-                    Mathf.Max(_width * 3.5f, span * .75f), _direction, true);
-            }
-            else if (_study == Study.Burst)
+            if (_study == Study.Burst)
                 SetGround(_origin, _size * 3.7f);
-            else if (_study == Study.Shred || _study == Study.Echo)
-                SetGround(_origin, _size * 4f);
-            else if (_study == Study.Laser)
-                SetBillboard(_origin + _direction * (_size * .5f), _size * 1.1f, _width * 2.4f, _direction, true);
+            else if (_study == Study.Ignition)
+            {
+                if (_liveAttack && _liveAttack.HitVolume) _origin = _liveAttack.HitVolume.bounds.center;
+                SetBillboard(_origin, _size * 2.2f, _size * 1.65f, _direction, true);
+            }
             else
             {
                 var camera = Camera.main;
                 var towardCamera = camera ? -camera.transform.forward : Vector3.up;
-                var lift = _study == Study.Release ? Vector3.up * (_size * .18f) : towardCamera * .08f;
-                if (_revision != null && _study == Study.Release)
-                    SetBillboard(_origin + Vector3.up * (_size * _revision.eruptionHeight * .5f),
-                        _size * (_revision.radialSpread * 2.5f + .5f),
-                        _size * (_revision.eruptionHeight * 2f + 1f), _direction, false);
-                else
-                    SetBillboard(_origin + lift, _size * 1.8f, _size * 1.4f, _direction, false);
+                SetBillboard(_origin + towardCamera * .08f, _size * 1.8f, _size * 1.4f, _direction, false);
             }
             Draw(_origin, _direction);
         }
@@ -478,74 +383,21 @@ namespace Game50033
         private void Draw(Vector3 origin, Vector3 direction)
         {
             _block.Clear();
-            _block.SetVector("_EchoUV", Vector4.zero);
-            _block.SetVector("_EchoOffset", Vector4.zero);
-            _block.SetVector("_EchoSize", Vector4.zero);
-            _block.SetFloat("_Projectile", _followsCarrier ? 1f : 0f);
             _block.SetColor("_Tint", _tint);
-            _block.SetColor("_SourceTint", _sourceTint);
             _block.SetColor("_Hot", _tuning.whiteGold);
             _block.SetVector("_Origin", origin);
             _block.SetVector("_Forward", direction);
-            _block.SetVector("_TimeAndMode", new Vector4(_age - _delay, Mathf.Min(3600f, _duration), (int)_study, _kind));
+            _block.SetVector("_TimeAndMode", new Vector4(_age - _delay, Mathf.Min(3600f, _duration), (int)_study, 0f));
             _block.SetVector("_Dimensions", new Vector4(_size, _width, _intensity * _tuning.activationIntensity, Mathf.Min(60f, _age - _tickAt)));
-            _block.SetVector("_RevisedContact", Vector4.zero);
             if (_revision != null)
-            {
-                var r = _revision;
-                _block.SetVector("_RevisedContact", new Vector4(r.contactIntensity, r.strandThickness, r.strandTurbulence, 1f));
-                _block.SetVector("_Ribbons", new Vector4(r.ribbonCount, r.ribbonThickness, r.ribbonCurvature, r.eruptionHeight));
-                _block.SetVector("_Energy", new Vector4(r.radialSpread, r.density, r.emission, r.coreBrightness));
-                _block.SetVector("_DischargeDetail", new Vector4(r.saturation, r.whiteCore, r.groundDischarge, r.fragmentDensity));
-                _block.SetFloat("_FragmentLifetime", r.fragmentLifetime);
-            }
-            _block.SetVector("_Left", _triangleLeft);
-            _block.SetVector("_Right", _triangleRight);
-            if (_followsCarrier)
-            {
-                _block.SetVector("_GhostOne", _ghosts[0]);
-                _block.SetVector("_GhostTwo", _ghosts[1]);
-                _block.SetVector("_GhostThree", _ghosts[2]);
-                if (_carrierSprite && _carrierSprite.sprite)
-                {
-                    var sprite = _carrierSprite.sprite;
-                    var rect = sprite.rect;
-                    var texture = sprite.texture;
-                    var scale = _carrierSprite.transform.lossyScale;
-                    _block.SetTexture("_EchoSprite", texture);
-                    _block.SetVector("_EchoUV", new Vector4(rect.x / texture.width, rect.y / texture.height,
-                        rect.width / texture.width, rect.height / texture.height));
-                    _block.SetVector("_EchoSize", new Vector4(sprite.bounds.size.x * Mathf.Abs(scale.x),
-                        sprite.bounds.size.y * Mathf.Abs(scale.y), _carrierSprite.flipX ? -1f : 1f,
-                        _carrierSprite.flipY ? -1f : 1f));
-                    _block.SetVector("_EchoOffset", _carrierSprite.bounds.center - origin);
-                }
-                else if (_carrierMesh)
-                {
-                    var right = Camera.main ? Camera.main.transform.right : Vector3.right;
-                    var up = Camera.main ? Camera.main.transform.up : Vector3.up;
-                    var scale = _carrierMesh.transform.localToWorldMatrix;
-                    var x = scale.MultiplyVector(Vector3.right);
-                    var y = scale.MultiplyVector(Vector3.up);
-                    var z = scale.MultiplyVector(Vector3.forward);
-                    float Width(Vector3 axis) => new Vector3(Vector3.Dot(x, axis),
-                        Vector3.Dot(y, axis), Vector3.Dot(z, axis)).magnitude;
-                    _block.SetVector("_EchoSize", new Vector4(Width(right), Width(up), 0f, 0f));
-                    _block.SetVector("_EchoOffset", _carrierMesh.bounds.center - origin);
-                }
-                else if (_carrierLine && _carrierLine.positionCount >= 2)
-                {
-                    _block.SetVector("_EchoSize", new Vector4(_carrierLine.widthMultiplier, 0f, 0f, 0f));
-                    _block.SetVector("_Left", _carrierLine.GetPosition(0) - origin);
-                    _block.SetVector("_Right", _carrierLine.GetPosition(1) - origin);
-                }
-            }
+                _block.SetVector("_RevisedContact", new Vector4(_revision.contactIntensity, _revision.strandThickness,
+                    _revision.strandTurbulence, 1f));
             var identity = _tuning.revIdentity;
             _block.SetVector("_SustainTiming", new Vector4(identity.sustainConversion, identity.sustainPulseTime,
                 identity.sustainPulseReach, identity.sustainFlashTime));
             _block.SetVector("_Identity", new Vector4(identity.ampContraction, identity.ampBeaconHeight,
                 _standingEnd, identity.moteIntensity));
-            _block.SetVector("_FieldCentre", _previous);
+            _block.SetVector("_FieldCentre", _burstCentre);
             if (_study is Study.Standing or Study.Burst)
             {
                 _block.SetVector("_Footprint", new Vector4((int)_shape.kind, _shape.innerRadius,

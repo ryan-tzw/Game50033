@@ -269,28 +269,13 @@ namespace Game50033.Examples
                     sample.Reconstruction = ResonanceActivationVisual.Reconstruct(visuals, replayOrigin, direction, radius, sample.Tint, glyph == ReverberationGlyph.Reprise);
                 sample.Reaction = glyph switch
                 {
-                    ReverberationGlyph.Amp or ReverberationGlyph.Encore =>
-                        ResonanceActivationVisual.PlayArea(visuals, centre, direction, radius, glyph == ReverberationGlyph.Amp),
-                    ReverberationGlyph.Reprise => ReplayAccent(centre, direction, sample.Tint),
+                    ReverberationGlyph.Amp => ResonanceActivationVisual.Ignite(visuals, contact, direction, radius * .3f),
                     ReverberationGlyph.Sustain => ResonanceActivationVisual.StandingWave(sample.Origin.position, visuals,
                         _shape, _edges, _reach, SustainDuration, empowered: false),
                     _ => null
                 };
             }
             _built = true;
-        }
-
-        private ResonanceActivationVisual ReplayAccent(Vector3 centre, Vector3 direction, Color tint)
-        {
-            if (_footprint != Footprint.TromboneSpecial)
-                return ResonanceActivationVisual.PlayArea(visuals, centre, direction, _shape.outerRadius,
-                    amplification: false, reprise: true);
-
-            var beamDirection = new Vector3(_shape.direction.x, 0f, _shape.direction.y);
-            var beam = trombone.special;
-            return ResonanceActivationVisual.PlayLaser(visuals,
-                centre - beamDirection * _shape.halfLength + Vector3.up * visuals.rendering.groundHeight,
-                beamDirection, _shape.halfLength * 2f, beam.beamWidth, beam.beamVisualDuration, tint);
         }
 
         private Vector3 ContactOffset()
