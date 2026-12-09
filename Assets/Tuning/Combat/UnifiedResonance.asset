@@ -4182,7 +4182,7 @@ MonoBehaviour:
   glyphSuppressionRadius: 1.5
   glyphSuppressionSoftness: 0.72
   activationShader: {fileID: 4800000, guid: 678ef643e22d28ea09680e529ae02a66, type: 3}
-  activationIntensity: 1
+  activationIntensity: 1.3
   contactDuration: 0.12
   releaseDuration: 0.32
   burstReleaseDelay: 0.055
