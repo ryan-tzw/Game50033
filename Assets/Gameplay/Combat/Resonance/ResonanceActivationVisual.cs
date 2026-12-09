@@ -126,30 +126,35 @@ namespace Game50033
 
         internal static void PlayActivation(in ResonanceActivation activation)
         {
-            var visuals = activation.Effect.Visuals;
+            PlayActivation(activation.Effect.Visuals, activation.Effect.Glyph, activation.Footprint.outerRadius,
+                activation.GroundAimPoint, activation.AttackDirection, activation.VisualContact,
+                activation.Resonator.CharacterTint, activation.Creator.CharacterTint);
+        }
+
+        internal static void PlayActivation(ResonanceVisualTuning visuals, ReverberationGlyph glyph, float radius,
+            Vector3 groundAimPoint, Vector3 direction, Vector3 contact, Color hue, Color creatorHue)
+        {
             if (!IsAvailable(visuals)) return;
             var t = visuals.unified;
-            var direction = activation.AttackDirection;
-            var centre = activation.GroundAimPoint + Vector3.up * visuals.rendering.groundHeight;
-            var hue = activation.Resonator.CharacterTint;
-            Play(visuals, Study.Contact, activation.VisualContact, direction, t.contactDuration, t.impactSize, hue);
-            float transfer = Vector3.Distance(activation.VisualContact, centre) > .1f ? t.transferSeconds : 0f;
+            var centre = groundAimPoint + Vector3.up * visuals.rendering.groundHeight;
+            Play(visuals, Study.Contact, contact, direction, t.contactDuration, t.impactSize, hue);
+            float transfer = Vector3.Distance(contact, centre) > .1f ? t.transferSeconds : 0f;
             if (transfer > 0f)
             {
-                var effect = Play(visuals, Study.Trail, activation.VisualContact, centre - activation.VisualContact,
+                var effect = Play(visuals, Study.Trail, contact, centre - contact,
                     transfer, t.trailLength, hue);
                 effect._previous = centre;
             }
-            float delay = activation.Effect.Glyph switch
+            float delay = glyph switch
             {
                 ReverberationGlyph.Burst => t.burstReleaseDelay,
                 ReverberationGlyph.Reprise or ReverberationGlyph.Sustain => 0f,
                 _ => transfer
             };
             var release = Play(visuals, Study.Release, centre, direction, t.releaseDuration,
-                t.flashSize * Mathf.Clamp(activation.Footprint.outerRadius * .65f, .65f, 1.35f),
-                Color.Lerp(hue, activation.Creator.CharacterTint, .6f), delay);
-            release._kind = (int)activation.Effect.Glyph;
+                t.flashSize * Mathf.Clamp(radius * .65f, .65f, 1.35f),
+                Color.Lerp(hue, creatorHue, .6f), delay);
+            release._kind = (int)glyph;
             release._renderer.enabled = false;
         }
 

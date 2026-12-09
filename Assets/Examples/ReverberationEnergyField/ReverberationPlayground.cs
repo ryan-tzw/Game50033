@@ -1,5 +1,6 @@
 namespace Game50033.Examples
 {
+    using System.Collections;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -33,14 +34,18 @@ namespace Game50033.Examples
         private Button _slowFlicker;
         private Button _orbitWithFlicker;
         private float _cameraAspect;
+        private ReverberationFieldShape _shape;
+        private RevFootprintMotion _motion;
+        private int _activePreviews;
 
         private void OnEnable()
         {
             var document = GetComponent<UIDocument>();
             if (previewCamera == null || fieldPrefab == null || visuals == null || !visuals.UnifiedEnabled
+                || !ResonanceActivationVisual.IsAvailable(visuals)
                 || document.panelSettings == null || palette == null || palette.Length != Glyphs.Length)
             {
-                Debug.LogError("The REV playground requires its camera, panel settings, field prefab, visual tuning and five palette entries.", this);
+                Debug.LogError("The RES/REV playground requires its camera, panel settings, field prefab, activation shader and five palette entries.", this);
                 enabled = false;
                 return;
             }
@@ -85,29 +90,28 @@ namespace Game50033.Examples
 
                 _fields[i] = source;
                 _colours[i] = hue;
-                _effects[i] = ResonanceUnifiedVisual.Create(source.transform, visuals, Glyphs[i]);
-                _effects[i].PresentField(source);
-
-                var label = new Label(Glyphs[i].ToString()) { pickingMode = PickingMode.Ignore };
-                label.style.position = Position.Absolute;
-                label.style.left = Length.Percent((position.x - 0.11f) * 100f);
-                label.style.width = Length.Percent(22f);
-                label.style.top = Length.Percent((1f - position.y - 0.15f) * 100f);
-                label.style.unityTextAlign = TextAnchor.MiddleCenter;
-                label.style.unityFontStyleAndWeight = FontStyle.Bold;
-                label.style.fontSize = 27;
-                label.style.color = hue;
-                _view.Add(label);
+                var index = i;
+                var button = new Button { text = "Activate " + Glyphs[i] };
+                button.clicked += () => StartCoroutine(PreviewActivation(index, button));
+                StyleButton(button, false);
+                button.style.position = Position.Absolute;
+                button.style.left = Length.Percent((position.x - 0.095f) * 100f);
+                button.style.width = Length.Percent(19f);
+                button.style.top = Length.Percent((1f - position.y - 0.15f) * 100f);
+                button.style.minWidth = 0;
+                button.style.color = hue;
+                _view.Add(button);
             }
 
             LayoutSamples();
             SetFootprint(false);
+            for (var i = 0; i < _fields.Length; i++) ShowField(i);
             SetFootprintMotion(visuals.unified.footprintMotion);
         }
 
         private void Update()
         {
-            if (!Mathf.Approximately(_cameraAspect, previewCamera.aspect)) LayoutSamples();
+            if (_activePreviews == 0 && !Mathf.Approximately(_cameraAspect, previewCamera.aspect)) LayoutSamples();
         }
 
         private void LayoutSamples()
@@ -131,7 +135,7 @@ namespace Game50033.Examples
             var direction = new Vector2(0.92f, 0.39f).normalized;
             // centre the visible sector in its grid position while keeping its glyph on the solid band.
             var aimOffset = sector ? direction * ((inner + radius) * 0.5f) : Vector2.zero;
-            var shape = new ReverberationFieldShape
+            _shape = new ReverberationFieldShape
             {
                 kind = sector ? ReverberationFieldShapeKind.AnnularSector : ReverberationFieldShapeKind.Circle,
                 direction = direction,
@@ -144,8 +148,8 @@ namespace Game50033.Examples
 
             for (var i = 0; i < _fields.Length; i++)
             {
-                _fields[i].SetShape(shape);
-                _effects[i].Present(_colours[i], 1f, radius * 2f);
+                _fields[i].SetShape(_shape);
+                if (_effects[i] != null) _effects[i].Present(_colours[i], 1f, radius * 2f);
             }
 
             StyleButton(_circle, !sector);
@@ -154,10 +158,92 @@ namespace Game50033.Examples
 
         private void SetFootprintMotion(RevFootprintMotion motion)
         {
+            _motion = motion;
             foreach (var effect in _effects) effect.FootprintMotionOverride = motion;
             StyleButton(_orbit, motion == RevFootprintMotion.Orbit);
             StyleButton(_slowFlicker, motion == RevFootprintMotion.SlowFlicker);
             StyleButton(_orbitWithFlicker, motion == RevFootprintMotion.OrbitWithSlowFlicker);
+        }
+
+        private void ShowField(int index)
+        {
+            var field = _fields[index];
+            var effect = ResonanceUnifiedVisual.Create(field.transform, visuals, Glyphs[index]);
+            effect.FootprintMotionOverride = _motion;
+            effect.PresentField(field);
+            effect.Present(_colours[index], 1f, _shape.outerRadius * 2f);
+            _effects[index] = effect;
+        }
+
+        private IEnumerator PreviewActivation(int index, Button button)
+        {
+            _activePreviews++;
+            _circle.SetEnabled(false);
+            _sector.SetEnabled(false);
+            button.SetEnabled(false);
+
+            var glyph = Glyphs[index];
+            var field = _fields[index].transform;
+            var centre = field.position;
+            var radius = _shape.outerRadius;
+            var direction = new Vector3(_shape.direction.x, 0f, _shape.direction.y);
+            var contact = centre - direction * radius * .65f + Vector3.up * visuals.rendering.groundHeight;
+            _effects[index].FadeConsumed();
+            ResonanceActivationVisual.PlayActivation(visuals, glyph, radius, centre, direction, contact,
+                _colours[(index + 1) % _colours.Length], _colours[index]);
+
+            var tuning = visuals.unified;
+            var reactionDuration = tuning.areaAccentDuration;
+            switch (glyph)
+            {
+                case ReverberationGlyph.Amp:
+                case ReverberationGlyph.Encore:
+                    ResonanceActivationVisual.PlayArea(visuals, centre, direction, radius,
+                        amplification: glyph == ReverberationGlyph.Amp);
+                    break;
+                case ReverberationGlyph.Burst:
+                    ResonanceActivationVisual.PlayBurst(visuals, centre, radius);
+                    reactionDuration = tuning.burstDuration;
+                    break;
+                case ReverberationGlyph.Reprise:
+                    ResonanceActivationVisual.PlayLaser(visuals, contact, direction, radius * 1.3f,
+                        .35f, reactionDuration, _colours[index]);
+                    break;
+                case ReverberationGlyph.Sustain:
+                    const float sustainDuration = 3f;
+                    const float pulseInterval = .5f;
+                    var shape = _shape;
+                    shape.origin = Vector2.zero;
+                    var edges = ReverberationOverlap.BuildEdges(shape, out var reach, out var aimOffset);
+                    var ground = new GameObject("Sustain preview origin").transform;
+                    ground.SetParent(field, false);
+                    ground.localPosition = -aimOffset;
+                    var wave = ResonanceActivationVisual.StandingWave(ground, visuals, shape, edges,
+                        reach, sustainDuration, empowered: false);
+                    var pulseWait = new WaitForSeconds(pulseInterval);
+                    for (var elapsed = 0f; elapsed < sustainDuration; elapsed += pulseInterval)
+                    {
+                        if (elapsed < sustainDuration - pulseInterval) wave?.PulseTick();
+                        yield return pulseWait;
+                    }
+                    Destroy(ground.gameObject);
+                    break;
+            }
+
+            if (glyph != ReverberationGlyph.Sustain)
+            {
+                var activationDuration = Mathf.Max(tuning.contactDuration,
+                    tuning.releaseDuration + Mathf.Max(tuning.transferSeconds, tuning.burstReleaseDelay));
+                yield return new WaitForSecondsRealtime(Mathf.Max(activationDuration, reactionDuration) + .2f);
+            }
+            Destroy(_effects[index].gameObject);
+            ShowField(index);
+            button.SetEnabled(true);
+            if (--_activePreviews == 0)
+            {
+                _circle.SetEnabled(true);
+                _sector.SetEnabled(true);
+            }
         }
 
         private static void StyleButton(Button button, bool selected)
@@ -172,6 +258,8 @@ namespace Game50033.Examples
 
         private void OnDisable()
         {
+            StopAllCoroutines();
+            _activePreviews = 0;
             _view?.RemoveFromHierarchy();
             for (var i = 0; i < _fields.Length; i++)
             {
