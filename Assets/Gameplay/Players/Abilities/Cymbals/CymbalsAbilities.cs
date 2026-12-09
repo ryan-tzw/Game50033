@@ -747,7 +747,7 @@ namespace Game50033
                 || Vector3.Angle(_parryDirection, incomingFrom) > settings.coneAngle * 0.5f) return false;
 
             var point = transform.position + incomingFrom.normalized * settings.range + Vector3.up * tuning.combo.hitHeight;
-            RegisterParry(point, Time.time - _parryEffectAt >= settings.blockEffectInterval);
+            RegisterParry(point, false);
             return true;
         }
 
@@ -779,12 +779,17 @@ namespace Game50033
             (_parryTracked, _parryTrackedNext) = (_parryTrackedNext, _parryTracked);
         }
 
-        private void RegisterParry(Vector3 point, bool showEffect)
+        // objects meeting the shield always ripple it where they hit. Hits with no object (beams, blasts) retry every
+        // frame while touching, so they ripple at most once per blockEffectInterval. The full parry effect and the
+        // cymbal pop are limited the same way for everything, so a bullet stream doesn't stack dozens of them.
+        private void RegisterParry(Vector3 point, bool shieldContact)
         {
             var settings = tuning.parry;
             ReportDefensiveContact();
             _debugParryAt = Time.time;
-            if (showEffect)
+            var effectDue = Time.time - _parryEffectAt >= settings.blockEffectInterval;
+            if ((shieldContact || effectDue) && weaponVisual != null) weaponVisual.ShowParryBlock(point);
+            if (effectDue)
             {
                 _parryEffectAt = Time.time;
                 if (settings.parryEffect != null)

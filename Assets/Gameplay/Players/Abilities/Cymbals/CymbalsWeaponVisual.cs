@@ -15,7 +15,7 @@ namespace Game50033
         [SerializeField] private TrailRenderer rightTrail;
         [SerializeField] private CymbalsTuning tuning;
         [SerializeField] private CymbalsCrashWaves crashWaves;
-        [SerializeField] private CymbalsParryArcs parryArcs;
+        [SerializeField] private CymbalsParryShield parryShield;
 
         private Player _player;
         private bool _posing;
@@ -78,7 +78,7 @@ namespace Game50033
         {
             _player = GetComponent<Player>();
             if (crashWaves == null) crashWaves = GetComponent<CymbalsCrashWaves>();
-            if (parryArcs == null) parryArcs = GetComponent<CymbalsParryArcs>();
+            if (parryShield == null) parryShield = GetComponent<CymbalsParryShield>();
         }
 
         private void OnEnable()
@@ -174,27 +174,29 @@ namespace Game50033
             if (!_parryPosing)
             {
                 _parryCaptured = false;
-                if (parryArcs != null) parryArcs.Begin();
+                if (parryShield != null) parryShield.Begin();
             }
             _posing = false;
             _crashPosing = false;
             _parryPosing = true;
             _parryDirection = direction;
             _parryProgress = Mathf.Clamp01(progress);
-            if (parryArcs != null) parryArcs.SetDirection(direction);
+            if (parryShield != null) parryShield.SetDirection(direction);
         }
 
-        public void PlayParryPop()
+        public void PlayParryPop() => _parryPopAt = Time.time;
+
+        // ripples the shield where something was blocked.
+        public void ShowParryBlock(Vector3 point)
         {
-            _parryPopAt = Time.time;
-            if (parryArcs != null) parryArcs.Flash();
+            if (parryShield != null) parryShield.Ripple(point);
         }
 
         public void EndParry()
         {
             _parryPosing = false;
             _parryCaptured = false;
-            if (parryArcs != null) parryArcs.End();
+            if (parryShield != null) parryShield.End();
         }
 
         public void PlayCrashWaves(Vector3 tip, Vector3 direction)

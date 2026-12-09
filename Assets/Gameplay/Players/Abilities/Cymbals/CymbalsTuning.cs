@@ -351,7 +351,7 @@ namespace Game50033
             [Tooltip("Shortest time between block effects for hits with no object to meet the shield (beams, blasts, melee); "
                 + "those retry every frame while touching.")]
             [Min(0f)] public float blockEffectInterval = 0.15f;
-            [Tooltip("Scale pop on both cymbals (and a flash on the parry line) when a projectile is parried.")]
+            [Tooltip("Scale pop on both cymbals when something is parried (at most once per blockEffectInterval).")]
             [Min(1f)] public float parryPopScale = 1.4f;
             [Min(0.01f)] public float parryPopTime = 0.15f;
 
@@ -363,18 +363,54 @@ namespace Game50033
             [Tooltip("Shakes per second.")]
             [Min(0f)] public float shakeFrequency = 28f;
 
-            [Header("Parry line")]
-            [Tooltip("Unlit, vertex-coloured material for the arc drawn along the end of the cone.")]
-            public Material arcMaterial;
-            [Min(0f)] public float arcWidth = 0.06f;
-            [Min(2)] public int arcSegments = 12;
-            public Color arcColor = new(0.8f, 0.95f, 1f, 0.85f);
-            [Tooltip("Glow cycles per second while the parry is up.")]
-            [Min(0f)] public float glowRate = 2.5f;
-            [Tooltip("Brightness at the dimmest point of the glow, as a fraction of the arc colour's alpha.")]
-            [Range(0f, 1f)] public float dimAlpha = 0.35f;
-            [Tooltip("Width multiplier at the brightest point of the glow.")]
-            [Min(1f)] public float glowWidth = 1.4f;
+            [Header("Shield look")]
+            public ParryShieldLook shield = new();
+        }
+
+        // the look of the parry shield: a curved wall of hex cells on the shield arc, coloured from the palette.
+        // Presentation only; what the shield blocks is decided by CymbalsAbilities.
+        [Serializable]
+        public sealed class ParryShieldLook
+        {
+            [Tooltip("Game50033/Cymbals Parry Shield.")]
+            public Material material;
+            [Tooltip("Height of the wall (m), from the ground up.")]
+            [Min(0.05f)] public float height = 0.6f;
+            [Tooltip("Tilt of the wall in over the player (degrees). Leaning in reads as a dome under the angled camera; "
+                + "the base stays on the shield arc.")]
+            [Range(-45f, 60f)] public float lean = 30f;
+            [Tooltip("Hex cell size, centre to corner (m). Keep it several world pixels wide or the cells turn to noise.")]
+            [Min(0.02f)] public float cellSize = 0.17f;
+            [Tooltip("Gap between cells, as a fraction of the cell size.")]
+            [Range(0f, 0.6f)] public float cellGap = 0.12f;
+            [Range(0f, 1f)] public float fillOpacity = 0.3f;
+            [Range(0f, 1f)] public float rimOpacity = 0.9f;
+            [Tooltip("How much of each cell, from its edge inwards, is drawn as the bright rim.")]
+            [Range(0.01f, 1f)] public float rimWidth = 0.35f;
+            [Tooltip("Per-cell brightness flicker while the shield is up: cycles per second.")]
+            [Min(0f)] public float shimmerRate = 1.5f;
+            [Range(0f, 1f)] public float shimmerAmount = 0.25f;
+
+            [Header("Appear")]
+            [Tooltip("Time for the cells to grow from the middle of the arc out to its ends.")]
+            [Min(0.01f)] public float appearTime = 0.12f;
+            [Tooltip("How many metres of arc are growing at once; larger is a softer sweep.")]
+            [Min(0.01f)] public float appearSoftness = 0.3f;
+
+            [Header("Block ripple")]
+            [Min(0.1f)] public float rippleSpeed = 3.5f;
+            [Min(0.01f)] public float rippleWidth = 0.22f;
+            [Min(0.05f)] public float rippleLife = 0.45f;
+            [Tooltip("How far the ripple pushes cells outwards (m).")]
+            [Min(0f)] public float rippleBulge = 0.08f;
+
+            [Header("Shatter")]
+            [Tooltip("Time for every cell to break away after the parry drops.")]
+            [Min(0.05f)] public float shatterTime = 0.4f;
+            [Tooltip("How far breaking cells fly out from the shield (m).")]
+            [Min(0f)] public float shatterDistance = 0.3f;
+            [Tooltip("How far breaking cells drop (m).")]
+            [Min(0f)] public float shatterFall = 0.25f;
         }
 
         [Serializable]

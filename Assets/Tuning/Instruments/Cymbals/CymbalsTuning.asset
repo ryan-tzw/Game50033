@@ -300,13 +300,26 @@ MonoBehaviour:
     cymbalSpread: 0.56
     shakeAmplitude: 0.025
     shakeFrequency: 28
-    arcMaterial: {fileID: 2100000, guid: 066224fa8c70ab54d97655c5d00275b7, type: 2}
-    arcWidth: 0.06
-    arcSegments: 12
-    arcColor: {r: 0.8, g: 0.7607844, b: 0.6, a: 1}
-    glowRate: 2.5
-    dimAlpha: 0.35
-    glowWidth: 1.4
+    shield:
+      material: {fileID: 2100000, guid: 077dc5c402c98ec4fa800fd228f9e6d9, type: 2}
+      height: 0.6
+      lean: 30
+      cellSize: 0.17
+      cellGap: 0.12
+      fillOpacity: 0.3
+      rimOpacity: 0.9
+      rimWidth: 0.35
+      shimmerRate: 1.5
+      shimmerAmount: 0.25
+      appearTime: 0.12
+      appearSoftness: 0.3
+      rippleSpeed: 3.5
+      rippleWidth: 0.22
+      rippleLife: 0.45
+      rippleBulge: 0.08
+      shatterTime: 0.4
+      shatterDistance: 0.3
+      shatterFall: 0.25
   weapon:
     restAngle: 70
     restDistance: 0.5
