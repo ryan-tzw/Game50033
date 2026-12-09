@@ -359,7 +359,7 @@ namespace Game50033
             _startingPlayers = 0;
             foreach (var player in Players)
                 if (player != null) _startingPlayers++;
-            foreach (var boss in _bosses) boss.StartEncounter();
+            foreach (var boss in _bosses) boss.StartEncounter(_startingPlayers);
             if (UsesLegacyDiscordance) StartDiscordance();
             foreach (var meter in _bossMeters)
                 if (meter) meter.StartEncounter(_session, _startingPlayers);
