@@ -40,6 +40,8 @@ MonoBehaviour:
     lightLevels: 4
     completionPulseSeconds: 0.38
   zoneTitleFont: {fileID: 12800000, guid: c1181f8d3df21cd15813d06039b62644, type: 3}
+  titleOverprintColour: {r: 0.9372549, g: 0.50980395, b: 0.41960785, a: 1}
+  titleOutlineColour: {r: 0.10980392, g: 0.09019608, b: 0.13333334, a: 1}
   onwardTitle:
     text: ONWARD
     size: 0.52
@@ -49,6 +51,10 @@ MonoBehaviour:
     tilt: 12
     radialOffset: 0.06
     arcSpan: 104
+    showOverprint: 1
+    overprintOffset: {x: 0.065, y: -0.075}
+    showOutline: 1
+    outlineWidth: 0.055
     bobAmplitude: 0.035
     bobPeriod: 4.8
     tint: {r: 0.9372549, g: 0.50980395, b: 0.41960785, a: 1}
@@ -67,6 +73,10 @@ MonoBehaviour:
     tilt: 14
     radialOffset: 0.06
     arcSpan: 104
+    showOverprint: 1
+    overprintOffset: {x: 0.065, y: -0.075}
+    showOutline: 1
+    outlineWidth: 0.055
     bobAmplitude: 0.018
     bobPeriod: 4.8
     tint: {r: 0.7176471, g: 0.6784314, b: 0.73333335, a: 1}

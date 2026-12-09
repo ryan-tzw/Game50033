@@ -16,6 +16,8 @@ namespace Game50033
 
         [Header("Zone typography")]
         public Font zoneTitleFont;
+        public Color titleOverprintColour = new Color32(239, 130, 107, 255);
+        public Color titleOutlineColour = new Color32(28, 23, 34, 255);
         public ZoneTitleSettings onwardTitle = new()
         {
             text = "ONWARD", offset = new Vector3(0f, .68f, 0f), yaw = -10f, tilt = 12f, bobAmplitude = .035f
@@ -59,6 +61,12 @@ namespace Game50033
             public float radialOffset = .06f;
             [Tooltip("Onward only. Maximum angular span of the text.")]
             [Range(10f, 170f)] public float arcSpan = 104f;
+            public bool showOverprint = true;
+            [Tooltip("Overprint offset relative to the font size in the title's local plane.")]
+            public Vector2 overprintOffset = new(.065f, -.075f);
+            public bool showOutline = true;
+            [Tooltip("Outline width relative to the font size.")]
+            [Range(0f, .15f)] public float outlineWidth = .055f;
             [Min(0f)] public float bobAmplitude;
             [Min(.1f)] public float bobPeriod = 4.8f;
 

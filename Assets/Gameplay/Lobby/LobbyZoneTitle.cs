@@ -8,6 +8,8 @@ namespace Game50033
     internal sealed class LobbyZoneTitle : MonoBehaviour
     {
         private const int AtlasSize = 64;
+
+        private enum Ink { Face, Overprint, Outline }
         [SerializeField] private LobbyTuning tuning;
         [SerializeField] private StartZone startZone;
         [SerializeField] private Transform house;
@@ -21,7 +23,7 @@ namespace Game50033
         private readonly List<Vector2> _glyphKind = new();
         private readonly List<int> _indices = new();
         private (Font font, string text, float size, float tracking, float radius, float span,
-            float tilt, int count, int spawned, int inside) _geometry;
+            float tilt, Vector2 overprint, float outline, int count, int spawned, int inside) _geometry;
         private bool _atlasDirty = true;
 
         private void OnEnable()
@@ -67,6 +69,8 @@ namespace Game50033
             float radius = curved ? Mathf.Max(.1f, startZone.Radius + title.radialOffset) : 0f;
             var key = (font: tuning.zoneTitleFont, text: title.text, size: title.size, tracking: title.tracking,
                 radius, span: title.arcSpan, tilt: title.tilt,
+                overprint: title.showOverprint ? title.overprintOffset : Vector2.zero,
+                outline: title.showOutline ? title.outlineWidth : 0f,
                 count: curved ? startZone.JoinedCount : 0, spawned: curved ? startZone.SpawnedMask : 0,
                 inside: curved ? startZone.InsideMask : 0);
             if (_atlasDirty || _geometry != key)
@@ -78,6 +82,8 @@ namespace Game50033
             _properties.SetTexture("_GlyphAtlas", key.font.material.mainTexture);
             _properties.SetColor("_ZoneTint", title.tint);
             _properties.SetColor("_Highlight", title.highlight);
+            _properties.SetColor("_OverprintColour", tuning.titleOverprintColour);
+            _properties.SetColor("_OutlineColour", tuning.titleOutlineColour);
             _properties.SetVector("_LightBands", new Vector4(title.bandIntensity, title.bandSpacing,
                 title.bandSpeed, title.lightLevels));
             _properties.SetFloat("_Opacity", title.opacity);
@@ -86,7 +92,7 @@ namespace Game50033
 
         private void RebuildMesh()
         {
-            var (font, text, size, tracking, radius, span, tilt, count, spawned, inside) = _geometry;
+            var (font, text, size, tracking, radius, span, tilt, overprint, outline, count, spawned, inside) = _geometry;
             font.RequestCharactersInTexture(text, AtlasSize);
             _atlasDirty = false;
             _positions.Clear();
@@ -107,22 +113,10 @@ namespace Game50033
             width = Mathf.Max(0f, width - tracking);
             float verticalCentre = minY <= maxY ? (minY + maxY) * .5f : 0f;
             float fit = radius > 0f && width > 0f ? Mathf.Min(1f, radius * span * Mathf.Deg2Rad / width) : 1f;
-            float cursor = -width * .5f;
-
-            foreach (char letter in text)
-            {
-                if (!font.GetCharacterInfo(letter, out var glyph, AtlasSize)) continue;
-                if (glyph.maxY > glyph.minY && glyph.maxX > glyph.minX)
-                {
-                    float mid = (glyph.minX + glyph.maxX) * .5f;
-                    var basis = GlyphPose((cursor + mid * scale) * fit, radius, tilt);
-                    float x0 = (glyph.minX - mid) * scale * fit, x1 = (glyph.maxX - mid) * scale * fit;
-                    float y0 = (glyph.minY - verticalCentre) * scale, y1 = (glyph.maxY - verticalCentre) * scale;
-                    AddQuad(basis, x0, y0, x1, y1,
-                        glyph.uvBottomLeft, glyph.uvTopLeft, glyph.uvTopRight, glyph.uvBottomRight, 0f);
-                }
-                cursor += glyph.advance * scale + tracking;
-            }
+            // Draw the entire word in each ink before the next layer, so outlines never cut through adjacent faces.
+            if (outline > 0f) AddWord(fit, verticalCentre, width, Ink.Outline);
+            if (overprint != Vector2.zero) AddWord(fit, verticalCentre, width, Ink.Overprint);
+            AddWord(fit, verticalCentre, width, Ink.Face);
 
             for (int i = 0; i < count; ++i)
             {
@@ -141,6 +135,46 @@ namespace Game50033
             _mesh.SetTriangles(_indices, 0);
         }
 
+        private void AddWord(float fit, float verticalCentre, float width, Ink ink)
+        {
+            var (font, text, size, tracking, radius, _, tilt, overprint, outline, _, _, _) = _geometry;
+            float scale = size / AtlasSize;
+            float cursor = -width * .5f;
+            Vector2 printOffset = overprint * size;
+
+            foreach (char letter in text)
+            {
+                if (!font.GetCharacterInfo(letter, out var glyph, AtlasSize)) continue;
+                if (glyph.maxY > glyph.minY && glyph.maxX > glyph.minX)
+                {
+                    float mid = (glyph.minX + glyph.maxX) * .5f;
+                    var basis = GlyphPose((cursor + mid * scale) * fit, radius, tilt);
+                    float x0 = (glyph.minX - mid) * scale * fit, x1 = (glyph.maxX - mid) * scale * fit;
+                    float y0 = (glyph.minY - verticalCentre) * scale, y1 = (glyph.maxY - verticalCentre) * scale;
+
+                    if (ink == Ink.Outline)
+                    {
+                        for (int direction = 0; direction < 8; direction++)
+                        {
+                            float angle = direction * (Mathf.PI / 4f);
+                            var offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (outline * size);
+                            AddGlyph(offset);
+                            if (printOffset != Vector2.zero) AddGlyph(offset + printOffset);
+                        }
+                    }
+                    else
+                    {
+                        AddGlyph(ink == Ink.Overprint ? printOffset : Vector2.zero);
+                    }
+
+                    void AddGlyph(Vector2 offset) => AddQuad(basis, x0 + offset.x, y0 + offset.y,
+                        x1 + offset.x, y1 + offset.y, glyph.uvBottomLeft, glyph.uvTopLeft,
+                        glyph.uvTopRight, glyph.uvBottomRight, 0f, ink);
+                }
+                cursor += glyph.advance * scale + tracking;
+            }
+        }
+
         private static (Vector3 origin, Vector3 right, Vector3 up) GlyphPose(float x, float radius, float tilt)
         {
             if (radius <= 0f)
@@ -153,7 +187,7 @@ namespace Game50033
         }
 
         private void AddQuad((Vector3 origin, Vector3 right, Vector3 up) pose, float x0, float y0, float x1, float y1,
-            Vector2 bl, Vector2 tl, Vector2 tr, Vector2 br, float kind)
+            Vector2 bl, Vector2 tl, Vector2 tr, Vector2 br, float kind, Ink ink = Ink.Face)
         {
             var first = _positions.Count;
             _positions.Add(pose.origin + pose.right * x0 + pose.up * y0);
@@ -164,7 +198,7 @@ namespace Game50033
             _uv.Add(tl);
             _uv.Add(tr);
             _uv.Add(br);
-            for (int i = 0; i < 4; ++i) _glyphKind.Add(new Vector2(kind, 0f));
+            for (int i = 0; i < 4; ++i) _glyphKind.Add(new Vector2(kind, (float)ink));
             _indices.Add(first);
             _indices.Add(first + 1);
             _indices.Add(first + 2);
