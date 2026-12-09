@@ -46,7 +46,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.CircleTelegraph
   appearance: {fileID: 11400000, guid: 7591cc6b826908365b15ec4fb338ff69, type: 2}
   showFill: 1
-  heightAboveGround: 0.02
+  heightAboveGround: 0.05
   areaOpacity: 0.75
   fillOpacity: 1
   easeIn: 1
