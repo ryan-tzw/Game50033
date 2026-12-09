@@ -143,6 +143,9 @@ namespace Game50033
                 activation.VisualReach, activation.GroundOrigin, activation.GroundAimPoint, activation.AttackDirection, tint);
         }
 
+        internal static float DischargeDelay(ResonanceVisualTuning visuals, ReverberationGlyph glyph) =>
+            glyph == ReverberationGlyph.Burst && IsAvailable(visuals) ? visuals.unified.revIdentity.burstCharge : 0f;
+
         internal static (ResonanceActivationVisual Release, ResonanceActivationVisual Motes) PlayActivation(ResonanceVisualTuning visuals, ReverberationGlyph glyph,
             ReverberationFieldShape shape, Vector3[] edges, float reach, Vector3 groundOrigin, Vector3 groundAimPoint,
             Vector3 direction, Color fieldTint)
@@ -173,7 +176,7 @@ namespace Game50033
                 ReverberationGlyph.Reprise => Pattern.Reprise,
                 _ => Pattern.Conversion
             };
-            float delay = glyph == ReverberationGlyph.Burst ? identity.burstCharge : 0f;
+            var delay = DischargeDelay(visuals, glyph);
             var motes = PlayMotes(visuals, pattern, centre, direction, reach, fieldTint, edges, groundOrigin - centre,
                 .94f + identity.encoreDelay, delay, shape);
             return (release, motes);

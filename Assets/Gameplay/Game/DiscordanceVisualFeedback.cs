@@ -9,9 +9,6 @@ namespace Game50033
         private float _riseAt = float.NegativeInfinity;
         private float _releaseAt = float.NegativeInfinity;
 
-        internal float Before { get; private set; }
-        internal float After { get; private set; }
-        internal Vector3 Origin { get; private set; }
         internal float PulseProgress(float duration) => Mathf.Clamp01((Time.time - _riseAt) / duration);
         internal float ReleaseProgress(float duration) => Mathf.Clamp01((Time.time - _releaseAt) / duration);
         internal static float Ease(float x)
@@ -44,11 +41,8 @@ namespace Game50033
             else if (current < previous) _riseAt = float.NegativeInfinity;
         }
 
-        private void Reduced(float before, float after, Vector3 origin)
+        private void Reduced(DiscordanceReduction _)
         {
-            Before = before / _meter.Maximum;
-            After = after / _meter.Maximum;
-            Origin = origin;
             _releaseAt = Time.time;
             _riseAt = float.NegativeInfinity;
         }
@@ -56,8 +50,6 @@ namespace Game50033
         private void Clear()
         {
             _riseAt = _releaseAt = float.NegativeInfinity;
-            Before = After = 0f;
-            Origin = default;
         }
     }
 }

@@ -19,6 +19,8 @@ namespace Game50033
         internal readonly ReverberationFieldShape Footprint;
         internal readonly Vector3 GroundOrigin;
         internal readonly Vector3 GroundAimPoint;
+        internal readonly Vector3 GlyphWorldCentre;
+        internal readonly float GlyphDischargeDelay;
         internal readonly Vector3 AttackDirection;
         internal readonly Vector3 VisualContact;
         internal readonly Vector3[] VisualEdges;
@@ -38,6 +40,8 @@ namespace Game50033
             AttackContact = attackContact;
             GroundOrigin = reverberation.GroundOrigin;
             GroundAimPoint = reverberation.GroundAimPoint;
+            GlyphWorldCentre = reverberation.GlyphWorldCentre;
+            GlyphDischargeDelay = ResonanceActivationVisual.DischargeDelay(Effect.Visuals, Effect.Glyph);
             AttackDirection = direction;
             VisualContact = visualContact;
             VisualEdges = Effect is SustainEffect || ResonanceActivationVisual.IsAvailable(Effect.Visuals)

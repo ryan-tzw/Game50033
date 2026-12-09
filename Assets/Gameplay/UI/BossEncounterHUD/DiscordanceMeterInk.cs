@@ -17,9 +17,22 @@ namespace Game50033
         private List<Vector2> _remainder = new(48);
         private Painter2D _painter;
         private Vector2 _scale;
-        private float _width, _height, _time, _energy, _fraction, _pulse, _release, _before, _after;
+        private float _width, _height, _time, _energy, _fraction, _pulse, _release;
         private int _level;
+        private IReadOnlyList<RemovedInk> _removedInk;
         internal VisualElement Overprint { get; }
+
+        internal readonly struct RemovedInk
+        {
+            internal readonly float Start, End, Progress;
+
+            internal RemovedInk(float start, float end, float progress)
+            {
+                Start = start;
+                End = end;
+                Progress = progress;
+            }
+        }
 
         internal DiscordanceMeterInk(DiscordanceVisualTuning tuning, float slant, float ribbonSlant, float border)
         {
@@ -35,7 +48,7 @@ namespace Game50033
             Overprint.generateVisualContent += context => DrawOverprint(context, ribbonSlant, border);
         }
 
-        internal bool Present(int level, float fraction, float pulse, float release, float before, float after)
+        internal bool Present(int level, float fraction, float pulse, float release, IReadOnlyList<RemovedInk> removedInk)
         {
             var visible = level > 0 || release < 1f;
             style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
@@ -45,8 +58,7 @@ namespace Game50033
             _fraction = fraction;
             _pulse = pulse;
             _release = release;
-            _before = before;
-            _after = after;
+            _removedInk = removedInk;
             _time = Time.time * _tuning.motionSpeed;
             _energy = _tuning.Intensity(level) * Mathf.Lerp(1f, 1f - _tuning.resonanceSuppression, 1f - Ease(release));
             MarkDirtyRepaint();
@@ -62,18 +74,7 @@ namespace Game50033
             if (_width <= 0f || _height <= 0f) return;
             _scale = new Vector2(_width / 468f, _height / 18f);
 
-            // The afterimage is the actual removed range. A refill can cover it while it fades.
-            var visibleEdge = Mathf.Max(_fraction, _after);
-            if (_release < 1f && _before > visibleEdge)
-            {
-                BuildMask(_before);
-                _polygon.Clear();
-                _polygon.AddRange(_mask);
-                var x = _width * visibleEdge;
-                var slant = Mathf.Min(_slant, _width * visibleEdge * .4f);
-                Clip(new Vector2(x, 0f), new Vector2(x - slant, _height), keepRight: true);
-                Paint(_tuning.lilacInk, .58f * (1f - Ease(_release)));
-            }
+            foreach (var ink in _removedInk) DrawRemovedInk(in ink);
 
             if (_fraction <= .001f) return;
             BuildMask(_fraction);
@@ -94,6 +95,29 @@ namespace Game50033
                 DrawSweep(_pulse, 24f, .7f * (1f - Ease(_pulse)) * _tuning.thresholdPulseStrength);
             if (_release < 1f)
                 DrawSweep(_release, 9f, .74f * (1f - Ease(_release)));
+        }
+
+        private void DrawRemovedInk(in RemovedInk ink)
+        {
+            // Restrict the breakup to the part of the old fill that is still exposed.
+            var edge = Mathf.Max(_fraction, ink.End);
+            if (edge >= ink.Start) return;
+            BuildMask(ink.Start);
+            var x = _width * edge;
+            var slant = Mathf.Min(_slant, x * .4f);
+            var opacity = 1f - Ease(ink.Progress);
+            var right = _width * ink.Start;
+            for (var i = 0; i < 6; i++)
+            {
+                var top = (i + .12f + .28f * Hash(i)) * _height / 6f;
+                var height = _height / 6f * opacity;
+                var tip = right - (right - x + slant) * ink.Progress * Hash(i + 9f);
+                if (tip <= x - slant) continue;
+                Quad(new Vector2(x - slant, top), new Vector2(tip, top + height * .4f),
+                    new Vector2(tip - height, top + height), new Vector2(x - slant, top + height));
+                Clip(new Vector2(x, 0f), new Vector2(x - slant, _height), keepRight: true);
+                PaintClipped(i % 2 == 0 ? _tuning.brightInk : _tuning.lilacInk, opacity * .76f);
+            }
         }
 
         private void DrawOverprint(MeshGenerationContext context, float slant, float border)

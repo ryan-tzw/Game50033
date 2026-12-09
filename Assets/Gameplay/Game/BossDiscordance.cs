@@ -4,6 +4,19 @@ namespace Game50033
     using System.Collections.Generic;
     using UnityEngine;
 
+    internal readonly struct DiscordanceReduction
+    {
+        internal readonly float Amount, DepartureDelay;
+        internal readonly Vector3 GlyphCentre;
+
+        internal DiscordanceReduction(float amount, Vector3 glyphCentre, float departureDelay)
+        {
+            Amount = amount;
+            GlyphCentre = glyphCentre;
+            DepartureDelay = departureDelay;
+        }
+    }
+
     [DisallowMultipleComponent]
     public sealed class BossDiscordance : MonoBehaviour
     {
@@ -27,7 +40,7 @@ namespace Game50033
         internal float IdleMultiplier => ActiveLevel >= 3 ? tuning.overchargeIdleMultiplier : 1f;
         public event Action<float> ValueChanged;
         public event Action<int, int> LevelChanged;
-        internal event Action<float, float, Vector3> ResonanceReduced;
+        internal event Action<DiscordanceReduction> ResonanceReduced;
         internal event Action PresentationCleared;
         internal bool IsActive => _session != null && _boss != null && !_boss.IsDefeated;
 
@@ -111,7 +124,9 @@ namespace Game50033
             {
                 var before = Value;
                 SetValue(Value - tuning.reductionPerResonance * _resonancePartyScale);
-                if (Value < before) ResonanceReduced?.Invoke(before, Value, activation.Position);
+                if (Value < before)
+                    ResonanceReduced?.Invoke(new DiscordanceReduction(before - Value, activation.GlyphWorldCentre,
+                        activation.GlyphDischargeDelay));
             }
         }
 

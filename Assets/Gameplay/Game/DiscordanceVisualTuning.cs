@@ -21,8 +21,19 @@ namespace Game50033
         [Min(0f)] public float meterOverprintOffset = 1.45f;
         [Min(0f)] public float stageTwoShake = .65f;
         [Min(0f)] public float overchargedShake = 1.7f;
-        public bool showResonanceStream;
-        [Min(0f)] public float streamOpacity = .65f;
+        [Header("Resonance Meter Feedback")]
+        public bool showResonanceFlight = true;
+        public Color resonanceGold = new Color(1f, .76f, .33f);
+        [Min(.01f)] public float resonanceFlightDuration = .5f;
+        [Min(.01f)] public float meterReductionDuration = .25f;
+        [Min(.01f)] public float meterImpactDuration = .16f;
+        [Min(0f)] public float flightBend = 80f;
+        [Range(1f, 4f)] public float flightAcceleration = 2f;
+        [Min(1f)] public float sparkleDiameter = 28f;
+        [Range(0.1f, 1f)] public float sparkleArrivalScale = .72f;
+        [Min(0f)] public float sparkleTrailDuration = .12f;
+        [Range(0f, 1f)] public float sparkleTrailOpacity = .8f;
+        [Range(0f, 1f)] public float meterImpactOpacity = .9f;
 
         [Header("Boss Aura")]
         public Material auraMaterial;

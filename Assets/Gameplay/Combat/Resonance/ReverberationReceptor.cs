@@ -262,7 +262,7 @@ namespace Game50033
             var sustain = field == null ? GetComponentInParent<SustainField>() : null;
             var creator = field != null ? field.Creator : sustain != null ? sustain.Creator : null;
             var hue = creator != null ? creator.CharacterTint : _tuning.colors.rev;
-            if (field != null) transform.position = field.GroundAimPoint + Vector3.up * _tuning.rendering.groundHeight;
+            if (field != null) transform.position = field.GlyphWorldCentre;
 
             float spawn = _tuning.receptor.fadeInDuration > 0
                 ? Mathf.Clamp01((Time.time - _startedAt) / _tuning.receptor.fadeInDuration)

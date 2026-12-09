@@ -62,6 +62,8 @@ namespace Game50033
         internal Vector3 GroundOrigin { get; private set; }
         internal Vector3 GroundAimPoint => GroundOrigin + (_spawn.SweepSign != 0f && _spawn.Progress < 1f
             ? ReverberationOverlap.RevealAimOffset(this) : _groundAimOffset * FootprintScale);
+        internal Vector3 GlyphWorldCentre => GroundAimPoint + Vector3.up *
+            (effect.Visuals != null ? effect.Visuals.rendering.groundHeight : 0f);
         internal Vector3[] FootprintEdges { get; private set; }
         internal float FootprintRadius { get; private set; }
         internal float FootprintScale => _spawn.GetScale(_spawn.Progress);
