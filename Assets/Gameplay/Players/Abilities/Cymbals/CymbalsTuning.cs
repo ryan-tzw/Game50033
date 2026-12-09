@@ -159,6 +159,8 @@ namespace Game50033
             [Tooltip("Spawned where the recast dash lands. The recast (a dash to the cymbal) is only possible on the way out.")]
             public Reverberation burstReverberation;
             [Min(0.01f)] public float burstStrength = 1f;
+            [Tooltip("Radius of the landing Burst's circle on the ground, in metres. Sets its gameplay area and its look; the prefab's own sphere is 0.5.")]
+            [Min(0.05f)] public float burstRadius = 1f;
 
             [Header("Recast dash")]
             [Min(0.1f)] public float dashSpeed = 14f;

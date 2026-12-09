@@ -640,7 +640,12 @@ namespace Game50033
                 var landing = transform.position;
                 landing.y = _cymbalPosition.y;
                 var burst = Instantiate(settings.burstReverberation, landing, Quaternion.identity);
-                burst.Initialize(Player, Mathf.Max(0.01f, settings.burstStrength));
+                burst.Initialize(Player, Mathf.Max(0.01f, settings.burstStrength), new ReverberationFieldShape
+                {
+                    kind = ReverberationFieldShapeKind.Circle,
+                    outerRadius = settings.burstRadius,
+                    stretchFactor = 1f
+                });
             }
             Play(audioTuning?.catchCymbal);
             EndThrow(startCooldown: true);
