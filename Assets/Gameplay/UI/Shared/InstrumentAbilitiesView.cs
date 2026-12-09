@@ -9,7 +9,7 @@ namespace Game50033
     {
         private static readonly PlayerAbility[] AbilityOrder =
             { PlayerAbility.Primary, PlayerAbility.Secondary, PlayerAbility.Special, PlayerAbility.Defensive };
-        private const string RevPhrase = @"(?:(?:Amp|Burst|Encore|Reprise|Sustain) )?REVs?";
+        private const string RevPhrase = @"(?:(?<revType>Amp|Burst|Encore|Reprise|Sustain) )?REVs?";
         private const string ResPhrase = @"(?i:resonate|resonates|resonating)";
 
         private readonly CrescendoUiTheme theme;
@@ -189,10 +189,19 @@ namespace Game50033
             var terms = $@"\b(?:(?<rev>{RevPhrase})|(?<res>{ResPhrase})|{string.Join("|", abilityNames)})\b";
             label.text = Regex.Replace(description, terms, match =>
             {
-                var color = match.Groups["rev"].Success ? rev : match.Groups["res"].Success ? res : accent;
-                return $"<color=#{color}>{match.Value}</color>";
+                if (match.Groups["rev"].Success)
+                {
+                    var type = match.Groups["revType"];
+                    return WithKeywordIcon(type.Success ? type.Value : "REV", rev, match.Value);
+                }
+                if (match.Groups["res"].Success)
+                    return WithKeywordIcon("RES", res, match.Value);
+                return $"<color=#{accent}>{match.Value}</color>";
             });
         }
+
+        private static string WithKeywordIcon(string icon, string color, string phrase) =>
+            $"<nobr><sprite=\"AbilityKeywordIcons\" name=\"{icon}\"><color=#{color}>{phrase}</color></nobr>";
 
         internal void AddMechanicTags(VisualElement tags, CharacterDefinition.AbilityPreview preview)
         {
