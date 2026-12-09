@@ -50,6 +50,9 @@ namespace Game50033
             Play(tuning.ready);
         }
 
+        // how long the confirm cues take
+        public float ConfirmLength => tuning == null ? 0f : Mathf.Max(tuning.confirm.LongestClip, tuning.ready.LongestClip);
+
         public void PlayInvalid() => Play(tuning != null ? tuning.invalid : null);
 
         /// Player unreadied and back to browsing

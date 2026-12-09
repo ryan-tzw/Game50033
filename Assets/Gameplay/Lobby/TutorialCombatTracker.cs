@@ -3,6 +3,7 @@ namespace Game50033
     using System;
     using System.Collections.Generic;
     using UnityEngine;
+    using UnityEngine.InputSystem;
 
     public enum TutorialGoal
     {
@@ -52,6 +53,7 @@ namespace Game50033
 
         /// <summary>The meter's new value, whenever it moves.</summary>
         public event Action<float> DiscordanceChanged;
+        internal event Action<float, float, Vector3> ResonanceReduced;
 
         /// <summary>Previous level, new level.</summary>
         public event Action<int, int> DiscordanceLevelChanged;
@@ -60,12 +62,28 @@ namespace Game50033
 
         /// <summary>Raised once when the current goal is met.</summary>
         public event Action GoalReached;
+        internal event Action<float, float> GoalProgressChanged;
+        internal event Action<Player, float, float> PlayerProgressChanged;
+
+        private readonly Dictionary<Player, float> _playerProgress = new();
+        private readonly Dictionary<Player, DashAttempt> _dashAttempts = new();
+        private int _lessonResonanceBaseline;
+
+        internal bool IsIndividualGoal => CurrentGoal is TutorialGoal.DealDamage or TutorialGoal.Dodge;
+        internal float ProgressFor(Player player) => _playerProgress.TryGetValue(player, out var progress) ? progress : 0f;
+
+        internal static bool IsConnected(PlayerInput input) =>
+            input && input.inputIsActive && !input.hasMissingRequiredDevices && input.devices.Count > 0;
+
+        internal void BeginLesson() => _lessonResonanceBaseline = Resonances;
 
         public TutorialGoal CurrentGoal { get; private set; }
         public float GoalProgress { get; private set; }
         public float GoalTarget { get; private set; }
 
         private GameSession _session;
+        private Coroutine _demoFill;
+        private float _demoTarget;
         private readonly HashSet<Player> _dodging = new();
         private readonly HashSet<Reverberation> _knownFields = new();
         private readonly Dictionary<Player, int> _lastHealth = new();
@@ -93,6 +111,7 @@ namespace Game50033
         {
             ResonanceResolver.Activated -= HandleResonance;
             if (dummy != null) dummy.Hit -= HandleDummyHit;
+            ClearGoal();
         }
 
         // ================================================== goals
@@ -100,22 +119,96 @@ namespace Game50033
         /// <summary>Starts counting towards a goal from 0. Amount is damage for DealDamage, meter points for ReduceDiscordance, a count for the rest.</summary>
         public void StartGoal(TutorialGoal goal, float amount)
         {
-            Debug.Log($"[Tracker] goal started: {goal} {amount}");
+            ClearGoal();
+
+            if (goal == TutorialGoal.ReduceDiscordance && _demoFill != null)
+            {
+                StopCoroutine(_demoFill);
+                _demoFill = null;
+                SetDiscordance(_demoTarget);
+            }
+
             CurrentGoal = goal;
             GoalTarget = Mathf.Max(0.0001f, amount);
             GoalProgress = 0f;
+            if (CurrentGoal == TutorialGoal.Dodge)
+            {
+                foreach (var player in Players)
+                    if (player && player.Movement)
+                        _dashAttempts.Add(player, new DashAttempt(this, player));
+            }
+
+            if (CurrentGoal == TutorialGoal.Resonance)
+                Progress(goal, Mathf.Max(0, Resonances - _lessonResonanceBaseline));
+            if (GoalProgress == 0f) GoalProgressChanged?.Invoke(0f, GoalTarget);
         }
 
-        public void ClearGoal() => CurrentGoal = TutorialGoal.None;
+        public void ClearGoal()
+        {
+            CurrentGoal = TutorialGoal.None;
+            foreach (var attempt in _dashAttempts.Values) attempt.Unbind();
+            _dashAttempts.Clear();
+            _playerProgress.Clear();
+        }
 
         private void Progress(TutorialGoal goal, float amount)
         {
             if (CurrentGoal != goal || amount <= 0f) return;
-            GoalProgress += amount;
-            if (GoalProgress < GoalTarget) return;
+            GoalProgress = Mathf.Min(GoalTarget, GoalProgress + amount);
+            GoalProgressChanged?.Invoke(GoalProgress, GoalTarget);
+            if (GoalProgress >= GoalTarget) FinishGoal();
+        }
 
-            CurrentGoal = TutorialGoal.None;   // fire once
+        private void ProgressPlayer(Player player, float amount)
+        {
+            var before = ProgressFor(player);
+            var progress = Mathf.Min(GoalTarget, before + amount);
+            if (progress <= before) return;
+            _playerProgress[player] = progress;
+            PlayerProgressChanged?.Invoke(player, progress, GoalTarget);
+            CheckIndividualGoal();
+        }
+
+        private void CheckIndividualGoal()
+        {
+            var participants = 0;
+            foreach (var player in Players)
+            {
+                if (!player || !IsConnected(player.GetComponent<PlayerInput>())) continue;
+                participants++;
+                if (ProgressFor(player) < GoalTarget) return;
+            }
+            if (participants > 0) FinishGoal();
+        }
+
+        private void FinishGoal()
+        {
+            CurrentGoal = TutorialGoal.None;
             GoalReached?.Invoke();
+        }
+
+        // a dash counts for its player once it finishes
+        private sealed class DashAttempt
+        {
+            private readonly TutorialCombatTracker _tracker;
+            private readonly Player _player;
+
+            internal DashAttempt(TutorialCombatTracker tracker, Player player)
+            {
+                _tracker = tracker;
+                _player = player;
+                player.Movement.DodgeEnded += HandleEnd;
+            }
+
+            internal void Unbind()
+            {
+                if (_player && _player.Movement) _player.Movement.DodgeEnded -= HandleEnd;
+            }
+
+            private void HandleEnd(bool completed)
+            {
+                if (completed && _tracker.CurrentGoal == TutorialGoal.Dodge) _tracker.ProgressPlayer(_player, 1f);
+            }
         }
 
         // ================================================== discordance controls (hook these to tutorial step events)
@@ -142,6 +235,8 @@ namespace Game50033
         public void ResetDiscordance()
         {
             IsDiscordanceRunning = false;
+            if (_demoFill != null) StopCoroutine(_demoFill);
+            _demoFill = null;
             SetDiscordance(0f);
         }
 
@@ -176,6 +271,12 @@ namespace Game50033
             if (IsDiscordanceRunning) TrackDiscordance();
         }
 
+        private void LateUpdate()
+        {
+            if (!IsIndividualGoal) return;
+            CheckIndividualGoal();
+        }
+
         // over time, plus one gainPerHit for every heart a player lost since last frame
         private void TrackDiscordance()
         {
@@ -206,7 +307,6 @@ namespace Game50033
                     if (!_dodging.Add(player)) continue;   // already counted this dodge
                     Dodges++;
                     PlayerDodged?.Invoke(player);
-                    Progress(TutorialGoal.Dodge, 1f);
                 }
                 else _dodging.Remove(player);
             }
@@ -229,20 +329,30 @@ namespace Game50033
 
         private void HandleDummyHit(HitInfo hit, float landed)
         {
-            Debug.Log($"[Tracker] dummy hit: {landed} by {(hit.Attacker != null ? hit.Attacker.name : "nobody")}, goal {CurrentGoal} {GoalProgress}/{GoalTarget}");
-            if (landed <= 0f || hit.Attacker == null) return;
+            if (!(landed > 0f) || float.IsInfinity(landed) || hit.Attacker == null) return;
             var player = hit.Attacker.GetComponentInParent<Player>();
-            if (player == null) return;
+            if (!IsParticipating(player)) return;
 
             Hits++;
             DamageDealt += landed;
             PlayerHitDummy?.Invoke(player, landed);
             Progress(TutorialGoal.LandHits, 1f);
-            Progress(TutorialGoal.DealDamage, landed);
+            if (CurrentGoal == TutorialGoal.DealDamage) ProgressPlayer(player, landed);
+        }
+
+        private bool IsParticipating(Player candidate)
+        {
+            if (!candidate) return false;
+            foreach (var player in Players)
+                if (player == candidate) return true;
+            return false;
         }
 
         private void HandleResonance(ResonanceActivation activation)
         {
+            if (activation.Creator == activation.Resonator || !IsParticipating(activation.Creator)
+                || !IsParticipating(activation.Resonator)) return;
+
             Resonances++;
             ResonanceTriggered?.Invoke();
             Progress(TutorialGoal.Resonance, 1f);
@@ -257,6 +367,8 @@ namespace Game50033
 
             var before = Discordance;
             AddDiscordance(-discordance.reductionPerResonance * scale);
+            if (Discordance < before)
+                ResonanceReduced?.Invoke(before / DiscordanceMax, Discordance / DiscordanceMax, activation.Position);
             Progress(TutorialGoal.ReduceDiscordance, before - Discordance);
         }
 
@@ -266,14 +378,15 @@ namespace Game50033
         /// <summary>Animates the meter to a value for show (e.g. 100 = full). Doesn't start it running.</summary>
         public void DemoFill(float target)
         {
-            StopCoroutine(nameof(DemoFillRoutine));
-            StartCoroutine(DemoFillRoutine(target));
+            if (_demoFill != null) StopCoroutine(_demoFill);
+            _demoTarget = target;
+            _demoFill = StartCoroutine(DemoFillRoutine(target));
         }
 
         private System.Collections.IEnumerator DemoFillRoutine(float target)
         {
             var from = Discordance;
-            for (var t = 0f; t < demoFillSeconds; t += Time.unscaledDeltaTime)
+            for (var t = 0f; t < demoFillSeconds; t += Time.deltaTime)
             {
                 // ease out: fast at first, settling at the end
                 var k = 1f - Mathf.Pow(1f - t / demoFillSeconds, 3f);
@@ -281,6 +394,7 @@ namespace Game50033
                 yield return null;
             }
             SetDiscordance(target);
+            _demoFill = null;
         }
     }
 }

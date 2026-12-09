@@ -8,6 +8,13 @@ namespace Game50033
     {
         public UnreadySettings unready = new();
         public HouseCutawaySettings houseCutaway = new();
+        [Header("Tutorial")]
+        public CutsceneTuning.SpeakerStyle tutorialSpeaker = new() { speaker = CutsceneSpeaker.TrainingDummy };
+        [Tooltip("Alternate speech blips for the tutorial speaker.")]
+        public AudioClip[] tutorialVoiceClips = Array.Empty<AudioClip>();
+        [Min(0f)] public float tutorialVoiceInterval = 0.11f;
+        [Min(0f)] public float tutorialReadySeconds = 3f;
+        [Min(0f)] public float tutorialHintDelay = 8f;
         [Min(0f)] public float selectionRumbleSeconds = 0.22f;
         [Range(0f, 1f)] public float selectionRumbleStrength = 0.22f;
 

@@ -11,6 +11,7 @@ namespace Game50033
         private float _bossCurrentHealth = -1f;
 
         private bool _initialized;
+        private bool _partyScaled;
 
         public float MaxHealth => _bossHealthPoints;
         public float CurrentHealth => _bossCurrentHealth;
@@ -62,6 +63,18 @@ namespace Game50033
             _bossNextPhase = GetComponent<BaseBoss>().BossNextPhase;
             _bossCurrentPhase = GetComponent<BaseBoss>().Phase;
             _initialized = true;
+        }
+
+        internal void ScaleForParty(int playerCount)
+        {
+            if (_partyScaled || playerCount < 1) return;
+            _partyScaled = true;
+
+            var multiplier = Mathf.Min(playerCount, 4) / 4f;
+            _bossHealthPoints *= multiplier;
+            _bossCurrentHealth *= multiplier;
+            _phaseThreshold *= multiplier;
+            HealthChanged?.Invoke(CurrentHealth, MaxHealth);
         }
 
         private void LateUpdate()

@@ -15,6 +15,7 @@ namespace Game50033
         [SerializeField] private PlayerInputManager playerInputManager;
         [SerializeField] private CharacterRoster roster;
         [SerializeField] private LobbySpawnZone spawnZone;
+        [SerializeField] private UnreadyZone unreadyZone;
         [SerializeField] private LobbyTuning tuning;
 
         private readonly List<PlayerCharacterSelect> _players = new();
@@ -39,6 +40,14 @@ namespace Game50033
         }
         public CharacterRoster Roster => roster;
         public IReadOnlyList<PlayerCharacterSelect> Players => _players;
+        internal bool SelectionLocked { get; private set; }
+
+        internal void LockSelection()
+        {
+            SelectionLocked = true;
+            if (_boundInputManager) _boundInputManager.DisableJoining();
+            if (unreadyZone) unreadyZone.gameObject.SetActive(false);
+        }
 
         /// <summary>True when at least one player joined and every joined player has spawned.</summary>
         public bool AllPlayersSpawned
@@ -48,7 +57,7 @@ namespace Game50033
                 if (_players.Count == 0) return false;
                 foreach (var player in _players)
                 {
-                    if (!player.IsSpawned) return false;
+                    if (!player || !player.IsSpawned) return false;
                 }
                 return true;
             }
@@ -199,7 +208,7 @@ namespace Game50033
                 ? inputManager.GetComponent<PlayerJoinManager>()
                 : null;
 
-            if (slot < 0 || _replacingPlayer != null
+            if (SelectionLocked || slot < 0 || _replacingPlayer != null
                 || joinManager == null || !inputManager.joiningEnabled
                 || prefab == null || !prefab.gameObject.activeSelf
                 || prefab.GetComponent<PlayerCharacterSelect>() == null

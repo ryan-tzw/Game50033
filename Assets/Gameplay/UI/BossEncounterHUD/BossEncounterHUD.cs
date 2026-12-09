@@ -81,6 +81,104 @@ namespace Game50033
             }
         }
 
+        internal void BindTutorial(VisualElement root, TutorialCombatTracker tracker)
+        {
+            root.pickingMode = PickingMode.Ignore;
+            _panel = root.Q("boss-hud");
+
+            if (!root.styleSheets.Contains(styleSheet)) root.styleSheets.Add(styleSheet);
+            BindView(root, string.Empty, true);
+            BuildMarkers(root, tracker.DiscordanceSettings?.thresholds ?? System.Array.Empty<float>(), tracker.DiscordanceMax);
+            _panel.AddToClassList("boss-hud--tutorial");
+            TrackerLevelChanged(tracker.DiscordanceLevel, tracker.DiscordanceLevel);
+            SetDiscordance(tracker.Discordance, tracker.DiscordanceMax);
+        }
+
+        internal bool TutorialIntroAnimating { get; private set; }
+        private bool _introPlayed;
+        private bool _introCentred;
+
+        // the meter appears at screen centre with a title once per tutorial
+        internal void ShowTutorialIntro()
+        {
+            if (_panel == null) return;
+            ShowTutorial(true);
+            if (_introPlayed) return;
+            _introPlayed = true;
+            _introCentred = true;
+            _panel.AddToClassList("boss-hud--enter");
+            _panel.AddToClassList("boss-hud--snap");
+            _panel.AddToClassList("boss-hud--intro");
+            // wait for layout then place at centre without a slide and fade in
+            _panel.schedule.Execute(() =>
+            {
+                if (!_introCentred) return;
+                _panel.style.top = (_panel.parent.resolvedStyle.height - _panel.resolvedStyle.height) * .5f;
+                _panel.schedule.Execute(() =>
+                {
+                    _panel.RemoveFromClassList("boss-hud--snap");
+                    _panel.RemoveFromClassList("boss-hud--enter");
+                }).StartingIn(50);
+            }).StartingIn(50);
+        }
+
+        // slides the same meter up to its normal spot and fades the title
+        internal void MoveTutorialIntro()
+        {
+            if (_panel == null || !_introCentred) return;
+            _introCentred = false;
+            TutorialIntroAnimating = true;
+            _panel.RemoveFromClassList("boss-hud--intro");
+            _panel.style.top = StyleKeyword.Null;
+            _panel.RegisterCallback<TransitionEndEvent>(OnIntroMoved);
+            _panel.schedule.Execute(EndIntroMove).StartingIn(1200);
+        }
+
+        private void OnIntroMoved(TransitionEndEvent evt)
+        {
+            foreach (var property in evt.stylePropertyNames)
+                if (property == "top") EndIntroMove();
+        }
+
+        private void EndIntroMove()
+        {
+            TutorialIntroAnimating = false;
+            _panel?.UnregisterCallback<TransitionEndEvent>(OnIntroMoved);
+        }
+
+        private void ResetTutorialIntro()
+        {
+            _introPlayed = false;
+            _introCentred = false;
+            EndIntroMove();
+            _panel.RemoveFromClassList("boss-hud--intro");
+            _panel.RemoveFromClassList("boss-hud--enter");
+            _panel.RemoveFromClassList("boss-hud--snap");
+            _panel.style.top = StyleKeyword.Null;
+        }
+
+        internal void ShowTutorial(bool visible)
+        {
+            if (_panel == null) return;
+            if (!visible) ResetTutorialIntro();
+            _panel.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!visible) ClearInk();
+        }
+
+        internal void PresentTutorial(TutorialCombatTracker tracker)
+        {
+            if (_meterInk != null) PresentDiscordance(tracker.Discordance, tracker.DiscordanceMax, tracker.DiscordanceLevel);
+        }
+
+        internal void TrackerLevelChanged(int previous, int current)
+        {
+            UpdateStatuses(previous, current);
+            _inkFeedback.TrackLevel(previous, current, true);
+        }
+
+        internal void TrackerResonanceReduced(float before, float after, Vector3 origin) =>
+            _inkFeedback.RecordReduction(before, after, origin);
+
         private void BindView(VisualElement root, string displayName, bool hasDiscordance)
         {
             var bossName = root.Q<Label>("boss-name");
@@ -168,7 +266,7 @@ namespace Game50033
             _panel.Query<Label>().ForEach(label =>
             {
                 var font = typography.font;
-                if (label.ClassListContains("boss-name") && typography.headingFont != null)
+                if ((label.ClassListContains("boss-name") || label.ClassListContains("boss-intro-title")) && typography.headingFont != null)
                     font = typography.headingFont;
                 else if (label.ClassListContains("boss-meter__value") && typography.abilityNumberFont != null)
                     font = typography.abilityNumberFont;
@@ -287,7 +385,7 @@ namespace Game50033
 
         private void UpdateDiscordance(float value) => SetDiscordance(value, _discordance.Maximum);
 
-        private void SetDiscordance(float value, float maximum)
+        internal void SetDiscordance(float value, float maximum)
         {
             var fraction = Mathf.Clamp01(value / maximum);
             _discordanceFill.style.width = Length.Percent(100f * fraction);
@@ -324,10 +422,14 @@ namespace Game50033
                 return;
             }
 
+            PresentDiscordance(_discordance.Value, _discordance.Maximum, _discordance.Level);
+        }
+
+        private void PresentDiscordance(float value, float maximum, int level)
+        {
             var release = _inkFeedback.ReleaseProgress(discordanceVisuals.resonanceDuration);
             var pulse = _inkFeedback.PulseProgress(discordanceVisuals.thresholdPulseDuration);
-            var level = _discordance.Level;
-            var fraction = Mathf.Clamp01(_discordance.Value / _discordance.Maximum);
+            var fraction = Mathf.Clamp01(value / maximum);
             if (level == 0 && release >= 1f)
             {
                 ClearInk();

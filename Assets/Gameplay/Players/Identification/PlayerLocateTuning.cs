@@ -15,9 +15,6 @@ namespace Game50033
         [Header("Second keyboard player")]
         public Key keyboardPlayer2Key = Key.Semicolon;
 
-        [HideInInspector] public Font numberFont;
-        [HideInInspector] public Material beamMaterial;
-        [HideInInspector] public Mesh coneMesh;
         [HideInInspector] public PixelArtRendererFeature pixelRenderer;
     }
 }

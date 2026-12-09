@@ -12277,6 +12277,7 @@ GameObject:
   - component: {fileID: 1015967526}
   - component: {fileID: 1015967527}
   - component: {fileID: 1015967530}
+  - component: {fileID: 884010939000}
   m_Layer: 0
   m_Name: ResultMenu
   m_TagString: Untagged
@@ -12284,6 +12285,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 0
+--- !u!114 &884010939000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1015967525}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d500105c88ae94c47b802de0474a7457, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.LobbyAudio
+  source: {fileID: 0}
+  tuning: {fileID: 11400000, guid: 3253a554377543bbba685dbade90b6af, type: 2}
 --- !u!114 &1015967530
 MonoBehaviour:
   m_ObjectHideFlags: 0
