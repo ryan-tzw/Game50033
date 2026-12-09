@@ -15,5 +15,5 @@ MonoBehaviour:
   maxHealth: 5
   postHitInvulnerabilityDuration: 2
   downedDuration: 15
-  reviveHealth: 1
+  reviveHealth: 2
   revivalImmunityDuration: 2
