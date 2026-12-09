@@ -309,7 +309,7 @@ namespace Game50033
                 var insideArena = ContainsArena(position);
                 if (_exterior && insideArena && InExterior(position))
                 {
-                    TryDamage(player, transform.position);
+                    TryDamage(player, null);
                     continue;
                 }
                 if (insideArena)
@@ -325,7 +325,7 @@ namespace Game50033
                 {
                     if (patch.Boundary == null
                         || DistanceSquaredXZ(position, patch.Centre) > patch.Radius * patch.Radius) continue;
-                    TryDamage(player, patch.Centre);
+                    TryDamage(player, null);
                     break;
                 }
             }
@@ -369,11 +369,14 @@ namespace Game50033
             return distance >= _front * _front && distance <= _arenaRadius * _arenaRadius;
         }
 
-        private void TryDamage(Player player, Vector3 source)
+        // floor fire (patches and the closing ring) is a hazard with no direction, so no parry can block it.
+        // the jet sweep comes from its emitter, so it keeps a direction.
+        private void TryDamage(Player player, Vector3? source)
         {
             if (_nextHit.TryGetValue(player, out var next) && Time.time < next) return;
             _nextHit[player] = Time.time + _tuning.damageInterval;
-            player.Health.TryTakeDamage(_tuning.damage, source - player.transform.position, _boss);
+            var incoming = source.HasValue ? source.Value - player.transform.position : Vector3.zero;
+            player.Health.TryTakeDamage(_tuning.damage, incoming, _boss);
         }
 
         private bool ContainsArena(Vector3 point) =>

@@ -65,6 +65,11 @@ namespace Game50033
         private Vector3 _rightNormal = Vector3.forward;
         private float _rightSpin;
         private float _bobOffset;
+        // slash trails: lifetime of the current streak per cymbal, and the extra lifetime earned while hitstop holds the pose.
+        private float _leftTrailTime;
+        private float _rightTrailTime;
+        private float _trailHold;
+        private Gradient _trailGradient;
         private static readonly int SpriteRotationId = Shader.PropertyToID("_SpriteRotation");
         private static readonly int FlashAmountId = Shader.PropertyToID("_FlashAmount");
         private static readonly int FlashColorId = Shader.PropertyToID("_FlashColor");
@@ -84,8 +89,9 @@ namespace Game50033
                 enabled = false;
                 return;
             }
-            ApplyTrailSettings(leftTrail);
-            ApplyTrailSettings(rightTrail);
+            _trailHold = 0f;
+            ApplyTrailSettings(leftTrail, 1f);
+            ApplyTrailSettings(rightTrail, 1f);
             _rightProperties ??= new MaterialPropertyBlock();
             // spread players' idle bob apart without touching the shared Random state.
             _bobOffset = Mathf.Repeat(GetInstanceID() * 0.618034f, 1f);
@@ -93,17 +99,44 @@ namespace Game50033
                 _plates = new CymbalPlates(tuning, leftCymbal.transform, rightCymbal.transform);
         }
 
-        private void ApplyTrailSettings(TrailRenderer trail)
+        // scale lengthens and widens the streak, so heavier hits leave a heavier trail.
+        private void ApplyTrailSettings(TrailRenderer trail, float scale)
         {
             if (trail == null) return;
             var weapon = tuning.weapon;
             if (weapon.trailMaterial != null) trail.sharedMaterial = weapon.trailMaterial;
-            trail.time = weapon.trailTime;
-            trail.startWidth = weapon.trailStartWidth;
-            trail.endWidth = weapon.trailEndWidth;
-            trail.colorGradient = weapon.trailColor;
+            var time = weapon.trailTime * scale;
+            if (trail == leftTrail) _leftTrailTime = time;
+            else _rightTrailTime = time;
+            trail.time = time + _trailHold;
+            trail.startWidth = weapon.trailStartWidth * scale;
+            trail.endWidth = weapon.trailEndWidth * scale;
+            trail.colorGradient = TrailGradient();
             trail.alignment = LineAlignment.View;
             trail.emitting = false;
+        }
+
+        // hot at the cymbal, turning into the class green and fading out along the streak.
+        private Gradient TrailGradient()
+        {
+            var weapon = tuning.weapon;
+            var palette = tuning.palette;
+            _trailGradient ??= new Gradient();
+            _trailGradient.SetKeys(
+                new[] { new GradientColorKey(palette.hot, 0f), new GradientColorKey(palette.body, weapon.trailGreenAt) },
+                new[] { new GradientAlphaKey(weapon.trailOpacity, 0f), new GradientAlphaKey(0f, 1f) });
+            return _trailGradient;
+        }
+
+        // trails age on the normal clock, so while this player's hitstop holds the pose their lifetime stretches by
+        // the time actually frozen and the streak stays on screen; afterwards the stretch drains away at the same rate.
+        private void UpdateTrailHold()
+        {
+            // the action clock only ticks while the player is enabled, so a disabled player is never treated as frozen.
+            var frozen = _player.isActiveAndEnabled ? Mathf.Max(0f, Time.deltaTime - _player.Hitstop.ActionDeltaTime) : 0f;
+            _trailHold = frozen > 0f ? _trailHold + frozen : Mathf.Max(0f, _trailHold - Time.deltaTime);
+            if (leftTrail != null) leftTrail.time = _leftTrailTime + _trailHold;
+            if (rightTrail != null) rightTrail.time = _rightTrailTime + _trailHold;
         }
 
         public void SetStrikePose(int hitIndex, Vector3 direction, CymbalsAbilities.Phase phase, float progress)
@@ -211,6 +244,7 @@ namespace Game50033
         private void LateUpdate()
         {
             if (leftCymbal == null || rightCymbal == null) return;
+            UpdateTrailHold();
 
             // var visible = _player.isActiveAndEnabled && _player.HasActiveInput;
             var visible = CanShowCarriedWeapon(_player);
@@ -270,8 +304,8 @@ namespace Game50033
 
             // the streak only draws while a cymbal sweeps through the hitting point.
             var sweeping = posing && (_phase == CymbalsAbilities.Phase.Approach || _phase == CymbalsAbilities.Phase.FollowThrough);
-            SetTrail(leftTrail, sweeping && hit.left.swings);
-            SetTrail(rightTrail, sweeping && hit.right.swings);
+            SetTrail(leftTrail, sweeping && hit.left.swings, hit.trailScale);
+            SetTrail(rightTrail, sweeping && hit.right.swings, hit.trailScale);
             _placed = true;
             ApplyPlates();
         }
@@ -579,13 +613,13 @@ namespace Game50033
             rightCymbal.SetPropertyBlock(_rightProperties);
         }
 
-        private void SetTrail(TrailRenderer trail, bool emitting)
+        private void SetTrail(TrailRenderer trail, bool emitting, float scale = 1f)
         {
             if (trail == null || trail.emitting == emitting) return;
             // starting a new streak clears the last one so it never connects through the guard pose.
             if (emitting)
             {
-                ApplyTrailSettings(trail);
+                ApplyTrailSettings(trail, scale);
                 trail.Clear();
             }
             trail.emitting = emitting;

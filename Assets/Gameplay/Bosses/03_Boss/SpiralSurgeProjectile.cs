@@ -111,6 +111,10 @@ namespace Game50033
             var start = transform.position;
             var distance = Mathf.Min(_remainingDistance, _speed * Time.fixedDeltaTime);
             var targets = _owner.Targets;
+            // a parry shield met before any body stops the bolt there, as a wall would.
+            var parried = ParryShield.TryFindFirst(targets, start, start + _direction * distance, _radius,
+                out var parrier, out var parryFraction, out var parryPoint);
+            var reachable = parried ? parryFraction * distance : distance;
             // check the full step so overcharged bolts cannot skip past a combat capsule.
             while (true)
             {
@@ -130,7 +134,7 @@ namespace Game50033
                     if (beside > reach * reach) continue;
                     var halfChord = Mathf.Sqrt(reach * reach - beside);
                     var entry = Mathf.Max(0f, along - halfChord);
-                    if (along + halfChord < 0f || entry > distance || entry >= firstDistance) continue;
+                    if (along + halfChord < 0f || entry > reachable || entry >= firstDistance) continue;
                     first = player;
                     firstDistance = entry;
                     firstCenter = bottom;
@@ -141,6 +145,14 @@ namespace Game50033
                 if (!first.Health.TryTakeDamage(_damage, -_direction, _owner)) continue;
                 var center = start + _direction * firstDistance;
                 BeginImpact(Vector3.MoveTowards(center, firstCenter, _radius));
+                return;
+            }
+
+            if (parried)
+            {
+                parrier.Abilities.ParryAt(parryPoint);
+                transform.position = start + _direction * reachable;
+                BeginImpact(parryPoint);
                 return;
             }
 

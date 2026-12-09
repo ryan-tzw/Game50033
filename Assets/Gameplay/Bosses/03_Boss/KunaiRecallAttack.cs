@@ -200,6 +200,14 @@ namespace Game50033
                 if (i >= targets.Count) continue;
                 var player = targets[i];
                 if (!player || !player.Hurtbox || !player.Hurtbox.IsAvailable || hitPlayers?.Contains(player) == true) continue;
+                // a returning knife passes through a parry shield, harmless to that player for the rest of its flight.
+                if (hitPlayers != null && player.Abilities && player.Abilities.TryGetParryShield(out var shield)
+                    && shield.TryIntersect(from, to, radius, out _, out var parryPoint))
+                {
+                    hitPlayers.Add(player);
+                    player.Abilities.ParryAt(parryPoint);
+                    continue;
+                }
 
                 player.Hurtbox.GetWorldCapsule(out var feet, out _, out var playerRadius);
                 feet.y = from.y;

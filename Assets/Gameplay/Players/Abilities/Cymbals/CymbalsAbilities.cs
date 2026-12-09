@@ -78,6 +78,12 @@ namespace Game50033
         private int _lastDefensiveFrame = -10;
         private bool _parryRewarded;
         private float _debugParryAt = float.NegativeInfinity;
+        private float _parryEffectAt = float.NegativeInfinity;
+        // attack objects near the shield, by their offset from the player last frame, so a crossing can be found.
+        private readonly Collider[] _parryScan = new Collider[32];
+        private Dictionary<IParryable, Vector3> _parryTracked = new();
+        private Dictionary<IParryable, Vector3> _parryTrackedNext = new();
+        private readonly HashSet<IParryable> _parriedThisPress = new();
 
         // debug only: the areas hits actually queried, kept briefly so the gizmos can show them.
         private readonly List<(Vector3 point, float radius, float time)> _debugColumns = new();
@@ -674,6 +680,8 @@ namespace Game50033
             Play(audioTuning?.parryRaise);
             _parryStartedAt = Time.time;
             _parryRewarded = false;
+            _parryTracked.Clear();
+            _parriedThisPress.Clear();
             _parryDirection = Player.GetAttackDirection();
             _parryDirection.y = 0f;
             _parryDirection = _parryDirection.sqrMagnitude > 0.0001f
@@ -700,31 +708,91 @@ namespace Game50033
                 EndParry();
                 return;
             }
+            ScanParryables();
             if (weaponVisual != null) weaponVisual.SetParryPose(_parryDirection, elapsed / settings.raiseTime);
-            // the parry tests incoming direction; its presentation range sets the length of this guide.
+            // the shield sits at range; damage from inside the cone is blocked wherever it lands.
             Player.Session?.Debug.RecordAttack(new DebugAttackSnapshot(transform.position, _parryDirection, 0f,
                 settings.range, settings.coneAngle, Vector3.zero, 1f, live: true));
         }
 
+        private bool ShieldUp => IsParrying && isActiveAndEnabled && Player.HasActiveInput && !Player.Health.IsDowned
+            && !Player.Movement.IsDodging && Time.time - _parryStartedAt < tuning.parry.duration;
+
+        internal override bool TryGetParryShield(out ParryShield shield)
+        {
+            if (!ShieldUp)
+            {
+                shield = default;
+                return false;
+            }
+            shield = new ParryShield(transform.position, _parryDirection, tuning.parry.coneAngle * 0.5f, tuning.parry.range);
+            return true;
+        }
+
+        // an attack that checks the shield itself (a swept projectile) stopped here.
+        internal override void ParryAt(Vector3 point)
+        {
+            if (ShieldUp) RegisterParry(point, true);
+        }
+
+        // any damage arriving from inside the cone is blocked, including beams, blasts and melee with no object to
+        // meet the shield. Those show on the shield where they came from; continuous ones retry every frame while
+        // touching, so their effect is limited to one per blockEffectInterval.
         internal override bool TryParryHit(Vector3 incomingFrom)
         {
-            if (!IsParrying || !isActiveAndEnabled || !Player.HasActiveInput || Player.Movement.IsDodging) return false;
+            if (!ShieldUp) return false;
             var settings = tuning.parry;
-            if (Time.time - _parryStartedAt >= settings.duration) return false;
             incomingFrom.y = 0f;
             if (incomingFrom.sqrMagnitude < 0.00000001f
                 || Vector3.Angle(_parryDirection, incomingFrom) > settings.coneAngle * 0.5f) return false;
 
+            var point = transform.position + incomingFrom.normalized * settings.range + Vector3.up * tuning.combo.hitHeight;
+            RegisterParry(point, Time.time - _parryEffectAt >= settings.blockEffectInterval);
+            return true;
+        }
+
+        // finds attack objects that cross the shield this frame. Offsets are kept relative to the player, so walking
+        // into a slow projectile counts the same as it flying in. Each object is parried once per press.
+        private void ScanParryables()
+        {
+            if (!TryGetParryShield(out var shield)) return;
+            var settings = tuning.parry;
+            var center = transform.position;
+            var count = Physics.OverlapSphereNonAlloc(center, settings.range + settings.detectionMargin, _parryScan,
+                ~0, QueryTriggerInteraction.Collide);
+            _parryTrackedNext.Clear();
+            for (var i = 0; i < count; i++)
+            {
+                var parryable = _parryScan[i].GetComponentInParent<IParryable>();
+                if (parryable == null || parryable is UnityEngine.Object destroyed && !destroyed) continue;
+                if (_parriedThisPress.Contains(parryable) || _parryTrackedNext.ContainsKey(parryable)
+                    || !parryable.CanBeParried) continue;
+                var offset = parryable.ParryPosition - center;
+                _parryTrackedNext[parryable] = offset;
+                if (!_parryTracked.TryGetValue(parryable, out var previous)
+                    || !shield.TryIntersect(center + previous, center + offset, parryable.ParryRadius, out _, out var point))
+                    continue;
+                _parriedThisPress.Add(parryable);
+                RegisterParry(point, true);
+                parryable.OnParried(Player, point);
+            }
+            (_parryTracked, _parryTrackedNext) = (_parryTrackedNext, _parryTracked);
+        }
+
+        private void RegisterParry(Vector3 point, bool showEffect)
+        {
+            var settings = tuning.parry;
             ReportDefensiveContact();
             _debugParryAt = Time.time;
-            if (settings.parryEffect != null)
+            if (showEffect)
             {
-                var point = tuning.combo.GetHitPoint(transform.position, incomingFrom.normalized);
-                settings.parryEffect.Play(new HitEffectRequest(point, _parryDirection, 0f, HitEffectRequest.Type.Big));
+                _parryEffectAt = Time.time;
+                if (settings.parryEffect != null)
+                    settings.parryEffect.Play(new HitEffectRequest(point, _parryDirection, 0f, HitEffectRequest.Type.Big));
+                if (weaponVisual != null) weaponVisual.PlayParryPop();
             }
-            if (weaponVisual != null) weaponVisual.PlayParryPop();
 
-            if (_parryRewarded) return true;
+            if (_parryRewarded) return;
             _parryRewarded = true;
             for (var i = 0; i < settings.crashChargeReward; i++) AddCrashCharge();
             if (settings.ampReverberation != null)
@@ -741,12 +809,12 @@ namespace Game50033
                     stretchFactor = 1f
                 });
             }
-            return true;
         }
 
         private void EndParry()
         {
             IsParrying = false;
+            _parryTracked.Clear();
             _parryReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.parry.cooldown;
             BlocksMovement = false;
             BlocksDodge = false;

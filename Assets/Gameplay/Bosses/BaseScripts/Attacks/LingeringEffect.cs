@@ -12,6 +12,9 @@ namespace Game50033
         private AudioSource _fire;
         private GameManager _game;
 
+        // a stationary hazard: blocked from the front like any damage, but never stopped by a parry shield.
+        public override bool CanBeParried => false;
+
         private IEnumerator FireAudio()
         {
             _game = FindFirstObjectByType<GameManager>();

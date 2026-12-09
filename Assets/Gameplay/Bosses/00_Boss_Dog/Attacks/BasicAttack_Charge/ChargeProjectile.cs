@@ -10,6 +10,8 @@ namespace Game50033
         private bool _controlReleased;
 
         public override bool ControlsBoss => true;
+        // this is the dog itself: a parry lets it run on, harmlessly for the parrier, instead of ending the charge.
+        protected override bool EndsWhenParried => false;
 
         public override bool CanLaunch(Vector3 position, Vector3 direction)
         {

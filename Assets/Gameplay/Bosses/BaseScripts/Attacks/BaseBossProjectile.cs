@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System.Collections;
+    using System.Collections.Generic;
     using System.Data.Common;
     using Unity.VisualScripting;
     using UnityEngine;
@@ -10,7 +11,7 @@ namespace Game50033
 
     [RequireComponent(typeof(Rigidbody))]
     [RequireComponent(typeof(Collider))]
-    public class BaseBossProjectile : MonoBehaviour
+    public class BaseBossProjectile : MonoBehaviour, IParryable
     {
         protected TargetedBossAttack _targetedBossAttack;
         protected bool _initialized;
@@ -29,6 +30,35 @@ namespace Game50033
         protected Animator _animator;
         protected TrailRenderer _trail;
         protected bool _destroying;
+        private HashSet<Player> _parriedBy;
+        private Collider _parryVolume;
+
+        // a parry shield ends the projectile where it was met, as a wall would. Attacks that must carry on
+        // (EndsWhenParried false) pass through instead and never damage that player afterwards.
+        protected virtual bool EndsWhenParried => true;
+        public virtual bool CanBeParried => _initialized && !_destroying && _elapsed >= _windUpDuration;
+        public Vector3 ParryPosition => transform.position;
+        public float ParryRadius
+        {
+            get
+            {
+                if (!_parryVolume) _parryVolume = GetComponent<Collider>();
+                if (!_parryVolume) return 0f;
+                var extents = _parryVolume.bounds.extents;
+                return Mathf.Max(extents.x, extents.z);
+            }
+        }
+
+        public void OnParried(Player parrier, Vector3 point)
+        {
+            if (!EndsWhenParried)
+            {
+                (_parriedBy ??= new HashSet<Player>()).Add(parrier);
+                return;
+            }
+            transform.position = point;
+            DestroyProjectile();
+        }
 
         public virtual bool ControlsBoss => false;
         public virtual void InterruptBossControl() { }
@@ -122,6 +152,7 @@ namespace Game50033
             if (!isActiveAndEnabled || _destroying) return;
             if (other.TryGetComponent(out Player player))
             {
+                if (_parriedBy != null && _parriedBy.Contains(player)) return;
                 var incomingFrom = -_targetDirection;
                 if (incomingFrom == Vector3.zero) incomingFrom = transform.position - player.transform.position;
                 bool hit = player.Health.TryTakeDamage(1, incomingFrom);

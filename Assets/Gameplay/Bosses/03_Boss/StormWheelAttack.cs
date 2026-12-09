@@ -213,13 +213,19 @@ namespace Game50033
 
                 player.Hurtbox.GetWorldCapsule(out var bottom, out _, out var radius);
                 bottom.y = _origin.y;
-                if (!TryContactSpoke(bottom, radius, angle, out var incoming, out var direction)) continue;
+                if (!TryContactSpoke(bottom, radius, angle, out var source, out var direction)) continue;
 
                 _contacts.Add(player);
                 // keep ability avoidance callbacks for new contacts, without retrying an immune overlap each frame.
                 if (!_previousContacts.Contains(player) || !player.Health.IsInvulnerable)
+                {
+                    // the hit counts as coming from the centre of the wheel that struck (the boss, or a kunai),
+                    // so facing the wheel's centre blocks it rather than facing the sweeping beam's edge.
+                    var incoming = source - bottom;
+                    incoming.y = 0f;
                     player.Health.TryTakeDamage(_tuning.stormWheelDamage,
                         incoming.sqrMagnitude > 0.0001f ? incoming.normalized : -direction, _owner);
+                }
             }
             (_previousContacts, _contacts) = (_contacts, _previousContacts);
             _contacts.Clear();
@@ -237,12 +243,16 @@ namespace Game50033
             lane.SetPropertyBlock(_properties);
         }
 
-        private bool TryContactSpoke(Vector3 point, float radius, float angle, out Vector3 incoming, out Vector3 direction)
+        private bool TryContactSpoke(Vector3 point, float radius, float angle, out Vector3 source, out Vector3 direction)
         {
             for (var i = 0; i < _spokes.Length; i++)
             {
                 if (TryContactBeam(point, radius, angle, _origin, _spokeSpacing * i, auxiliary: false,
-                    out incoming, out direction)) return true;
+                    out _, out direction))
+                {
+                    source = _origin;
+                    return true;
+                }
             }
 
             if (_kunaiWheels != null)
@@ -254,12 +264,16 @@ namespace Game50033
                     {
                         var offset = _kunaiStartAngle + _kunaiSpokeSpacing * i;
                         if (TryContactBeam(point, radius, angle, wheel.Origin, offset, auxiliary: true,
-                            out incoming, out direction)) return true;
+                            out _, out direction))
+                        {
+                            source = wheel.Origin;
+                            return true;
+                        }
                     }
                 }
             }
 
-            incoming = default;
+            source = default;
             direction = default;
             return false;
         }

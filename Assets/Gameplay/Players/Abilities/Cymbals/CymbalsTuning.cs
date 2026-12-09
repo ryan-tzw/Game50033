@@ -52,6 +52,8 @@ namespace Game50033
             public HitEffectRequest.Type bigHit;
             [Tooltip("Seconds the attacker freezes when this hit lands on something; nothing on a miss.")]
             [Min(0f)] public float hitstop;
+            [Tooltip("Multiplies the slash trail's length and width for this hit; above 1 makes a heavier streak.")]
+            [Min(0f)] public float trailScale;
             [Tooltip("Held-plate styles only: how a swinging plate is turned. Circle faces the camera like a slashing disc; "
                 + "Clash turns the plates upright and face to face; Shield turns the face toward the aim.")]
             public PlateFacing plateFacing;
@@ -67,35 +69,35 @@ namespace Game50033
                 new Hit
                 {
                     label = "Right forward bash",
-                    windup = 0.12f, approach = 0.08f, followThrough = 0.08f, recovery = 0.16f, hitstop = 0.06f,
+                    windup = 0.12f, approach = 0.08f, followThrough = 0.08f, recovery = 0.16f, hitstop = 0.06f, trailScale = 1f,
                     damage = 1f, lungeDistance = 0.25f,
                     right = new HandMotion { swings = true, startPose = new Vector2(25f, 0.2f), endPose = new Vector2(5f, 0.9f) },
                 },
                 new Hit
                 {
                     label = "Left slash to right",
-                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f,
+                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f, trailScale = 1f,
                     damage = 1f, lungeDistance = 0.2f,
                     left = new HandMotion { swings = true, startPose = new Vector2(-80f, 0.7f), endPose = new Vector2(80f, 0.65f) },
                 },
                 new Hit
                 {
                     label = "Right slash to left",
-                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f,
+                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f, trailScale = 1f,
                     damage = 1f, lungeDistance = 0.2f,
                     right = new HandMotion { swings = true, startPose = new Vector2(80f, 0.7f), endPose = new Vector2(-80f, 0.65f) },
                 },
                 new Hit
                 {
                     label = "Left slash to right",
-                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f,
+                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f, trailScale = 1f,
                     damage = 1f, lungeDistance = 0.2f,
                     left = new HandMotion { swings = true, startPose = new Vector2(-80f, 0.7f), endPose = new Vector2(80f, 0.65f) },
                 },
                 new Hit
                 {
                     label = "Both cymbals clash",
-                    windup = 0.18f, approach = 0.08f, followThrough = 0.12f, recovery = 0.3f, hitstop = 0.1f,
+                    windup = 0.18f, approach = 0.08f, followThrough = 0.12f, recovery = 0.3f, hitstop = 0.1f, trailScale = 1.5f,
                     damage = 2.5f, lungeDistance = 0.35f, bigHit = HitEffectRequest.Type.Big,
                     left = new HandMotion { swings = true, startPose = new Vector2(-75f, 0.55f), endPose = new Vector2(0f, 0.85f) },
                     right = new HandMotion { swings = true, startPose = new Vector2(75f, 0.55f), endPose = new Vector2(0f, 0.85f) },
@@ -334,8 +336,10 @@ namespace Game50033
             [Header("Cone")]
             [Tooltip("Full angle of the cone, centred on the aim locked when parry starts.")]
             [Range(1f, 180f)] public float coneAngle = 60f;
-            [Tooltip("Radius of the parry curve. The Amp field starts at this curve.")]
+            [Tooltip("Radius of the parry shield: attack objects that cross it are parried there. The Amp field starts at this curve.")]
             [Min(0.1f)] public float range = 2.5f;
+            [Tooltip("How far past the shield attack objects are watched, so a fast one is seen before it crosses.")]
+            [Min(0f)] public float detectionMargin = 2f;
             [Header("Reward")]
             [Tooltip("Crash charges granted by the first parry of a press; later parries in the same press give nothing more.")]
             [Min(0)] public int crashChargeReward = 1;
@@ -344,6 +348,9 @@ namespace Game50033
             [Min(0.1f)] public float ampDepth = 2f;
             [Tooltip("Played where each projectile is parried. Optional; use one without damage numbers.")]
             public HitEffect parryEffect;
+            [Tooltip("Shortest time between block effects for hits with no object to meet the shield (beams, blasts, melee); "
+                + "those retry every frame while touching.")]
+            [Min(0f)] public float blockEffectInterval = 0.15f;
             [Tooltip("Scale pop on both cymbals (and a flash on the parry line) when a projectile is parried.")]
             [Min(1f)] public float parryPopScale = 1.4f;
             [Min(0.01f)] public float parryPopTime = 0.15f;
@@ -403,11 +410,10 @@ namespace Game50033
             [Min(0.01f)] public float trailTime = 0.09f;
             [Min(0f)] public float trailStartWidth = 0.2f;
             [Min(0f)] public float trailEndWidth = 0f;
-            public Gradient trailColor = new()
-            {
-                colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                alphaKeys = new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) },
-            };
+            [Tooltip("Opacity at the cymbal; the streak fades out to nothing at its tail.")]
+            [Range(0f, 1f)] public float trailOpacity = 0.9f;
+            [Tooltip("How far along the streak (0 at the cymbal, 1 at the tail) the palette's hot colour has turned into its body green.")]
+            [Range(0.01f, 1f)] public float trailGreenAt = 0.35f;
         }
 
         public enum PlateFacing

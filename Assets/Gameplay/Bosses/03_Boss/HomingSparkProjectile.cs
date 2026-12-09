@@ -184,6 +184,10 @@ namespace Game50033
 
             // check the full step against living players, resolving the nearest contact first.
             var targets = _owner.Targets;
+            // a parry shield met before any body stops the orb there, as a wall would.
+            var parried = ParryShield.TryFindFirst(targets, start, start + _direction * distance, _radius,
+                out var parrier, out var parryFraction, out var parryPoint);
+            var reachable = parried ? parryFraction * distance : distance;
             while (true)
             {
                 Player first = null;
@@ -202,7 +206,7 @@ namespace Game50033
                     if (beside > reach * reach) continue;
                     var halfChord = Mathf.Sqrt(reach * reach - beside);
                     var entry = Mathf.Max(0f, along - halfChord);
-                    if (along + halfChord < 0f || entry > distance || entry >= firstDistance) continue;
+                    if (along + halfChord < 0f || entry > reachable || entry >= firstDistance) continue;
                     first = player;
                     firstDistance = entry;
                     firstCenter = bottom;
@@ -213,6 +217,14 @@ namespace Game50033
                 if (!first.Health.TryTakeDamage(_damage, -_direction, _owner)) continue;
                 var sparkCenter = start + _direction * firstDistance;
                 BeginEnding(Ending.Impact, Vector3.MoveTowards(sparkCenter, firstCenter, _radius));
+                return;
+            }
+
+            if (parried)
+            {
+                parrier.Abilities.ParryAt(parryPoint);
+                transform.position = start + _direction * reachable;
+                BeginEnding(Ending.Impact, parryPoint);
                 return;
             }
 
