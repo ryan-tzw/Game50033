@@ -26,6 +26,8 @@ Shader "Game50033/Resonance/Procedural Activation"
             float4 _Origin, _Forward, _TimeAndMode, _Dimensions, _Left, _Right;
             float4 _Footprint, _Stretch;
             float4 _GhostOne, _GhostTwo, _GhostThree, _EchoOffset, _EchoSize, _EchoUV;
+            float4 _RevisedContact, _Ribbons, _Energy, _DischargeDetail;
+            float _FragmentLifetime;
             float _Projectile;
             CBUFFER_END
 
@@ -65,9 +67,11 @@ Shader "Game50033/Resonance/Procedural Activation"
                 [unroll] for(int i = 0; i < 4; ++i)
                 {
                     float f = i;
-                    float wave = sin(along * 9.36 - clock * 53. + f * 1.65) * .14 * (.45 + along * 1.17);
+                    float wave = sin(along * 9.36 - clock * 53. + f * 1.65) * .14 * (.45 + along * 1.17)
+                        * lerp(1., _RevisedContact.z, _RevisedContact.w);
                     float lane = (f - 1.5) * .11 * (.3 + along * .78);
-                    trail += Band(across - wave - lane, .10 * (1. - .65 * saturate(along))) * env;
+                    trail += Band(across - wave - lane, .10 * (1. - .65 * saturate(along))
+                        * lerp(1., _RevisedContact.y, _RevisedContact.w)) * env;
                 }
                 return _Tint.rgb * trail * .85 + _Hot.rgb * exp(-length(p) / max(.016, width * .12)) * (1.2 - transfer * .25);
             }
@@ -78,8 +82,81 @@ Shader "Game50033/Resonance/Procedural Activation"
                 float radius = length(p);
                 float live = 1. - smoothstep(.24, 1., t);
                 float spark = pow(abs(cos(angle * 3.)), 12.) * Band(radius - .03, .10 * (1. - t * .65));
+                if (_RevisedContact.w > 0.)
+                {
+                    float front = Band(radius - (.035 + Ease(t) * .32), .036);
+                    float corona = exp(-radius * 9.) * (.65 + .35 * cos(angle * 5. + radius * 29. + t * 8.));
+                    float white = exp(-radius * 24.) * (1. - smoothstep(.04, .55, t));
+                    return (_Tint.rgb * (corona * 1.1 + front * .55)
+                        + _Hot.rgb * (white * 2.3 + spark * .85)) * live * _RevisedContact.x;
+                }
                 return (_Hot.rgb * (spark * 1.8 + exp(-radius * 40.))
                     + _Tint.rgb * Band(radius - .02 - t * .11, .018)) * live;
+            }
+
+            float3 Eruption(float2 p, float2 forward, float phase)
+            {
+                float rise = Ease(saturate(phase * 1.45));
+                float life = smoothstep(0., .085, phase) * (1. - smoothstep(.44, 1., phase));
+                float peak = max(_Tint.r, max(_Tint.g, _Tint.b));
+                float3 tint = max(0., lerp(peak.xxx, _Tint.rgb, _DischargeDetail.x));
+                float3 hot = lerp(tint, _Hot.rgb, _DischargeDetail.y);
+                float body = 0., cores = 0., fragments = 0.;
+                [loop] for (int i = 0; i < min(14, (int)_Ribbons.x); ++i)
+                {
+                    float seed = Hash(i + 1.);
+                    float angle = i * 2.39996 + phase * (.3 + seed * .55);
+                    float2 radial = float2(cos(angle), sin(angle));
+                    float2 side = Side(radial);
+                    float2 start = radial * (.045 + seed * .14) * _Energy.x;
+                    float2 prev = View(float3(start.x, .015, start.y));
+                    float distance = 2., inner = 2.;
+                    [unroll] for (int j = 1; j <= 6; ++j)
+                    {
+                        float z = j / 6.;
+                        float2 curl = side * sin(z * (3.4 + seed) + phase * 4. - seed * 6.)
+                            * _Ribbons.z * z;
+                        float2 ribbonPoint = start + (radial * (z * z * (.37 + seed * .32))
+                            + curl + forward * (.12 * z)) * _Energy.x * rise;
+                        float height = (z * (.47 + seed * .52) + .13 * sin(z * 3.)) * _Ribbons.w * rise;
+                        float2 next = View(float3(ribbonPoint.x, height, ribbonPoint.y));
+                        float width = _Ribbons.y * (.76 + seed * .48) * (1.15 - .78 * z)
+                            * (1. - smoothstep(.50, 1., phase) * .70);
+                        width *= .77 + .23 * sin(z * 18. - phase * 16. + seed * 27.);
+                        float segmentDistance = Segment(p, prev, next) / max(.009, width);
+                        float erosion = smoothstep(.47, 1., phase) * (.35 + .65 * z);
+                        float breakSeed = Hash(i * 13. + j);
+                        float breakup = smoothstep(breakSeed, breakSeed + .22, erosion);
+                        distance = min(distance, segmentDistance + breakup * 1.3);
+                        inner = min(inner, segmentDistance + .32 * z + breakup);
+                        prev = next;
+                    }
+                    body += (1. - smoothstep(.45, 1.1, distance)) * (.65 + seed * .35);
+                    cores += 1. - smoothstep(.09, .50, inner);
+                    if (Hash(i + 73.) < _DischargeDetail.w)
+                    {
+                        float age = max(0., phase - .30);
+                        float2 drift = radial * (.32 + seed * .33 + age * .51) * _Energy.x;
+                        float height = (.31 + seed * .48 + age * .60) * _Ribbons.w;
+                        float2 mote = View(float3(drift.x, height, drift.y));
+                        fragments += Band(Segment(p, mote, mote - View(float3(radial.x, 1.25, radial.y)) * .07),
+                            .014 + seed * .012);
+                    }
+                }
+                // Project a ground-plane burst independently of the upright ribbons.
+                float2 x = View(float3(1, 0, 0)), zAxis = View(float3(0, 0, 1));
+                float det = Cross(x, zAxis);
+                float2 ground = float2(Cross(p, zAxis), Cross(x, p)) / (abs(det) > .01 ? det : -.01);
+                float angleGround = atan2(ground.y, ground.x);
+                float r = length(ground) / max(.18, _Energy.x);
+                float rip = r - (.12 + rise * .74) * (.91 + .09 * cos(angleGround * 9. + phase * 9.));
+                float groundLight = (Band(rip, .09) + exp(-r * 6.) * (1.35 - phase))
+                    * _DischargeDetail.z * (1. - smoothstep(.28, .85, phase));
+                float fragmentAge = saturate((phase - .30) / (.70 * _FragmentLifetime));
+                float fragmentLife = smoothstep(0., .18, fragmentAge) * (1. - smoothstep(.4, 1., fragmentAge));
+                return (tint * (1. - exp(-body * _Energy.y)) * life
+                    + hot * (saturate(cores * .72) * life * _Energy.w + fragments * fragmentLife * .65)
+                    + lerp(tint, hot, .38) * groundLight * life) * _Energy.z;
             }
 
             float3 ReleaseRibbons(float2 p, float2 forward, float e, int kind)
@@ -283,7 +360,8 @@ Shader "Game50033/Resonance/Procedural Activation"
                 {
                     case 0: rgb = Trail(p, f, size, width, age, _TimeAndMode.w); break;
                     case 1: rgb = Contact(p / size, f, e); break;
-                    case 2: rgb = ReleaseRibbons(p / size, forward, e, kind); break;
+                    case 2: rgb = _RevisedContact.w > 0. ? Eruption(p / size, forward, e)
+                        : ReleaseRibbons(p / size, forward, e, kind); break;
                     case 3: rgb = Burst(ground / size, age, duration); break;
                     case 4:
                     {

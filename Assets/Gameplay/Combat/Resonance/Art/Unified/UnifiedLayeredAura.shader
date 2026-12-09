@@ -53,6 +53,7 @@ Shader "Game50033/Resonance/Layered Aura"
                 float4 _RevFlow, _RevDischarge, _RevGlyph, _RevGlyphCenter, _RevFieldColour;
                 float4 _RevGlyphSuppression, _RevGlyphFlow, _RevGlyphUV;
                 float4 _RevOutline, _RevFootprint, _RevFootprintMotion, _RevFootprintOrbit, _RevOrbitFlicker;
+                float4 _RevPlayback, _RevContact;
                 float _BackgroundLayerOpacity, _BackgroundVariation, _MidgroundLayerOpacity, _MidgroundWidth;
                 float _Density, _LayerOpacity, _Emission, _BrightnessBands;
                 float _EdgeDistortionStrength, _EdgeDistortionSpeed, _InwardEdgeDistortion;
@@ -96,7 +97,8 @@ Shader "Game50033/Resonance/Layered Aura"
 
             float2 FieldWarp(float3 positionWS, out float2 p)
             {
-                float time = _Time.y * _FlowSpeed;
+                float time = (lerp(_Time.y, _RevPlayback.x, _RevPlayback.y) + _RevPlayback.w) * _FlowSpeed;
+                positionWS.xz += (positionWS.xz - _RevGlyphCenter.xz) * _RevPlayback.z;
                 float angle = _Layer * 1.73 + 0.4;
                 float2 direction = float2(cos(angle), sin(angle));
                 p = positionWS.xz * _NoiseScale + float2(17.17, 31.13) * _Layer;
@@ -151,7 +153,7 @@ Shader "Game50033/Resonance/Layered Aura"
                     if (_EdgeDistortionStrength > 0)
                     {
                         // shared root-local noise affects curved, angular and inner boundaries alike.
-                        float edgeTime = _Time.y * _EdgeDistortionSpeed;
+                        float edgeTime = lerp(_Time.y, _RevPlayback.x, _RevPlayback.y) * _EdgeDistortionSpeed;
                         float edgeNoise = Noise(local / radius * 1.6 + float2(5.2, 9.7) + edgeTime * float2(0.37, -0.29));
                         // positive distance moves the visual inside the original footprint.
                         float distortion = _InwardEdgeDistortion > 0.5 ? edgeNoise : edgeNoise * 2 - 1;
@@ -166,7 +168,7 @@ Shader "Game50033/Resonance/Layered Aura"
                 if (_EdgeDistortionStrength > 0)
                 {
                     // shared uv phase keeps neighbouring sheets coherent; the new clock does not use Flow Speed.
-                    float edgeTime = _Time.y * _EdgeDistortionSpeed;
+                    float edgeTime = lerp(_Time.y, _RevPlayback.x, _RevPlayback.y) * _EdgeDistortionSpeed;
                     float edgeNoise = Noise(edgeUV * 1.6 + float2(5.2, 9.7) + edgeTime * float2(0.37, -0.29));
                     // a slight inward bias leaves room for localized expansion without enlarging the mesh.
                     radial += (edgeNoise - 0.25) * _EdgeDistortionStrength;
@@ -479,6 +481,15 @@ Shader "Game50033/Resonance/Layered Aura"
                     + flow * _RevFlow.z * (0.10 + 0.12 * concentration);
 
                 float envelope = FieldEnvelope(input.uv, warp, input.positionWS);
+                if (_RevContact.z >= 0 && _RevContact.w > 0)
+                {
+                    float fromContact = length(input.positionWS.xz - _RevContact.xy) / _RevContact.w;
+                    float wave = exp(-abs(fromContact - _RevContact.z * 1.4) * 15)
+                        * (1 - smoothstep(.5, 1, _RevContact.z));
+                    energy *= 1 + wave * 1.1;
+                    float fromRelease = length(input.positionWS.xz - _RevGlyphCenter.xz) / _RevContact.w;
+                    envelope *= lerp(1, exp(-fromRelease * 3), _RevPlayback.z);
+                }
                 float alpha = saturate(energy * _LayerOpacity * _EnergyColor.a) * envelope;
                 float2 glyphPosition = GlyphPosition(input.screenPosition);
                 float suppressionRadius = 14 * _RevGlyphSuppression.y;

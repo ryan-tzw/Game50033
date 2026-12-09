@@ -335,6 +335,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 73ce2e2aaa16b8946b909e21ea4830ed, type: 2}
   - {fileID: 11400000, guid: 346657bc033a74547942b95fbeed4b3c, type: 2}
   - {fileID: 11400000, guid: 73ce2e2aaa16b8946b909e21ea4830ed, type: 2}
+  guitar: {fileID: 11400000, guid: a4ecf3fee9186063897b77006eb91110, type: 2}
+  cymbals: {fileID: 11400000, guid: b6b4a8d5283cea14bb0935e7a35cc3e7, type: 2}
+  flute: {fileID: 11400000, guid: 5be57cde5e0749ccbf0c635ad0cd0934, type: 2}
+  trombone: {fileID: 11400000, guid: 72b1b2040c83842bb989743abb679e1c, type: 2}
 --- !u!114 &1923303842
 MonoBehaviour:
   m_ObjectHideFlags: 0

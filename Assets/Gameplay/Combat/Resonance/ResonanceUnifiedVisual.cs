@@ -27,6 +27,11 @@ namespace Game50033
         float _elapsed;
         bool _filled;
         bool _activation;
+        float? _previewTime;
+        float _previewAge = -1f;
+        bool _previewVisible = true;
+        Vector3 _contact;
+        ResonanceUnifiedTuning.ActivationSettings _revision;
 
         internal RevFootprintMotion? FootprintMotionOverride { get; set; }
         internal static ResonanceUnifiedVisual Create(Transform parent, ResonanceVisualTuning visuals, ReverberationGlyph glyph, bool filled = false)
@@ -97,13 +102,30 @@ namespace Game50033
             ApplyShape();
         }
 
-        internal void FadeConsumed()
+        internal void FadeConsumed(Vector3 contact)
         {
             if (fieldLayers != null) CaptureOriginalLayers();
             _activation = true;
             _elapsed = 0f;
+            _contact = contact;
+            _revision = tuning.useRevisedActivation ? tuning.revisedActivation : null;
             ApplyShape();
         }
+
+        internal void SamplePreview(float fieldTime, float activationAge, bool visible, Vector3 contact,
+            ResonanceUnifiedTuning.ActivationSettings revision, bool keepSourceHue)
+        {
+            _previewTime = fieldTime;
+            _previewAge = activationAge;
+            _previewVisible = visible;
+            _contact = contact;
+            _revision = revision;
+            preserveFieldHue = keepSourceHue;
+        }
+
+        private float FieldOpacity(float age) => age < 0f ? 1f : _revision == null
+            ? 1f - Mathf.Clamp01(age / (shape.glyph == ReverberationGlyph.Sustain ? .07f : .15f))
+            : 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_revision.ReleaseStart, _revision.FieldEnd, age));
 
         internal void PresentField(Reverberation field)
         {
@@ -190,18 +212,27 @@ namespace Game50033
         {
             if (fieldLayers == null) return;
 
-            bool visible = layersCaptured && _opacity > 0f;
-            var fieldAge = Time.time - fieldStartedAt;
+            float age = _activation ? _elapsed : _previewAge;
+            bool consuming = age >= 0f;
+            float opacity = _previewTime.HasValue ? FieldOpacity(age) : _opacity;
+            bool visible = layersCaptured && opacity > 0f && _previewVisible;
+            var fieldAge = _previewTime ?? Time.time - fieldStartedAt;
+            float compression = consuming && _revision != null
+                ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_revision.fieldRetention, _revision.CompressionEnd, age))
+                : 0f;
+            float disturbance = consuming && _revision != null ? Mathf.Clamp01(age / _revision.CompressionEnd) : -1f;
+            float flowAdvance = _revision != null && consuming
+                ? Mathf.Max(0f, age - _revision.fieldRetention) * (_revision.compressionFlowSpeed - 1f) * compression : 0f;
             var footprintSeed = Mathf.Repeat(GetInstanceID() * 0.0618f, 1f);
             var footprintMotion = FootprintMotionOverride ?? tuning.footprintMotion;
             var orbit = new Vector4(tuning.footprintOrbitCount, tuning.footprintOrbitSpeed, (int)footprintMotion, 0f);
             var orbitFlicker = new Vector4(tuning.footprintOrbitFlickerMinimum, tuning.footprintOrbitFlickerPeak, 0f, 0f);
-            var flow = new Vector4((int)shape.glyph, fieldAge * tuning.FieldSpeed(shape.glyph),
+            var flow = new Vector4((int)shape.glyph, (fieldAge + flowAdvance) * tuning.FieldSpeed(shape.glyph),
                 tuning.fieldFlowStrength, tuning.fieldFlowDistortion);
-            var discharge = new Vector4(0f, tuning.hueRetention, tuning.coreWhiteness, 0f);
+            var discharge = new Vector4(compression * .45f, tuning.hueRetention, tuning.coreWhiteness, 0f);
             var glyph = tuning.GlyphMask(shape.glyph, out var glyphUv);
             var glyphAvailable = tuning.fieldGlyphOpacity > 0f && glyph != null;
-            var suppression = new Vector4(glyphAvailable ? tuning.glyphSuppressionStrength * _opacity : 0f,
+            var suppression = new Vector4(glyphAvailable ? tuning.glyphSuppressionStrength * opacity * (1f - compression) : 0f,
                 tuning.glyphSuppressionRadius, tuning.glyphSuppressionSoftness, 0f);
             var glyphFlow = new Vector4(tuning.glyphDistortionStrength, tuning.glyphBrightnessVariation,
                 tuning.minimumGlyphBrightness, tuning.glyphEdgeDistortionMultiplier);
@@ -221,13 +252,14 @@ namespace Game50033
 
                 var block = layerProperties[i];
 
-                if (_activation)
+                if (consuming)
                 {
-                    block.SetFloat("_LayerOpacity", layerOpacities[i].x * _opacity);
-                    block.SetFloat("_BackgroundLayerOpacity", layerOpacities[i].y * _opacity);
-                    block.SetFloat("_MidgroundLayerOpacity", layerOpacities[i].z * _opacity);
+                    block.SetFloat("_LayerOpacity", layerOpacities[i].x * opacity * (1f + compression * .85f));
+                    block.SetFloat("_BackgroundLayerOpacity", layerOpacities[i].y * opacity);
+                    block.SetFloat("_MidgroundLayerOpacity", layerOpacities[i].z * opacity * (1f + compression * .65f));
                 }
-                float overlayOpacity = i == overlayLayer && !(_activation && shape.glyph == ReverberationGlyph.Sustain) ? _opacity : 0f;
+                float overlayOpacity = i == overlayLayer && !(consuming && shape.glyph == ReverberationGlyph.Sustain)
+                    ? opacity * (1f - compression) : 0f;
                 if (sourceLayers[i] != null)
                     layer.sortingOrder = sourceLayers[i].sortingOrder + (i == overlayLayer ? 1 : 0);
                 block.SetVector("_RevGlyph", new Vector4(tuning.fieldGlyphSize, glyphAvailable ? overlayOpacity * tuning.fieldGlyphOpacity : 0f,
@@ -241,7 +273,7 @@ namespace Game50033
                 }
                 block.SetVector("_RevOutline", new Vector4(overlayOpacity * tuning.fieldOutlineOpacity,
                     tuning.fieldOutlineWidth, tuning.fieldOutlineThreshold, 0f));
-                block.SetVector("_RevFootprint", new Vector4(_activation ? 0f : overlayOpacity * tuning.footprintAlpha,
+                block.SetVector("_RevFootprint", new Vector4(consuming ? 0f : overlayOpacity * tuning.footprintAlpha,
                     tuning.footprintWidth, tuning.footprintSpacing, tuning.footprintDensity));
                 block.SetVector("_RevFootprintOrbit", orbit);
                 block.SetVector("_RevOrbitFlicker", orbitFlicker);
@@ -253,6 +285,10 @@ namespace Game50033
                     tuning.FlowStrengthMultiplier(shape.glyph), 0f));
                 block.SetVector("_RevDischarge", discharge);
                 block.SetColor("_RevDischargeGold", tuning.whiteGold);
+                block.SetVector("_RevPlayback", new Vector4(_previewTime ?? 0f, _previewTime.HasValue ? 1f : 0f,
+                    compression * (_revision?.compressionStrength ?? 0f), flowAdvance));
+                block.SetVector("_RevContact", new Vector4(_contact.x, _contact.z, disturbance,
+                    disturbance >= 0f ? Mathf.Max(.35f, layer.bounds.extents.magnitude) : 0f));
                 layer.SetPropertyBlock(block);
             }
         }
@@ -278,7 +314,7 @@ namespace Game50033
             if (_activation)
             {
                 _elapsed += Time.unscaledDeltaTime;
-                _opacity = 1f - Mathf.Clamp01(_elapsed / (shape.glyph == ReverberationGlyph.Sustain ? .07f : .15f));
+                _opacity = FieldOpacity(_elapsed);
             }
             ApplyShape();
         }

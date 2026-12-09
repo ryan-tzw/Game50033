@@ -603,12 +603,7 @@ namespace Game50033
                 && _reverberationPrefab != null)
             {
                 var reverberation = Instantiate(_reverberationPrefab, transform.position, Quaternion.identity);
-                var footprint = new ReverberationFieldShape
-                {
-                    kind = ReverberationFieldShapeKind.Circle,
-                    outerRadius = Mathf.Max(0.01f, tuning.special.revFieldRadius),
-                    stretchFactor = 1f
-                };
+                var footprint = ReverberationFieldShape.Circle(tuning.special.revFieldRadius);
                 reverberation.Initialize(_source, _revStrength, footprint);
             }
         }

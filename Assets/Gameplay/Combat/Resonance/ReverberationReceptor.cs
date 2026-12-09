@@ -34,8 +34,17 @@ namespace Game50033
         private Renderer[] _fieldAura;
         private bool[] _fieldAuraSuppression;
 
-        internal float ConsumedLifetime => _tuning.activation.completeDuration + _tuning.activation.snapDuration
-            + _tuning.activation.holdDuration;
+        internal float ConsumedLifetime
+        {
+            get
+            {
+                float legacy = _tuning.activation.completeDuration + _tuning.activation.snapDuration
+                    + _tuning.activation.holdDuration;
+                var unified = _tuning.unified;
+                return _unified != null && unified != null && unified.useRevisedActivation && unified.revisedActivation != null
+                    ? Mathf.Max(legacy, unified.revisedActivation.FieldEnd) : legacy;
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Subscribe()
@@ -56,7 +65,7 @@ namespace Game50033
                 activation.Attack.GetComponent<ResonanceAttackAccent>()?.SuccessfulContact();
                 if (field.Receptor != null && field.Receptor._unified != null)
                 {
-                    field.Receptor._unified.FadeConsumed();
+                    field.Receptor._unified.FadeConsumed(activation.VisualContact);
                     field.Receptor.enabled = false;
                 }
                 else if (field.Receptor != null)

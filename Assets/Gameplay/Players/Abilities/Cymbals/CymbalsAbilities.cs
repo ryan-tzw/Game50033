@@ -3,7 +3,6 @@ namespace Game50033
     using static PlayerAbilityStats;
     using System;
     using System.Collections.Generic;
-    using Game50033.Examples;
     using UnityEngine;
 
     // runs after Player so a dodge started this frame is seen before the hit advances.
@@ -731,15 +730,7 @@ namespace Game50033
             {
                 // a big arc of REV: from the parry curve outwards by ampDepth, at the cone's angle.
                 var field = Instantiate(settings.ampReverberation, transform.position, Quaternion.identity);
-                field.Initialize(Player, 1f, new ReverberationFieldShape
-                {
-                    kind = ReverberationFieldShapeKind.AnnularSector,
-                    direction = new Vector2(_parryDirection.x, _parryDirection.z),
-                    innerRadius = settings.range,
-                    outerRadius = settings.range + settings.ampDepth,
-                    sweepAngle = settings.coneAngle,
-                    stretchFactor = 1f
-                });
+                field.Initialize(Player, 1f, settings.RevFootprint(_parryDirection));
             }
             return true;
         }

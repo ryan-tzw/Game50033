@@ -24,6 +24,8 @@ namespace Game50033
         private GameManager _flow;
         private Study _study;
         private bool _leased, _unscaled;
+        private bool _manual;
+        private ResonanceUnifiedTuning.ActivationSettings _revision;
         private Mesh _ownedMesh;
         private Transform _carrier;
         private SpriteRenderer _carrierSprite;
@@ -101,14 +103,20 @@ namespace Game50033
             effect._carrierLine = null;
             effect._followsCarrier = false;
             effect._unscaled = true;
+            effect._manual = false;
+            effect._revision = null;
             effect._triangleLeft = effect._triangleRight = Vector3.zero;
             effect._leased = true;
             effect.gameObject.SetActive(true);
             return effect;
         }
 
-        internal static ResonanceActivationVisual CreateTrail(Transform parent, ResonanceVisualTuning visuals) =>
-            Rent(visuals, Study.Trail, parent);
+        internal static ResonanceActivationVisual CreateTrail(Transform parent, ResonanceVisualTuning visuals)
+        {
+            var trail = Rent(visuals, Study.Trail, parent);
+            if (trail && visuals.unified.useRevisedActivation) trail._revision = visuals.unified.revisedActivation;
+            return trail;
+        }
 
         internal void DrawTrail(Vector3 head, Vector3 direction, Color hue, float clock, float transfer = 0f, float opacity = 1f)
         {
@@ -126,24 +134,33 @@ namespace Game50033
 
         internal static void PlayActivation(in ResonanceActivation activation)
         {
-            PlayActivation(activation.Effect.Visuals, activation.Effect.Glyph, activation.Footprint.outerRadius,
+            var visuals = activation.Effect.Visuals;
+            var tuning = visuals.unified;
+            PlayActivation(visuals, activation.Effect.Glyph, activation.Footprint.outerRadius,
                 activation.GroundAimPoint, activation.AttackDirection, activation.VisualContact,
-                activation.Resonator.CharacterTint, activation.Creator.CharacterTint);
+                activation.Resonator.CharacterTint, activation.Creator.CharacterTint,
+                tuning.useRevisedActivation ? tuning.revisedActivation : null);
         }
 
-        internal static void PlayActivation(ResonanceVisualTuning visuals, ReverberationGlyph glyph, float radius,
-            Vector3 groundAimPoint, Vector3 direction, Vector3 contact, Color hue, Color creatorHue)
+        internal static (ResonanceActivationVisual Contact, ResonanceActivationVisual Transfer,
+            ResonanceActivationVisual Release) PlayActivation(ResonanceVisualTuning visuals, ReverberationGlyph glyph,
+            float radius, Vector3 groundAimPoint, Vector3 direction, Vector3 contact, Color hue, Color creatorHue,
+            ResonanceUnifiedTuning.ActivationSettings revision = null)
         {
-            if (!IsAvailable(visuals)) return;
+            if (!IsAvailable(visuals)) return default;
             var t = visuals.unified;
             var centre = groundAimPoint + Vector3.up * visuals.rendering.groundHeight;
-            Play(visuals, Study.Contact, contact, direction, t.contactDuration, t.impactSize, hue);
-            float transfer = Vector3.Distance(contact, centre) > .1f ? t.transferSeconds : 0f;
+            var spark = Play(visuals, Study.Contact, contact, direction, t.contactDuration,
+                t.impactSize * (revision?.contactSize ?? 1f), hue);
+            spark._revision = revision;
+            var transferVisual = default(ResonanceActivationVisual);
+            float transfer = Vector3.Distance(contact, centre) > .1f ? revision?.CompressionEnd ?? t.transferSeconds : 0f;
             if (transfer > 0f)
             {
-                var effect = Play(visuals, Study.Trail, contact, centre - contact,
+                transferVisual = Play(visuals, Study.Trail, contact, centre - contact,
                     transfer, t.trailLength, hue);
-                effect._previous = centre;
+                transferVisual._previous = centre;
+                transferVisual._revision = revision;
             }
             float delay = glyph switch
             {
@@ -151,24 +168,26 @@ namespace Game50033
                 ReverberationGlyph.Reprise or ReverberationGlyph.Sustain => 0f,
                 _ => transfer
             };
-            var release = Play(visuals, Study.Release, centre, direction, t.releaseDuration,
+            var release = Play(visuals, Study.Release, centre, direction, revision?.dissipationDuration ?? t.releaseDuration,
                 t.flashSize * Mathf.Clamp(radius * .65f, .65f, 1.35f),
-                Color.Lerp(hue, creatorHue, .6f), delay);
+                Color.Lerp(hue, creatorHue, .6f), revision?.ReleaseStart ?? delay);
+            release._revision = revision;
             release._kind = (int)glyph;
             release._renderer.enabled = false;
+            return (spark, transferVisual, release);
         }
 
-        internal static void PlayBurst(ResonanceVisualTuning visuals, Vector3 centre, float radius)
+        internal static ResonanceActivationVisual PlayBurst(ResonanceVisualTuning visuals, Vector3 centre, float radius)
         {
-            if (!IsAvailable(visuals)) return;
+            if (!IsAvailable(visuals)) return null;
             centre.y = visuals.rendering.groundHeight;
-            Play(visuals, Study.Burst, centre, Vector3.forward, visuals.unified.burstDuration, radius, visuals.colors.activation);
+            return Play(visuals, Study.Burst, centre, Vector3.forward, visuals.unified.burstDuration, radius, visuals.colors.activation);
         }
 
-        internal static void PlayArea(ResonanceVisualTuning visuals, Vector3 origin, Vector3 direction, float radius,
+        internal static ResonanceActivationVisual PlayArea(ResonanceVisualTuning visuals, Vector3 origin, Vector3 direction, float radius,
             bool amplification, bool reprise = false, Vector3? left = null, Vector3? right = null)
         {
-            if (!IsAvailable(visuals)) return;
+            if (!IsAvailable(visuals)) return null;
             origin.y = visuals.rendering.groundHeight;
             var effect = Play(visuals, amplification ? Study.Shred : Study.Echo, origin, direction,
                 visuals.unified.areaAccentDuration, radius, visuals.colors.activation);
@@ -179,15 +198,17 @@ namespace Game50033
                 effect._kind = 1f;
             }
             if (reprise) effect._kind += 2f;
+            return effect;
         }
 
-        internal static void PlayLaser(ResonanceVisualTuning visuals, Vector3 origin, Vector3 direction, float length,
+        internal static ResonanceActivationVisual PlayLaser(ResonanceVisualTuning visuals, Vector3 origin, Vector3 direction, float length,
             float width, float duration, Color sourceTint)
         {
-            if (!IsAvailable(visuals)) return;
+            if (!IsAvailable(visuals)) return null;
             var effect = Play(visuals, Study.Laser, origin, direction, duration, length, visuals.colors.activation);
             effect._width = width;
             effect._sourceTint = sourceTint;
+            return effect;
         }
 
         internal static ResonanceActivationVisual FollowProjectile(ResonanceVisualTuning visuals, Transform carrier,
@@ -280,8 +301,27 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            if (!_leased || _study == Study.Trail && float.IsPositiveInfinity(_duration)) return;
+            if (!_leased || _manual || _study == Study.Trail && float.IsPositiveInfinity(_duration)) return;
             _age += _unscaled ? Time.unscaledDeltaTime : Time.deltaTime;
+            RenderAtAge();
+        }
+
+        internal void Sample(float age, bool visible)
+        {
+            _manual = true;
+            _age = age;
+            if (!visible || age < _delay || age >= _delay + _duration)
+            {
+                Hide();
+                return;
+            }
+            if (_study == Study.Standing)
+                _tickAt = Mathf.Floor(age * 2f) * .5f;
+            RenderAtAge();
+        }
+
+        private void RenderAtAge()
+        {
             if (_age < _delay) return;
             if (_study == Study.Standing)
             {
@@ -301,7 +341,8 @@ namespace Game50033
                 float progress = age / _duration;
                 float elapsed = _age;
                 DrawTrail(Vector3.Lerp(_origin, _previous, progress), _direction, _tint,
-                    Time.unscaledTime, progress, 1f - Mathf.SmoothStep(0f, 1f, progress));
+                    _manual || _revision != null ? age : Time.unscaledTime,
+                    progress, 1f - Mathf.SmoothStep(0f, 1f, progress));
                 _age = elapsed;
                 return;
             }
@@ -334,7 +375,12 @@ namespace Game50033
                 var camera = Camera.main;
                 var towardCamera = camera ? -camera.transform.forward : Vector3.up;
                 var lift = _study == Study.Release ? Vector3.up * (_size * .18f) : towardCamera * .08f;
-                SetBillboard(_origin + lift, _size * 1.8f, _size * 1.4f, _direction, false);
+                if (_revision != null && _study == Study.Release)
+                    SetBillboard(_origin + Vector3.up * (_size * _revision.eruptionHeight * .5f),
+                        _size * (_revision.radialSpread * 2.5f + .5f),
+                        _size * (_revision.eruptionHeight * 2f + 1f), _direction, false);
+                else
+                    SetBillboard(_origin + lift, _size * 1.8f, _size * 1.4f, _direction, false);
             }
             Draw(_origin, _direction);
         }
@@ -374,6 +420,16 @@ namespace Game50033
             _block.SetVector("_Forward", direction);
             _block.SetVector("_TimeAndMode", new Vector4(_age - _delay, Mathf.Min(3600f, _duration), (int)_study, _kind));
             _block.SetVector("_Dimensions", new Vector4(_size, _width, _intensity * _tuning.activationIntensity, Mathf.Min(60f, _age - _tickAt)));
+            _block.SetVector("_RevisedContact", Vector4.zero);
+            if (_revision != null)
+            {
+                var r = _revision;
+                _block.SetVector("_RevisedContact", new Vector4(r.contactIntensity, r.strandThickness, r.strandTurbulence, 1f));
+                _block.SetVector("_Ribbons", new Vector4(r.ribbonCount, r.ribbonThickness, r.ribbonCurvature, r.eruptionHeight));
+                _block.SetVector("_Energy", new Vector4(r.radialSpread, r.density, r.emission, r.coreBrightness));
+                _block.SetVector("_DischargeDetail", new Vector4(r.saturation, r.whiteCore, r.groundDischarge, r.fragmentDensity));
+                _block.SetFloat("_FragmentLifetime", r.fragmentLifetime);
+            }
             _block.SetVector("_Left", _triangleLeft);
             _block.SetVector("_Right", _triangleRight);
             if (_followsCarrier)

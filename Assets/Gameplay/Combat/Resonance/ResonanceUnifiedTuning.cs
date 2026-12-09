@@ -125,6 +125,42 @@ namespace Game50033
         [Range(.01f, .4f)] public float transferSeconds = .24f;
         [Min(.01f)] public float impactSize = 1f, flashSize = 2.2f;
         public Color whiteGold = new(1, .88f, .62f, 1);
+
+        [Header("Revised activation")]
+        public bool useRevisedActivation;
+        public ActivationSettings revisedActivation = new();
+
+        [Serializable]
+        public sealed class ActivationSettings
+        {
+            [Range(.02f, .8f)] public float fieldRetention = .10f;
+            [Range(.04f, 1f)] public float compressionDuration = .22f;
+            [Range(0f, .5f)] public float releaseOverlap = .09f;
+            [Range(.1f, 1.5f)] public float dissipationDuration = .62f;
+            [Range(0f, .85f)] public float compressionStrength = .50f;
+            [Range(1f, 8f)] public float compressionFlowSpeed = 3.5f;
+            [Range(.25f, 2.5f)] public float contactSize = 1.2f;
+            [Range(.1f, 3f)] public float contactIntensity = 1.25f;
+            [Range(.5f, 3f)] public float strandThickness = 1.9f;
+            [Range(0f, 2f)] public float strandTurbulence = 1.15f;
+            [Range(3, 14)] public int ribbonCount = 10;
+            [Range(.025f, .18f)] public float ribbonThickness = .085f;
+            [Range(0f, .6f)] public float ribbonCurvature = .19f;
+            [Range(.25f, 1.6f)] public float eruptionHeight = .95f;
+            [Range(.25f, 1.5f)] public float radialSpread = .9f;
+            [Range(.1f, 2f)] public float density = 1.2f;
+            [Range(.1f, 2.5f)] public float emission = 1.25f;
+            [Range(0f, 2f)] public float coreBrightness = 1.2f;
+            [Range(.5f, 2f)] public float saturation = 1.15f;
+            [Range(0f, 1f)] public float whiteCore = .48f;
+            [Range(0f, 2f)] public float groundDischarge = .9f;
+            [Range(0f, 1f)] public float fragmentDensity = .65f;
+            [Range(.2f, 1f)] public float fragmentLifetime = .92f;
+
+            internal float CompressionEnd => fieldRetention + compressionDuration;
+            internal float ReleaseStart => Mathf.Max(fieldRetention, CompressionEnd - releaseOverlap);
+            internal float FieldEnd => Mathf.Max(CompressionEnd, ReleaseStart + dissipationDuration * .32f);
+        }
         [Header("Shaped energy")]
         [Range(.1f, 3)] public float intensity = 1.35f;
         [Range(0, 1)] public float bodyOpacity = .38f, currentOpacity = .8f;

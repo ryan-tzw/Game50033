@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System;
+    using Examples;
     using UnityEngine;
     using UnityEngine.Serialization;
 
@@ -139,6 +140,26 @@ namespace Game50033
         [Serializable]
         public sealed class DefensiveSettings
         {
+            internal ReverberationFieldShape RevFootprint(Vector3 direction) =>
+                RevFootprint(direction, Mathf.Max(.01f, reach), angle,
+                    stretchAxis.sqrMagnitude > .0001f ? stretchAxis.normalized : Vector2.up, Mathf.Max(1f, depthStretch));
+
+            internal ReverberationFieldShape RevFootprint(Vector3 direction, float swingReach, float swingAngle,
+                Vector2 swingStretchAxis, float swingStretch)
+            {
+                float scale = Mathf.Max(.01f, reverberationScale);
+                return new ReverberationFieldShape
+                {
+                    kind = ReverberationFieldShapeKind.AnnularSector,
+                    direction = new Vector2(direction.x, direction.z),
+                    innerRadius = innerRadius * scale,
+                    outerRadius = swingReach * scale,
+                    sweepAngle = swingAngle,
+                    stretchAxis = swingStretchAxis,
+                    stretchFactor = swingStretch
+                };
+            }
+
             [Header("Timing and Damage")]
             [Min(0.001f)] public float windup = 0.08f;
             [Min(0.001f)] public float active = 0.2f;

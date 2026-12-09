@@ -4192,6 +4192,31 @@ MonoBehaviour:
   empoweredStandingIntensity: 1.3
   transferSeconds: 0.24
   whiteGold: {r: 1, g: 0.88, b: 0.62, a: 1}
+  useRevisedActivation: 0
+  revisedActivation:
+    fieldRetention: 0.1
+    compressionDuration: 0.22
+    releaseOverlap: 0.09
+    dissipationDuration: 0.62
+    compressionStrength: 0.5
+    compressionFlowSpeed: 3.5
+    contactSize: 1.2
+    contactIntensity: 1.25
+    strandThickness: 1.9
+    strandTurbulence: 1.15
+    ribbonCount: 10
+    ribbonThickness: 0.085
+    ribbonCurvature: 0.19
+    eruptionHeight: 0.95
+    radialSpread: 0.9
+    density: 1.2
+    emission: 1.25
+    coreBrightness: 1.2
+    saturation: 1.15
+    whiteCore: 0.48
+    groundDischarge: 0.9
+    fragmentDensity: 0.65
+    fragmentLifetime: 0.92
   intensity: 1.35
   bodyOpacity: 0.38
   currentOpacity: 0.8

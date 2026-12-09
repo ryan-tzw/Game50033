@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System;
+    using Examples;
     using UnityEngine;
 
     [CreateAssetMenu(menuName = "Game50033/Tuning/Cymbals", fileName = "CymbalsTuning")]
@@ -323,6 +324,16 @@ namespace Game50033
         [Serializable]
         public sealed class ParrySettings
         {
+            internal ReverberationFieldShape RevFootprint(Vector3 direction) => new()
+            {
+                kind = ReverberationFieldShapeKind.AnnularSector,
+                direction = new Vector2(direction.x, direction.z),
+                innerRadius = range,
+                outerRadius = range + ampDepth,
+                sweepAngle = coneAngle,
+                stretchFactor = 1f
+            };
+
             [Header("Timing")]
             [Tooltip("How long the parry can block frontal damage. A dash ends it early.")]
             [Min(0.05f)] public float duration = 0.2f;

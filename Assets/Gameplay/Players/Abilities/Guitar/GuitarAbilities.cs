@@ -334,17 +334,9 @@ namespace Game50033
                     fieldOrigin.y = 0f;
                     var field = Instantiate(_pendingDefensiveReverberation, fieldOrigin, Quaternion.identity);
                     _pendingDefensiveReverberation = null;
-                    var fieldScale = Mathf.Max(0.01f, defensive.reverberationScale);
-                    field.Initialize(Player, 1f, new ReverberationFieldShape
-                    {
-                        kind = ReverberationFieldShapeKind.AnnularSector,
-                        direction = new Vector2(_direction.x, _direction.z),
-                        innerRadius = innerRadius * fieldScale,
-                        outerRadius = _swingReach * fieldScale,
-                        sweepAngle = _swing.angle,
-                        stretchAxis = new Vector2(_swingStretchAxis.x, _swingStretchAxis.z),
-                        stretchFactor = _swingDepthStretch
-                    }, originalAttack: null, revealSweepSign: _swingSign);
+                    var footprint = defensive.RevFootprint(_direction, _swingReach, _swing.angle,
+                        new Vector2(_swingStretchAxis.x, _swingStretchAxis.z), _swingDepthStretch);
+                    field.Initialize(Player, 1f, footprint, originalAttack: null, revealSweepSign: _swingSign);
                 }
 
                 // snapshot the registry because a hit callback can disable or destroy another hurtbox.
@@ -590,12 +582,7 @@ namespace Game50033
                 if (special.repriseReverberation != null)
                 {
                     var field = Instantiate(special.repriseReverberation, centre, Quaternion.identity);
-                    field.Initialize(Player, 1f, new ReverberationFieldShape
-                    {
-                        kind = ReverberationFieldShapeKind.Circle,
-                        outerRadius = _specialRadius,
-                        stretchFactor = 1f
-                    }, smash);
+                    field.Initialize(Player, 1f, ReverberationFieldShape.Circle(_specialRadius), smash);
                 }
 
                 Player.Hitstop.Request(hitstop);
