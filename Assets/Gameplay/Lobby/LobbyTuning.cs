@@ -11,6 +11,43 @@ namespace Game50033
         [Min(0f)] public float selectionRumbleSeconds = 0.22f;
         [Range(0f, 1f)] public float selectionRumbleStrength = 0.22f;
 
+        [Header("Zone typography")]
+        public Font zoneTitleFont;
+        public ZoneTitleSettings onwardTitle = new()
+        {
+            text = "ONWARD", offset = new Vector3(0f, .68f, 0f), yaw = -10f, tilt = 12f, bobAmplitude = .035f
+        };
+        public ZoneTitleSettings changeClassTitle = new()
+        {
+            text = "CHANGE CLASS", offset = new Vector3(-.08f, 2.55f, 1.65f), size = .39f, yaw = 6f, tilt = 14f,
+            tint = new Color32(183, 173, 187, 255), bobAmplitude = .018f
+        };
+
+        [Serializable]
+        public sealed class ZoneTitleSettings
+        {
+            public string text;
+            [Min(.01f)] public float size = .52f;
+            public float tracking = .015f;
+            [Tooltip("World-unit offset in the title frame: right, up, and rear for Onward or outward from the house facade.")]
+            public Vector3 offset;
+            public float yaw, tilt;
+            [Tooltip("Onward only. Added to the gameplay circle radius.")]
+            public float radialOffset = .06f;
+            [Tooltip("Onward only. Maximum angular span of the text.")]
+            [Range(10f, 170f)] public float arcSpan = 104f;
+            [Min(0f)] public float bobAmplitude;
+            [Min(.1f)] public float bobPeriod = 4.8f;
+
+            public Color tint = new Color32(239, 130, 107, 255);
+            public Color highlight = new Color32(243, 228, 207, 255);
+            [Range(0f, 1f)] public float opacity = .94f;
+            [Range(0f, 1f)] public float bandIntensity = .22f;
+            [Min(.025f)] public float bandSpacing = .17f;
+            public float bandSpeed = .11f;
+            [Range(2, 8)] public int lightLevels = 4;
+        }
+
         [Serializable]
         public sealed class UnreadySettings
         {

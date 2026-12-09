@@ -23,3 +23,40 @@ MonoBehaviour:
     revealRadius: 2.6
     fadedAlpha: 0.25
     fadeSeconds: 0.25
+  zoneTitleFont: {fileID: 12800000, guid: c1181f8d3df21cd15813d06039b62644, type: 3}
+  onwardTitle:
+    text: ONWARD
+    size: 0.52
+    tracking: 0.015
+    offset: {x: 0, y: 0.68, z: 0}
+    yaw: -10
+    tilt: 12
+    radialOffset: 0.06
+    arcSpan: 104
+    bobAmplitude: 0.035
+    bobPeriod: 4.8
+    tint: {r: 0.9372549, g: 0.50980395, b: 0.41960785, a: 1}
+    highlight: {r: 0.9529412, g: 0.89411765, b: 0.8117647, a: 1}
+    opacity: 0.94
+    bandIntensity: 0.22
+    bandSpacing: 0.17
+    bandSpeed: 0.11
+    lightLevels: 4
+  changeClassTitle:
+    text: CHANGE CLASS
+    size: 0.39
+    tracking: 0.015
+    offset: {x: -0.08, y: 2.55, z: 1.65}
+    yaw: 6
+    tilt: 14
+    radialOffset: 0.06
+    arcSpan: 104
+    bobAmplitude: 0.018
+    bobPeriod: 4.8
+    tint: {r: 0.7176471, g: 0.6784314, b: 0.73333335, a: 1}
+    highlight: {r: 0.9529412, g: 0.89411765, b: 0.8117647, a: 1}
+    opacity: 0.94
+    bandIntensity: 0.22
+    bandSpacing: 0.17
+    bandSpeed: 0.11
+    lightLevels: 4

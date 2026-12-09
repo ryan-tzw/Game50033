@@ -24,10 +24,6 @@ namespace Game50033
         [SerializeField] private LineRenderer ring;
         [Tooltip("Disabled screen-space Text cloned once per player for the over-head countdown.")]
         [SerializeField] private Text countdownTemplate;
-        [Tooltip("Optional screen-space Text kept above the ring, e.g. CHANGE CLASS.")]
-        [SerializeField] private Text zoneLabel;
-        [Tooltip("World height above the ring's far edge where the zone label sits.")]
-        [SerializeField] private float zoneLabelHeight = 0.8f;
 
         // keyed by player index: choosing a character swaps the player's PlayerCharacterSelect for a new instance.
         private readonly Dictionary<int, float> _elapsed = new();
@@ -117,20 +113,6 @@ namespace Game50033
                 _mustExit.Remove(index);
                 _cooldownUntil.Remove(index);
             }
-        }
-
-        private void LateUpdate()
-        {
-            if (zoneLabel == null) return;
-            var visible = lobby != null && lobby.Players.Count > 0;
-            if (zoneLabel.gameObject.activeSelf != visible) zoneLabel.gameObject.SetActive(visible);
-            if (!visible) return;
-            if (_camera == null) _camera = Camera.main;
-            if (_camera == null) return;
-            var away = Vector3.ProjectOnPlane(_camera.transform.up, Vector3.up);
-            if (away.sqrMagnitude < 0.0001f) away = Vector3.forward;
-            zoneLabel.transform.position = _camera.WorldToScreenPoint(
-                transform.position + away.normalized * radius + Vector3.up * zoneLabelHeight);
         }
 
         private void CollectStale(IEnumerable<int> indices)

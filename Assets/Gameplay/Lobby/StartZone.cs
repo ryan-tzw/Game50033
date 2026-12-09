@@ -1,12 +1,11 @@
 namespace Game50033
 {
     using UnityEngine;
-    using UnityEngine.UI;
 
     /// <summary>
     /// The lobby's exit circle. When every joined player has picked a character and is standing inside it,
     /// counts down and then starts the game. Leaving the circle (or a new player joining, or anyone going back to
-    /// character select) cancels the countdown. A floor ring marks the circle and a label above it says what to do.
+    /// character select) cancels the countdown. A floor ring marks the circle.
     /// </summary>
     public sealed class StartZone : MonoBehaviour
     {
@@ -23,12 +22,6 @@ namespace Game50033
         [SerializeField, Min(0f)] private float ringHeight = 0.12f;
         [Tooltip("Ring colour while everyone is inside and the countdown runs. Idle colour comes from the ring's material.")]
         [SerializeField] private Color readyColor = new Color(0.45f, 1f, 0.55f, 1f);
-        [Tooltip("Screen-space label kept above the circle: what to do, how many are in, then the countdown.")]
-        [SerializeField] private Text statusLabel;
-        [Tooltip("World height above the circle's far edge where the label sits, so it reads above the ring from the angled camera.")]
-        [SerializeField] private float labelHeight = 0.8f;
-
-        private Camera _camera;
         private MaterialPropertyBlock _ringBlock;
         private bool _ringLit;
         private float _remaining;
@@ -37,6 +30,10 @@ namespace Game50033
         private int _lastTick;
 
         public bool IsCountingDown => _counting;
+        internal float Radius => radius;
+        internal int JoinedCount { get; private set; }
+        internal int SpawnedMask { get; private set; }
+        internal int InsideMask { get; private set; }
 
         private void Awake() => BuildRing();
 
@@ -47,7 +44,7 @@ namespace Game50033
             if (_started || lobby == null) return;
 
             var total = lobby.Players.Count;
-            var inside = CountSpawnedPlayersInside();
+            var inside = UpdateReadiness();
             // a player who is still choosing a character (including one who went back to the house) is not spawned.
             var everyoneSpawned = lobby.AllPlayersSpawned;
             var everyoneReady = everyoneSpawned && inside == total;
@@ -57,9 +54,6 @@ namespace Game50033
                 _counting = false;
                 _lastTick = 0;
                 SetRingLit(false);
-                SetStatus(total == 0 ? string.Empty
-                    : !everyoneSpawned ? "Everyone pick a character"
-                    : $"Gather here to start  {inside}/{total}");
                 return;
             }
 
@@ -72,7 +66,6 @@ namespace Game50033
             _remaining -= Time.deltaTime;
             SetRingLit(true);
             var shownSecond = Mathf.Max(1, Mathf.CeilToInt(_remaining));
-            SetStatus($"Starting in {shownSecond}");
             if (shownSecond != _lastTick)
             {
                 _lastTick = shownSecond;
@@ -83,43 +76,30 @@ namespace Game50033
 
             _started = true;
             _counting = false;
-            SetStatus("Starting!");
 
             if (startSequence) 
             {
                 startSequence.Begin();
-                SetStatus("");
                 gameObject.SetActive(false);
             } 
             
             else Debug.LogError($"{nameof(StartZone)} has no {nameof(StartGameSequence)} assigned.", this);
         }
 
-        private void LateUpdate()
+        private int UpdateReadiness()
         {
-            if (statusLabel == null) return;
-            if (_camera == null) _camera = Camera.main;
-            if (_camera == null) return;
-            // far edge of the circle as the camera sees it, so the text never lands on the ring.
-            var away = Vector3.ProjectOnPlane(_camera.transform.up, Vector3.up);
-            if (away.sqrMagnitude < 0.0001f) away = Vector3.forward;
-            var anchor = transform.position + away.normalized * radius + Vector3.up * labelHeight;
-            var screen = _camera.WorldToScreenPoint(anchor);
-            // the circle can sit near the screen edge: keep the whole text on screen.
-            var scale = statusLabel.canvas != null ? statusLabel.canvas.scaleFactor : 1f;
-            var half = statusLabel.preferredWidth * scale * 0.5f + 16f;
-            screen.x = Mathf.Clamp(screen.x, half, Mathf.Max(half, _camera.pixelWidth - half));
-            statusLabel.transform.position = screen;
-        }
-
-        private int CountSpawnedPlayersInside()
-        {
-            var count = 0;
+            JoinedCount = SpawnedMask = InsideMask = 0;
+            var inside = 0;
             foreach (var player in lobby.Players)
             {
-                if (player != null && player.IsSpawned && Contains(player.transform.position)) count++;
+                int bit = 1 << JoinedCount++;
+                if (player == null || !player.IsSpawned) continue;
+                SpawnedMask |= bit;
+                if (!Contains(player.transform.position)) continue;
+                InsideMask |= bit;
+                inside++;
             }
-            return count;
+            return inside;
         }
 
         public bool Contains(Vector3 worldPosition)
@@ -127,11 +107,6 @@ namespace Game50033
             var offset = worldPosition - transform.position;
             offset.y = 0f;
             return offset.sqrMagnitude <= radius * radius;
-        }
-
-        private void SetStatus(string text)
-        {
-            if (statusLabel && statusLabel.text != text) statusLabel.text = text;
         }
 
         private void SetRingLit(bool lit)
