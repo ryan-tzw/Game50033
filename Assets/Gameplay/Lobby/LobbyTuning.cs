@@ -11,6 +11,9 @@ namespace Game50033
         [Min(0f)] public float selectionRumbleSeconds = 0.22f;
         [Range(0f, 1f)] public float selectionRumbleStrength = 0.22f;
 
+        [Header("Zone aurora")]
+        public ZoneAuroraSettings zoneAurora = new();
+
         [Header("Zone typography")]
         public Font zoneTitleFont;
         public ZoneTitleSettings onwardTitle = new()
@@ -22,6 +25,24 @@ namespace Game50033
             text = "CHANGE CLASS", offset = new Vector3(-.08f, 2.55f, 1.65f), size = .39f, yaw = 6f, tilt = 14f,
             tint = new Color32(183, 173, 187, 255), bobAmplitude = .018f
         };
+
+        [Serializable]
+        public sealed class ZoneAuroraSettings
+        {
+            [Min(.01f)] public float curtainHeight = .85f;
+            [Min(.01f)] public float unreadyHeightMultiplier = .85f;
+            [Min(.01f)] public float haloHalfWidth = .24f;
+            [Range(0f, 1f)] public float idleHaloVisibility = .20f;
+            [Min(0f)] public float intensity = 1.1f;
+            [Min(0f)] public float upwardSpeed = 1f;
+            [Min(.1f)] public float ringsPerHeight = 2.8f;
+            [Range(.01f, .45f)] public float ringWidth = .19f;
+            [Range(.01f, .5f)] public float crestWidth = .17f;
+            [Min(0f)] public float crestIntensity = .16f;
+            [Range(0f, 1f)] public float toonStylisation = .85f;
+            [Range(2, 8)] public int lightLevels = 4;
+            [Min(.01f)] public float completionPulseSeconds = .38f;
+        }
 
         [Serializable]
         public sealed class ZoneTitleSettings

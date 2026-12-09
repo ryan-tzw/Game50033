@@ -10,7 +10,7 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
   - **Victory:** The team grade and fight time appear over the arena. Stand together in the glowing circle to continue. After the final Full Set victory, the circle leads to the run summary and lobby ready-up.
   - **Defeat:** The results panel opens once the whole team has been downed and their death animations have finished. Each player confirms the selected action.
   - **Discordance** starts at 0 every fight, rises over time and when players are hit, and drops with each successful Resonance. The boss HUD shows the meter and active buffs. At 33%, conventional damage is reduced. At 66%, the boss waits less between attacks. At 100%, Overcharge strengthens the resistance, further shortens the attack interval, cuts mandatory recovery to one quarter, and removes optional post-attack idle time. These effects lift as Discordance drops. Telegraphs, active attacks and projectile speeds keep their authored timing. Each boss has its own tuning asset in `Assets/Tuning/Encounters/`.
-  - Back in the Lobby, everyone keeps their character and stands at their spawn point, ready. Stand in the cyan ring to pick again; new players can join.
+  - Back in the Lobby, everyone keeps their character and stands at their spawn point, ready. Stand in the Change Class halo to pick again; new players can join.
 
 ---
 
@@ -143,7 +143,7 @@ The layered-art redesign was checked in isolated Unity Play mode at 1920×1080 a
 | Browse characters | A / D or ← / → | Left stick left / right |
 | Pick the highlighted character (you appear at your slot’s coloured floor ring) | Click its portrait, or E | Bottom face button |
 | Back out of the lobby (while picking) | Q | Right face button (B / ○ / Switch A) |
-| Unready (change character after picking) | Stand in the cyan ring below the mic for 2 seconds; the countdown shows above your head. Leaving the ring cancels it | Same |
+| Unready (change character after picking) | Stand in the Change Class halo below the mic for 2 seconds; the countdown shows above your head. Leaving the ring cancels it | Same |
 | Hit the mic dummy | Left click | Left face button (X / □ / Switch Y) |
 | Start the game | Everyone who joined has picked and stands in the yellow zone by the door for 3 seconds | Same |
 

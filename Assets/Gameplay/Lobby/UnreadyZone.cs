@@ -13,15 +13,10 @@ namespace Game50033
     /// </summary>
     public sealed class UnreadyZone : MonoBehaviour
     {
-        private const int RingSegments = 64;
-
         [SerializeField] private LobbyManager lobby;
         [SerializeField] private LobbyTuning tuning;
         [Tooltip("Radius of the zone on the floor, centred on this transform.")]
         [SerializeField, Min(0.1f)] private float radius = 0.75f;
-        [Tooltip("Height of the ring above the floor; raise it when the ring sits on a floor that is above y = 0.")]
-        [SerializeField, Min(0f)] private float ringHeight = 0.02f;
-        [SerializeField] private LineRenderer ring;
         [Tooltip("Disabled screen-space Text cloned once per player for the over-head countdown.")]
         [SerializeField] private Text countdownTemplate;
 
@@ -35,13 +30,13 @@ namespace Game50033
         private readonly List<int> _staleIndices = new();
         private Camera _camera;
 
+        internal float Radius => radius;
+        internal bool IsCountingDown => _elapsed.Count > 0;
+
         private void Awake()
         {
-            BuildRing();
             if (countdownTemplate) countdownTemplate.gameObject.SetActive(false);
         }
-
-        private void OnValidate() => BuildRing();
 
         private void Update()
         {
@@ -102,7 +97,7 @@ namespace Game50033
 
             // drop state for players who left the lobby.
             _staleIndices.Clear();
-            CollectStale(_labels.Keys);
+            CollectStale(_elapsed.Keys);
             CollectStale(_selecting);
             CollectStale(_mustExit);
             CollectStale(_cooldownUntil.Keys);
@@ -161,23 +156,6 @@ namespace Game50033
             {
                 if (label != null) Destroy(label.gameObject);
                 _labels.Remove(index);
-            }
-        }
-
-        private void BuildRing()
-        {
-            if (ring == null) return;
-            // skip when already built at this radius; rewriting on every reload would dirty the scene.
-            if (ring.positionCount == RingSegments && !ring.useWorldSpace && ring.loop
-                && Mathf.Abs(ring.GetPosition(0).x - radius) < 0.0001f
-                && Mathf.Abs(ring.GetPosition(0).y - ringHeight) < 0.0001f) return;
-            ring.useWorldSpace = false;
-            ring.loop = true;
-            ring.positionCount = RingSegments;
-            for (var i = 0; i < RingSegments; i++)
-            {
-                var angle = i * Mathf.PI * 2f / RingSegments;
-                ring.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, ringHeight, Mathf.Sin(angle) * radius));
             }
         }
 

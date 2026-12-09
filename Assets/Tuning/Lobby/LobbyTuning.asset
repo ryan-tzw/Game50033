@@ -23,6 +23,20 @@ MonoBehaviour:
     revealRadius: 2.6
     fadedAlpha: 0.25
     fadeSeconds: 0.25
+  zoneAurora:
+    curtainHeight: 0.85
+    unreadyHeightMultiplier: 0.85
+    haloHalfWidth: 0.24
+    idleHaloVisibility: 0.2
+    intensity: 1.1
+    upwardSpeed: 1
+    ringsPerHeight: 2.8
+    ringWidth: 0.19
+    crestWidth: 0.17
+    crestIntensity: 0.16
+    toonStylisation: 0.85
+    lightLevels: 4
+    completionPulseSeconds: 0.38
   zoneTitleFont: {fileID: 12800000, guid: c1181f8d3df21cd15813d06039b62644, type: 3}
   onwardTitle:
     text: ONWARD

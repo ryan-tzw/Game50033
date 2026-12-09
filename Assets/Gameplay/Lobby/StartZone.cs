@@ -5,39 +5,28 @@ namespace Game50033
     /// <summary>
     /// The lobby's exit circle. When every joined player has picked a character and is standing inside it,
     /// counts down and then starts the game. Leaving the circle (or a new player joining, or anyone going back to
-    /// character select) cancels the countdown. A floor ring marks the circle.
+    /// character select) cancels the countdown.
     /// </summary>
     public sealed class StartZone : MonoBehaviour
     {
-        private const int RingSegments = 64;
-
         [SerializeField] private LobbyManager lobby;
         [SerializeField] private StartGameSequence startSequence;
         [Tooltip("Radius of the circle on the floor, centred on this transform.")]
         [SerializeField, Min(0.1f)] private float radius = 1.35f;
         [SerializeField, Min(0f)] private float countdownSeconds = 3f;
-        [Tooltip("Floor ring drawn around the circle.")]
-        [SerializeField] private LineRenderer ring;
-        [Tooltip("Height of the ring above the floor, so paving and grass don't cover it.")]
-        [SerializeField, Min(0f)] private float ringHeight = 0.12f;
-        [Tooltip("Ring colour while everyone is inside and the countdown runs. Idle colour comes from the ring's material.")]
-        [SerializeField] private Color readyColor = new Color(0.45f, 1f, 0.55f, 1f);
-        private MaterialPropertyBlock _ringBlock;
-        private bool _ringLit;
         private float _remaining;
         private bool _counting;
         private bool _started;
         private int _lastTick;
 
         public bool IsCountingDown => _counting;
+        internal bool HasStarted => _started;
+        internal float CountdownProgress => _started ? 1f : _counting
+            ? Mathf.Clamp01(1f - _remaining / Mathf.Max(.001f, countdownSeconds)) : 0f;
         internal float Radius => radius;
         internal int JoinedCount { get; private set; }
         internal int SpawnedMask { get; private set; }
         internal int InsideMask { get; private set; }
-
-        private void Awake() => BuildRing();
-
-        private void OnValidate() => BuildRing();
 
         private void Update()
         {
@@ -53,7 +42,6 @@ namespace Game50033
             {
                 _counting = false;
                 _lastTick = 0;
-                SetRingLit(false);
                 return;
             }
 
@@ -64,7 +52,6 @@ namespace Game50033
             }
 
             _remaining -= Time.deltaTime;
-            SetRingLit(true);
             var shownSecond = Mathf.Max(1, Mathf.CeilToInt(_remaining));
             if (shownSecond != _lastTick)
             {
@@ -77,12 +64,7 @@ namespace Game50033
             _started = true;
             _counting = false;
 
-            if (startSequence) 
-            {
-                startSequence.Begin();
-                gameObject.SetActive(false);
-            } 
-            
+            if (startSequence) startSequence.Begin();
             else Debug.LogError($"{nameof(StartZone)} has no {nameof(StartGameSequence)} assigned.", this);
         }
 
@@ -107,38 +89,6 @@ namespace Game50033
             var offset = worldPosition - transform.position;
             offset.y = 0f;
             return offset.sqrMagnitude <= radius * radius;
-        }
-
-        private void SetRingLit(bool lit)
-        {
-            if (!ring || lit == _ringLit) return;
-            _ringLit = lit;
-            if (!lit)
-            {
-                ring.SetPropertyBlock(null);
-                return;
-            }
-            _ringBlock ??= new MaterialPropertyBlock();
-            _ringBlock.SetColor("_BaseColor", readyColor);
-            _ringBlock.SetColor("_Color", readyColor);
-            ring.SetPropertyBlock(_ringBlock);
-        }
-
-        private void BuildRing()
-        {
-            if (ring == null) return;
-            // skip when already built at this radius; rewriting on every reload would dirty the scene.
-            if (ring.positionCount == RingSegments && !ring.useWorldSpace && ring.loop
-                && Mathf.Abs(ring.GetPosition(0).x - radius) < 0.0001f
-                && Mathf.Abs(ring.GetPosition(0).y - ringHeight) < 0.0001f) return;
-            ring.useWorldSpace = false;
-            ring.loop = true;
-            ring.positionCount = RingSegments;
-            for (var i = 0; i < RingSegments; i++)
-            {
-                var angle = i * Mathf.PI * 2f / RingSegments;
-                ring.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, ringHeight, Mathf.Sin(angle) * radius));
-            }
         }
 
         private void OnDrawGizmos()
