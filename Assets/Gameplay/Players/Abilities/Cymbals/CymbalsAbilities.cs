@@ -714,6 +714,9 @@ namespace Game50033
             if (incomingFrom.sqrMagnitude < 0.00000001f
                 || Vector3.Angle(_parryDirection, incomingFrom) > settings.coneAngle * 0.5f) return false;
 
+            var firstParry = !_parryRewarded;
+            _parryRewarded = true;
+            if (firstParry) Player.Health.BeginAvoidanceGrace();
             ReportDefensiveContact();
             _debugParryAt = Time.time;
             if (settings.parryEffect != null)
@@ -723,8 +726,7 @@ namespace Game50033
             }
             if (weaponVisual != null) weaponVisual.PlayParryPop();
 
-            if (_parryRewarded) return true;
-            _parryRewarded = true;
+            if (!firstParry) return true;
             for (var i = 0; i < settings.crashChargeReward; i++) AddCrashCharge();
             if (settings.ampReverberation != null)
             {

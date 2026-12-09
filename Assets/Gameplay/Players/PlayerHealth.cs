@@ -19,6 +19,8 @@ namespace Game50033
         private PlayerMovement _movement;
         private PlayerHitstop _hitstop;
         private float _abilityImmuneUntil;
+        private float _avoidanceImmuneUntil;
+        private bool _abilityGraceTriggered;
         private bool _initialized;
         private bool _revivalPrevented;
         private float _reviveAt;
@@ -34,8 +36,9 @@ namespace Game50033
         public float PostHitInvulnerabilityRemaining => Mathf.Max(0f, _postHitImmuneUntil - Time.time);
         public float RevivalImmunityRemaining => Mathf.Max(0f, _immuneUntil - Time.time);
         public float AbilityInvulnerabilityRemaining => Mathf.Max(0f, _abilityImmuneUntil - (_hitstop != null ? _hitstop.ActionTime : Time.time));
+        private bool HasAvoidanceGrace => Time.time < _avoidanceImmuneUntil;
         private bool DebugInvulnerable => _player != null && _player.Session != null && _player.Session.Debug.ForPlayer(_player).Invincibility;
-        public bool IsInvulnerable => DebugInvulnerable
+        public bool IsInvulnerable => DebugInvulnerable || HasAvoidanceGrace
             || PostHitInvulnerabilityRemaining > 0f || RevivalImmunityRemaining > 0f || AbilityInvulnerabilityRemaining > 0f
             || (_movement != null && _movement.IsInvulnerable);
 
@@ -105,6 +108,7 @@ namespace Game50033
             Initialize();
             if (!isActiveAndEnabled || IsDowned || duration <= 0f || float.IsNaN(duration) || float.IsInfinity(duration)) return;
             var now = _hitstop != null ? _hitstop.ActionTime : Time.time;
+            if (now >= _abilityImmuneUntil) _abilityGraceTriggered = false;
             _abilityImmuneUntil = Mathf.Max(_abilityImmuneUntil, now + duration);
         }
 
@@ -112,10 +116,19 @@ namespace Game50033
 
         internal void ClearPostHitInvulnerability() => _postHitImmuneUntil = 0f;
 
+        // Called on the first confirmed dodge, ability evade, or directional parry of an activation.
+        internal void BeginAvoidanceGrace()
+        {
+            var duration = tuning.avoidanceGraceDuration;
+            if (isActiveAndEnabled && !IsDowned && !HasAvoidanceGrace && duration > 0f && !float.IsInfinity(duration))
+                _avoidanceImmuneUntil = Time.time + duration;
+        }
+
         private void OnDisable()
         {
             ClearAbilityInvulnerability();
             ClearPostHitInvulnerability();
+            _avoidanceImmuneUntil = 0f;
         }
 
         public bool TryTakeDamage(int damage)
@@ -128,18 +141,27 @@ namespace Game50033
 
         internal bool TryTakeDamage(int damage, Vector3 incomingFrom, IEncounterBoss bossSource)
         {
-            if (damage > 0 && !IsDowned && AbilityInvulnerabilityRemaining > 0f
-                && PostHitInvulnerabilityRemaining <= 0f && RevivalImmunityRemaining <= 0f && (_movement == null || !_movement.IsInvulnerable)
-                && !DebugInvulnerable)
+            if (damage <= 0 || CurrentHealth <= 0 || IsDowned || HasAvoidanceGrace || DebugInvulnerable
+                || PostHitInvulnerabilityRemaining > 0f || RevivalImmunityRemaining > 0f) return false;
+            if (_movement != null && _movement.IsInvulnerable)
             {
+                if (AbilityInvulnerabilityRemaining <= 0f && _movement.ReportDodgeAvoidance())
+                {
+                    BeginAvoidanceGrace();
+                    DodgeHitAvoided?.Invoke();
+                }
+                return false;
+            }
+            if (AbilityInvulnerabilityRemaining > 0f)
+            {
+                if (!_abilityGraceTriggered)
+                {
+                    _abilityGraceTriggered = true;
+                    BeginAvoidanceGrace();
+                }
                 AbilityHitAvoided?.Invoke();
                 return false;
             }
-            if (damage > 0 && CurrentHealth > 0 && !IsDowned && !DebugInvulnerable
-                && PostHitInvulnerabilityRemaining <= 0f && RevivalImmunityRemaining <= 0f
-                && AbilityInvulnerabilityRemaining <= 0f && _movement != null && _movement.ReportDodgeAvoidance())
-                DodgeHitAvoided?.Invoke();
-            if (damage <= 0 || CurrentHealth <= 0 || IsDowned || IsInvulnerable) return false;
             if (incomingFrom != Vector3.zero && _player != null && _player.isActiveAndEnabled
                 && _player.Abilities != null && _player.Abilities.TryParryHit(incomingFrom)) return false;
 
@@ -159,6 +181,7 @@ namespace Game50033
             if (CurrentHealth == 0)
             {
                 ClearPostHitInvulnerability();
+                _avoidanceImmuneUntil = 0f;
                 LifeState = PlayerLifeState.Dying;
                 _reviveAt = Time.time + tuning.downedDuration;
                 // cancel actions before observers of the health change can start more work.
@@ -187,7 +210,8 @@ namespace Game50033
             _reviveAt = 0f;
             _immuneUntil = 0f;
             ClearPostHitInvulnerability();
-            _abilityImmuneUntil = 0f;
+            ClearAbilityInvulnerability();
+            _avoidanceImmuneUntil = 0f;
             HealthChanged?.Invoke(CurrentHealth, MaxHealth);
             HealthReset?.Invoke();
             if (wasDowned) Revived?.Invoke();
