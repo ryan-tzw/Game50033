@@ -33,7 +33,7 @@ namespace Game50033.Examples
         {
             "Generic circle", "Guitar Defensive", "Guitar Special", "Flute Special", "Trombone Special", "Cymbals Parry"
         };
-        private const float TimelineDuration = 3.85f;
+        private const float TimelineDuration = 4.20f;
         private const float Frame = 1f / 60f;
         private const float SustainDuration = 3f;
 
@@ -271,7 +271,7 @@ namespace Game50033.Examples
                 {
                     ReverberationGlyph.Amp => ResonanceActivationVisual.Ignite(visuals, contact, direction, radius * .3f),
                     ReverberationGlyph.Sustain => ResonanceActivationVisual.StandingWave(sample.Origin.position, visuals,
-                        _shape, _edges, _reach, SustainDuration, empowered: false),
+                        _shape, _edges, _reach, SustainDuration, empowered: false, revTint: sample.Tint),
                     _ => null
                 };
             }

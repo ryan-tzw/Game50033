@@ -204,7 +204,7 @@ namespace Game50033
         public sealed class SustainSettings
         {
             [Tooltip("Energy of an activated Sustain field.")]
-            public Color fieldColor = new(1f, 0.88f, 0.4f, 1f);
+            public Color fieldColor = new(1f, .70f, .24f, 1f);
             public Color backgroundColor = new(0.3f, 0.24f, 0.05f, 1f);
             [Tooltip("Spinning outline marking a Sustain field that has already been activated.")]
             public Sprite ring;

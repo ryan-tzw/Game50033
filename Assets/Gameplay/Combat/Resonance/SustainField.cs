@@ -82,7 +82,7 @@ namespace Game50033
             _expiresAt = Time.time + Mathf.Max(0.01f, duration);
 
             _visual = ResonanceActivationVisual.StandingWave(transform.position, visuals, _shape, _edges, _reach, duration,
-                damageMultiplier > 1f);
+                damageMultiplier > 1f, creator.CharacterTint);
             if (_flow) _flow.EncounterReset += End;
             SetVisualActive(true);
             ApplyDebuffs();

@@ -17,7 +17,7 @@ Shader "Game50033/Resonance/Procedural Activation"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-            float4 _Tint, _Hot;
+            float4 _Tint, _Hot, _SourceTint;
             float4 _Origin, _Forward, _TimeAndMode, _Dimensions;
             float4 _Footprint, _Stretch, _FieldCentre, _SustainTiming, _Identity;
             float4 _RevisedContact;
@@ -27,10 +27,10 @@ Shader "Game50033/Resonance/Procedural Activation"
             {
                 float4 positionCS : SV_POSITION;
                 float3 world : TEXCOORD0;
-                float2 uv : TEXCOORD1;
+                float3 uv : TEXCOORD1;
                 float4 color : COLOR;
             };
-            Varyings Vert(float3 position : POSITION, float2 uv : TEXCOORD0, float4 color : COLOR)
+            Varyings Vert(float3 position : POSITION, float3 uv : TEXCOORD0, float4 color : COLOR)
             {
                 Varyings result;
                 result.world = TransformObjectToWorld(position);
@@ -45,6 +45,11 @@ Shader "Game50033/Resonance/Procedural Activation"
             {
                 float edge = max(.001, width);
                 return 1.0 - smoothstep(edge * .55, edge, abs(x));
+            }
+            float GlowBand(float x, float width)
+            {
+                float u = x / max(width, .0001);
+                return exp(-u * u);
             }
             float Segment(float2 p, float2 a, float2 b)
             {
@@ -145,17 +150,21 @@ Shader "Game50033/Resonance/Procedural Activation"
                 float front = .30 + q * 1.20;
                 float edge = Boundary(centre + (ground - centre) / front, forward) * front / size;
                 edge -= (.05 + .075 * q) * sin(angle * 9. + 1.6 * sin(angle * 4.) - age * 13.);
-                float wave = Band(edge, .11 + q * .10) * live;
-                float wake = Band(r - front * .76, .27) * live * (.35 + .65 * Noise(ground / size * 6. - age * 3.));
+                float wave = GlowBand(edge, .11 + q * .10) * live;
+                float wake = GlowBand(r - front * .76, .27) * live * (.35 + .65 * Noise(ground / size * 6. - age * 3.));
                 float coreRadius = max(.06, .38 * (1. - Ease(age / .25)));
                 float2 cp = p / size;
                 float core = exp(-pow(length(cp - View(float3(0., .10, 0.))) / coreRadius, 2.)) * exp(-age * 18.);
-                float body = Band(length(cp - View(float3(0., .12 + q * .35, 0.))), .40 + q * .24) * exp(-age * 8.);
+                float body = GlowBand(length(cp - View(float3(0., .12 + q * .35, 0.))), .40 + q * .24) * exp(-age * 8.);
                 float recoil = age - .19;
-                float returning = recoil > 0. ? Band(r - (.96 - Ease(recoil / .35) * .65), .10) * exp(-recoil * 7.)
+                float returning = recoil > 0. ? GlowBand(r - (.96 - Ease(recoil / .35) * .65), .10) * exp(-recoil * 7.)
                     * (.45 + .55 * Noise(ground / size * 8. + age)) : 0.;
-                return _Tint.rgb * (wave * 1.2 + wake * .75 + body * 1.9 + returning * .45)
-                    + _Hot.rgb * (core * 3.8 + Band(edge, .032) * live * .9);
+                float residue = GlowBand(r - (.52 + q * .39), .22) * exp(-age / (duration * .44))
+                    * Noise(ground * 5. + float2(age * 2.4, -age * 1.1));
+                float3 ink = lerp(_Tint.rgb, float3(1., .83, .53), .24);
+                float3 hot = lerp(_Tint.rgb, float3(1., .88, .65), .76);
+                return (ink * (wave * 1.2 + wake * .75 + body * 2.5 + returning * .45 + residue * .55)
+                    + hot * (core * 4.5 + GlowBand(edge, .032) * live * 1.65)) * 1.25;
             }
 
             float3 Beacon(float2 p, float age, float size)
@@ -214,35 +223,68 @@ Shader "Game50033/Resonance/Procedural Activation"
             float4 Standing(float2 p, float2 forward, float age, float duration, float tickAge)
             {
                 float radius = max(.05, _Footprint.z);
+                float reach = _Dimensions.x;
                 float fade = 1. - smoothstep(_Identity.z, duration, age);
                 float edge = Boundary(p, forward);
                 float phase = 1. - saturate(-edge / radius);
                 float conversion = smoothstep(0., _SustainTiming.x, age);
                 float front = lerp(1.08, -.08, conversion);
                 float cover = smoothstep(front - .06, front + .06, phase);
-                float tick = (age < _Identity.z) ? smoothstep(0., .036, tickAge)
-                    * (1. - smoothstep(_SustainTiming.w * .33, _SustainTiming.w, tickAge)) : 0.;
+                float tick = age < _Identity.z ? smoothstep(0., .040, tickAge)
+                    * (1. - smoothstep(.080, _SustainTiming.w, tickAge)) : 0.;
                 float pulseAge = saturate(tickAge / _SustainTiming.y);
-                float travel = Ease(pulseAge);
-                float pulse = age < _Identity.z ? step(0., edge) * Band(edge - travel * _SustainTiming.z * _Dimensions.x,
-                    radius * (.033 + .041 * travel)) * (1. - smoothstep(.08, 1., pulseAge)) : 0.;
-                float outline = (Band(edge, radius * .030) + Band(edge, radius * .09) * .58) * cover;
+                float travel = Ease(pulseAge) * _SustainTiming.z * reach;
+                float width = reach * lerp(.035, .068, pulseAge);
+                float pulseFront = GlowBand(edge - travel, width);
+                float wake = GlowBand(edge - max(0., travel - reach * .11), width * 1.8);
+                float window = age < _Identity.z ? smoothstep(0., .028, tickAge)
+                    * (1. - smoothstep(_SustainTiming.y * .83, _SustainTiming.y * 1.28, tickAge)) : 0.;
+                float outside = smoothstep(-reach * .025, reach * .025, edge);
+                float pulse = window * outside * (1. - .45 * pulseAge);
+
+                float outline = (GlowBand(edge, radius * .030) + GlowBand(edge, radius * .09) * .58) * cover;
                 float body = (1. - smoothstep(-radius * .09, 0., edge)) * cover;
-                float3 ink = lerp(_Tint.rgb, _Hot.rgb, .44) * (outline * (.24 + .62 * tick) + pulse * .9);
+                float3 gold = _Tint.rgb;
+                float3 hot = lerp(gold, float3(1., .90, .62), .62);
                 float alpha = 0.;
+                float3 ink = 0.;
                 if (body > .001)
                 {
                     float2 loc = Unstretch(p);
                     [unroll] for (int sheet = 0; sheet < 3; ++sheet)
                     {
-                        float harmonic = FaultLines(loc, age, sheet);
-                        float opacity = body * (.11 + harmonic * .24);
-                        float3 current = lerp(_Tint.rgb, _Hot.rgb, harmonic * .22) * (.35 + harmonic * 1.2 + tick * .85);
-                        ink = ink * (1. - opacity) + current * opacity;
+                        float layer = sheet;
+                        float2 world = loc + float2(0., -.6 * (layer + .5) / 3.);
+                        float clock = 1.9 + age * .42;
+                        float angle = layer * 1.73 + .4;
+                        float2 q = world * .8 + float2(17.17,31.13) * layer
+                            + float2(cos(angle), sin(angle)) * clock * (.85 + .07 * layer);
+                        float2 warp = float2(Noise(q * .63 + clock * float2(.11,-.08)),
+                            Noise(q * .63 + float2(9.2,14.7) - clock * float2(.06,.09)));
+                        float field = Noise(q + (warp - .5) * 2.532);
+                        float currents = smoothstep(.51, .93875, 1. - abs(field * 2. - 1.));
+                        float harmonic = FaultLines(loc, age, layer);
+                        float energy = (.04 + 1.36 * harmonic) * (.55 + .45 * currents);
+                        float opacity = body * (.10 + energy * .20);
+                        float paint = (.28 + (.16 + .84 * harmonic) * .85) * (6.19 * .73) * (1. + tick * 1.25);
+                        float3 amber = lerp(gold * float3(1., .35, .19), gold, harmonic);
+                        float3 current = amber * (paint * (.25 + .75 * harmonic)) + hot * tick * (.20 + .70 * harmonic);
+                        float3 ridges = lerp(gold, hot, .45) * harmonic * harmonic * (.37 + tick * .72) * body;
+                        ink = ink * (1. - opacity) + current * opacity + ridges;
                         alpha += (1. - alpha) * opacity;
                     }
                 }
-                return float4(ink, alpha) * fade;
+                float rimCore = GlowBand(edge, radius * .016) * cover;
+                ink += lerp(gold, hot, .44) * outline * (.28 + .86 * tick) + hot * rimCore * (.26 + tick * .56);
+                ink += (gold * (pulseFront * .86 + wake * .20) + hot * pulseFront * pulseFront * .68) * pulse;
+
+                float vortexLife = smoothstep(.012, .05, age) * (1. - smoothstep(.28, .48, age));
+                float vortex = GlowBand(phase - front, .085) * (1. - smoothstep(-.035, 0., edge)) * vortexLife;
+                float polar = atan2(p.y, p.x);
+                float swirl = GlowBand(sin(polar * 2. + (phase - front) * 8. - conversion * 7.6), .34);
+                ink += (_SourceTint.rgb * swirl * .29 + lerp(_SourceTint.rgb, float3(1., .91, .68), .62)
+                    * (.72 + .48 * vortex)) * vortex;
+                return float4(ink * 1.25, alpha) * fade;
             }
 
             float3 Ignition(float2 p, float2 forward, float progress)
@@ -280,11 +322,22 @@ Shader "Game50033/Resonance/Procedural Activation"
                     case 9: rgb = Beacon(p, age, size); break;
                     case 10:
                     {
-                        float r = length(input.uv * 2. - 1.);
-                        float halo = Band(r, 1.) * .68;
-                        float core = Band(r, .55) * .78;
-                        rgb = (input.color.rgb * halo + lerp(input.color.rgb, _Hot.rgb, .48) * core)
-                            * input.color.a * _Identity.w;
+                        float2 uv = input.uv.xy * 2. - 1.;
+                        float shape = input.uv.z;
+                        float r = shape < .5 ? length(uv) : abs(uv.x);
+                        float3 tint = input.color.rgb;
+                        float halo = GlowBand(r, .65);
+                        float core = GlowBand(r, .25);
+                        if (shape < .5)
+                            rgb = tint * (halo * .88 + core * 1.30);
+                        else if (shape < 1.5)
+                            rgb = tint * (halo * 1.12 + core * 2.30) + lerp(tint, float3(1., .88, .65), .62) * GlowBand(r, .18) * 2.55;
+                        else if (shape < 2.5)
+                            rgb = tint * GlowBand(r, .48) * lerp(.35, 1.6, input.uv.y);
+                        else
+                            rgb = (tint * halo * .85 + lerp(tint, _Hot.rgb, .27) * GlowBand(r, .38) * 2.4)
+                                * lerp(.55, 1., input.uv.y);
+                        rgb *= input.color.a * _Identity.w;
                         break;
                     }
                 }

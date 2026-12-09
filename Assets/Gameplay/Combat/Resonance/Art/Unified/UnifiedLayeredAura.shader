@@ -105,11 +105,11 @@ Shader "Game50033/Resonance/Layered Aura"
                     positionWS = mul(_RevBodyInverse, float4(positionWS, 1)).xyz;
                     if (_RevFlow.x == 4)
                     {
-                        float twist = sin(PI * _IdentityBody.w) * 2.5;
+                        float twist = 3.8 * _IdentityBody.w;
                         float si, co;
                         sincos(twist, si, co);
                         float2 offset = positionWS.xz - _RevGlyphCenter.xz;
-                        positionWS.xz = _RevGlyphCenter.xz + float2(co * offset.x - si * offset.y, si * offset.x + co * offset.y);
+                        positionWS.xz = _RevGlyphCenter.xz + float2(co * offset.x + si * offset.y, -si * offset.x + co * offset.y);
                     }
                 }
                 positionWS.xz += (positionWS.xz - _RevGlyphCenter.xz) * _RevPlayback.z;
@@ -558,7 +558,7 @@ Shader "Game50033/Resonance/Layered Aura"
                 float combinedAlpha = alpha + underAlpha * (1 - alpha);
                 half3 combinedColor = (color * alpha + underColor * (1 - alpha)) / max(combinedAlpha, 0.000001);
                 float flowLight = saturate(flow * _RevFlow.z);
-                half3 flowColor = lerp(fieldTint, half3(1, 1, 1), _RevFieldColour.y);
+                half3 flowColor = lerp(fieldTint, half3(1, 1, 1), _RevFieldColour.y * (_IdentityBody.x > .5 ? .25 : 1.));
                 combinedColor += flowColor * (flowLight * 0.65 * (1 - suppression));
                 combinedAlpha += (1 - combinedAlpha) * envelope * flowLight * 0.24;
 

@@ -155,7 +155,6 @@ namespace Game50033
             var centre = groundAimPoint;
             centre.y = visuals.rendering.groundHeight;
             groundOrigin.y = centre.y;
-            if (glyph == ReverberationGlyph.Amp) fieldTint = visuals.colors.activation;
             var spark = Play(visuals, Study.Contact, contact, direction, t.contactDuration, t.impactSize * .62f, incomingTint);
             ResonanceActivationVisual release = null;
             if (glyph == ReverberationGlyph.Amp)
@@ -178,7 +177,7 @@ namespace Game50033
             };
             float delay = glyph == ReverberationGlyph.Burst ? identity.burstCharge : 0f;
             var motes = PlayMotes(visuals, pattern, centre, direction, reach, fieldTint, edges, groundOrigin - centre,
-                .94f + identity.encoreDelay, delay);
+                .94f + identity.encoreDelay, delay, shape);
             return (spark, release, motes);
         }
 
@@ -191,7 +190,8 @@ namespace Game50033
         }
 
         private static ResonanceActivationVisual PlayMotes(ResonanceVisualTuning visuals, Pattern pattern, Vector3 origin,
-            Vector3 direction, float reach, Color tint, Vector3[] edges, Vector3 offset, float duration, float delay = 0f)
+            Vector3 direction, float reach, Color tint, Vector3[] edges, Vector3 offset, float duration, float delay = 0f,
+            ReverberationFieldShape footprint = default)
         {
             var effect = Play(visuals, Study.Particles, origin, direction, duration, reach, tint, delay);
             if (!effect._particleMesh)
@@ -203,7 +203,7 @@ namespace Game50033
             effect._filter.sharedMesh = effect._particleMesh;
             effect._pattern = pattern;
             effect._sourceTint = visuals.sustain.fieldColor;
-            effect._particles.Configure(pattern, edges, offset, reach, visuals.unified.revIdentity, effect.GetInstanceID());
+            effect._particles.Configure(pattern, edges, offset, reach, visuals.unified.revIdentity, effect.GetInstanceID(), footprint);
             return effect;
         }
 
@@ -224,7 +224,7 @@ namespace Game50033
         }
 
         internal static ResonanceActivationVisual StandingWave(Vector3 origin, ResonanceVisualTuning visuals,
-            ReverberationFieldShape shape, Vector3[] edges, float reach, float duration, bool empowered)
+            ReverberationFieldShape shape, Vector3[] edges, float reach, float duration, bool empowered, Color revTint)
         {
             if (!IsAvailable(visuals) || edges.Length < 4) return null;
             var identity = visuals.unified.revIdentity;
@@ -238,9 +238,10 @@ namespace Game50033
                 visuals.sustain.fieldColor);
             effect._shape = shape;
             effect._standingEnd = duration;
+            effect._sourceTint = revTint;
             effect._intensity = empowered ? effect._tuning.empoweredStandingIntensity : 1f;
             effect._cinders = PlayMotes(visuals, Pattern.Cinders, origin, direction, reach, visuals.sustain.fieldColor,
-                edges, Vector3.zero, duration + Mathf.Max(.8f, identity.sustainFade + .01f));
+                edges, Vector3.zero, duration + Mathf.Max(1.18f, identity.sustainFade + .01f));
             effect._cinders._emissionEnd = duration;
             return effect;
         }
@@ -305,7 +306,7 @@ namespace Game50033
             }
             if (_study == Study.Standing)
             {
-                float firstTick = _tuning.revIdentity.sustainConversion + .20f;
+                float firstTick = _tuning.revIdentity.sustainConversion + .72f;
                 _tickAt = age < firstTick ? float.NegativeInfinity : firstTick + Mathf.Floor((age - firstTick) / .72f) * .72f;
             }
             RenderAtAge();
@@ -384,6 +385,7 @@ namespace Game50033
         {
             _block.Clear();
             _block.SetColor("_Tint", _tint);
+            _block.SetColor("_SourceTint", _sourceTint);
             _block.SetColor("_Hot", _tuning.whiteGold);
             _block.SetVector("_Origin", origin);
             _block.SetVector("_Forward", direction);

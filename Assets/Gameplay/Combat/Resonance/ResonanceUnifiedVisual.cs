@@ -331,6 +331,7 @@ namespace Game50033
                             break;
                         case ReverberationGlyph.Sustain:
                             conversion = Identity.Ease(age, 0f, identity.sustainConversion);
+                            gain += .44f * Mathf.Sin(Mathf.PI * conversion);
                             break;
                     }
 
