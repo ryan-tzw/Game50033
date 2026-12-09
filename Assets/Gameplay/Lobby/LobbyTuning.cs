@@ -96,8 +96,6 @@ namespace Game50033
         [Serializable]
         public sealed class HouseCutawaySettings
         {
-            [Tooltip("Distance from the character-select area within which a player makes the house see-through.")]
-            [Min(0f)] public float revealRadius = 2.6f;
             [Tooltip("How see-through the house gets (0 invisible, 1 opaque).")]
             [Range(0f, 1f)] public float fadedAlpha = 0.25f;
             [Tooltip("Seconds to fade fully in or out.")]

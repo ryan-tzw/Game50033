@@ -18,7 +18,6 @@ MonoBehaviour:
     labelHeight: 1.1
     labelColor: {r: 0.45, g: 0.9, b: 1, a: 1}
   houseCutaway:
-    revealRadius: 2.6
     fadedAlpha: 0.25
     fadeSeconds: 0.25
   selectionRumbleSeconds: 0.22
@@ -48,8 +47,8 @@ MonoBehaviour:
     text: Onward
     size: 0.36
     tracking: 0.015
-    offset: {x: 0, y: 0.68, z: 0}
-    yaw: -0.1
+    offset: {x: 0, y: 0.72, z: 0}
+    yaw: -1.46
     tilt: 12
     radialOffset: 0.14
     arcSpan: 104
@@ -67,10 +66,10 @@ MonoBehaviour:
     bandSpeed: 0.11
     lightLevels: 4
   changeClassTitle:
-    text: Exit
+    text: Leave
     size: 0.39
     tracking: 0.015
-    offset: {x: -0.08, y: 2.78, z: 1.65}
+    offset: {x: -0.31, y: 2.97, z: 1.65}
     yaw: 6
     tilt: 14
     radialOffset: 0.06
