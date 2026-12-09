@@ -116,10 +116,10 @@ namespace Game50033
             ? projectileOrigin.position : transform.position + Vector3.up * 0.25f;
 
         private bool HasInputControl => Application.isFocused && !_paused
-            && Player.isActiveAndEnabled && Player.HasActiveInput && !Player.Health.IsDowned
+            && Player.isActiveAndEnabled && Player.HasActiveInput
             && flow != null && flow.isActiveAndEnabled;
 
-        private bool HasControl => HasInputControl && !Player.Movement.IsDodging;
+        private bool HasControl => HasInputControl && !Player.Health.IsDowned && !Player.Movement.IsDodging;
 
         private bool CanStartAbility => _gameplayReady && HasControl
             && !Player.Hitstop.IsStopped && !BlocksAbilities;
@@ -187,7 +187,7 @@ namespace Game50033
         private void LateUpdate()
         {
             // Preserve the join/confirm guard and cancel without firing when control disappears.
-            if (!HasInputControl || (IsCharging && !Player.SpecialInputEnabled))
+            if (!HasInputControl || Player.Health.IsDowned || (IsCharging && !Player.SpecialInputEnabled))
             {
                 _gameplayReady = false;
                 Cancel();
@@ -442,7 +442,7 @@ namespace Game50033
             direction.y = 0f;
             direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.back;
 
-            if (IsCharging) ReleaseChargedAttack(playGesture: false);
+            ReleaseInterruptedCharge();
             _evasionRewarded = false;
             _defensiveReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.defensive.cooldown;
             BeginAction(Action.Evasive, direction, tuning.defensive.invulnerabilityDuration, tuning.defensive.recovery);
@@ -516,13 +516,22 @@ namespace Game50033
             BlocksAbilities = false;
         }
 
-        internal override void InterruptAttack() => CancelAction(preserveSpeedReward: CurrentAction == Action.Primary);
+        internal override void InterruptAttack()
+        {
+            ReleaseInterruptedCharge();
+            CancelAction(preserveSpeedReward: CurrentAction == Action.Primary);
+        }
 
         internal override void InterruptForDamage()
         {
-            if (IsCharging && HasControl && Player.SpecialInputEnabled)
-                ReleaseChargedAttack(playGesture: false);
+            ReleaseInterruptedCharge();
             Cancel();
+        }
+
+        private void ReleaseInterruptedCharge()
+        {
+            if (IsCharging && isActiveAndEnabled && HasInputControl && Player.SpecialInputEnabled)
+                ReleaseChargedAttack(playGesture: false);
         }
 
         public override void Cancel() => CancelAction(preserveSpeedReward: false);
