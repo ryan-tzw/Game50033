@@ -74,13 +74,15 @@ Gamepad buttons are bound by **position**, not by the letter printed on them. Sw
 
 During character selection, use D-pad left/right or the left stick to browse instruments on your turn.
 
+The lobby's keyboard-to-gamepad bridge is available in all builds for two-player testing on one keyboard.
+
 ### Runtime debug menu
 
 Press **F1** to open or close the mouse-operated debug panel. It is available in all builds. The game continues running; mouse attacks are suppressed only while the pointer is over the panel. Keyboard movement and other controllers remain active.
 
 **Boss attack controls** appears when an active boss is present. Select a current-phase attack and choose **Queue next** for one cast or **Repeat selected** to keep using it. Turn repeat off to resume the regular deck. The controls respect normal targeting, windup, and recovery. **Set HP below Phase 2 threshold** lowers the selected boss’s HP and requests its normal transition. The attack choices refresh when Phase 2 starts. To test Boss 3’s Lightning Dash, queue Electric Knives in Phase 2, wait for the blue tethers, then queue Lightning Dash.
 
-In the Unity Editor and Development builds, enable **F1 → Global → Track player damage** to show each player's damage, average DPS and the REV/RES portion of their damage. Boss totals count HP actually removed after resistance. Practice dummies count damage dealt. The boss clock starts with the fight or when tracking is enabled, whichever is later. Practice DPS starts with the first tracked hit. The overlay stays visible when F1 closes. Scene changes, encounter reloads and toggling tracking off clear the totals.
+In any build, enable **F1 → Global → Track player damage** to show each player's damage, average DPS and the REV/RES portion of their damage. Boss totals count HP actually removed after resistance. Practice dummies count damage dealt. The boss clock starts with the fight or when tracking is enabled, whichever is later. Practice DPS starts with the first tracked hit. The overlay stays visible when F1 closes. Scene changes, encounter reloads and toggling tracking off clear the totals.
 
 In **F1 → Encounter Testing**, load Boss 1, Boss 2 (Mafia), or Boss 3 directly once every joined player has picked an instrument. You can also restart the current fight or return to the lobby. A restart uses the normal encounter reset. **Disable Discordance increase** blocks gains from time and damage for the session. **Reset Discordance** clears the current meter. Collapse sections to save screen space or scroll to reach more controls.
 

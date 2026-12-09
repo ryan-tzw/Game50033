@@ -18,11 +18,9 @@ namespace Game50033
         private UIDocument _document;
         private VisualElement _panel;
         private HitboxDebugOverlay _hitboxOverlay;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private VisualElement _damageReadout;
         private readonly List<VisualElement> _damageRows = new();
         private float _nextDamageRefresh;
-#endif
         private GameManager _gameManager;
         private EncounterManager _encounter;
         private VisualElement _encounterControls;
@@ -223,7 +221,6 @@ namespace Game50033
             globalDamage.SetValueWithoutNotify(_session.Debug.PlayerDamageMultiplier);
             globalDamage.RegisterValueChangedCallback(evt => _session.Debug.PlayerDamageMultiplier = evt.newValue);
             global.Add(globalDamage);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             var trackDamage = new Toggle("Track player damage")
             {
                 name = "track-player-damage",
@@ -247,7 +244,6 @@ namespace Game50033
             root.Add(_damageReadout);
             _nextDamageRefresh = 0f;
             RefreshDamageReadout();
-#endif
             global.Add(new Button(() =>
             {
                 _session.Debug.ResetModifiers();
@@ -603,7 +599,6 @@ namespace Game50033
             _damageMultiplier.SetValueWithoutNotify(DamageOptions[Mathf.Max(0, damageIndex)]);
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private static VisualElement DamageRow(string player, string total, string dps, string resonance)
         {
             var row = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -647,14 +642,11 @@ namespace Game50033
             }
             for (int i = rowIndex; i < _damageRows.Count; i++) _damageRows[i].style.display = DisplayStyle.None;
         }
-#endif
 
         private void LateUpdate()
         {
             if (_session == null || _hitboxOverlay == null) return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (_damageReadout != null) RefreshDamageReadout();
-#endif
             if (visualizationTuning != null) _session.Debug.ExpireAttackSnapshots(visualizationTuning.snapshotDuration);
             var show = visualizationTuning != null && (_session.Debug.ShowInvisibleWalls || _session.Debug.ShowHitboxes
                 && (_session.Debug.ShowPlayerHurtboxes || _session.Debug.ShowEnemyHurtboxes
