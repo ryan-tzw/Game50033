@@ -60,7 +60,11 @@ namespace Game50033
             var stabTransient = _tuning.titleStab
                 ? Mathf.Clamp(_tuning.stabTransientSeconds, 0f, _tuning.titleStab.length - 0.001f) : 0f;
             var stabStart = panTime - stabTransient;
-            var signatureAt = Mathf.Min(panTime + _profile.signatureDelay, Mathf.Max(panTime, exitAt - 0.02f));
+            // the impact frame holds still for the hit stop, then everything after the hit plays out from there
+            var hitStop = Mathf.Clamp(_tuning.hitStopSeconds, 0f, Mathf.Max(0f, exitAt - panTime));
+            var holdSpan = exitAt - panTime - hitStop;
+            var pushedSize = focusSize * (1f - _tuning.holdPush);
+            var signatureAt = Mathf.Min(panTime + hitStop + _profile.signatureDelay, Mathf.Max(panTime, exitAt - 0.02f));
 
             BuildCard();
             StartWhoosh(panTime);
@@ -100,24 +104,30 @@ namespace Game50033
                 var exit = exiting ? Fraction(elapsed - exitAt, returnTime) : 0f;
                 var cameraEase = OutCubic(pan);
                 var returnEase = Mathf.SmoothStep(0f, 1f, exit);
+                var sinceImpact = elapsed - panTime;
+                // time since the hit stop released, 0 while the impact frame is frozen
+                var settle = Mathf.Max(0f, sinceImpact - hitStop);
+                // slow push in over the hold, then the return starts from the pushed framing
+                var push = landed ? Fraction(settle, holdSpan) : 0f;
                 var position = exiting ? Vector3.Lerp(focusPosition, returnPosition, returnEase)
                     : Vector3.Lerp(startPosition, focusPosition, cameraEase);
-                var size = exiting ? Mathf.Lerp(focusSize, returnSize, returnEase)
-                    : Mathf.Lerp(startSize, focusSize, cameraEase);
-                var sinceImpact = elapsed - panTime;
+                var size = exiting ? Mathf.Lerp(pushedSize, returnSize, returnEase)
+                    : Mathf.Lerp(startSize, focusSize, cameraEase) * (1f - _tuning.holdPush * push);
                 if (landed)
                 {
-                    var shake = _profile.shakeDistance * (1f - Fraction(sinceImpact, _profile.shakeSeconds));
-                    position += right * (Mathf.Sin(sinceImpact * 96f + 0.85f) * shake)
-                        + up * (Mathf.Cos(sinceImpact * 79f) * shake * 0.55f);
+                    // frozen on the first shake offset and full punch during the hit stop
+                    var shake = _profile.shakeDistance * (1f - Fraction(settle, _profile.shakeSeconds));
+                    position += right * (Mathf.Sin(settle * 96f + 0.85f) * shake)
+                        + up * (Mathf.Cos(settle * 79f) * shake * 0.55f);
                     // small zoom punch on the hit
-                    var punch = 1f - Fraction(sinceImpact, 0.28f);
+                    var punch = 1f - Fraction(settle, 0.28f);
                     size *= 1f - 0.06f * punch * punch;
                 }
                 camera.transform.position = position;
                 camera.orthographicSize = size;
 
-                Draw(pan, sinceImpact, exit);
+                var cardExit = exiting ? Fraction(elapsed - exitAt, _tuning.cardExitSeconds) : 0f;
+                Draw(pan, sinceImpact, settle, cardExit);
                 DrawSignature(elapsed - signatureAt);
                 TrimSignatureAudio(elapsed - signatureAt - _profile.signatureClipDelay);
                 if (!landed)
@@ -160,8 +170,11 @@ namespace Game50033
             var theme = _tuning.theme;
             _upper.style.backgroundColor = _profile.accent;
             _face.style.backgroundColor = Color.Lerp(theme.BasePlum, _profile.overprint, 0.30f);
-            _face.style.borderTopColor = _profile.accent;
-            _face.style.borderBottomColor = _profile.overprint;
+            // cream highlight edges, with a dark ink line under the face ribbon
+            _upper.style.borderTopColor = _upper.style.borderBottomColor = theme.Cream;
+            _lower.style.borderTopColor = _lower.style.borderBottomColor = theme.Cream;
+            _face.style.borderTopColor = theme.Cream;
+            _face.style.borderBottomColor = theme.BasePlum;
             _lower.style.backgroundColor = _profile.overprint;
             _hitFlash.style.backgroundColor = _profile.accent;
             BindSignature();
@@ -172,7 +185,9 @@ namespace Game50033
             var name = _boss.DisplayName.ToUpperInvariant();
             var nameplate = _root.Q<Label>("boss-name");
             nameplate.text = name;
-            CrescendoDecorations.StyleText(nameplate, theme.Heading, theme.Cream);
+            CrescendoDecorations.StyleText(nameplate, theme.Heading, _tuning.nameColor);
+            nameplate.style.unityTextOutlineWidth = _tuning.nameOutlineWidth;
+            nameplate.style.unityTextOutlineColor = theme.BasePlum;
             _overprint = _root.Q<Label>("boss-overprint");
             _overprint.text = name;
             CrescendoDecorations.StyleText(_overprint, theme.Heading, _profile.accent);
@@ -483,32 +498,52 @@ namespace Game50033
             _impact.Play();
         }
 
-        private void Draw(float pan, float sinceImpact, float exit)
+        // ribbon widths each ribbon travels to clear the screen on the way out
+        private const float RibbonExitTravel = 0.95f;
+        // ribbon width in screen widths, matching the USS; used until the first layout
+        private const float RibbonScreenWidths = 1.8f;
+        // screen widths the title travels to clear the screen on the way out
+        private const float TitleExitTravel = 1.05f;
+
+        private void Draw(float pan, float sinceImpact, float settle, float cardExit)
         {
             var sweep = OutCubic(Mathf.InverseLerp(_profile.ribbonDelay, _profile.ribbonArrival, pan));
-            var wipe = exit * exit;
+            // each ribbon keeps creeping the way it came in, then accelerates off the far side.
+            // entry and exit are in ribbon widths so they always clear the screen; the drift is in screen widths.
+            var drift = _tuning.ribbonDrift * settle;
+            var fly = cardExit * cardExit;
             var direction = _profile.sweepFromRight ? -1f : 1f;
-            Slide(_upper, direction * (-1.25f * (1f - sweep) + wipe));
-            Slide(_face, direction * (1.2f * (1f - sweep) - wipe * 1.1f));
-            Slide(_lower, direction * (-1.45f * (1f - sweep) + wipe * 1.1f));
-            _root.style.opacity = 1f - Mathf.SmoothStep(0f, 1f, exit);
+            Slide(_upper, direction * (-1.05f * (1f - sweep) + fly * RibbonExitTravel), direction * drift);
+            Slide(_face, direction * (1.01f * (1f - sweep) - fly * RibbonExitTravel), -direction * drift);
+            Slide(_lower, direction * (-1.19f * (1f - sweep) + fly * RibbonExitTravel), direction * drift * 1.3f);
+            // fade only the last quarter of the fly off
+            _root.style.opacity = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.75f, 1f, cardExit));
             var visible = sinceImpact >= 0f;
             _title.style.visibility = visible ? Visibility.Visible : Visibility.Hidden;
-            _hitFlash.style.opacity = visible ? 0.55f * Mathf.Pow(1f - Fraction(sinceImpact, 0.2f), 2f) : 0f;
+            // the flash holds at full through the hit stop, then decays
+            _hitFlash.style.opacity = visible ? 0.55f * Mathf.Pow(1f - Fraction(settle, 0.2f), 2f) : 0f;
             if (!visible) return;
 
-            var t = Fraction(sinceImpact, _profile.titleSettleSeconds);
-            // title slams down from big
+            var t = Fraction(settle, _profile.titleSettleSeconds);
+            // title slams down from big once the hit stop releases
             var scale = Mathf.Lerp(_profile.titlePeakScale, 1f, OutCubic(t));
             _title.style.scale = new Scale(new Vector3(scale, scale, 1f));
             var titleOffset = _profile.titleEntryOffset * (1f - OutCubic(t));
-            _title.style.translate = new Translate(titleOffset.x + direction * 135f * wipe, titleOffset.y);
+            var screenWidth = _root.resolvedStyle.width;
+            if (float.IsNaN(screenWidth) || screenWidth <= 0f) screenWidth = 1920f;
+            var travel = _tuning.titleDrift * settle + fly * TitleExitTravel * screenWidth;
+            _title.style.translate = new Translate(titleOffset.x + direction * travel, titleOffset.y);
             _overprint.style.translate = new Translate(direction * Mathf.Lerp(18f, 6f, t), Mathf.Lerp(12f, 5f, t));
             _numberInk.style.opacity = Mathf.Lerp(0.46f, 0.20f, t);
         }
 
-        private static void Slide(VisualElement ribbon, float amount) =>
-            ribbon.style.translate = new Translate(Length.Percent(amount * 100f), 0f);
+        private void Slide(VisualElement ribbon, float widths, float screens)
+        {
+            var ribbonWidth = ribbon.resolvedStyle.width;
+            var screenWidth = _root.resolvedStyle.width;
+            var perScreen = ribbonWidth > 0f && screenWidth > 0f ? screenWidth / ribbonWidth : 1f / RibbonScreenWidths;
+            ribbon.style.translate = new Translate(Length.Percent((widths + screens * perScreen) * 100f), 0f);
+        }
 
         private static float Fraction(float time, float duration) => duration > 0f ? Mathf.Clamp01(time / duration) : 1f;
 

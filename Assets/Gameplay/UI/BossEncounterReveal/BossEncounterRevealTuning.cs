@@ -53,6 +53,10 @@ namespace Game50033
         public VisualTreeAsset titleCard;
         public PanelSettings panel;
         public CrescendoUiTheme theme;
+        [Tooltip("boss name colour, kept apart from the boss accent so it reads over every ribbon")]
+        public Color nameColor = Color.white;
+        [Tooltip("dark outline around the boss name, in pixels")]
+        [Min(0f)] public float nameOutlineWidth = 3f;
         [Header("Shared reveal audio")]
         public AudioMixerGroup output;
         public AudioClip panSwish;
@@ -71,6 +75,18 @@ namespace Game50033
         [Tooltip("boss music volume on the title hit, goes back to full on exit")]
         [Range(0f, 1f)] public float titleMusicGain = 0.82f;
         [Min(0f)] public float soundtrackFadeSeconds = 0.065f;
+
+        [Header("Card motion")]
+        [Tooltip("seconds the impact frame freezes before the title settles and the shake plays out")]
+        [Range(0f, 0.25f)] public float hitStopSeconds = 0.09f;
+        [Tooltip("how far the ribbons keep travelling during the hold, in screen widths per second")]
+        [Min(0f)] public float ribbonDrift = 0.046f;
+        [Tooltip("how fast the title keeps travelling during the hold, in pixels per second")]
+        [Min(0f)] public float titleDrift = 14f;
+        [Tooltip("extra camera zoom in over the hold, as a part of the focus size")]
+        [Range(0f, 0.2f)] public float holdPush = 0.05f;
+        [Tooltip("seconds for the ribbons and title to fly off the far side; the camera return keeps its own time")]
+        [Min(0.01f)] public float cardExitSeconds = 0.2f;
 
         [Header("Encounters")]
         public Profile[] profiles = Array.Empty<Profile>();

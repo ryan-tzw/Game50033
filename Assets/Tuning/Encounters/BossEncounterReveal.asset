@@ -15,6 +15,8 @@ MonoBehaviour:
   titleCard: {fileID: 9197481963319205126, guid: f9e2f00848d14dbf9778efb44db5d02e, type: 3}
   panel: {fileID: 11400000, guid: 9346db5b59cd45c41a9f811757c6c9de, type: 2}
   theme: {fileID: 11400000, guid: a393f42fde2a81db4890e71160de48cd, type: 2}
+  nameColor: {r: 1, g: 1, b: 1, a: 1}
+  nameOutlineWidth: 3
   output: {fileID: -8908325673530910376, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
   panSwish: {fileID: 8300000, guid: e6594fab3e3e47efbfcf3d61b7152005, type: 3}
   swishVolume: 0.76
@@ -27,6 +29,11 @@ MonoBehaviour:
   musicDuckSeconds: 0.12
   titleMusicGain: 0.4
   soundtrackFadeSeconds: 0.065
+  hitStopSeconds: 0.09
+  ribbonDrift: 0.046
+  titleDrift: 22
+  holdPush: 0.05
+  cardExitSeconds: 0.2
   profiles:
   - scene: BossOneScene
     accent: {r: 0.95, g: 0.79, b: 0.39, a: 1}
@@ -34,8 +41,8 @@ MonoBehaviour:
     focusHeight: 0.75
     zoom: 0.88
     shakeDistance: 0.3
-    panPortion: 0.17
-    exitPortion: 0.17
+    panPortion: 0.151
+    exitPortion: 0.151
     ribbonDelay: 0.10
     ribbonArrival: 0.86
     sweepFromRight: 0
@@ -54,8 +61,8 @@ MonoBehaviour:
     focusHeight: 1
     zoom: 0.89
     shakeDistance: 0.3
-    panPortion: 0.17
-    exitPortion: 0.17
+    panPortion: 0.151
+    exitPortion: 0.151
     ribbonDelay: 0.18
     ribbonArrival: 0.93
     sweepFromRight: 1
@@ -77,8 +84,8 @@ MonoBehaviour:
     focusHeight: 1
     zoom: 0.9
     shakeDistance: 0.3
-    panPortion: 0.17
-    exitPortion: 0.17
+    panPortion: 0.15
+    exitPortion: 0.15
     ribbonDelay: 0.05
     ribbonArrival: 0.86
     sweepFromRight: 0
