@@ -237,7 +237,7 @@ MonoBehaviour:
     recastFlashRate: 10
   crash:
     maxCharges: 2
-    rechargeTime: 6
+    rechargeTime: 8
     windup: 0.25
     impactHold: 0.1
     recovery: 0.35
@@ -268,10 +268,10 @@ MonoBehaviour:
       previewFill: 0.2
       previewOutline: 0.6
       previewOutlineWidth: 0.04
-      spikeSites: 7
+      spikeSites: 18
       spikesPerSite: 2
       spikeHeight: {x: 0.22, y: 0.42}
-      spikeWidth: 0.32
+      spikeWidth: 0.355
       spikeLean: 35
       spikeYawJitter: 25
       spikeLife: 0.45
@@ -295,9 +295,9 @@ MonoBehaviour:
       sidewashLife: 0.26
       sidewashSize: 0.07
   parry:
-    duration: 1
+    duration: 0.5
     cooldown: 10
-    raiseTime: 0.04
+    raiseTime: 0.02
     coneAngle: 120
     range: 1.25
     detectionMargin: 2
