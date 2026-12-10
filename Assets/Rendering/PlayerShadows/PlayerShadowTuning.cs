@@ -16,8 +16,8 @@ namespace Game50033
         [Tooltip("Character and weapon visual layers excluded only from the weapon receiver map. World shadows are unchanged.")]
         public LayerMask weaponExcludedCasterLayers = (1 << 11) | (1 << 13);
 
-        [Header("Spotlight Receivers")]
-        [Tooltip("Shared environment-only atlas for up to eight visible shadow-casting spotlights. Rounded to a power of two from 256 to 8192.")]
+        [Header("Point and Spot Receivers")]
+        [Tooltip("Shared environment-only atlas for up to eight lights and 24 slices. Point lights use six slices, spotlights use one. Rounded to a power of two from 256 to 8192.")]
         [Min(256)] public int spotAtlasResolution = 2048;
     }
 }
