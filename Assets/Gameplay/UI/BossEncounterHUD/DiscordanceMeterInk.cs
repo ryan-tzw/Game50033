@@ -17,7 +17,7 @@ namespace Game50033
         private List<Vector2> _remainder = new(48);
         private Painter2D _painter;
         private Vector2 _scale;
-        private float _width, _height, _time, _energy, _fraction, _pulse, _release;
+        private float _width, _height, _time, _energy, _fraction, _pulse;
         private int _level;
         private IReadOnlyList<RemovedInk> _removedInk;
         internal VisualElement Overprint { get; }
@@ -57,7 +57,6 @@ namespace Game50033
             _level = level;
             _fraction = fraction;
             _pulse = pulse;
-            _release = release;
             _removedInk = removedInk;
             _time = Time.time * _tuning.motionSpeed;
             _energy = _tuning.Intensity(level) * Mathf.Lerp(1f, 1f - _tuning.resonanceSuppression, 1f - Ease(release));
@@ -93,8 +92,6 @@ namespace Game50033
 
             if (_pulse < 1f)
                 DrawSweep(_pulse, 24f, .7f * (1f - Ease(_pulse)) * _tuning.thresholdPulseStrength);
-            if (_release < 1f)
-                DrawSweep(_release, 9f, .74f * (1f - Ease(_release)));
         }
 
         private void DrawRemovedInk(in RemovedInk ink)
@@ -116,7 +113,21 @@ namespace Game50033
                 Quad(new Vector2(x - slant, top), new Vector2(tip, top + height * .4f),
                     new Vector2(tip - height, top + height), new Vector2(x - slant, top + height));
                 Clip(new Vector2(x, 0f), new Vector2(x - slant, _height), keepRight: true);
-                PaintClipped(i % 2 == 0 ? _tuning.brightInk : _tuning.lilacInk, opacity * .76f);
+                var purple = i % 2 == 0 ? _tuning.brightInk : _tuning.lilacInk;
+                var heat = 1f - Ease(ink.Progress * (1.5f + Hash(i + 6f)));
+                PaintClipped(Color.Lerp(purple, _tuning.resonanceGold, heat), opacity * .83f);
+            }
+
+            var flare = _tuning.meterFlareWidth * opacity;
+            var strength = opacity * _tuning.meterImpactIntensity;
+            if (flare <= 0f || strength <= 0f) return;
+            for (var i = 3; i >= 1; i--)
+            {
+                var width = flare * i / 3f;
+                // The clipped glow hugs the retracting edge and exposes the fragmented ink behind it.
+                Quad(new Vector2(x - width * .15f, 0f), new Vector2(x + width, 0f),
+                    new Vector2(x - slant + width, _height), new Vector2(x - slant - width * .15f, _height));
+                PaintClipped(i == 1 ? _tuning.sweepInk : _tuning.resonanceGold, strength * (.52f / i));
             }
         }
 

@@ -27,7 +27,7 @@ namespace Game50033
         private Label _encounterHint;
         private Button _restartEncounter;
         private Button _returnToLobby;
-        private Button _resetDiscordance;
+        private Button _resetDiscordance, _previewResonance;
         private Slider _bossDiscordance;
         private int _shownDiscordancePercent = -1;
         private Button _damageBossButton;
@@ -189,6 +189,10 @@ namespace Game50033
             _resetDiscordance = new Button(() => _encounter?.ResetDiscordance())
             { name = "reset-discordance", text = "Reset Discordance", focusable = false };
             _encounterControls.Add(_resetDiscordance);
+            _previewResonance = new Button(PreviewResonance)
+            { name = "preview-resonance", text = "Preview RES comet from boss", focusable = false };
+            _previewResonance.SetEnabled(false);
+            _encounterControls.Add(_previewResonance);
 
 
             // all things global
@@ -656,11 +660,20 @@ namespace Game50033
             if (show) _hitboxOverlay.MarkDirtyRepaint();
         }
 
+        private void PreviewResonance()
+        {
+            var boss = SelectedBoss;
+            if (!boss || boss.IsDefeated || GameManager.IsSceneLoading) return;
+            foreach (var hud in FindObjectsByType<BossEncounterHUD>(FindObjectsSortMode.None))
+                if (hud.TryPreviewResonance(boss)) break;
+        }
+
         private void RefreshDiscordanceSlider(BaseBoss boss)
         {
             var meter = boss ? boss.GetComponent<BossDiscordance>() : null;
             var active = meter && meter.IsActive && meter.Maximum > 0f;
             _bossDiscordance.SetEnabled(active);
+            _previewResonance.SetEnabled(active);
             var value = active ? 100f * (meter.Value / meter.Maximum) : 0f;
             _bossDiscordance.SetValueWithoutNotify(value);
             var percent = active ? Mathf.FloorToInt(value) : -1;

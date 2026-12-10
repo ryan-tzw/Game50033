@@ -27,16 +27,31 @@ MonoBehaviour:
   overchargedShake: 1.7
   showResonanceFlight: 1
   resonanceGold: {r: 1, g: 0.76, b: 0.33, a: 1}
-  resonanceFlightDuration: 0.5
-  meterReductionDuration: 0.25
-  meterImpactDuration: 0.16
+  resonanceFlightDuration: 0.68
   flightBend: 80
   flightAcceleration: 2
-  sparkleDiameter: 28
+  sparkleDiameter: 76
   sparkleArrivalScale: 0.72
-  sparkleTrailDuration: 0.12
-  sparkleTrailOpacity: 0.8
-  meterImpactOpacity: 0.9
+  sparkleGlowIntensity: 1.35
+  sparkleSpinSpeed: 420
+  sparkleTrailDuration: 0.16
+  sparkleTrailParticleCount: 28
+  sparkleTrailSpacingRandomness: 0.85
+  sparkleTrailSizeRange: {x: 1.5, y: 6}
+  sparkleTrailOpacity: 0.65
+  sparkleRibbonOpacity: 0.48
+  launchFlashStrength: 1.1
+  meterReductionDuration: 0.25
+  meterImpactDuration: 0.16
+  meterImpactIntensity: 1.35
+  meterImpactSize: 68
+  impactBurstParticleCount: 12
+  impactBurstSpread: 42
+  impactStreakLength: 15
+  impactShakeAmplitude: 2.5
+  impactShakeDuration: 0.11
+  meterFlareWidth: 24
+  residualSparkleLifetime: 0.23
   auraMaterial: {fileID: 2100000, guid: a2bf47527fd121564ad195870b4811cd, type: 2}
   outlineStage: 1
   outlineWidth: 1.7
