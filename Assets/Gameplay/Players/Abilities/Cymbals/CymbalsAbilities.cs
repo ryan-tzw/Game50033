@@ -17,7 +17,7 @@ namespace Game50033
 
         [SerializeField] private CymbalsWeaponVisual weaponVisual;
         [SerializeField] private CymbalsTuning tuning;
-        [Tooltip("Child with a convex trigger MeshCollider; reshaped into the Crash triangle and enabled only for the impact query.")]
+        [Tooltip("Child with a convex trigger MeshCollider; reshaped into the Crash cone and enabled only for the impact query.")]
         [SerializeField] private ResonatingAttack crashVolume;
 
         [Header("Audio")]
@@ -56,11 +56,12 @@ namespace Game50033
         private int _lastSecondaryFrame = -10;
         private bool _recastUsed;
 
-        // special: crash, a triangular shockwave from the hitting point plus the combo's hit circle there; charges refill one at a time.
+        // special: crash, a conal shockwave from the hitting point plus the combo's hit circle there; charges refill one at a time.
         private readonly HashSet<IHittable> _hitThisCrash = new();
         private readonly Collider[] _crashBuffer = new Collider[64];
         private MeshCollider _crashCollider;
         private Mesh _crashMesh;
+        private Vector3[] _crashFootprint;
         private Vector3 _crashMeshSize;
         private Vector3 _crashDirection;
         private Vector3 _crashTip;
@@ -916,7 +917,7 @@ namespace Game50033
             if (weaponVisual != null) weaponVisual.SetCrashPose(_crashDirection, phase, Mathf.Clamp01(progress));
         }
 
-        // the triangle's tip: the combo hitting point, on the ground under it.
+        // the cone's tip: the combo hitting point, on the ground under it.
         private Vector3 CrashTip()
         {
             var tip = tuning.combo.GetHitPoint(transform.position, _crashDirection);
@@ -956,22 +957,18 @@ namespace Game50033
                 var count = crash.Collect(_crashBuffer);
                 crashVolume.AreaReplay = crash;
 
-                // resonance uses the same ground triangle as the crash waves.
-                settings.GetTriangle(_crashTip, _crashDirection, out var left, out var right);
-                crashVolume.ShowAreaAccent(new[] { _crashTip, left, right });
+                var outline = new Vector3[_crashFootprint.Length];
+                for (var i = 0; i < outline.Length; i++)
+                    outline[i] = _crashCollider.transform.TransformPoint(_crashFootprint[i]);
+                crashVolume.ShowAreaAccent(outline);
                 if (Player.Session?.Debug is { ShowHitboxes: true, ShowPlayerAttacks: true } debug)
-                {
-                    settings.GetTriangle(Vector3.zero, Vector3.forward, out var localLeft, out var localRight);
-                    var volume = _crashCollider.transform;
-                    debug.RecordAttack(DebugAttackSnapshot.Triangle(volume.position, volume.TransformPoint(localLeft),
-                        volume.TransformPoint(localRight), volume.TransformVector(Vector3.up * combo.hitColumnHeight)));
-                    crash.RecordCircle(debug);
-                }
+                    crash.RecordArea(debug);
+
                 var fields = Reverberation.Active;
                 var camera = fields.Count > 0 ? Camera.main : null;
                 for (var i = fields.Count - 1; i >= 0; i = Mathf.Min(i - 1, fields.Count - 1))
                 {
-                    ResonanceResolver.TryActivateTriangle(fields[i], crashVolume, _crashTip, left, right, camera);
+                    ResonanceResolver.TryActivateFan(fields[i], crashVolume, outline, _crashDirection, camera);
                     if (!isActiveAndEnabled || Player.Health.IsDowned) return;
                 }
 
@@ -986,7 +983,7 @@ namespace Game50033
             }
         }
 
-        // a triangular prism in the volume's local space: tip at the origin, opening along +Z, from the feet up.
+        // Extrude the same footprint used by the windup and pressure wave into a convex volume.
         private void BuildCrashMesh(CymbalsTuning.CrashSettings settings, float height)
         {
             // reshape only when the tuned size changed; cooking a convex mesh every crash is wasted work.
@@ -997,22 +994,39 @@ namespace Game50033
             // detach before editing: changing a mesh the collider still holds leaves the collider empty.
             _crashCollider.sharedMesh = null;
             if (_crashMesh == null) _crashMesh = new Mesh { name = "Crash volume" };
-            settings.GetTriangle(Vector3.zero, Vector3.forward, out var left, out var right);
-            var heightOffset = Vector3.up * height;
+            _crashFootprint = settings.LocalFootprint();
+            var count = _crashFootprint.Length;
+            var vertices = new Vector3[count * 2];
+            for (var i = 0; i < count; i++)
+            {
+                vertices[i] = _crashFootprint[i];
+                vertices[i + count] = _crashFootprint[i] + Vector3.up * height;
+            }
+
+            var triangles = new List<int>((4 * count - 4) * 3);
+            for (var i = 1; i < count - 1; i++)
+            {
+                // Bottom and top caps face in opposite directions.
+                triangles.Add(0);
+                triangles.Add(i + 1);
+                triangles.Add(i);
+                triangles.Add(count);
+                triangles.Add(count + i);
+                triangles.Add(count + i + 1);
+            }
+            for (var i = 0; i < count; i++)
+            {
+                var next = (i + 1) % count;
+                triangles.Add(i);
+                triangles.Add(next);
+                triangles.Add(next + count);
+                triangles.Add(i);
+                triangles.Add(next + count);
+                triangles.Add(i + count);
+            }
             _crashMesh.Clear();
-            _crashMesh.vertices = new[]
-            {
-                Vector3.zero, left, right,
-                heightOffset, left + heightOffset, right + heightOffset,
-            };
-            _crashMesh.triangles = new[]
-            {
-                0, 2, 1, 3, 4, 5,
-                0, 1, 4, 0, 4, 3,
-                1, 2, 5, 1, 5, 4,
-                2, 0, 3, 2, 3, 5,
-            };
-            _crashMesh.RecalculateBounds();
+            _crashMesh.vertices = vertices;
+            _crashMesh.SetTriangles(triangles, 0);
             _crashCollider.sharedMesh = _crashMesh;
         }
 
@@ -1103,10 +1117,11 @@ namespace Game50033
             // then where the slam actually landed. _crashTip is only set at the slam, so it is stale during the windup.
             var crashFlashing = now - _debugCrashAt <= flash;
             var landed = crashFlashing || CurrentCrash == CrashState.Impact || CurrentCrash == CrashState.Recovery;
-            var tip = landed ? _crashTip : hitPoint;
-            tuning.crash.GetTriangle(tip, landed ? _crashDirection : aim, out var left, out var right);
+            var windup = CurrentCrash == CrashState.Windup;
+            var tip = landed ? _crashTip : windup ? CrashTip() : hitPoint;
             Gizmos.color = crashFlashing ? flashColor : new Color(1f, 0.6f, 0.2f, 0.6f);
-            DrawPrism(tip, left, right, height);
+            DrawCone(tip, landed || windup ? _crashDirection : aim, tuning.crash.HalfAngle * (2f * Mathf.Rad2Deg),
+                tuning.crash.Reach, height, CymbalsTuning.CrashSettings.ArcSegments);
             DrawColumn(tip, combo.hitRadius, height);
 
             // the thrown cymbal's damage column.
@@ -1147,9 +1162,8 @@ namespace Game50033
             Gizmos.DrawLine(bottom - Vector3.right * radius, top - Vector3.right * radius);
         }
 
-        private static void DrawCone(Vector3 origin, Vector3 aim, float angle, float range, float height)
+        private static void DrawCone(Vector3 origin, Vector3 aim, float angle, float range, float height, int segments = 16)
         {
-            const int segments = 16;
             var up = Vector3.up * height;
             var previous = origin;
             for (var i = 0; i <= segments; i++)
@@ -1163,20 +1177,6 @@ namespace Game50033
             Gizmos.DrawLine(previous, origin);
             Gizmos.DrawLine(previous + up, origin + up);
             Gizmos.DrawLine(origin, origin + up);
-        }
-
-        private static void DrawPrism(Vector3 tip, Vector3 left, Vector3 right, float height)
-        {
-            var up = Vector3.up * height;
-            Gizmos.DrawLine(tip, left);
-            Gizmos.DrawLine(left, right);
-            Gizmos.DrawLine(right, tip);
-            Gizmos.DrawLine(tip + up, left + up);
-            Gizmos.DrawLine(left + up, right + up);
-            Gizmos.DrawLine(right + up, tip + up);
-            Gizmos.DrawLine(tip, tip + up);
-            Gizmos.DrawLine(left, left + up);
-            Gizmos.DrawLine(right, right + up);
         }
 
         private static void DrawCircle(Vector3 center, float radius)

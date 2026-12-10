@@ -151,12 +151,20 @@ namespace Game50033
             }
         }
 
-        internal static bool TryActivateTriangle(Reverberation field, ResonatingAttack attack,
-            Vector3 tip, Vector3 left, Vector3 right, Camera camera)
+        internal static bool TryActivateFan(Reverberation field, ResonatingAttack attack,
+            Vector3[] outline, Vector3 direction, Camera camera)
         {
-            return CanActivate(field, attack) && ReverberationOverlap.OverlapsTriangle(field, tip, left, right, camera)
-                && Consume(field, attack, tip, (left + right) * .5f - tip,
-                    ReverberationOverlap.ContactPoint(field, tip, camera, left, right));
+            if (!CanActivate(field, attack)) return false;
+            var tip = outline[0];
+            for (var i = 1; i < outline.Length - 1; i++)
+            {
+                var left = outline[i];
+                var right = outline[i + 1];
+                if (ReverberationOverlap.OverlapsTriangle(field, tip, left, right, camera))
+                    return Consume(field, attack, tip, direction,
+                        ReverberationOverlap.ContactPoint(field, tip, camera, left, right));
+            }
+            return false;
         }
 
         internal static void ActivateInGroundCircle(ResonatingAttack attack, Vector3 centre, float radius)

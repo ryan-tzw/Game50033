@@ -1,6 +1,6 @@
 Shader "Game50033/Cymbals Crash Bands"
 {
-    // presentation only: the Crash pressure wave drawn across the ground triangle.
+    // Presentation only: rounded impact wave and conal damage preview.
     // CymbalsCrashWaves drives the band fronts and fades each frame; this shader cannot hit anything.
     Properties
     {
@@ -10,15 +10,15 @@ Shader "Game50033/Cymbals Crash Bands"
         _Fronts("Band Fronts (normalised radius)", Vector) = (0, 0, 0, 0)
         _BandAlpha("Band Opacity", Vector) = (0, 0, 0, 0)
         _Thickness("Band Thickness", Float) = 0.14
-        _Wash("Wash Opacity", Float) = 0.22
+        _Wash("Wash Opacity", Float) = 0.12
         _WashAlpha("Wash Fade", Float) = 0
-        _Length("Triangle Length (m)", Float) = 1
+        _EdgeTaper("Lateral Taper", Range(0, 1)) = 0.28
         _Preview("Windup Preview", Float) = 0
         _Charge("Preview Charge", Float) = 0
         _PreviewFill("Preview Fill", Float) = 0.2
         _PreviewOutline("Preview Outline", Float) = 0.6
         _OutlineWidth("Preview Outline Width (m)", Float) = 0.04
-        _Reach("Corner Distance (m)", Float) = 1
+        _Reach("Outer Radius (m)", Float) = 1
         _HalfSlope("Half Width Per Metre", Float) = 0.5
         _Breakup("Breakup", Range(0, 1)) = 0.55
         _Cell("Breakup Cell (m)", Float) = 0.07
@@ -42,7 +42,7 @@ Shader "Game50033/Cymbals Crash Bands"
                 half4 _HotColor, _BodyColor, _RimColor;
                 float4 _Fronts, _BandAlpha;
                 float _Thickness, _Wash, _WashAlpha, _Reach, _HalfSlope, _Breakup, _Cell, _Seed;
-                float _Length, _Preview, _Charge, _PreviewFill, _PreviewOutline, _OutlineWidth;
+                float _Preview, _Charge, _PreviewFill, _PreviewOutline, _OutlineWidth, _EdgeTaper;
             CBUFFER_END
 
             struct Attributes { float3 positionOS : POSITION; };
@@ -84,7 +84,8 @@ Shader "Game50033/Cymbals Crash Bands"
                 // windup: the full outline, with a fill that grows from the tip as the slam charges.
                 if (_Preview > 0.5)
                 {
-                    bool outline = toEdge < _OutlineWidth || p.y > _Length - _OutlineWidth;
+                    float flankDistance = toEdge * rsqrt(1 + _HalfSlope * _HalfSlope);
+                    bool outline = flankDistance < _OutlineWidth || (1 - r) * _Reach < _OutlineWidth;
                     bool charged = r < _Charge;
                     bool chargeFront = charged && r > _Charge - _OutlineWidth / max(_Reach, 0.001);
                     if (outline || chargeFront) { color = _RimColor.rgb; alpha = _PreviewOutline; }
@@ -94,10 +95,12 @@ Shader "Game50033/Cymbals Crash Bands"
                     return half4(color, alpha);
                 }
 
-                // a faint, even pressure wash fills whatever the lead band has already swept.
-                half wash = r < _Fronts.x ? _Wash * _WashAlpha : 0;
+                // Keep the outer corners soft as the arc wraps around to the flanks.
+                float lateral = abs(p.x) / halfWidth;
+                float taper = 1 - smoothstep(1 - max(_EdgeTaper, 0.001), 1, lateral);
+                half wash = r < _Fronts.x ? _Wash * _WashAlpha * lerp(0.55, 1, noise) : 0;
 
-                // each band: a hot leading lip and a gold body, broken up more toward its tail.
+                // Each band has a hot leading lip and jade body, broken up more toward its tail.
                 [unroll]
                 for (int i = 0; i < 4; i++)
                 {
@@ -123,6 +126,7 @@ Shader "Game50033/Cymbals Crash Bands"
                     color = _BodyColor.rgb;
                     alpha = floor(wash * 16 + 0.5) / 16;
                 }
+                alpha *= taper;
                 clip(alpha - 0.01);
                 return half4(color, alpha);
             }
