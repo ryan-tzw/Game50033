@@ -22,7 +22,6 @@ MonoBehaviour:
   projectileHeight: 0.25
   warningAppearance: {fileID: 11400000, guid: 7591cc6b826908365b15ec4fb338ff69, type: 2}
   tracerMaterial: {fileID: 2100000, guid: 2ae06c27119704ac183e53030b3d670c, type: 2}
-  rotatingWindup: 0.35
   laneWidth: 0.22
   tracersPerLane: 3
   tracerLength: 0.65

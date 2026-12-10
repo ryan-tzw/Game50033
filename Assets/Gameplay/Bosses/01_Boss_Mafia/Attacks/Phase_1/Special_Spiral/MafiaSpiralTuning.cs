@@ -18,7 +18,6 @@ namespace Game50033
         [Header("Warning")]
         public BossTelegraphAppearance warningAppearance;
         public Material tracerMaterial;
-        [Min(0f)] public float rotatingWindup = .35f;
         [Min(.01f)] public float laneWidth = .22f;
         [Range(2, 4)] public int tracersPerLane = 3;
         [Min(.01f)] public float tracerLength = .65f;
