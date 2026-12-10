@@ -4998,7 +4998,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 1e-45}
+  m_BoundingSphereOverride: {x: 3991.2756, y: 7.564175e+28, z: -1.6e-43, w: NaN}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
@@ -6114,6 +6114,8 @@ MonoBehaviour:
   spawnZone: {fileID: 350140840}
   unreadyZone: {fileID: 694869015}
   tuning: {fileID: 11400000, guid: 3e042fc926cc63d48b4e2136d47bd3be, type: 2}
+  startTitle: {fileID: 879275509}
+  changeTitle: {fileID: 1557389129}
 --- !u!4 &884010938
 Transform:
   m_ObjectHideFlags: 0

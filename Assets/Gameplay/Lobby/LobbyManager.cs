@@ -17,6 +17,8 @@ namespace Game50033
         [SerializeField] private LobbySpawnZone spawnZone;
         [SerializeField] private UnreadyZone unreadyZone;
         [SerializeField] private LobbyTuning tuning;
+        [SerializeField] private LobbyZoneTitle startTitle;
+        [SerializeField] private LobbyZoneTitle changeTitle;
 
         private readonly List<PlayerCharacterSelect> _players = new();
         private readonly Dictionary<CharacterDefinition, PlayerCharacterSelect> _claims = new();
@@ -47,6 +49,8 @@ namespace Game50033
             SelectionLocked = true;
             if (_boundInputManager) _boundInputManager.DisableJoining();
             if (unreadyZone) unreadyZone.gameObject.SetActive(false);
+            if (startTitle) startTitle.gameObject.SetActive(false);
+            if (changeTitle) changeTitle.gameObject.SetActive(false);
         }
 
         /// <summary>True when at least one player joined and every joined player has spawned.</summary>

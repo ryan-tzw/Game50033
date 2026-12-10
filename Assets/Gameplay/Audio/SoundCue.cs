@@ -68,11 +68,14 @@ namespace Game50033
         [Tooltip("One of the files would be picked at random per play")]
         public AudioClip[] clips;
         [Range(0f, 1f)] public float volume = 0.7f;
+        [Tooltip("Base pitch. 1 = normal, below 1 = lower and slower, above 1 = higher and faster.")]
+        [Range(0.5f, 2f)] public float pitch = 1f;
         [Tooltip("Random pitch, plus or minus this fraction")]
         [Range(0f, 0.1f)] public float pitchVariation = 0.02f;
         [Tooltip("Minimum time between sound plays to prevent audio spam from rapid hits or ticks.")]
         [Min(0f)] public float minInterval = 0.05f;
         [Tooltip("Prioritises Resonance, blocks, parries")]
+
         public bool important;
 
         [NonSerialized] private float _lastPlayedAt = float.NegativeInfinity;
@@ -126,7 +129,7 @@ namespace Game50033
             ForgetDestroyedSources();
             OneShots[source] = transition;
             Configure(source, clip, output, level, ignoreListenerPause);
-            source.pitch = 1f + UnityEngine.Random.Range(-pitchVariation, pitchVariation);
+            source.pitch = pitch * (1f + UnityEngine.Random.Range(-pitchVariation, pitchVariation));
             source.Play();
             Object.Destroy(go, clip.length / Mathf.Max(0.01f, source.pitch) + 0.1f);
             return true;
@@ -141,7 +144,7 @@ namespace Game50033
             if (clip == null) return false;
             Configure(source, clip, source.outputAudioMixerGroup, level, source.ignoreListenerPause);
             source.loop = loop;
-            source.pitch = 1f;
+            source.pitch = pitch;
             source.Play();
             return true;
         }
@@ -167,8 +170,9 @@ namespace Game50033
             ForgetDestroyedSources();
             OneShots[echo] = false;
             Configure(echo, clip, source.outputAudioMixerGroup, source.volume * 0.45f, false);
+            echo.pitch = pitch;
             echo.PlayDelayed(0.1f);
-            Object.Destroy(echo.gameObject, clip.length + 0.2f);
+            Object.Destroy(echo.gameObject, clip.length / Mathf.Max(0.01f, pitch) + 0.2f);
         }
 
         private AudioClip Pick()

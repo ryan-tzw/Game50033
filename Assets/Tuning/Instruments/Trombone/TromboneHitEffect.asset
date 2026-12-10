@@ -13,8 +13,29 @@ MonoBehaviour:
   m_Name: TromboneHitEffect
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.HitEffect
   rendering:
+    material: {fileID: 0}
     layer: PixelWorldVFX
+    pixelsPerUnit: 50
   proceduralImpact: {fileID: 11400000, guid: 83df3c93d30345538adbf16874648c0a, type: 2}
+  impactSprite:
+    normal:
+      frameStrip: {fileID: 0}
+      frameCount: 4
+      frameDuration: 0.04
+      scale: 1
+      color: {r: 1, g: 1, b: 1, a: 1}
+    big:
+      frameStrip: {fileID: 0}
+      frameCount: 4
+      frameDuration: 0.05
+      scale: 1
+      color: {r: 1, g: 1, b: 1, a: 1}
+    resonance:
+      frameStrip: {fileID: 0}
+      frameCount: 4
+      frameDuration: 0.05
+      scale: 1
+      color: {r: 1, g: 1, b: 1, a: 1}
   particles:
     normalPrefab: {fileID: 0}
     bigPrefab: {fileID: 0}

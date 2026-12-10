@@ -110,17 +110,17 @@ namespace Game50033
         private IEnumerator PlayResonanceCompletion(ResonanceActivation activation)
         {
             var visuals = activation.Effect.Visuals;
+            var creator = activation.Creator.Character.DisplayName;
             if (visuals != null && visuals.rendering.material != null)
                 yield return new WaitForSeconds(visuals.activation.completeDuration);
             if (resonanceAudio == null) yield break;
             Play(resonanceAudio.resonance);
-            Play(activation.Effect switch
+            Play(creator switch
             {
-                BurstEffect => resonanceAudio.burst,
-                SustainEffect => resonanceAudio.sustain,
-                RepriseEffect => resonanceAudio.reprise,
-                EncoreEffect => resonanceAudio.encore,
-                AmpEffect => resonanceAudio.amp,
+                "Cymbals" => resonanceAudio.cymbals,
+                "Guitar" => resonanceAudio.guitar,
+                "Flute" => resonanceAudio.flute,
+                "Trombone" => resonanceAudio.trombone,
                 _ => null
             });
         }
