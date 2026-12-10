@@ -142,7 +142,7 @@ namespace Game50033
             }
         }
 
-        protected void LateUpdate()
+        protected virtual void LateUpdate()
         {
             if (_lockPosition) transform.position = _lockedPosition;
         }
@@ -152,15 +152,7 @@ namespace Game50033
             if (!isActiveAndEnabled || _destroying) return;
             if (other.TryGetComponent(out Player player))
             {
-                if (_parriedBy != null && _parriedBy.Contains(player)) return;
-                var incomingFrom = -_targetDirection;
-                if (incomingFrom == Vector3.zero) incomingFrom = transform.position - player.transform.position;
-                bool hit = player.Health.TryTakeDamage(1, incomingFrom);
-                if (!hit) return;
-                Debug.Log("Player damaged");
-                if (_targetedBossAttack != null) _targetedBossAttack.PlayImpactSound();
-
-                if (!_piercing) DestroyProjectile();
+                if (TryDamagePlayer(player) && !_piercing) DestroyProjectile();
                 return;
             }
 
@@ -189,6 +181,18 @@ namespace Game50033
             }
 
 
+        }
+
+        protected bool TryDamagePlayer(Player player)
+        {
+            if (_parriedBy != null && _parriedBy.Contains(player)) return false;
+            var incomingFrom = -_targetDirection;
+            if (incomingFrom == Vector3.zero) incomingFrom = transform.position - player.transform.position;
+            if (!player.Health.TryTakeDamage(1, incomingFrom)) return false;
+
+            Debug.Log("Player damaged");
+            if (_targetedBossAttack != null) _targetedBossAttack.PlayImpactSound();
+            return true;
         }
 
         protected virtual void WindUpAttack()
@@ -225,9 +229,11 @@ namespace Game50033
             MoveTowards(position);
             // Debug.Log($"Projectile: {_target} to {_newTarget}, moving towards {position}");
 
-            if (t >= 1f && _destroyOnArrival) DestroyProjectile();
-            if (_elapsed >= _windUpDuration + _activeDuration + 0.1f) DestroyProjectile();
+            if (t >= 1f && _destroyOnArrival) OnArrival();
+            else if (_elapsed >= _windUpDuration + _activeDuration + 0.1f) DestroyProjectile();
         }
+
+        protected virtual void OnArrival() => DestroyProjectile();
 
         protected virtual void HideBoss() { } //Mainly for Charge
 
