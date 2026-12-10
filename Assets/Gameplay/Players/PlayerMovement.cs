@@ -34,9 +34,12 @@ namespace Game50033
         public event Action<Vector3> DodgeStarted;
         private bool _dodgeAvoidanceReported;
         public event Action<float> GroundDistanceWalked;
+        internal event Action<Vector3> DodgeGroundTravelled;
         public event Action<bool> DodgeEnded;
 
         public Vector3 MoveDirection { get; private set; }
+        internal float BaseWalkSpeed => movementTuning.moveSpeed;
+        internal float AverageDodgeSpeed => dodgeTuning.dodgeDistance / Mathf.Max(0.01f, dodgeTuning.dodgeDuration);
         public Vector3 FacingDirection { get; private set; } = Vector3.forward;
         internal Vector3 EntranceVelocity { get; private set; }
         public bool IsDodging { get; private set; }
@@ -241,11 +244,12 @@ namespace Game50033
             var from = transform.position;
             bool walking = canMove && !dodging && !wasDisplacing && MoveDirection.sqrMagnitude > 0.001f;
             _controller.Move(displacement);
-            if (walking && _controller.isGrounded)
+            if ((walking || dodging) && _controller.isGrounded)
             {
                 Vector3 travel = transform.position - from;
                 travel.y = 0f;
-                GroundDistanceWalked?.Invoke(travel.magnitude);
+                if (walking) GroundDistanceWalked?.Invoke(travel.magnitude);
+                else DodgeGroundTravelled?.Invoke(travel);
             }
             if (dodging && !IsDodging) DodgeEnded?.Invoke(true);
         }

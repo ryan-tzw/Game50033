@@ -26,6 +26,8 @@ Shader "Game50033/Cymbals Crash Particle"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            #include "Assets/Rendering/DustPuff.hlsl"
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _HotColor, _BodyColor, _RimColor, _DeepColor;
                 float _Shape, _Shards;
@@ -123,13 +125,7 @@ Shader "Game50033/Cymbals Crash Particle"
             // a puff that swells and thins out, with a ragged edge.
             half4 Dust(float2 c, float age, float seed)
             {
-                float r = length(c);
-                float radius = lerp(0.45, 1.0, 1 - pow(1 - age, 2));
-                float theta = atan2(c.y, c.x);
-                float ragged = 0.85 + 0.15 * Hash(floor(theta * 2.5 + seed * 7.0));
-                if (r > radius * ragged) return 0;
-                half alpha = Step4(pow(1 - age, 1.4) * (r < radius * 0.55 ? 1.0 : 0.6));
-                return half4(1, 1, 1, alpha);
+                return half4(1, 1, 1, Step4(DustPuffOpacity(c, age, seed)));
             }
 
             // a diamond streak for the sidewash; the renderer stretches it along the velocity.
