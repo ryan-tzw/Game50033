@@ -203,7 +203,7 @@ MonoBehaviour:
     burstReverberation: {fileID: 2889904791511872818, guid: b9c3d9e891a3c6b46bcaa981eac63eaf, type: 3}
     burstStrength: 1
     burstRadius: 1.5
-    dashSpeed: 10
+    dashSpeed: 15
     catchOffset: 0.2
     dashDamage: 100
     dashEasing:
