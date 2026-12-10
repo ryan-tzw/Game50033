@@ -66,6 +66,7 @@ namespace Game50033
         private bool _specialRequiresRelease = true;
         private bool _paused;
         private Vector3 _movementVelocity;
+        private string _reportedInputBlock;
 
         internal bool SpecialRequiresRelease => _specialRequiresRelease;
 
@@ -115,9 +116,14 @@ namespace Game50033
         private Vector3 ProjectilePosition => projectileOrigin != null
             ? projectileOrigin.position : transform.position + Vector3.up * 0.25f;
 
-        private bool HasInputControl => Application.isFocused && !_paused
-            && Player.isActiveAndEnabled && Player.HasActiveInput
-            && flow != null && flow.isActiveAndEnabled;
+        private string InputBlockReason => _paused ? "application paused"
+            : !Application.isFocused ? "application unfocused"
+            : !Player.isActiveAndEnabled ? "player disabled"
+            : !Player.HasActiveInput ? "gameplay input inactive"
+            : flow == null || !flow.isActiveAndEnabled ? "Flow inactive"
+            : null;
+
+        private bool HasInputControl => InputBlockReason == null;
 
         private bool HasControl => HasInputControl && !Player.Health.IsDowned && !Player.Movement.IsDodging;
 
@@ -180,14 +186,38 @@ namespace Game50033
             }
             SceneManager.activeSceneChanged -= HandleSceneChanged;
             _gameplayReady = false;
+            _movementVelocity = Vector3.zero;
+            _reportedInputBlock = null;
             SuspendVoices();
             base.OnDisable();
         }
 
         private void LateUpdate()
         {
+            // The movement tick can be skipped during a freeze or while the player is disabled.
+            if (!Player.isActiveAndEnabled || !Player.HasActiveInput || !Player.Movement.isActiveAndEnabled
+                || Player.Health.IsDowned || Player.IsHitStunned || Player.Movement.IsDodging)
+            {
+                _movementVelocity = Vector3.zero;
+            }
+
+            var inputBlock = InputBlockReason;
+            if (inputBlock == null && IsCharging && !Player.SpecialInputEnabled)
+                inputBlock = "Special input inactive during charge";
+
+            // Record ability-only control losses while investigating the original playtest trigger.
+            if (inputBlock != null && inputBlock != _reportedInputBlock && Player.CanMove)
+            {
+                Debug.Log($"Flute abilities cancelled while movement is available: {inputBlock}.", this);
+                _reportedInputBlock = inputBlock;
+            }
+            else if (inputBlock == null)
+            {
+                _reportedInputBlock = null;
+            }
+
             // Preserve the join/confirm guard and cancel without firing when control disappears.
-            if (!HasInputControl || Player.Health.IsDowned || (IsCharging && !Player.SpecialInputEnabled))
+            if (inputBlock != null || Player.Health.IsDowned)
             {
                 _gameplayReady = false;
                 Cancel();
@@ -196,7 +226,6 @@ namespace Game50033
             if (Player.Movement.IsDodging)
             {
                 _gameplayReady = false;
-                _movementVelocity = Vector3.zero;
                 _specialRequiresRelease = true;
                 if (CurrentAction != Action.None) InterruptAttack();
                 return;
@@ -527,6 +556,7 @@ namespace Game50033
         internal override void InterruptForDamage()
         {
             ReleaseInterruptedCharge();
+            _movementVelocity = Vector3.zero;
             Cancel();
         }
 
@@ -540,7 +570,6 @@ namespace Game50033
 
         private void CancelAction(bool preserveSpeedReward)
         {
-            _movementVelocity = Vector3.zero;
             EndAction();
             if (!Player.isActiveAndEnabled || !Player.HasActiveInput || SoundCue.IsChangingScene)
                 SuspendVoices();
@@ -622,6 +651,7 @@ namespace Game50033
 
         public override void ResetForEncounter()
         {
+            _movementVelocity = Vector3.zero;
             base.ResetForEncounter();
             flow.ResetForEncounter();
         }
@@ -629,6 +659,7 @@ namespace Game50033
         private void HandleSceneChanged(Scene previous, Scene current)
         {
             _gameplayReady = false;
+            _movementVelocity = Vector3.zero;
             Cancel();
         }
 

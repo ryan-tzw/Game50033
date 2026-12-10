@@ -38,7 +38,7 @@ namespace Game50033
             _streams = Mathf.Clamp(tuning.streams, 1, 12);
             _interval = Mathf.Max(.01f, tuning.shotInterval);
             _initialAngle = 60f * Random.Range(0, 6);
-            _rotateAt = Mathf.Max(0f, windUpTime - tuning.rotatingWindup);
+            _rotateAt = windUpTime;
             _startedAt = Time.timeAsDouble;
             _emittedWaves = 0;
             _running = true;
