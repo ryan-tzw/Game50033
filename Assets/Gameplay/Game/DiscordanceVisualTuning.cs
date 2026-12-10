@@ -18,6 +18,10 @@ namespace Game50033
 
         [Header("Meter")]
         [Min(0f)] public float meterSpray = 1f;
+        [Tooltip("Size multiplier for the main particles falling from the meter.")]
+        [Min(0f)] public float meterFleckSize = 1.6f;
+        [Tooltip("Size multiplier for the fragments released when a meter particle splits.")]
+        [Min(0f)] public float meterFleckFragmentSize = 1.3f;
         [Min(0f)] public float meterOverprintOffset = 1.45f;
         [Min(0f)] public float stageTwoShake = .65f;
         [Min(0f)] public float overchargedShake = 1.7f;

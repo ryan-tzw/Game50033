@@ -22,6 +22,8 @@ MonoBehaviour:
   overchargedIntensity: 1.42
   motionSpeed: 1
   meterSpray: 1
+  meterFleckSize: 1.6
+  meterFleckFragmentSize: 1.3
   meterOverprintOffset: 1.45
   stageTwoShake: 0.65
   overchargedShake: 1.7

@@ -478,16 +478,6 @@ namespace Game50033
 
         private void PresentDiscordance(int level, float release)
         {
-            if (level == 0 && release >= 1f)
-            {
-                ClearInk();
-            }
-            else
-            {
-                var pulse = _inkFeedback.PulseProgress(discordanceVisuals.thresholdPulseDuration);
-                _inkVisible = _meterInk.Present(level, _displayedDiscordance, pulse, release, _removedInk);
-            }
-
             var shake = level >= 3 ? discordanceVisuals.overchargedShake : level == 2 ? discordanceVisuals.stageTwoShake : 0f;
             shake *= Ease(release);
             var time = Time.time * discordanceVisuals.motionSpeed;
@@ -496,12 +486,25 @@ namespace Game50033
                 ? discordanceVisuals.impactShakeAmplitude * (1f - Ease(sinceImpact / discordanceVisuals.impactShakeDuration))
                     * Mathf.Cos(sinceImpact * 76f)
                 : 0f;
-            _discordanceBar.style.translate = new Translate(Mathf.Sin(time * 32f) * shake - kick,
+            var offset = new Vector2(Mathf.Sin(time * 32f) * shake - kick,
                 Mathf.Sin(time * 43f) * shake * .45f + kick * .3f);
+
+            if (level == 0 && release >= 1f)
+            {
+                ClearInk();
+            }
+            else
+            {
+                var pulse = _inkFeedback.PulseProgress(discordanceVisuals.thresholdPulseDuration);
+                _inkVisible = _meterInk.Present(level, _displayedDiscordance, pulse, release, offset, _removedInk);
+            }
+
+            _discordanceBar.style.translate = new Translate(offset.x, offset.y);
         }
 
         private void ClearInk()
         {
+            _meterInk?.ClearSpray();
             if (!_inkVisible) return;
             _inkVisible = false;
             _meterInk.style.display = DisplayStyle.None;
