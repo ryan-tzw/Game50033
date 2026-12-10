@@ -2,6 +2,7 @@
 #define UNIVERSAL_FORWARD_LIT_PASS_INCLUDED
 
 #include "SimpleNoise.hlsl"
+#include "../VolumetricFire/FireLightField.hlsl"
 
 float3 AdjustSaturation(float3 color, float saturation)
 {
@@ -64,9 +65,7 @@ struct Varyings
     half4 tangentWS                : TEXCOORD3;    // xyz: tangent, w: sign
 #endif
 
-#if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS) || defined(_RECEIVE_FILTERED_SPOT_SHADOWS)
     float3 casterPositionWS         : TEXCOORD4;
-#endif
 
 #ifdef _ADDITIONAL_LIGHTS_VERTEX
     half4 fogFactorAndVertexLight   : TEXCOORD5; // x: fogFactor, yzw: vertex light
@@ -194,9 +193,7 @@ Varyings LitPassVertex(Attributes input)
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
     VertexPositionInputs vertexInput = GetVertexPositionInputs(input.positionOS.xyz);
-#if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS) || defined(_RECEIVE_FILTERED_SPOT_SHADOWS)
     output.casterPositionWS = vertexInput.positionWS;
-#endif
     
     // modifications start here
     
@@ -405,6 +402,7 @@ void LitPassFragment(
 #endif
 
     InitializeBakedGIData(input, inputData);
+    inputData.bakedGI += SampleFireLightField(input.casterPositionWS);
 
 #ifdef FILTERED_PUNCTUAL_SHADOWS
     // sample the physical caster surface while keeping billboard position for lighting.

@@ -82,6 +82,7 @@ namespace Game50033
                 _ => null,
             });
             volume.SetReadability(height, density);
+            volume.SetLightField(_tuning.lightField, transform.position.y);
             volume.Ignite();
             return volume;
         }

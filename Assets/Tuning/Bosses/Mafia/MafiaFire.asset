@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: MafiaFire
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.MafiaFireTuning
   volumePrefab: {fileID: 4978544637202600830, guid: ce7f1d2fbcd6d933cac9d7984fb05e52, type: 3}
+  lightField: {fileID: 11400000, guid: f901db6f32dd4699e8b18f804a82c455, type: 2}
   boundaryMaterial: {fileID: 2100000, guid: d08c3c33a67f4af56907e0d38900bb13, type: 2}
   warningAppearance: {fileID: 11400000, guid: 7591cc6b826908365b15ec4fb338ff69, type: 2}
   molotovWarning: {fileID: 7529340598903449224, guid: 12d5e5c9c8499824780a1a601f527cc6, type: 3}

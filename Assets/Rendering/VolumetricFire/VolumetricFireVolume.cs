@@ -2,6 +2,7 @@ namespace Game50033
 {
     using System.Collections.Generic;
     using UnityEngine;
+    using UnityEngine.Rendering;
 
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class VolumetricFireVolume : MonoBehaviour
@@ -15,8 +16,18 @@ namespace Game50033
         [SerializeField, Min(0f)] private float innerRadius;
         [SerializeField] private float seed;
         [SerializeField] private bool igniteOnEnable = true;
+        [SerializeField] private FireLightFieldTuning lightField;
 
         private static readonly List<VolumetricFireVolume> Active = new();
+        internal static IReadOnlyList<VolumetricFireVolume> ActiveVolumes => Active;
+        internal FireLightFieldTuning LightField => lightField;
+        internal float LightFieldFloor => _lightFieldFloor ?? transform.position.y;
+
+        private float? _lightFieldFloor;
+
+        private static readonly int LightSeedId = Shader.PropertyToID("_FireLightSeed");
+        private Material _lightMaterial;
+        private int _lightPass = -1;
         private MeshRenderer _renderer;
         private MaterialPropertyBlock _properties;
         private VolumetricFireTuning _shadingOverride;
@@ -64,6 +75,29 @@ namespace Game50033
         }
 
         private void LateUpdate() => Present();
+
+        internal void SetLightField(FireLightFieldTuning field, float floor)
+        {
+            lightField = field;
+            _lightFieldFloor = floor;
+        }
+
+        internal bool CanIlluminate(int layerMask)
+        {
+            if (!LightField || !LightField.masterEnabled || LightField.intensity <= 0f || !_renderer.enabled ||
+                (layerMask & (1 << gameObject.layer)) == 0) return false;
+
+            var material = _renderer.sharedMaterial;
+            if (material != _lightMaterial)
+            {
+                _lightMaterial = material;
+                _lightPass = material ? material.FindPass("Fire Light Field") : -1;
+            }
+            return _lightPass >= 0;
+        }
+
+        internal void DrawIllumination(RasterCommandBuffer cmd) =>
+            cmd.DrawProcedural(Matrix4x4.identity, _lightMaterial, _lightPass, MeshTopology.Quads, 4, 1, _properties);
 
         internal void SetShadingOverride(VolumetricFireTuning value) => _shadingOverride = value;
 
@@ -190,6 +224,9 @@ namespace Game50033
                 _properties.SetVector("_FireRingTiming", _ringTiming);
                 _properties.SetFloat("_FireEmbers", _ringEmbers);
             }
+            if (LightField)
+                _properties.SetFloat(LightSeedId, seed + transform.position.x * .37f + transform.position.z * .61f);
+
             _properties.SetVector("_Cool", tuning.cool);
             _properties.SetVector("_Warm", tuning.warm);
             _properties.SetVector("_Hot", tuning.hot);

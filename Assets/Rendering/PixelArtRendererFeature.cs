@@ -31,6 +31,7 @@ namespace Game50033
         public Vector2Int Resolution => resolution;
 
         private PixelArtPass _pass;
+        private FireLightField _fireLightField;
         private CombatMeterCompositePass _meterComposite;
         private Material _meterMaterial;
         private Material _depthCopyMaterial;
@@ -46,6 +47,9 @@ namespace Game50033
                 // urp resolves the scene and final post pass before drawing the screen overlay ui.
                 renderPassEvent = RenderPassEvent.AfterRendering
             };
+            _fireLightField = new FireLightField { renderPassEvent = RenderPassEvent.BeforeRenderingOpaques };
+            RenderPipelineManager.beginCameraRendering -= ResetFireLight;
+            RenderPipelineManager.beginCameraRendering += ResetFireLight;
             _pass = new PixelArtPass
             {
                 renderPassEvent = RenderPassEvent.BeforeRenderingTransparents,
@@ -58,12 +62,17 @@ namespace Game50033
             _pass.Setup(resolution, worldLayers, toonLayers, spriteLayers, weaponLayers, floorLayers, transparentWorldLayers, toonOverrideShader, edgeDetectMat, worldOutlineMat, worldOutlineTuning);
             _pass.CaptureCombatMeters = _meterMaterial != null && renderingData.cameraData.cameraType == CameraType.Game
                 && CharacterCombatHud.VisibleMeterCount > 0;
+            if (VolumetricFireVolume.ActiveVolumes.Count > 0) renderer.EnqueuePass(_fireLightField);
             renderer.EnqueuePass(_pass);
             if (_pass.CaptureCombatMeters) renderer.EnqueuePass(_meterComposite);
         }
 
+        private void ResetFireLight(ScriptableRenderContext context, Camera camera) => FireLightField.ResetCamera(context);
+
         protected override void Dispose(bool disposing)
         {
+            RenderPipelineManager.beginCameraRendering -= ResetFireLight;
+            Shader.SetGlobalVector("_CrescendoFireLightReceiver", Vector4.zero);
             CoreUtils.Destroy(_meterMaterial);
             CoreUtils.Destroy(_depthCopyMaterial);
         }
@@ -822,6 +831,8 @@ namespace Game50033
 
                 if (volumeComposite)
                     RecordVolumetricFire(renderGraph, renderingData, cameraData, lightData, lowResColorDesc, characterDepth, fullRes, volumeComposite);
+
+                FireLightField.RecordPreview(renderGraph, frameData, fullRes);
 
                 // all subsequent URP passes will use these
                 resourceData.cameraColor = fullRes;

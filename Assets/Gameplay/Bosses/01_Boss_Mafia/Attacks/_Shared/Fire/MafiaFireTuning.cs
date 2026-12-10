@@ -7,6 +7,7 @@ namespace Game50033
     {
         [Header("Presentation")]
         public VolumetricFireVolume volumePrefab;
+        public FireLightFieldTuning lightField;
         public Material boundaryMaterial;
         public BossTelegraphAppearance warningAppearance;
         public BaseTelegraphEffect molotovWarning;
