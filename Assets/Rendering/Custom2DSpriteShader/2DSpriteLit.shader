@@ -87,7 +87,7 @@ Shader "Experimental/2D Sprite Lit"
         [ToggleUI] _ReceiveShadows("Receive Shadows", Float) = 1.0
         [Toggle(_RECEIVE_PLAYER_SHADOWS)] _ReceivePlayerShadows("Exclude Weapon Shadows", Float) = 0.0
         [Toggle(_RECEIVE_WEAPON_SHADOWS)] _ReceiveWeaponShadows("Environment Shadows Only", Float) = 0.0
-        [Toggle(_RECEIVE_FILTERED_SPOT_SHADOWS)] _ReceiveFilteredSpotShadows("Environment Spotlight Shadows Only", Float) = 0.0
+        [Toggle(_RECEIVE_FILTERED_SPOT_SHADOWS)] _ReceiveFilteredSpotShadows("Environment Point and Spot Shadows Only", Float) = 0.0
         // Editmode props
         _QueueOffset("Queue offset", Float) = 0.0
 

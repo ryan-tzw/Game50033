@@ -3515,7 +3515,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.EncounterManager
   gameManager: {fileID: 67334787}
-  discordance: {fileID: 11400000, guid: b3a6765d1f1dea940982a413745a72f4, type: 2}
+  discordance: {fileID: 11400000, guid: fdfc13a11ce0ed825994cc9b59d6ac4b, type: 2}
   bosses:
   - {fileID: 4370153971446817842}
   spawnPoints:
