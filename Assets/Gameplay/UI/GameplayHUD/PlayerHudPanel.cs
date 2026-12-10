@@ -32,6 +32,7 @@ namespace Game50033
         private readonly Label _revivalCountdown;
         private PlayerHealth _revivalHealth;
         private float _revivalFlashAt = float.NegativeInfinity;
+        private float _gameplayGroupWidth, _gameplayGroupLeft;
         private readonly VisualElement _portrait;
         private VisualElement[] _portraits = System.Array.Empty<VisualElement>();
         private CharacterRoster _shownRoster;
@@ -92,6 +93,7 @@ namespace Game50033
             _inspectHint = this.Q("inspect-hint");
             _inspectKey = this.Q<Label>("inspect-key");
             _inspectCaption = this.Q<Label>("inspect-caption");
+            _inspectCaption.RegisterCallback<GeometryChangedEvent>(_ => UpdateGameplayFilterBounds());
             _inspectName = this.Q<Label>("inspect-name");
             _inspectCategory = this.Q("inspect-type");
             _inspectEffects = this.Q("inspect-effects");
@@ -243,9 +245,11 @@ namespace Game50033
             style.marginLeft = style.marginRight = _tuning.playerGap * 0.5f;
             _abilitiesView.ApplyInspectionSurface(_inspectSurface);
             _gameplay.style.height = controlsHeight;
-            _gameplayGroup.style.width = _revivalFlash.style.width = groupWidth;
+            _gameplayGroupWidth = groupWidth;
+            _gameplayGroupLeft = groupLeft;
+            _revivalFlash.style.width = groupWidth;
             _gameplayGroup.style.height = _revivalFlash.style.height = controlsHeight;
-            _gameplayGroup.style.left = _revivalFlash.style.left = groupLeft;
+            _revivalFlash.style.left = groupLeft;
             _gameplayGroup.style.bottom = 0f;
             _revivalFlash.style.backgroundColor = foreground;
             _revivalCountdown.style.unityFontDefinition = FontDefinition.FromFont(
@@ -286,6 +290,7 @@ namespace Game50033
             _inspectCaption.style.unityTextOutlineWidth = 0.75f;
             _inspectCaption.style.unityFontStyleAndWeight = FontStyle.Bold;
             _inspectCaption.style.fontSize = _tuning.previewFontSize * 0.85f;
+            UpdateGameplayFilterBounds();
             _inspectName.style.unityFontDefinition = headingFont;
             _inspectName.style.unityFontStyleAndWeight = FontStyle.Normal;
             _inspectName.style.fontSize = _tuning.previewFontSize * 1.35f;
@@ -308,6 +313,24 @@ namespace Game50033
             _mode = null;
             MarkDirtyRepaint();
             _hearts.Configure(_tuning);
+        }
+
+        private void UpdateGameplayFilterBounds()
+        {
+            // The centered caption can paint beyond its label. Give the downed filter room
+            // for that text and its outline while keeping the hint and portrait in place.
+            var caption = _inspectCaption.layout;
+            var inset = 0f;
+            if (_inspectCaption.panel != null && float.IsFinite(caption.width))
+            {
+                var textWidth = _inspectCaption.MeasureTextSize(_inspectCaption.text, 0f, MeasureMode.Undefined,
+                    0f, MeasureMode.Undefined).x;
+                inset = Mathf.Ceil(Mathf.Max(0f, (textWidth - caption.width) * 0.5f
+                    + _inspectCaption.resolvedStyle.unityTextOutlineWidth - caption.xMin));
+            }
+            _gameplayGroup.style.left = _gameplayGroupLeft - inset;
+            _gameplayGroup.style.width = _gameplayGroupWidth + inset;
+            _inspectHint.style.left = _portrait.style.left = inset;
         }
 
         public void Refresh(LobbyManager lobby = null)
