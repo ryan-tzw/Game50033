@@ -9,8 +9,10 @@
                     <ui:VisualElement picking-mode="Ignore" style="flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap;">
                         <ui:Label name="objective" text="Gather by the dummy" picking-mode="Ignore"
                                   style="color: rgb(243, 228, 207); font-size: 22px; white-space: normal; flex-shrink: 1; margin: 0;"/>
-                        <ui:Label name="progress" text="0 / 2" picking-mode="Ignore"
-                                  style="color: rgb(243, 228, 207); font-size: 18px; margin: 0 0 0 8px;"/>
+                        <ui:VisualElement picking-mode="Ignore" style="margin-left: 8px;">
+                            <ui:Label name="progress" text="0 / 2" picking-mode="Ignore"
+                                      style="color: rgb(243, 228, 207); font-size: 18px; margin: 0;"/>
+                        </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:Instance template="tutorial-players" name="individual-progress" style="margin-top: 6px;"/>
                     <ui:Label name="hint" text="Everyone needs to stand in the lit circle." picking-mode="Ignore"
