@@ -46,7 +46,7 @@ MonoBehaviour:
     text: 'On the bottom of the screen, you can see that you all each have 4 different
       abilities.
 
-      3 attacks and 1 defensive abilities.'
+      3 attacks and 1 defensive ability.'
   - id: tutorial_abilities_read
     speaker: 6
     text: You can hold [Inspect] to read each of your abilities.
@@ -61,54 +61,67 @@ MonoBehaviour:
       badges above some of your abilities.'
   - id: tutorial_rev_icon
     speaker: 6
-    text: '<sprite="AbilityKeywordIcons" name="REV"> icon represents reverberation abilities.
+    text: '<sprite="AbilityKeywordIcons" name="REV"> icon represents reverberation
+      abilities.
 
-      It allows you to set up
-      opportunities for your teammates to do additional damage.'
+      It allows you to set up opportunities for your teammates
+      to do additional damage.'
   - id: tutorial_res_icon
     speaker: 6
     text: '<sprite="AbilityKeywordIcons" name="RES"> icon represents resonance abilities.
 
-      It allows you to trigger your
-      teammates reverberation abilities '
+      It
+      allows you to trigger your teammates reverberation abilities <sprite="AbilityKeywordIcons"
+      name="REV"> '
   - id: tutorial_rev_res_info
     speaker: 6
-    text: Take note that you cannot trigger your own reverberation attacks.
+    text: 'Take note that you cannot trigger your own reverberation attacks and that
+      they only last for a few seconds.
+
+      So, timing is key!
+
+'
   - id: tutorial_rev_res_test
     speaker: 6
-    text: Now go ahead, give it a try on me.
+    text: Now go ahead and give it a try on me.
+  - id: tutorial_rev_res_complete
+    speaker: 6
+    text: "Nicely Done. \nNow onto the more important matter..."
   - id: tutorial_discordance
     speaker: 6
-    text: 'Nicely Done.
+    text: 'Each boss will have a discordance bar, that will fill gradually throughout
+      the fight.
 
-      Each boss will have a discordance bar, that will fill
-      gradually throughout the fight.
-
-      Taking damage also increases the meter.'
+      Beware that taking damage also increases the meter.'
   - id: tutorial_discordance_phaseOne
     speaker: 6
     text: When the discordance meter passes 33%, the boss will start taking less
       damage from your attacks
   - id: tutorial_discordance_phaseTwo
     speaker: 6
-    text: When the discordance meter passes 66%, the boss will start attacking more
-      frequently.
+    text: If the discordance meter passes 66%, the boss attack intervals are also
+      halved.
   - id: tutorial_discordance_phaseThree
     speaker: 6
-    text: And finally 100%, the bosses's number and speed of projectile will increase
-      significantly.
+    text: 'And finally when the bar is full, the bosses''s idle time is reduced significantly...
+
+      Making
+      the fight much more difficult.'
   - id: tutorial_discordance_counter
     speaker: 6
-    text: "However, fear not! \nLanding a Resonance hit on the boss lowers its Discordance."
+    text: "Fear not though, not all hope is lost... \nEach successful <sprite=\"AbilityKeywordIcons\"
+      name=\"REV\"> Reverberation-Resonance <sprite=\"AbilityKeywordIcons\" name=\"RES\">
+      interactions on the boss lowers its Discordance meter.\nSo you can recover
+      from the fight."
   - id: tutorial_discordance_demo
     speaker: 6
-    text: Give it a shot, Let it rip!
+    text: Here, give it a shot!
   - id: tutorial_discordance_info
     speaker: 6
     text: 'Awesome~
 
-      Just remember to always time your abilites with your teammates
-      and you will be fine.'
+      Just remember to always plan and coordinate your attacks
+      with your teammates, and you got nothing to worry about.'
   - id: tutorial_end
     speaker: 6
-    text: Thats all I got folks. Off you go... goodluck!
+    text: "Well, that's everything you need to know. \nOff you go... goodluck!"

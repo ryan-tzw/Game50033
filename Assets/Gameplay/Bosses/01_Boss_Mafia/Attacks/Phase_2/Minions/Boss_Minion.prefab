@@ -307,11 +307,12 @@ MonoBehaviour:
   telegraphPrefab: {fileID: 7695191250606231188, guid: e9de4ab7bb7818947923325da04d44f7, type: 3}
   projectilePrefab: {fileID: -3003959615465334645, guid: 4fcade416547b2e4ca5525e162a3421e, type: 3}
   attackCooldown: 10
-  startingTimer: 5
+  startingTimer: 8
   windUpTime: 1
   range: 25
   shotHeight: 0.5
   minionPositioning: {fileID: 0}
+  walkInPath: []
   moveSpeed: 5
   projectileSound: {fileID: 8300000, guid: 051dc12b3d96e4146ad47d4542e97bcb, type: 3}
 --- !u!82 &791170672860887762
@@ -327,7 +328,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
-  m_Volume: 0.6
+  m_Volume: 0.45
   m_Pitch: 1
   Loop: 0
   Mute: 0

@@ -1088,7 +1088,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 4.5618e-41, y: 7.495274e-19, z: 3.0952e-41, w: 5.582538e-39}
+  m_BoundingSphereOverride: {x: 0, y: 1.57e-43, z: NaN, w: -1.0883538e-38}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
@@ -5146,7 +5146,7 @@ Light:
   m_BounceIntensity: 1
   m_ColorTemperature: 6570
   m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 4.5452035e+30, y: 1.1706301e-19, z: 41989250, w: 7.365175e+31}
+  m_BoundingSphereOverride: {x: 4.5914e-41, y: 0, z: 0, w: 8.676979}
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
@@ -5726,6 +5726,24 @@ MonoBehaviour:
     goalAmount: 2
     objective: Trigger Resonance
     hint: Use a REV ability. Have a teammate aim a RES attack at the field.
+    taskZone: {fileID: 0}
+    onStepStart:
+      m_PersistentCalls:
+        m_Calls: []
+    onTaskStart:
+      m_PersistentCalls:
+        m_Calls: []
+    onTaskComplete:
+      m_PersistentCalls:
+        m_Calls: []
+  - lineIds:
+    - tutorial_rev_res_complete
+    focusPoint: {fileID: 0}
+    waitForTask: 0
+    goal: 0
+    goalAmount: 0
+    objective: 
+    hint: 
     taskZone: {fileID: 0}
     onStepStart:
       m_PersistentCalls:
