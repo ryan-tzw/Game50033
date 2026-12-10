@@ -11502,6 +11502,7 @@ GameObject:
   - component: {fileID: 958298939}
   - component: {fileID: 958298938}
   - component: {fileID: 958298941}
+  - component: {fileID: 958298942}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -11627,6 +11628,21 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!114 &958298942
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 958298937}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 507136dba51d75841900bbb36674235a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.CameraMovement
+  tuning: {fileID: 11400000, guid: 847490d19f35eec408296ac011955308, type: 2}
+  bossBiasOnly: 1
+  offset: {x: 0, y: 11, z: -11}
 --- !u!1001 &962396177
 PrefabInstance:
   m_ObjectHideFlags: 0

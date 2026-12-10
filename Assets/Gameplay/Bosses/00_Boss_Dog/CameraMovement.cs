@@ -7,7 +7,9 @@ namespace Game50033
     public class CameraMovement : MonoBehaviour
     {
         [SerializeField] private PlayerCameraFollowTuning tuning;
-        private Vector3 Offset => tuning != null ? tuning.cameraOffset : offset;
+        [Tooltip("Only apply the combat bias. Use the scene's camera framing and let its other presentations control the camera.")]
+        [SerializeField] private bool bossBiasOnly;
+        private Vector3 Offset => tuning != null && !bossBiasOnly ? tuning.cameraOffset : offset;
         private bool FollowBeforeIntro => tuning != null && tuning.followPlayersBeforeIntro;
         private float FollowSmoothing => tuning != null ? tuning.followSmoothing : smoothing;
         private float PanSmoothing => tuning != null ? tuning.panSmoothing : panSmoothing;
@@ -36,12 +38,21 @@ namespace Game50033
         private Coroutine _focusRoutine;
         private BossEncounterReveal _bossReveal;
         private GameSession _session;
+        private EncounterManager _encounter;
+        private BaseBoss _encounterBoss;
+        private Vector3 _bossBias;
 
         private void Awake()
         {
             _session = FindFirstObjectByType<GameSession>();
             // the viewpoint authored in the scene is the encounter's fixed camera unless something holds elsewhere.  
             _restLookAt = transform.position - Offset;
+        }
+
+        private void Start()
+        {
+            _encounter = FindFirstObjectByType<EncounterManager>();
+            if (_encounter) _encounterBoss = _encounter.PrimaryBoss;
         }
 
         private Vector3 GetPlayerLookAt()
@@ -144,7 +155,18 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            if (_bossReveal != null) return;
+            // Death cinematics restore the biased framing before handing the camera back.
+            if (_bossReveal != null || (_encounterBoss && _encounterBoss.State == BossState.Dying)) return;
+
+            var nextBias = UpdateBossBias();
+            if (bossBiasOnly)
+            {
+                // Apply only the change in bias so authored framing and additive camera shake are preserved.
+                if (!nextBias.Equals(_bossBias)) transform.position += nextBias - _bossBias;
+                _bossBias = nextBias;
+                return;
+            }
+
             if (_focusRoutine != null && Time.time >= _revealAt)
             {
                 _revealAt = float.PositiveInfinity;
@@ -160,10 +182,28 @@ namespace Game50033
             float speed = (_focusTarget != null || _focusRoutine != null) ? PanSmoothing : FollowSmoothing;
 
             Vector3 desired = lookAt + Offset;
-            if (speed <= 0f)
-                transform.position = desired;
-            else
-                transform.position = Vector3.Lerp(transform.position, desired, 1f - Mathf.Exp(-speed * Time.deltaTime));
+            var basePosition = speed <= 0f ? desired : Vector3.Lerp(transform.position - _bossBias,
+                desired, 1f - Mathf.Exp(-speed * Time.deltaTime));
+            transform.position = basePosition + nextBias;
+            _bossBias = nextBias;
+        }
+
+        private Vector3 UpdateBossBias()
+        {
+            if (!tuning) return Vector3.zero;
+
+            var target = Vector3.zero;
+            if (tuning.enableBossBias && _focusRoutine == null && _encounter && _encounter.IsFightStarted
+                && _encounter.FlowManager && _encounter.FlowManager.State == GameState.Encounter
+                && _encounterBoss && _encounterBoss.isActiveAndEnabled && !_encounterBoss.IsDefeated)
+            {
+                var anchor = _holding ? _holdPoint : _restLookAt;
+                target = _encounterBoss.transform.position - anchor;
+                target.y = 0f;
+                target = Vector3.ClampMagnitude(target * tuning.bossInfluence, tuning.bossMaxOffset);
+            }
+
+            return Vector3.Lerp(_bossBias, target, 1f - Mathf.Exp(-tuning.bossBiasSmoothing * Time.deltaTime));
         }
 
     }
