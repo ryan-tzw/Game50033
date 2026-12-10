@@ -9,6 +9,17 @@ namespace Game50033
 
     internal sealed class FireLightField : ScriptableRenderPass
     {
+        private readonly FireOccluderHeight _heightfield;
+        private ScriptableRenderContext _context;
+        private Camera _camera;
+        private int _worldLayers;
+
+        private static readonly int HeightId = Shader.PropertyToID("_CrescendoFireOccluderHeights");
+        private static readonly int EnvironmentId = Shader.PropertyToID("_CrescendoFireLightEnvironment");
+        private static readonly int ShadowSettingsId = Shader.PropertyToID("_CrescendoFireShadowSettings");
+        private static readonly int ShadowSamplingId = Shader.PropertyToID("_CrescendoFireShadowSampling");
+        private static readonly int SourcePreviewId = Shader.PropertyToID("_CrescendoFireSourcePreview");
+        private static readonly GlobalKeyword ActorShadows = GlobalKeyword.Create("_CRESCENDO_FIRE_ACTOR_SHADOWS");
         private static readonly int TextureId = Shader.PropertyToID("_CrescendoFireLightField");
         private static readonly int BoundsId = Shader.PropertyToID("_CrescendoFireLightBounds");
         private static readonly int ReceiverId = Shader.PropertyToID("_CrescendoFireLightReceiver");
@@ -27,6 +38,10 @@ namespace Game50033
         {
             internal readonly List<VolumetricFireVolume> emitters = new(8);
             internal Vector4 bounds, receivers, emission, noise, orange, yellow;
+            internal Vector4 shadows, sampling, sourcePreview;
+            internal TextureHandle heights;
+            internal bool separateEnvironment;
+            internal int instances;
         }
 
         private sealed class PreviewPassData
@@ -35,8 +50,14 @@ namespace Game50033
             internal Rect viewport, inset;
         }
 
-        internal static void ResetCamera(ScriptableRenderContext context)
+        internal FireLightField(Material occluderMaterial) => _heightfield = new FireOccluderHeight(occluderMaterial);
+
+        internal void SetWorldLayers(int layers) => _worldLayers = layers;
+
+        internal void BeginCamera(ScriptableRenderContext context, Camera camera)
         {
+            _camera = camera;
+            _context = context;
             var cmd = CommandBufferPool.Get();
             cmd.SetGlobalVector(ReceiverId, Vector4.zero);
             context.ExecuteCommandBuffer(cmd);
@@ -64,7 +85,17 @@ namespace Game50033
             var resolution = Mathf.Clamp(tuning.resolution, 64, 1024);
             var size = Vector2.Max(tuning.worldSize, Vector2.one);
             var min = tuning.worldCentre - size * .5f;
-            var texture = graph.CreateTexture(new TextureDesc(resolution, resolution)
+            var bounds = new Vector4(min.x, min.y, 1f / size.x, 1f / size.y);
+            var floor = first.LightFieldFloor;
+            var mode = tuning.shadows;
+            var heights = TextureHandle.nullHandle;
+            if (camera == _camera && (mode != FireLightFieldTuning.ShadowMode.Unshadowed ||
+                tuning.shadowDebugView == FireLightFieldTuning.ShadowDebugView.Heightfield))
+                heights = _heightfield.Record(graph, _context, camera, tuning, _worldLayers, bounds, floor);
+
+            if (!heights.IsValid()) mode = FireLightFieldTuning.ShadowMode.Unshadowed;
+            var actors = mode == FireLightFieldTuning.ShadowMode.EnvironmentAndActors;
+            var textureDesc = new TextureDesc(resolution, resolution)
             {
                 name = "Fire Light Field HDR",
                 format = GraphicsFormat.R16G16B16A16_SFloat,
@@ -72,36 +103,88 @@ namespace Game50033
                 wrapMode = TextureWrapMode.Clamp,
                 clearBuffer = true,
                 clearColor = Color.clear
-            });
+            };
+            var texture = graph.CreateTexture(textureDesc);
+            var environment = TextureHandle.nullHandle;
+            if (actors)
+            {
+                textureDesc.name = "Fire Light Environment Only";
+                environment = graph.CreateTexture(textureDesc);
+            }
 
-            using var builder = graph.AddRasterRenderPass<FieldPassData>("Fire Light Field", out var pass);
+            RecordAccumulation(graph, camera, tuning, bounds, floor, mode, texture, environment, heights, previewSources: false);
+
+            var preview = tuning.shadowDebugView switch
+            {
+                FireLightFieldTuning.ShadowDebugView.Heightfield => heights,
+                FireLightFieldTuning.ShadowDebugView.Illumination => texture,
+                _ => tuning.debugPreview ? texture : TextureHandle.nullHandle
+            };
+            if (tuning.shadowDebugView == FireLightFieldTuning.ShadowDebugView.EmissionSources)
+            {
+                textureDesc.name = "Fire Light Emission Sources";
+                preview = graph.CreateTexture(textureDesc);
+                RecordAccumulation(graph, camera, tuning, bounds, floor, mode, preview,
+                    TextureHandle.nullHandle, TextureHandle.nullHandle, previewSources: true);
+            }
+            if (preview.IsValid()) frameData.GetOrCreate<FieldFrame>().field = preview;
+        }
+
+        private static void RecordAccumulation(RenderGraph graph, Camera camera, FireLightFieldTuning tuning,
+            Vector4 bounds, float floor, FireLightFieldTuning.ShadowMode mode, TextureHandle output,
+            TextureHandle environment, TextureHandle heights, bool previewSources)
+        {
+            using var builder = graph.AddRasterRenderPass<FieldPassData>(
+                previewSources ? "Fire Light Emission Sources" : "Fire Light Field", out var pass);
             pass.emitters.Clear();
-            foreach (var volume in emitters)
+            foreach (var volume in VolumetricFireVolume.ActiveVolumes)
                 if (volume.LightField == tuning && volume.CanIlluminate(camera.cullingMask))
                     pass.emitters.Add(volume);
 
-            pass.bounds = new Vector4(min.x, min.y, 1f / size.x, 1f / size.y);
-            pass.receivers = new Vector4(1f, first.LightFieldFloor, tuning.heightFalloff, tuning.overlapCompression);
+            pass.bounds = bounds;
+            pass.receivers = new Vector4(1f, floor, tuning.heightFalloff, tuning.overlapCompression);
             pass.emission = new Vector4(tuning.intensity, Mathf.Max(.05f, tuning.falloffDistance), tuning.trailIntensity, tuning.intensityVariation);
             pass.noise = new Vector4(Time.time * tuning.slowNoiseSpeed, Time.time * tuning.fastNoiseSpeed,
                 tuning.fastNoiseWeight, tuning.localNoiseScale);
             pass.orange = tuning.warmOrange.linear;
             pass.yellow = tuning.warmYellow.linear;
+            pass.heights = heights;
+            pass.shadows = new Vector4((int)mode, Mathf.Clamp(tuning.shadowSteps, 4, 32), tuning.heightBias, tuning.softness);
+            var sources = Mathf.Clamp(tuning.sourceSamples, 1, 3);
+            pass.sampling = new Vector4(tuning.shadowStrength, tuning.receiverHeight, sources,
+                Mathf.Clamp(tuning.heightfieldResolution, 64, 512));
+            pass.sourcePreview = new Vector4(tuning.debugReceiver.x, tuning.debugReceiver.y, previewSources ? 1f : 0f, 0f);
+            pass.separateEnvironment = environment.IsValid();
+            pass.instances = previewSources ? sources : 1;
 
-            if (tuning.debugPreview) frameData.GetOrCreate<FieldFrame>().field = texture;
-            builder.SetRenderAttachment(texture, 0, AccessFlags.Write);
-            builder.SetGlobalTextureAfterPass(texture, TextureId);
+            if (heights.IsValid()) builder.UseTexture(heights);
+            builder.SetRenderAttachment(output, 0, AccessFlags.Write);
+            if (pass.separateEnvironment)
+            {
+                builder.SetRenderAttachment(environment, 1, AccessFlags.Write);
+                builder.SetGlobalTextureAfterPass(environment, EnvironmentId);
+            }
+            if (!previewSources) builder.SetGlobalTextureAfterPass(output, TextureId);
             builder.AllowGlobalStateModification(true);
             builder.SetRenderFunc(static (FieldPassData data, RasterGraphContext context) =>
             {
                 var cmd = context.cmd;
                 cmd.SetGlobalVector(BoundsId, data.bounds);
-                cmd.SetGlobalVector(ReceiverId, data.receivers);
+                if (data.sourcePreview.z == 0f)
+                {
+                    cmd.SetGlobalVector(ReceiverId, data.receivers);
+                    cmd.SetGlobalVector(ShadowSettingsId, data.shadows);
+                }
+                if (data.heights.IsValid()) cmd.SetGlobalTexture(HeightId, data.heights);
+                cmd.SetGlobalVector(ShadowSamplingId, data.sampling);
+                cmd.SetGlobalVector(SourcePreviewId, data.sourcePreview);
                 cmd.SetGlobalVector(EmitterId, data.emission);
                 cmd.SetGlobalVector(NoiseId, data.noise);
                 cmd.SetGlobalVector(OrangeId, data.orange);
                 cmd.SetGlobalVector(YellowId, data.yellow);
-                foreach (var emitter in data.emitters) emitter.DrawIllumination(cmd);
+                cmd.SetKeyword(ActorShadows, data.separateEnvironment);
+                foreach (var emitter in data.emitters) emitter.DrawIllumination(cmd, data.instances);
+                cmd.SetKeyword(ActorShadows, false);
                 data.emitters.Clear();
             });
         }

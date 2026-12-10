@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 5081907533051185615}
   - component: {fileID: 1627041761190954647}
   - component: {fileID: 4919758599312896812}
+  - component: {fileID: 2671035655084811001}
   m_Layer: 11
   m_Name: SpriteRenderer
   m_TagString: Untagged
@@ -18,6 +19,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &2671035655084811001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3231995453142075047}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e9fe1d8131610b1787a104a1c717320, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.FireShadowActor
+  widthScale: 0.8
+  depth: 0.28
 --- !u!4 &5081907533051185615
 Transform:
   m_ObjectHideFlags: 0

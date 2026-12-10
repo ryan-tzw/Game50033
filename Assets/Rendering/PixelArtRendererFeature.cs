@@ -27,6 +27,7 @@ namespace Game50033
         [SerializeField] private PixelWorldOutlineTuning worldOutlineTuning;
         [SerializeField] private Shader combatMeterShader;
         [SerializeField] private Shader depthCopyShader;
+        [SerializeField] private Shader fireOccluderHeightShader;
 
         public Vector2Int Resolution => resolution;
 
@@ -35,6 +36,7 @@ namespace Game50033
         private CombatMeterCompositePass _meterComposite;
         private Material _meterMaterial;
         private Material _depthCopyMaterial;
+        private Material _fireOccluderMaterial;
 
         public override void Create()
         {
@@ -47,7 +49,9 @@ namespace Game50033
                 // urp resolves the scene and final post pass before drawing the screen overlay ui.
                 renderPassEvent = RenderPassEvent.AfterRendering
             };
-            _fireLightField = new FireLightField { renderPassEvent = RenderPassEvent.BeforeRenderingOpaques };
+            CoreUtils.Destroy(_fireOccluderMaterial);
+            _fireOccluderMaterial = fireOccluderHeightShader ? CoreUtils.CreateEngineMaterial(fireOccluderHeightShader) : null;
+            _fireLightField = new FireLightField(_fireOccluderMaterial) { renderPassEvent = RenderPassEvent.BeforeRenderingOpaques };
             RenderPipelineManager.beginCameraRendering -= ResetFireLight;
             RenderPipelineManager.beginCameraRendering += ResetFireLight;
             _pass = new PixelArtPass
@@ -62,17 +66,23 @@ namespace Game50033
             _pass.Setup(resolution, worldLayers, toonLayers, spriteLayers, weaponLayers, floorLayers, transparentWorldLayers, toonOverrideShader, edgeDetectMat, worldOutlineMat, worldOutlineTuning);
             _pass.CaptureCombatMeters = _meterMaterial != null && renderingData.cameraData.cameraType == CameraType.Game
                 && CharacterCombatHud.VisibleMeterCount > 0;
-            if (VolumetricFireVolume.ActiveVolumes.Count > 0) renderer.EnqueuePass(_fireLightField);
+            if (VolumetricFireVolume.ActiveVolumes.Count > 0)
+            {
+                _fireLightField.SetWorldLayers(worldLayers.value);
+                renderer.EnqueuePass(_fireLightField);
+            }
             renderer.EnqueuePass(_pass);
             if (_pass.CaptureCombatMeters) renderer.EnqueuePass(_meterComposite);
         }
 
-        private void ResetFireLight(ScriptableRenderContext context, Camera camera) => FireLightField.ResetCamera(context);
+        private void ResetFireLight(ScriptableRenderContext context, Camera camera) =>
+            _fireLightField.BeginCamera(context, camera);
 
         protected override void Dispose(bool disposing)
         {
             RenderPipelineManager.beginCameraRendering -= ResetFireLight;
             Shader.SetGlobalVector("_CrescendoFireLightReceiver", Vector4.zero);
+            CoreUtils.Destroy(_fireOccluderMaterial);
             CoreUtils.Destroy(_meterMaterial);
             CoreUtils.Destroy(_depthCopyMaterial);
         }

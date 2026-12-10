@@ -96,8 +96,8 @@ namespace Game50033
             return _lightPass >= 0;
         }
 
-        internal void DrawIllumination(RasterCommandBuffer cmd) =>
-            cmd.DrawProcedural(Matrix4x4.identity, _lightMaterial, _lightPass, MeshTopology.Quads, 4, 1, _properties);
+        internal void DrawIllumination(RasterCommandBuffer cmd, int instances = 1) =>
+            cmd.DrawProcedural(Matrix4x4.identity, _lightMaterial, _lightPass, MeshTopology.Quads, 4, instances, _properties);
 
         internal void SetShadingOverride(VolumetricFireTuning value) => _shadingOverride = value;
 

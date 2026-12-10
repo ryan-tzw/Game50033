@@ -5,6 +5,9 @@ namespace Game50033
     [CreateAssetMenu(menuName = "Crescendo/Rendering/Fire Light Field")]
     public sealed class FireLightFieldTuning : ScriptableObject
     {
+        public enum ShadowMode { Unshadowed, Environment, EnvironmentAndActors }
+        public enum ShadowDebugView { None, Heightfield, EmissionSources, Illumination }
+
         public bool masterEnabled = true;
         [Tooltip("Show a preview of the world XZ illumination texture in the upper-right corner.")]
         public bool debugPreview;
@@ -20,6 +23,22 @@ namespace Game50033
         [Range(0f, 1f)] public float trailIntensity = 0.5f;
         public Color warmOrange = new(1f, .48f, .19f);
         public Color warmYellow = new(1f, .68f, .34f);
+
+        [Header("Projected Shadows")]
+        public ShadowMode shadows;
+        [Tooltip("World layers included in the heightfield. Only opaque environment meshes are captured.")]
+        public LayerMask occluderLayers = ~0;
+        [Range(64, 512)] public int heightfieldResolution = 256;
+        [Range(4, 32)] public int shadowSteps = 16;
+        [Range(1, 3)] public int sourceSamples = 3;
+        [Range(0f, 1f)] public float shadowStrength = .75f;
+        [Min(.01f)] public float heightBias = .12f;
+        [Min(.01f)] public float softness = .14f;
+        [Tooltip("Limits projected shadow length by treating field receivers as slightly above the arena floor.")]
+        [Min(0f)] public float receiverHeight = .04f;
+        public ShadowDebugView shadowDebugView;
+        [Tooltip("The XZ receiver location used for the representative emission source preview.")]
+        public Vector2 debugReceiver;
 
         [Header("Flicker")]
         [Range(0f, 1f)] public float intensityVariation = 0.16f;

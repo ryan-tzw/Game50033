@@ -124,6 +124,7 @@ MonoBehaviour:
   worldOutlineTuning: {fileID: 11400000, guid: 1c5f26d35f6f3760383c9869e82e0784, type: 2}
   combatMeterShader: {fileID: 4800000, guid: eb88b52b4f609526898d0a6b2d3eb67f, type: 3}
   depthCopyShader: {fileID: 4800000, guid: e16d01db76ba093cf8421bc59c958193, type: 3}
+  fireOccluderHeightShader: {fileID: 4800000, guid: deabeb2db7c3c72b3b05ff6ef347887b, type: 3}
 --- !u!114 &2735391630531975498
 MonoBehaviour:
   m_ObjectHideFlags: 0

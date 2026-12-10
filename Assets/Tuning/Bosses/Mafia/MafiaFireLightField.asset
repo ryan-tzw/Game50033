@@ -24,6 +24,19 @@ MonoBehaviour:
   trailIntensity: 0.5
   warmOrange: {r: 1, g: 0.48, b: 0.19, a: 1}
   warmYellow: {r: 1, g: 0.68, b: 0.34, a: 1}
+  shadows: 2
+  occluderLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  heightfieldResolution: 256
+  shadowSteps: 16
+  sourceSamples: 3
+  shadowStrength: 0.75
+  heightBias: 0.12
+  softness: 0.14
+  receiverHeight: 0.04
+  shadowDebugView: 0
+  debugReceiver: {x: 0, y: 0}
   intensityVariation: 0.16
   slowNoiseSpeed: 1.3
   fastNoiseSpeed: 7

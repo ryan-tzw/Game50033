@@ -402,7 +402,7 @@ void LitPassFragment(
 #endif
 
     InitializeBakedGIData(input, inputData);
-    inputData.bakedGI += SampleFireLightField(input.casterPositionWS);
+    inputData.bakedGI += SampleFireLightField(input.casterPositionWS, false);
 
 #ifdef FILTERED_PUNCTUAL_SHADOWS
     // sample the physical caster surface while keeping billboard position for lighting.
