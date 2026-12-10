@@ -233,9 +233,9 @@ namespace Game50033
             _countdown.style.display = _charges.style.display = DisplayStyle.None;
         }
 
-        internal void SetAttachedState(PlayerAbilityState state, bool canRecast)
+        internal void SetAttachedState(PlayerAbilityState state, bool showReady)
         {
-            var ready = canRecast || state.MaxCharges > 0 && state.Charges > 0;
+            var ready = showReady || state.MaxCharges > 0 && state.Charges > 0;
             var coolingDown = state.Supported && !ready && state.Remaining > 0f;
             if (_coolingDown != coolingDown)
             {

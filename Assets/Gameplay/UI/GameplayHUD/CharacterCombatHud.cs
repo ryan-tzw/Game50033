@@ -159,7 +159,9 @@ namespace Game50033
                 var index = (int)slot;
                 var state = _player.Abilities != null ? _player.Abilities.GetAbilityState(slot) : default;
                 var previous = _previous[index];
-                if (seedFlashes)
+                // Keep Guitar's combo timing out of the attached HUD and its recharge feedback.
+                var hideCooldown = slot == PlayerAbility.Primary && _player.Abilities is GuitarAbilities;
+                if (seedFlashes || hideCooldown)
                 {
                     _abilityFlashAt[index] = float.NegativeInfinity;
                 }
@@ -173,9 +175,9 @@ namespace Game50033
                 }
                 _previous[index] = state;
 
-                var recast = slot == PlayerAbility.Secondary && _cymbals != null && _cymbals.CanRecast;
+                var showReady = hideCooldown || slot == PlayerAbility.Secondary && _cymbals != null && _cymbals.CanRecast;
                 var flash = _tuning.abilityIconFlash.Evaluate(now - _abilityFlashAt[index]);
-                _icons[i].SetAttachedState(state, recast);
+                _icons[i].SetAttachedState(state, showReady);
                 _icons[i].SetRechargeFlash(flash);
                 bottomHud.SetRechargeFlash(i, flash);
             }
