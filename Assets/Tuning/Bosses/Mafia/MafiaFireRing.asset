@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41a7559764f2c4bb69fb6575f0a2230e, type: 3}
+  m_Name: MafiaFireRing
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossAttackAudioTuning
+  windUpSound: {fileID: 0}
+  releaseSound: {fileID: 8300000, guid: 3239823d5d45e9941954449fa034928a, type: 3}
+  impactSound: {fileID: 0}
+  minionStep:
+    clips: []
+    volume: 0.7
+    pitch: 1
+    pitchVariation: 0.02
+    minInterval: 0.05
+    important: 0
+  reload:
+    clips: []
+    volume: 0.7
+    pitch: 1
+    pitchVariation: 0.02
+    minInterval: 0.05
+    important: 0
+  landing:
+    clips: []
+    volume: 0.5
+    pitch: 1
+    pitchVariation: 0.02
+    minInterval: 0.18
+    important: 0
+  fireLoop:
+    clips:
+    - {fileID: 8300000, guid: 5255b886f04c4164d84a5807d9dc8fba, type: 3}
+    volume: 0.6
+    pitch: 1
+    pitchVariation: 0.02
+    minInterval: 0.1
+    important: 0
+  output: {fileID: -8908325673530910376, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
+  stepDistance: 1.3
+  repeatReleaseInterval: 0
+  volume: 1

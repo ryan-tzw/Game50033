@@ -13,6 +13,12 @@ namespace Game50033
         public Sprite bottle;
         public Material bottleMaterial;
         public BossAttackAudioTuning poolAudio;
+        [Tooltip("Closing ring: Release Sound plays when the warning appears, Landing plays once when the ring ignites, Fire Loop plays for the hold time, then fades out.")]
+        public BossAttackAudioTuning ringAudio;
+        [Tooltip("Seconds the ring fire sound plays at full volume before it starts fading.")]
+        [Min(0f)] public float ringAudioHoldSeconds = 10f;
+        [Tooltip("Seconds the ring fire sound takes to fade to silence; 0 cuts it instantly.")]
+        [Min(0f)] public float ringAudioFadeSeconds = 5f;
         [Min(.01f)] public float outlineWidth = .11f;
         [Range(0f, 1f)] public float activeFill = .11f;
         [Min(0f)] public float heightScale = .42f;

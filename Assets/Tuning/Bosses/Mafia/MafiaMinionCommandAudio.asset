@@ -13,6 +13,37 @@ MonoBehaviour:
   m_Name: MafiaMinionCommandAudio
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossAttackAudioTuning
   windUpSound: {fileID: 0}
-  releaseSound: {fileID: 8300000, guid: 50529d827af34f2a9722d479a52ba788, type: 3}
+  releaseSound: {fileID: 8300000, guid: 5d0b4753f0a272a4aaaa1e3b378b16f5, type: 3}
   impactSound: {fileID: 0}
+  minionStep:
+    clips: []
+    volume: 0.7
+    pitch: 1
+    pitchVariation: 0.02
+    minInterval: 0.05
+    important: 0
+  reload:
+    clips: []
+    volume: 0.7
+    pitch: 1
+    pitchVariation: 0.02
+    minInterval: 0.05
+    important: 0
+  landing:
+    clips: []
+    volume: 0.7
+    pitch: 1
+    pitchVariation: 0.02
+    minInterval: 0.05
+    important: 0
+  fireLoop:
+    clips: []
+    volume: 0.7
+    pitch: 1
+    pitchVariation: 0.02
+    minInterval: 0.05
+    important: 0
+  output: {fileID: 0}
+  stepDistance: 1.3
+  repeatReleaseInterval: 0
   volume: 0.7

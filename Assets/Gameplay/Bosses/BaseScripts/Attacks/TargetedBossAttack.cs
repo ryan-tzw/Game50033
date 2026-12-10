@@ -237,7 +237,10 @@ namespace Game50033
         public override void Attack()
         {
             base.Attack();
-            if(_numberOfTargets == 0)
+            _releaseSoundPlayed = false;                                    
+            if (audioTuning != null) PlaySound(audioTuning.windUpSound);
+
+            if (_numberOfTargets == 0)
             {
                 FireAttack(null);
                 return;

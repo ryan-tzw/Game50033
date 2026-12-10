@@ -13,10 +13,33 @@ MonoBehaviour:
   m_Name: BlackBoltAudio
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.BossAudioTuning
   output: {fileID: -8908325673530910376, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
+  ambience: {fileID: 8300000, guid: 98d9756c5a7a2460ba7d136fb7623891, type: 3}
+  explorationLevel: 0.16
+  combatLevel: 0.045
+  fadeSeconds: 1.25
+  approach:
+    clips:
+    - {fileID: 8300000, guid: e27a4eab4e844f08a2384230b2c96aab, type: 3}
+    volume: 0.21
+    pitch: 1
+    pitchVariation: 0.02
+    minInterval: 5
+    important: 0
+  approachDistance: 12
+  idle:
+    clips:
+    - {fileID: 8300000, guid: e27a4eab4e844f08a2384230b2c96aab, type: 3}
+    volume: 0.13
+    pitch: 1
+    pitchVariation: 0.02
+    minInterval: 10
+    important: 0
+  idleInterval: 16
   intro:
     clips:
     - {fileID: 8300000, guid: 988abcae992d40f399895f74dfbc06d1, type: 3}
     volume: 0.77
+    pitch: 1
     pitchVariation: 0
     minInterval: 1
     important: 0
@@ -24,40 +47,23 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: 31d1dc05eb14408c9d65b5c07d16d440, type: 3}
     volume: 0.45
+    pitch: 1
     pitchVariation: 0.03
     minInterval: 0.5
     important: 0
   phaseChange:
     clips:
-    - {fileID: 8300000, guid: 8dcc35c4610142c2922750b5fb918f32, type: 3}
-    volume: 0.75
+    - {fileID: 8300000, guid: 5034bc535adea4a40bb84de7cdad344f, type: 3}
+    volume: 0.8
+    pitch: 1
     pitchVariation: 0
-    minInterval: 1
+    minInterval: 0.1
     important: 1
   defeated:
     clips:
     - {fileID: 8300000, guid: f9501ed1373f47edb516f6c978d91888, type: 3}
     volume: 0.76
+    pitch: 1
     pitchVariation: 0
     minInterval: 1
     important: 1
-  ambience: {fileID: 8300000, guid: 98d9756c5a7a2460ba7d136fb7623891, type: 3}
-  explorationLevel: 0.16
-  combatLevel: 0.045
-  fadeSeconds: 1.25
-  idle:
-    clips:
-    - {fileID: 8300000, guid: e27a4eab4e844f08a2384230b2c96aab, type: 3}
-    volume: 0.13
-    pitchVariation: 0.02
-    minInterval: 10
-    important: 0
-  idleInterval: 16
-  approach:
-    clips:
-    - {fileID: 8300000, guid: e27a4eab4e844f08a2384230b2c96aab, type: 3}
-    volume: 0.21
-    pitchVariation: 0.02
-    minInterval: 5
-    important: 0
-  approachDistance: 12

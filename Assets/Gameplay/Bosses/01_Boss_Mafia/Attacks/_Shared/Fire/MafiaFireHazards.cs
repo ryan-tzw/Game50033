@@ -46,6 +46,11 @@ namespace Game50033
         private MafiaBoss _boss;
         private MafiaFireTuning _tuning;
         private AudioSource _fireLoop;
+        // separate from _fireLoop, which is destroyed whenever no molotov pools are burning.
+        private AudioSource _ringLoop;
+        private float _ringAudioStartedAt, _ringAudioVolume;
+        // own source so the release one-shot is not scaled by the ring loop's fade.
+        private AudioSource _ringRelease;
 
         internal void Initialize(MafiaBoss owner, MafiaFireTuning tuning, Vector4 arena)
         {
@@ -157,6 +162,21 @@ namespace Game50033
                 Arena, 0, _tuning.safeRadius);
             _exteriorBoundary.Present(0f);
             _safeOutline.Present(-1f, outlineOnly: true);
+            PlayRingRelease();
+        }
+
+        // ringAudio's Release Sound plays once when phase two's ring warning appears.
+        private void PlayRingRelease()
+        {
+            var audio = _tuning.ringAudio;
+            if (!audio || !audio.releaseSound) return;
+            if (!_ringRelease)
+            {
+                _ringRelease = gameObject.AddComponent<AudioSource>();
+                _ringRelease.playOnAwake = false;
+                _ringRelease.outputAudioMixerGroup = audio.output;
+            }
+            _ringRelease.PlayOneShot(audio.releaseSound, audio.volume);
         }
 
         internal bool LaunchMolotov(MafiaMolotovAttack cast, Vector3 landing)
@@ -235,7 +255,38 @@ namespace Game50033
             if (_fireLoop || audio.fireLoop.IsEmpty) return;
             _fireLoop = gameObject.AddComponent<AudioSource>();
             _fireLoop.outputAudioMixerGroup = audio.output;
-            audio.fireLoop.PlayOn(_fireLoop, 0f, true);
+            audio.fireLoop.PlayOn(_fireLoop, 1f, true);
+        }
+
+        private void StartRingAudio()
+        {
+            var audio = _tuning.ringAudio;
+            if (!audio) return;
+            audio.landing.Play(audio.output);
+            if (_ringLoop || audio.fireLoop.IsEmpty) return;
+            _ringLoop = gameObject.AddComponent<AudioSource>();
+            _ringLoop.outputAudioMixerGroup = audio.output;
+            audio.fireLoop.PlayOn(_ringLoop, 1f, true);
+            _ringAudioStartedAt = Time.time;
+            _ringAudioVolume = _ringLoop.volume;
+        }
+
+        // full volume for ringAudioHoldSeconds, then fades out and stops for good.
+        private void UpdateRingAudio()
+        {
+            if (!_ringLoop || !_ringLoop.isPlaying) return;
+            var fadeStart = _ringAudioStartedAt + _tuning.ringAudioHoldSeconds;
+            if (Time.time < fadeStart) return;
+            var fadeSeconds = _tuning.ringAudioFadeSeconds;
+            var t = fadeSeconds > 0f ? (Time.time - fadeStart) / fadeSeconds : 1f;
+            if (t >= 1f)
+            {
+                _ringLoop.Stop();
+                return;
+            }
+            // squared curve: loudness drops evenly to the ear instead of hanging on and then cutting out at the end.
+            var remaining = 1f - t;
+            _ringLoop.volume = _ringAudioVolume * remaining * remaining;
         }
 
         private void AddPool(Vector3 centre)
@@ -276,6 +327,7 @@ namespace Game50033
             }
             UpdateThrows();
             UpdateExterior();
+            UpdateRingAudio();
             var now = Time.time;
             UpdateSweeps(now);
             var hasActivePools = false;
@@ -346,6 +398,7 @@ namespace Game50033
                 _exterior.SetGroundClip(Arena);
                 _scorch = new MafiaFireBoundary(_tuning, transform, transform.position, Arena,
                     MafiaFireBoundary.ScorchKind, _arenaRadius + _tuning.scorchBeyondArena);
+                StartRingAudio();
             }
             var elapsed = Time.time - _spreadAt;
             _front = Mathf.Lerp(_arenaRadius, _tuning.safeRadius, elapsed / _tuning.spreadSeconds);
@@ -399,6 +452,8 @@ namespace Game50033
             }
 
             if (_fireLoop) _fireLoop.Stop();
+            if (_ringLoop) _ringLoop.Stop();
+            if (_ringRelease) _ringRelease.Stop();
             foreach (Transform child in transform)
                 if (child != _scorch.Transform) child.gameObject.SetActive(false);
 

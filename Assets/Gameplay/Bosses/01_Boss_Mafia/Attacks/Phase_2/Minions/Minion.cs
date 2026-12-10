@@ -11,6 +11,7 @@ namespace Game50033
         private BaseBoss _boss;
         private Animator _animator;
         private SpriteRenderer _sr;
+        private AudioSource _audio;
         private float _timer;
         private bool _attacking;
 
@@ -23,6 +24,7 @@ namespace Game50033
         [SerializeField] private float shotHeight = 0.5f;
         [SerializeField] private Transform minionPositioning;
         [SerializeField] private float moveSpeed = 10f;
+        [SerializeField] private AudioClip projectileSound;
         private static readonly int IsWalkingId = Animator.StringToHash("IsWalking");
         private static readonly int WindUpId = Animator.StringToHash("WindUpAttack");
         private static readonly int ReleaseId = Animator.StringToHash("ReleaseAttack");
@@ -35,6 +37,7 @@ namespace Game50033
             _boss = FindFirstObjectByType<BaseBoss>();
             _animator = GetComponentInChildren<Animator>();
             _sr = GetComponentInChildren<SpriteRenderer>();
+            _audio = GetComponent<AudioSource>();
             _timer = startingTimer;
         }
 
@@ -110,6 +113,7 @@ namespace Game50033
                 Vector3 spawnPoint = origin + Vector3.up * shotHeight;
                 _animator.SetTrigger(ReleaseId);
                 MinionProjectile projectile = Instantiate(projectilePrefab, spawnPoint, Quaternion.LookRotation(direction));
+                if (_audio) _audio.PlayOneShot(projectileSound);
                 projectile.Launch(direction, range);
             }
 
