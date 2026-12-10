@@ -882,7 +882,7 @@ namespace Game50033
                         return;
                     }
                     SetCrashPose(Phase.Windup, elapsed / settings.windup);
-                    if (weaponVisual != null) weaponVisual.ShowCrashPreview(CrashTip(), _crashDirection, elapsed / settings.windup);
+                    if (weaponVisual != null) weaponVisual.ShowCrashPreview(transform.position, _crashDirection, elapsed / settings.windup);
                     if (elapsed < settings.windup) return;
 
                     CurrentCrash = CrashState.Impact;
@@ -917,14 +917,6 @@ namespace Game50033
             if (weaponVisual != null) weaponVisual.SetCrashPose(_crashDirection, phase, Mathf.Clamp01(progress));
         }
 
-        // the cone's tip: the combo hitting point, on the ground under it.
-        private Vector3 CrashTip()
-        {
-            var tip = tuning.combo.GetHitPoint(transform.position, _crashDirection);
-            tip.y = transform.position.y;
-            return tip;
-        }
-
         private void ResolveCrash()
         {
             Play(audioTuning?.crashImpact);
@@ -939,7 +931,7 @@ namespace Game50033
             }
             _crashCharges--;
 
-            _crashTip = CrashTip();
+            _crashTip = transform.position;
             _debugCrashAt = Time.time;
             if (weaponVisual != null) weaponVisual.PlayCrashWaves(_crashTip, _crashDirection);
             if (!_crashVolumeReady) return;
@@ -1118,7 +1110,7 @@ namespace Game50033
             var crashFlashing = now - _debugCrashAt <= flash;
             var landed = crashFlashing || CurrentCrash == CrashState.Impact || CurrentCrash == CrashState.Recovery;
             var windup = CurrentCrash == CrashState.Windup;
-            var tip = landed ? _crashTip : windup ? CrashTip() : hitPoint;
+            var tip = landed ? _crashTip : transform.position;
             Gizmos.color = crashFlashing ? flashColor : new Color(1f, 0.6f, 0.2f, 0.6f);
             DrawCone(tip, landed || windup ? _crashDirection : aim, tuning.crash.HalfAngle * (2f * Mathf.Rad2Deg),
                 tuning.crash.Reach, height, CymbalsTuning.CrashSettings.ArcSegments);
