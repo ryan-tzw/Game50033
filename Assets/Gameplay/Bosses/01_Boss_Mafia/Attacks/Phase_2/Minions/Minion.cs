@@ -23,6 +23,8 @@ namespace Game50033
         [SerializeField] private float range = 12f;
         [SerializeField] private float shotHeight = 0.5f;
         [SerializeField] private Transform minionPositioning;
+        [Tooltip("Optional turn points walked through in order before Minion Positioning, to route around walls.")]
+        [SerializeField] private Transform[] walkInPath = System.Array.Empty<Transform>();
         [SerializeField] private float moveSpeed = 10f;
         [SerializeField] private AudioClip projectileSound;
         private static readonly int IsWalkingId = Animator.StringToHash("IsWalking");
@@ -49,21 +51,34 @@ namespace Game50033
 
         private IEnumerator WalkIn()
         {
-            while (Vector3.Distance(transform.position, minionPositioning.position) > 0.05f)
-            {
-                transform.position = Vector3.MoveTowards(transform.position, minionPositioning.position, moveSpeed * Time.deltaTime);
-                _animator.SetBool(IsWalkingId, true);
-                yield return null;
-            }
+            foreach (var point in walkInPath)
+                if (point != null) yield return WalkTo(point.position);
+            yield return WalkTo(minionPositioning.position);
 
             _animator.SetBool(IsWalkingId, false);
             _sr.flipX = 0f < transform.position.x;
             _arrived = true;
         }
 
+        private IEnumerator WalkTo(Vector3 target)
+        {
+            while (Vector3.Distance(transform.position, target) > 0.05f)
+            {
+                transform.position = Vector3.MoveTowards(transform.position, target, moveSpeed * Time.deltaTime);
+                _animator.SetBool(IsWalkingId, true);
+                yield return null;
+            }
+        }
+
         private void Update()
         {
-            if (!_arrived) return;
+            // the first shot counts from when the minion appears, not from its arrival, so minions with longer
+            // walks in still fire together with the rest (Starting Timer must outlast the longest walk).
+            if (!_arrived)
+            {
+                if (_timer > 0f) _timer -= Time.deltaTime;
+                return;
+            }
             Shoot();
         }
 

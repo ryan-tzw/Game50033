@@ -12,10 +12,10 @@ namespace Game50033
 
         private static readonly int AvailableId = Shader.PropertyToID("_PlayerShadowMapAvailable");
         private static readonly int WeaponAvailableId = Shader.PropertyToID("_WeaponShadowMapAvailable");
-        private static readonly int SpotCountId = Shader.PropertyToID("_FilteredSpotShadowCount");
+        private static readonly int PunctualCountId = Shader.PropertyToID("_FilteredPunctualShadowCount");
         private PlayerShadowPass _pass;
         private PlayerShadowPass _weaponPass;
-        private SpotShadowPass _spotPass;
+        private PunctualShadowPass _punctualPass;
         private Camera _preparedCamera;
         private Camera _renderingCamera;
         private ScriptableRenderContext _context;
@@ -25,7 +25,7 @@ namespace Game50033
         {
             _pass = new PlayerShadowPass("Player", "Player Shadows (Without Weapons)") { renderPassEvent = RenderPassEvent.AfterRenderingShadows };
             _weaponPass = new PlayerShadowPass("Weapon", "Weapon Shadows (Environment Only)") { renderPassEvent = RenderPassEvent.AfterRenderingShadows };
-            _spotPass = new SpotShadowPass { renderPassEvent = RenderPassEvent.AfterRenderingShadows };
+            _punctualPass = new PunctualShadowPass { renderPassEvent = RenderPassEvent.AfterRenderingShadows };
             RenderPipelineManager.beginCameraRendering -= BeginCamera;
             RenderPipelineManager.beginCameraRendering += BeginCamera;
         }
@@ -36,7 +36,7 @@ namespace Game50033
             var cmd = CommandBufferPool.Get();
             cmd.SetGlobalFloat(AvailableId, 0f);
             cmd.SetGlobalFloat(WeaponAvailableId, 0f);
-            cmd.SetGlobalInt(SpotCountId, 0);
+            cmd.SetGlobalInt(PunctualCountId, 0);
             context.ExecuteCommandBuffer(cmd);
             CommandBufferPool.Release(cmd);
             _preparedCamera = null;
@@ -69,10 +69,10 @@ namespace Game50033
             if (tuning == null || _preparedCamera != renderingData.cameraData.camera) return;
             _pass.Setup(tuning.atlasResolution, tuning.excludedCasterLayers.value, _parameters, _context);
             _weaponPass.Setup(tuning.weaponAtlasResolution, tuning.weaponExcludedCasterLayers.value, _parameters, _context);
-            _spotPass.Setup(tuning.spotAtlasResolution, tuning.weaponExcludedCasterLayers.value, _parameters, _context);
+            _punctualPass.Setup(tuning.spotAtlasResolution, tuning.weaponExcludedCasterLayers.value, _parameters, _context);
             renderer.EnqueuePass(_pass);
             renderer.EnqueuePass(_weaponPass);
-            renderer.EnqueuePass(_spotPass);
+            renderer.EnqueuePass(_punctualPass);
         }
 
         protected override void Dispose(bool disposing)
@@ -80,41 +80,66 @@ namespace Game50033
             RenderPipelineManager.beginCameraRendering -= BeginCamera;
             Shader.SetGlobalFloat(AvailableId, 0f);
             Shader.SetGlobalFloat(WeaponAvailableId, 0f);
-            Shader.SetGlobalInt(SpotCountId, 0);
+            Shader.SetGlobalInt(PunctualCountId, 0);
         }
 
-        private sealed class SpotShadowPass : ScriptableRenderPass
+        private sealed class PunctualShadowPass : ScriptableRenderPass
         {
-            private const int MaxSpots = 8;
-            private static readonly int MapId = Shader.PropertyToID("_FilteredSpotShadowMap");
-            private static readonly int MatricesId = Shader.PropertyToID("_FilteredSpotWorldToShadow");
-            private static readonly int TilesId = Shader.PropertyToID("_FilteredSpotShadowTiles");
-            private static readonly int SizeId = Shader.PropertyToID("_FilteredSpotShadowMapSize");
+            private const int MaxLights = 8;
+            private const int MaxSlices = 24;
+            private const int PointFaceCount = 6;
+            private static readonly int MapId = Shader.PropertyToID("_FilteredPunctualShadowMap");
+            private static readonly int MatricesId = Shader.PropertyToID("_FilteredPunctualWorldToShadow");
+            private static readonly int TilesId = Shader.PropertyToID("_FilteredPunctualShadowTiles");
+            private static readonly int LightsId = Shader.PropertyToID("_FilteredPunctualShadowLights");
+            private static readonly int LightPositionsId = Shader.PropertyToID("_FilteredPunctualShadowLightPositions");
+            private static readonly int SizeId = Shader.PropertyToID("_FilteredPunctualShadowMapSize");
             private static readonly int BiasId = Shader.PropertyToID("_ShadowBias");
             private static readonly int LightPositionId = Shader.PropertyToID("_LightPosition");
             private static readonly GlobalKeyword PunctualKeyword = GlobalKeyword.Create("_CASTING_PUNCTUAL_LIGHT_SHADOW");
 
-            private readonly Light[] _lights = new Light[MaxSpots];
-            private readonly int[] _visibleIndices = new int[MaxSpots];
-            private readonly int[] _originalMasks = new int[MaxSpots];
-            private readonly int[] _filteredIndices = new int[MaxSpots];
-            private readonly ShadowSliceData[] _slices = new ShadowSliceData[MaxSpots];
+            private struct LightEntry
+            {
+                public Light light;
+                public int originalMask, visibleIndex, filteredIndex, firstSlice, sliceCount;
+                public bool extractionFailed;
+            }
+
+            private readonly LightEntry[] _lights = new LightEntry[MaxLights];
+            private readonly ShadowSliceData[] _slices = new ShadowSliceData[MaxSlices];
             private int _atlasResolution, _excludedLayers;
             private ScriptableCullingParameters _parameters;
             private ScriptableRenderContext _context;
 
             private sealed class PassData
             {
-                internal readonly RendererListHandle[] renderers = new RendererListHandle[MaxSpots];
-                internal readonly ShadowSliceData[] slices = new ShadowSliceData[MaxSpots];
-                internal readonly Matrix4x4[] matrices = new Matrix4x4[MaxSpots];
-                internal readonly Vector4[] tiles = new Vector4[MaxSpots];
-                internal readonly Vector4[] lightPositions = new Vector4[MaxSpots];
-                internal readonly Vector4[] biases = new Vector4[MaxSpots];
+                internal readonly RendererListHandle[] renderers = new RendererListHandle[MaxSlices];
+                internal readonly ShadowSliceData[] slices = new ShadowSliceData[MaxSlices];
+                internal readonly Matrix4x4[] matrices = new Matrix4x4[MaxSlices];
+                internal readonly Vector4[] tiles = new Vector4[MaxSlices];
+                internal readonly Vector4[] biases = new Vector4[MaxSlices];
+                internal readonly Vector4[] lights = new Vector4[MaxLights];
+                internal readonly Vector4[] lightPositions = new Vector4[MaxLights];
                 internal Matrix4x4 cameraView, cameraProjection;
                 internal Rect cameraViewport;
                 internal Vector4 mapSize;
-                internal int count;
+                internal int lightCount;
+            }
+
+            private static float PointFaceFovBias(int resolution, bool soft)
+            {
+                // Match the installed URP AdditionalLightsShadowCasterPass guard angles so
+                // ExtractPointLightMatrix and GetShadowBias use the same padded face size.
+                return resolution switch
+                {
+                    <= 32 => 18.55f + (soft ? 9.35f : 0f),
+                    <= 64 => 8.63f + (soft ? 4.07f : 0f),
+                    <= 128 => 4.13f + (soft ? 1.77f : 0f),
+                    <= 256 => 2.03f + (soft ? 0.85f : 0f),
+                    <= 512 => 1.00f + (soft ? 0.39f : 0f),
+                    <= 1024 => 0.50f + (soft ? 0.17f : 0f),
+                    _ => 0.25f + (soft ? 0.074f : 0f)
+                };
             }
 
             internal void Setup(int resolution, int excludedLayers, ScriptableCullingParameters parameters, ScriptableRenderContext context)
@@ -136,109 +161,145 @@ namespace Game50033
                 if (CoreUtils.IsSceneLightingDisabled(camera.camera)) return;
 #endif
 
-                var spots = 0;
+                var lightCount = 0;
+                var sliceCount = 0;
                 var shaderIndex = 0;
-                for (var i = 0; i < lightData.visibleLights.Length && spots < MaxSpots && shaderIndex < lightData.additionalLightsCount; i++)
+                for (var i = 0; i < lightData.visibleLights.Length && lightCount < MaxLights && shaderIndex < lightData.additionalLightsCount; i++)
                 {
                     if (i == lightData.mainLightIndex) continue;
                     shaderIndex++;
                     var candidate = lightData.visibleLights[i];
-                    if (candidate.lightType != LightType.Spot || !candidate.light || candidate.light.shadows == LightShadows.None) continue;
-                    _visibleIndices[spots] = i;
-                    _originalMasks[spots] = candidate.light.cullingMask;
-                    _lights[spots++] = candidate.light;
+                    var faces = candidate.lightType == LightType.Point ? PointFaceCount : 1;
+                    var light = candidate.light;
+                    if ((candidate.lightType != LightType.Point && candidate.lightType != LightType.Spot) ||
+                        !light || light.shadows == LightShadows.None || light.shadowStrength <= 0f ||
+                        sliceCount + faces > MaxSlices) continue;
+                    _lights[lightCount++] = new LightEntry
+                    {
+                        light = light,
+                        originalMask = light.cullingMask,
+                        visibleIndex = i,
+                        filteredIndex = -1,
+                        firstSlice = sliceCount,
+                        sliceCount = faces
+                    };
+                    sliceCount += faces;
                 }
-                if (spots == 0) return;
+                if (lightCount == 0) return;
+
+                var size = Mathf.Clamp(Mathf.ClosestPowerOfTwo(_atlasResolution), 256, 8192);
+                var tileSize = ShadowUtils.GetMaxTileResolutionInAtlas(size, size, sliceCount);
+                var tileScale = (float)tileSize / size;
+                var tilesPerRow = size / tileSize;
 
                 CullingResults filtered;
-                var valid = 0;
-                var splits = new NativeArray<ShadowSplitData>(spots, Allocator.Temp);
+                var splits = new NativeArray<ShadowSplitData>(sliceCount, Allocator.Temp);
                 try
                 {
-                    // snapshot all filtered spots in a single cull, then restore the lights for URP's world shadows.
-                    for (var i = 0; i < spots; i++) _lights[i].cullingMask = _originalMasks[i] & ~_excludedLayers;
+                    // Snapshot the filtered masks in one cull and restore them for ordinary world shadows.
+                    for (var i = 0; i < lightCount; i++)
+                        _lights[i].light.cullingMask = _lights[i].originalMask & ~_excludedLayers;
                     filtered = _context.Cull(ref _parameters);
-                    var lights = filtered.visibleLights;
-                    var perLight = new NativeArray<LightShadowCasterCullingInfo>(lights.Length, Allocator.Temp);
-                    for (var i = 0; i < spots; i++)
+                    var visibleLights = filtered.visibleLights;
+                    var perLight = new NativeArray<LightShadowCasterCullingInfo>(visibleLights.Length, Allocator.Temp);
+                    var validSplits = 0;
+                    for (var i = 0; i < lightCount; i++)
                     {
-                        _filteredIndices[i] = -1;
-                        for (var index = 0; index < lights.Length; index++)
+                        ref var entry = ref _lights[i];
+                        for (var index = 0; index < visibleLights.Length; index++)
                         {
-                            if (lights[index].light != _lights[i]) continue;
-                            if (!ShadowUtils.ExtractSpotLightMatrix(ref filtered, shadowData, index,
-                                out var transform, out var view, out var projection, out var split)) break;
-                            _filteredIndices[i] = index;
-                            _slices[i] = new ShadowSliceData
+                            if (visibleLights[index].light != entry.light) continue;
+                            entry.filteredIndex = index;
+                            var point = entry.sliceCount == PointFaceCount;
+                            var fovBias = point ? PointFaceFovBias(tileSize, entry.light.shadows == LightShadows.Soft) : 0f;
+                            for (var face = 0; face < entry.sliceCount; face++)
                             {
-                                shadowTransform = transform, viewMatrix = view, projectionMatrix = projection
-                            };
-                            splits[valid] = split;
-                            perLight[index] = new LightShadowCasterCullingInfo
+                                ref var slice = ref _slices[entry.firstSlice + face];
+                                var valid = point
+                                    ? ShadowUtils.ExtractPointLightMatrix(ref filtered, shadowData, index, (CubemapFace)face, fovBias,
+                                        out slice.shadowTransform, out slice.viewMatrix, out slice.projectionMatrix, out slice.splitData)
+                                    : ShadowUtils.ExtractSpotLightMatrix(ref filtered, shadowData, index,
+                                        out slice.shadowTransform, out slice.viewMatrix, out slice.projectionMatrix, out slice.splitData);
+                                if (!valid)
+                                {
+                                    entry.extractionFailed = true;
+                                    break;
+                                }
+                                splits[validSplits + face] = slice.splitData;
+                            }
+                            if (!entry.extractionFailed)
                             {
-                                splitRange = new RangeInt(valid++, 1),
-                                projectionType = BatchCullingProjectionType.Perspective
-                            };
+                                perLight[index] = new LightShadowCasterCullingInfo
+                                {
+                                    splitRange = new RangeInt(validSplits, entry.sliceCount),
+                                    projectionType = BatchCullingProjectionType.Perspective
+                                };
+                                validSplits += entry.sliceCount;
+                            }
                             break;
                         }
                     }
-                    if (valid > 0)
+                    if (validSplits > 0)
                         _context.CullShadowCasters(filtered, new ShadowCastersCullingInfos
                         {
-                            splitBuffer = splits.GetSubArray(0, valid),
+                            splitBuffer = splits.GetSubArray(0, validSplits),
                             perLightInfos = perLight
                         });
                 }
                 finally
                 {
-                    for (var i = 0; i < spots; i++)
+                    for (var i = 0; i < lightCount; i++)
                     {
-                        _lights[i].cullingMask = _originalMasks[i];
-                        _lights[i] = null;
+                        _lights[i].light.cullingMask = _lights[i].originalMask;
+                        _lights[i].light = null;
                     }
                 }
 
-                var size = Mathf.Clamp(Mathf.ClosestPowerOfTwo(_atlasResolution), 256, 8192);
-                var tileSize = ShadowUtils.GetMaxTileResolutionInAtlas(size, size, spots);
-                var tileScale = (float)tileSize / size;
-                var tilesPerRow = size / tileSize;
-                using var builder = graph.AddRasterRenderPass<PassData>("Spot Shadows (Environment Only)", out var data);
-                data.count = spots;
+                using var builder = graph.AddRasterRenderPass<PassData>("Punctual Shadows (Environment Only)", out var data);
+                data.lightCount = 0;
                 data.cameraView = camera.GetViewMatrix();
                 data.cameraProjection = camera.GetProjectionMatrix();
                 data.cameraViewport = camera.camera.pixelRect;
                 data.mapSize = new Vector4(1f / size, 1f / size, size, size);
 
-                for (var i = 0; i < spots; i++)
+                for (var i = 0; i < lightCount; i++)
                 {
-                    var visibleIndex = _visibleIndices[i];
-                    shaderIndex = visibleIndex - (lightData.mainLightIndex >= 0 && visibleIndex > lightData.mainLightIndex ? 1 : 0);
-                    var index = _filteredIndices[i];
-                    if (index < 0 || !filtered.GetShadowCasterBounds(index, out _))
-                    {
-                        // a valid empty tile overrides the unfiltered shadow with fully lit reception.
-                        data.tiles[i] = new Vector4(0f, 0f, 0f, shaderIndex);
-                        continue;
-                    }
+                    var entry = _lights[i];
+                    if (entry.extractionFailed) continue;
 
+                    var visibleIndex = entry.visibleIndex;
+                    shaderIndex = visibleIndex - (lightData.mainLightIndex >= 0 && visibleIndex > lightData.mainLightIndex ? 1 : 0);
                     var light = lightData.visibleLights[visibleIndex];
-                    var slice = _slices[i];
-                    slice.offsetX = i % tilesPerRow * tileSize;
-                    slice.offsetY = i / tilesPerRow * tileSize;
-                    slice.resolution = tileSize;
-                    data.slices[i] = slice;
-                    data.matrices[i] = slice.shadowTransform;
-                    data.tiles[i] = new Vector4((float)slice.offsetX / size, (float)slice.offsetY / size, tileScale, shaderIndex);
-                    data.biases[i] = ShadowUtils.GetShadowBias(ref light, visibleIndex, shadowData, slice.projectionMatrix, tileSize);
-                    data.lightPositions[i] = light.localToWorldMatrix.GetColumn(3);
-                    var settings = new ShadowDrawingSettings(filtered, index) { splitIndex = 0, useRenderingLayerMaskTest = false };
-                    data.renderers[i] = graph.CreateShadowRendererList(ref settings);
-                    builder.UseRendererList(data.renderers[i]);
+                    var lightSlot = data.lightCount++;
+                    data.lights[lightSlot] = new Vector4(shaderIndex, entry.firstSlice, entry.sliceCount, 0f);
+                    data.lightPositions[lightSlot] = light.localToWorldMatrix.GetColumn(3);
+
+                    var index = entry.filteredIndex;
+                    var hasCasters = index >= 0 && filtered.GetShadowCasterBounds(index, out _);
+                    for (var face = 0; face < entry.sliceCount; face++)
+                    {
+                        var sliceIndex = entry.firstSlice + face;
+                        // A valid empty tile overrides the unfiltered shadow with fully lit reception.
+                        data.tiles[sliceIndex] = Vector4.zero;
+                        if (!hasCasters) continue;
+
+                        var slice = _slices[sliceIndex];
+                        slice.offsetX = sliceIndex % tilesPerRow * tileSize;
+                        slice.offsetY = sliceIndex / tilesPerRow * tileSize;
+                        slice.resolution = tileSize;
+                        data.slices[sliceIndex] = slice;
+                        data.matrices[sliceIndex] = slice.shadowTransform;
+                        data.tiles[sliceIndex] = new Vector4((float)slice.offsetX / size, (float)slice.offsetY / size, tileScale, 0f);
+                        data.biases[sliceIndex] = ShadowUtils.GetShadowBias(ref light, visibleIndex, shadowData, slice.projectionMatrix, tileSize);
+                        var settings = new ShadowDrawingSettings(filtered, index) { splitIndex = face, useRenderingLayerMaskTest = false };
+                        data.renderers[sliceIndex] = graph.CreateShadowRendererList(ref settings);
+                        builder.UseRendererList(data.renderers[sliceIndex]);
+                    }
                 }
 
                 var texture = graph.CreateTexture(new TextureDesc(size, size)
                 {
-                    name = "Environment Spot Shadow Atlas",
+                    name = "Environment Punctual Shadow Atlas",
                     depthBufferBits = DepthBits.Depth16,
                     isShadowMap = true,
                     filterMode = FilterMode.Bilinear,
@@ -253,15 +314,20 @@ namespace Game50033
                     var cmd = context.cmd;
                     cmd.SetKeyword(PunctualKeyword, true);
                     cmd.SetGlobalDepthBias(1f, 2.5f);
-                    for (var i = 0; i < pass.count; i++)
+                    for (var i = 0; i < pass.lightCount; i++)
                     {
-                        if (pass.tiles[i].z <= 0f) continue;
-                        var slice = pass.slices[i];
-                        cmd.SetGlobalVector(BiasId, pass.biases[i]);
                         cmd.SetGlobalVector(LightPositionId, pass.lightPositions[i]);
-                        cmd.SetViewport(new Rect(slice.offsetX, slice.offsetY, slice.resolution, slice.resolution));
-                        cmd.SetViewProjectionMatrices(slice.viewMatrix, slice.projectionMatrix);
-                        cmd.DrawRendererList(pass.renderers[i]);
+                        var firstSlice = (int)pass.lights[i].y;
+                        var endSlice = firstSlice + (int)pass.lights[i].z;
+                        for (var j = firstSlice; j < endSlice; j++)
+                        {
+                            if (pass.tiles[j].z <= 0f) continue;
+                            var slice = pass.slices[j];
+                            cmd.SetGlobalVector(BiasId, pass.biases[j]);
+                            cmd.SetViewport(new Rect(slice.offsetX, slice.offsetY, slice.resolution, slice.resolution));
+                            cmd.SetViewProjectionMatrices(slice.viewMatrix, slice.projectionMatrix);
+                            cmd.DrawRendererList(pass.renderers[j]);
+                        }
                     }
                     cmd.SetKeyword(PunctualKeyword, false);
                     cmd.DisableScissorRect();
@@ -271,7 +337,9 @@ namespace Game50033
                     cmd.SetGlobalMatrixArray(MatricesId, pass.matrices);
                     cmd.SetGlobalVectorArray(TilesId, pass.tiles);
                     cmd.SetGlobalVector(SizeId, pass.mapSize);
-                    cmd.SetGlobalInt(SpotCountId, pass.count);
+                    cmd.SetGlobalVectorArray(LightsId, pass.lights);
+                    cmd.SetGlobalVectorArray(LightPositionsId, pass.lightPositions);
+                    cmd.SetGlobalInt(PunctualCountId, pass.lightCount);
                 });
             }
         }

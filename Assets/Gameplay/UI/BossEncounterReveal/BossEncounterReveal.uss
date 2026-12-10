@@ -8,25 +8,29 @@
 }
 .encounter-reveal__ribbon {
     position: absolute;
-    left: -16%;
-    width: 132%;
+    left: -40%;
+    width: 180%;
     rotate: -6deg;
 }
 .encounter-reveal__ribbon--upper {
     top: 67%;
     height: 7%;
     rotate: -9deg;
+    border-top-width: 3px;
+    border-bottom-width: 3px;
 }
 .encounter-reveal__ribbon--lower {
     top: 83%;
     height: 7%;
     rotate: -4deg;
+    border-top-width: 3px;
+    border-bottom-width: 3px;
 }
 .encounter-reveal__ribbon--face {
     top: 60%;
     height: 28%;
     border-top-width: 3px;
-    border-bottom-width: 5px;
+    border-bottom-width: 6px;
 }
 .encounter-reveal__title {
     position: absolute;
@@ -62,7 +66,7 @@
 .encounter-reveal__name-ink, .encounter-reveal__name-face {
     margin: 0;
     padding: 0 6px 10px 0;
-    font-size: 112px;
+    font-size: 132px;
     letter-spacing: -2px;
     white-space: nowrap;
     -unity-text-outline-width: 1px;

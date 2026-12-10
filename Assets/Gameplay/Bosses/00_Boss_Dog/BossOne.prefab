@@ -382,7 +382,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.DogBoss
   BossTotalPhases: 0
   BossNextPhase: 2
-  _bossName: Black Bolt
+  _bossName: Muttin
   _healthBar: {fileID: 0}
   _bossText: {fileID: 0}
   finalStrikeTuning: {fileID: 11400000, guid: b3b6e4664b5249fabaf3aa87602dc98f, type: 2}

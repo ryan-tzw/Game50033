@@ -154,7 +154,7 @@ namespace Game50033
             playerPrefab = instruments;
             int team = roster.Count(character => character != null);
             BindView(root, new EncounterScore(victory, 130f, 120, team, 1, 1,
-                victory ? team * 5 / 2 : 0, team * 5), "Black Bolt");
+                victory ? team * 5 / 2 : 0, team * 5), "Muttin");
             if (victory)
             {
                 SetContinueText("Everyone stand in the glowing circle to continue.");

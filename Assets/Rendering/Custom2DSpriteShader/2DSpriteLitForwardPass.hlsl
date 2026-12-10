@@ -15,11 +15,11 @@ float3 AdjustSaturation(float3 color, float saturation)
 #if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS)
     #define MainLightShadow PlayerMainLightShadow
 #endif
-#ifdef FILTERED_SPOT_SHADOWS
-    #define AdditionalLightShadow FilteredSpotLightShadow
+#ifdef FILTERED_PUNCTUAL_SHADOWS
+    #define AdditionalLightShadow FilteredPunctualLightShadow
 #endif
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-#ifdef FILTERED_SPOT_SHADOWS
+#ifdef FILTERED_PUNCTUAL_SHADOWS
     #undef AdditionalLightShadow
 #endif
 #if defined(_RECEIVE_PLAYER_SHADOWS) || defined(_RECEIVE_WEAPON_SHADOWS)
@@ -406,9 +406,9 @@ void LitPassFragment(
 
     InitializeBakedGIData(input, inputData);
 
-#ifdef FILTERED_SPOT_SHADOWS
+#ifdef FILTERED_PUNCTUAL_SHADOWS
     // sample the physical caster surface while keeping billboard position for lighting.
-    filteredSpotReceiverWS = input.casterPositionWS;
+    filteredPunctualReceiverWS = input.casterPositionWS;
 #endif
     half4 color = UniversalFragmentPBR(inputData, surfaceData);
     color.rgb = MixFog(color.rgb, inputData.fogCoord);

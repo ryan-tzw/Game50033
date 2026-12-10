@@ -37,7 +37,7 @@ namespace Game50033.Examples
             _toolbar.style.marginLeft = 16;
             GetComponent<UIDocument>().rootVisualElement.Add(_toolbar);
 
-            AddButton("black-bolt", "Black Bolt", () => Select(blackBoltFrame, blackBoltGround, blackBoltTuning));
+            AddButton("black-bolt", "Muttin", () => Select(blackBoltFrame, blackBoltGround, blackBoltTuning));
             AddButton("valentino", "Valentino", () => Select(valentinoFrame, valentinoGround, valentinoTuning));
             AddButton("replay", "Replay", Replay);
             _pauseButton = AddButton("pause", "Pause", () =>
