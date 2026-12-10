@@ -5,8 +5,8 @@ namespace Game50033
     [CreateAssetMenu(menuName = "Crescendo/Rendering/Fire Light Field")]
     public sealed class FireLightFieldTuning : ScriptableObject
     {
-        public enum ShadowMode { Unshadowed, Environment, EnvironmentAndActors }
-        public enum ShadowDebugView { None, Heightfield, EmissionSources, Illumination }
+        public enum ShadowMode { Unshadowed, Environment, EnvironmentAndActors, EnvironmentAndPlanar }
+        public enum ShadowDebugView { None, Heightfield, EmissionSources, Illumination, PlanarMasks }
 
         public bool masterEnabled = true;
         [Tooltip("Show a preview of the world XZ illumination texture in the upper-right corner.")]
@@ -40,6 +40,16 @@ namespace Game50033
         [Min(.01f)] public float softness = .14f;
         [Tooltip("Limits projected shadow length by treating field receivers as slightly above the arena floor.")]
         [Min(0f)] public float receiverHeight = .04f;
+        [Header("Planar Silhouettes")]
+        [Tooltip("Minimum light field and per-emitter mask resolution in planar mode.")]
+        [Range(128, 1024)] public int planarResolution = 512;
+        [Tooltip("Maximum projected masks per camera. Rings and sweeps are assigned masks first.")]
+        [Range(1, 8)] public int planarEmitters = 6;
+        [Tooltip("Minimum height above the ground used for silhouette projection.")]
+        [Min(.1f)] public float planarSourceHeight = .8f;
+        [Min(.25f)] public float planarMaxThrow = 3.25f;
+
+        [Header("Shadow Debugging")]
         public ShadowDebugView shadowDebugView;
         [Tooltip("The XZ receiver location used for the representative emission source preview.")]
         public Vector2 debugReceiver;

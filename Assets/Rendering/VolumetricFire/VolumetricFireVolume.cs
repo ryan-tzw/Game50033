@@ -25,6 +25,27 @@ namespace Game50033
 
         private float? _lightFieldFloor;
 
+        internal bool IsExtendedLight => shape is Shape.ClosingRing or Shape.Sweep or Shape.Jet or Shape.Trail;
+
+        private static readonly (int source, int target)[] PlanarVectors =
+        {
+            (Shader.PropertyToID("_FireShape"), Shader.PropertyToID("_FirePlanarShape")),
+            (Shader.PropertyToID("_FireLife"), Shader.PropertyToID("_FirePlanarLife")),
+            (Shader.PropertyToID("_FireFlow"), Shader.PropertyToID("_FirePlanarFlow")),
+            (Shader.PropertyToID("_FireQuality"), Shader.PropertyToID("_FirePlanarQuality")),
+            (Shader.PropertyToID("_FireGroundClip"), Shader.PropertyToID("_FirePlanarGroundClip")),
+            (Shader.PropertyToID("_FireSweepShape"), Shader.PropertyToID("_FirePlanarSweepShape")),
+            (Shader.PropertyToID("_FireSweepTiming"), Shader.PropertyToID("_FirePlanarSweepTiming")),
+            (Shader.PropertyToID("_FireSweepTrail"), Shader.PropertyToID("_FirePlanarSweepTrail")),
+            (Shader.PropertyToID("_FireRing"), Shader.PropertyToID("_FirePlanarRing")),
+            (Shader.PropertyToID("_FireRingTiming"), Shader.PropertyToID("_FirePlanarRingTiming"))
+        };
+        private static readonly int WorldToLocalId = Shader.PropertyToID("_FireWorldToLocal");
+        private static readonly int LocalToWorldId = Shader.PropertyToID("_FireLocalToWorld");
+        private static readonly int PlanarWorldToLocalId = Shader.PropertyToID("_FirePlanarWorldToLocal");
+        private static readonly int PlanarLocalToWorldId = Shader.PropertyToID("_FirePlanarLocalToWorld");
+        private static readonly int JetHeightId = Shader.PropertyToID("_FireJetHeight");
+        private static readonly int PlanarJetHeightId = Shader.PropertyToID("_FirePlanarJetHeight");
         private static readonly int LightSeedId = Shader.PropertyToID("_FireLightSeed");
         private Material _lightMaterial;
         private int _lightPass = -1;
@@ -98,6 +119,14 @@ namespace Game50033
 
         internal void DrawIllumination(RasterCommandBuffer cmd, int instances = 1) =>
             cmd.DrawProcedural(Matrix4x4.identity, _lightMaterial, _lightPass, MeshTopology.Quads, 4, instances, _properties);
+
+        internal void BindPlanarFootprint(RasterCommandBuffer cmd)
+        {
+            cmd.SetGlobalMatrix(PlanarWorldToLocalId, _properties.GetMatrix(WorldToLocalId));
+            cmd.SetGlobalMatrix(PlanarLocalToWorldId, _properties.GetMatrix(LocalToWorldId));
+            cmd.SetGlobalFloat(PlanarJetHeightId, _properties.GetFloat(JetHeightId));
+            foreach (var (source, target) in PlanarVectors) cmd.SetGlobalVector(target, _properties.GetVector(source));
+        }
 
         internal void SetShadingOverride(VolumetricFireTuning value) => _shadingOverride = value;
 
@@ -199,8 +228,8 @@ namespace Game50033
             var bounds = GeometryUtility.CalculateBounds(BoundsCorners(min, max), pose);
             _renderer.bounds = bounds;
 
-            _properties.SetMatrix("_FireWorldToLocal", pose.inverse);
-            _properties.SetMatrix("_FireLocalToWorld", pose);
+            _properties.SetMatrix(WorldToLocalId, pose.inverse);
+            _properties.SetMatrix(LocalToWorldId, pose);
             _properties.SetVector("_FireBoundsMin", min);
             _properties.SetVector("_FireBoundsMax", max);
             _properties.SetVector("_FireGroundClip", _groundClip);
@@ -216,7 +245,7 @@ namespace Game50033
                 _properties.SetVector("_FireSweepShape", _sweep.Shape);
                 _properties.SetVector("_FireSweepTiming", _sweep.Timing(Time.time));
                 _properties.SetVector("_FireSweepTrail", _sweep.Trail);
-                _properties.SetFloat("_FireJetHeight", _jetHeight);
+                _properties.SetFloat(JetHeightId, _jetHeight);
             }
             if (shape == Shape.ClosingRing)
             {

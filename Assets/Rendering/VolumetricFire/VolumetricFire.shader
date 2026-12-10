@@ -351,6 +351,10 @@ Shader "Crescendo/Volumetric Fire"
             #include "FireFootprint.hlsl"
 
             #include "FireProjectedShadows.hlsl"
+            #include "FireLightCoverage.hlsl"
+
+            TEXTURE2D(_CrescendoFirePlanarAtlas);
+            float4 _CrescendoFirePlanarTile; // atlas pixel offset, reciprocal atlas size, tile size
 
             float4 _CrescendoFireLightNoise; // slow time, fast time, fast weight, local scale
             float3 _CrescendoFireLightOrange, _CrescendoFireLightYellow;
@@ -378,15 +382,13 @@ Shader "Crescendo/Volumetric Fire"
                 return float4(clip, UNITY_NEAR_CLIP_VALUE, 1.0);
             }
 
-            float FireLightFootprint(float2 p, out bool sweptTrail);
-
             LightVaryings LightVert(uint vertexID : SV_VertexID, uint instanceID : SV_InstanceID)
             {
                 LightVaryings output;
                 UNITY_BRANCH
                 if (_CrescendoFireSourcePreview.z > .5)
                 {
-                    float2 probe = FireLocalXZ(_CrescendoFireSourcePreview.xy);
+                    float2 probe = FireLocalXZ(_CrescendoFireSourcePreview.xy, _CrescendoFireLightReceiver.y);
                     bool sweptTrail;
                     FireLightFootprint(probe, sweptTrail);
                     float4 source = FireRepresentativeSource(probe, instanceID, sweptTrail);
@@ -419,49 +421,6 @@ Shader "Crescendo/Volumetric Fire"
                 return output;
             }
 
-            float LightFalloff(float distance)
-            {
-                return smoothstep(-_CrescendoFireLightEmitter.y, 0.0, distance);
-            }
-
-            float FireLightFootprint(float2 p, out bool sweptTrail)
-            {
-                sweptTrail = false;
-                float radius = length(p);
-                if (_FireShape.x > 5.5)
-                {
-                    float width = FireRingWidth(FireRingBoost());
-                    float behind = radius - _FireRing.x;
-                    float distance = min(behind, width - behind);
-                    if (_FireGroundClip.z > _FireGroundClip.x)
-                        distance = min(distance, FireArenaDistance(float3(p.x, 0.0, p.y)));
-                    return LightFalloff(distance) * saturate(_FireFlow.w);
-                }
-                if (_FireShape.x > 4.5)
-                {
-                    float angle = radius < .0001 ? 0.0 : atan2(p.x, p.y);
-                    float edge = _FireSweepShape.x - radius;
-                    float nearest, fade;
-                    float3 footprint = FireSweepVisualFootprint(min(radius, _FireSweepShape.x), angle, nearest, fade);
-                    float jet = LightFalloff(min(footprint.x, edge)) * saturate(_FireFlow.w * 2.3);
-                    float trail = LightFalloff(min(footprint.y, edge)) * fade
-                        * saturate(_FireSweepTrail.w) * _CrescendoFireLightEmitter.z;
-                    sweptTrail = trail > jet;
-                    return max(jet, trail);
-                }
-                if (_FireShape.x > 1.5 && _FireShape.x < 3.5)
-                {
-                    float2 section = FireJetSection(saturate(p.y / _FireShape.w));
-                    float crossDistance = _FireShape.x < 2.5
-                        ? section.x - abs(p.x - section.y)
-                        : FireTrailCrossDistance(p.x);
-                    return LightFalloff(min(crossDistance, min(p.y, _FireShape.w - p.y)));
-                }
-                float radialDistance = FirePoolDistance(p);
-                if (_FireShape.x > 3.5) radialDistance = min(radialDistance, radius - _FireLife.y);
-                return LightFalloff(radialDistance);
-            }
-
             LightOutput LightFrag(LightVaryings input)
             {
                 LightOutput output = (LightOutput)0;
@@ -485,6 +444,16 @@ Shader "Crescendo/Volumetric Fire"
                 float strength = coverage * _FireLife.x * _CrescendoFireLightEmitter.x *
                     (1.0 + flicker * _CrescendoFireLightEmitter.w);
                 float2 visibility = FireProjectedVisibility(input.localXZ, sweptTrail);
+                UNITY_BRANCH
+                if (_CrescendoFirePlanarTile.w > 0.0)
+                {
+                    float2 world = mul(_FireLocalToWorld, float4(input.localXZ.x, 0.0, input.localXZ.y, 1.0)).xz;
+                    float2 uv = (world - _CrescendoFireLightBounds.xy) * _CrescendoFireLightBounds.zw;
+                    float2 pixel = clamp(uv * _CrescendoFirePlanarTile.w, .5, _CrescendoFirePlanarTile.w - .5);
+                    float mask = SAMPLE_TEXTURE2D_LOD(_CrescendoFirePlanarAtlas, sampler_PointClamp,
+                        (_CrescendoFirePlanarTile.xy + pixel) * _CrescendoFirePlanarTile.z, 0).r;
+                    visibility.x *= 1.0 - mask * _CrescendoFireShadowSampling.x;
+                }
                 output.world = half4(color * (strength * visibility.x), 0.0);
 #ifdef _CRESCENDO_FIRE_ACTOR_SHADOWS
                 output.environment = half4(color * (strength * visibility.y), 0.0);

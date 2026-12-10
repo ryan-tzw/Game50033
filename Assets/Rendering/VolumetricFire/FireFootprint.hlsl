@@ -3,6 +3,7 @@
 
 #include "FireSweep.hlsl"
 
+#ifndef CRESCENDO_FIRE_PLANAR_PARAMETERS
 TEXTURE3D(_Noise);
 SAMPLER(sampler_Noise);
 
@@ -29,6 +30,8 @@ float Fbm(float3 p)
     return Noise(p) * 0.57 + Noise(p * 2.03 + float3(9.1, 3.2, 11.8)) * 0.28
         + Noise(p * 4.1 + float3(4.7, 19.1, 8.3)) * 0.15;
 }
+
+#endif // CRESCENDO_FIRE_PLANAR_PARAMETERS
 
 float FirePoolDistance(float2 localXZ)
 {

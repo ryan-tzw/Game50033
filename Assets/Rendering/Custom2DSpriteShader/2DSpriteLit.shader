@@ -288,41 +288,12 @@ Shader "Experimental/2D Sprite Lit"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
             
-            #include "SimpleNoise.hlsl"
-            half _DissolveAmount;
-            float4 _NoiseOffset;
-            float _NoiseScale;
-            TEXTURE2D(_BossAshMask);
-            SAMPLER(sampler_BossAshMask);
-            float4 _BossAshUV;
-            float _BossAshProgress;
-            
-            // this fragment shader is a modification of the ShadowPassFragment, taken from
-            // Library/PackageCache/com.unity.render-pipelines.universal@37583deabdbe/Shaders/ShadowCasterPass.hlsl
+            #include "SpriteShadowClip.hlsl"
+
             half4 DissolveShadowPassFragment(Varyings input) : SV_TARGET
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-
-                #if defined(_ALPHATEST_ON)
-                    Alpha(SampleAlbedoAlpha(input.uv, TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap)).a, _BaseColor, _Cutoff);
-                
-                    // modifications for the dissolve effect to work with shadows
-                    // ====================================================================== 
-                    float2 dissolveUV = UNDO_TRANSFORM_TEX(input.uv, _BaseMap) + _NoiseOffset.xy;
-                    float dissolveNoise;
-                    Unity_SimpleNoise_float(dissolveUV, _NoiseScale, dissolveNoise);
-                
-                    float dissolveThreshold = lerp(-0.001, 1.0, _DissolveAmount);
-                    clip(dissolveNoise - dissolveThreshold);
-                    if (_BossAshProgress >= 0)
-                    {
-                        float2 ashUV = (dissolveUV - _NoiseOffset.xy) * _BossAshUV.xy + _BossAshUV.zw;
-                        float ashThreshold = SAMPLE_TEXTURE2D(_BossAshMask, sampler_BossAshMask, ashUV).r;
-                        clip(ashThreshold - _BossAshProgress - 0.00001);
-                    }
-                    // ====================================================================== 
-                
-                #endif
+                ClipSpriteShadow(input.uv);
 
                 #if defined(LOD_FADE_CROSSFADE)
                     LODFadeCrossFade(input.positionCS);
@@ -330,6 +301,30 @@ Shader "Experimental/2D Sprite Lit"
 
                 return 0;
             }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "Fire Planar Caster"
+            Tags { "LightMode" = "CrescendoFirePlanarCaster" }
+            Blend One One
+            BlendOp Max
+            Cull Off
+            ZWrite Off
+            ZTest Always
+            ColorMask R
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex FirePlanarVertex
+            #pragma fragment FirePlanarFragment
+            #pragma multi_compile_instancing
+            #define _ALPHATEST_ON 1
+            #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "SpriteShadowClip.hlsl"
+            #include "../VolumetricFire/FirePlanarCaster.hlsl"
             ENDHLSL
         }
 

@@ -24,7 +24,7 @@ MonoBehaviour:
   trailIntensity: 0.5
   warmOrange: {r: 1, g: 0.48, b: 0.19, a: 1}
   warmYellow: {r: 1, g: 0.68, b: 0.34, a: 1}
-  shadows: 2
+  shadows: 3
   occluderLayers:
     serializedVersion: 2
     m_Bits: 4294967295

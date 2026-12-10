@@ -12,8 +12,11 @@ namespace Game50033
         private readonly FireOccluderHeight _heightfield;
         private ScriptableRenderContext _context;
         private Camera _camera;
-        private int _worldLayers;
+        private int _worldLayers, _casterLayers;
+        private readonly List<VolumetricFireVolume> _planarEmitters = new(FirePlanarShadows.MaximumEmitters);
 
+        private static readonly int PlanarAtlasId = Shader.PropertyToID("_CrescendoFirePlanarAtlas");
+        private static readonly int PlanarTileId = Shader.PropertyToID("_CrescendoFirePlanarTile");
         private static readonly int HeightId = Shader.PropertyToID("_CrescendoFireOccluderHeights");
         private static readonly int EnvironmentId = Shader.PropertyToID("_CrescendoFireLightEnvironment");
         private static readonly int ShadowSettingsId = Shader.PropertyToID("_CrescendoFireShadowSettings");
@@ -38,6 +41,8 @@ namespace Game50033
         private sealed class FieldPassData
         {
             internal readonly List<VolumetricFireVolume> emitters = new(8);
+            internal readonly List<Vector4> planarTiles = new(8);
+            internal FirePlanarShadows.Atlas planarAtlas;
             internal Vector4 bounds, receivers, emission, noise, orange, yellow;
             internal Vector4 shadows, sampling, sourcePreview;
             internal TextureHandle heights;
@@ -54,7 +59,11 @@ namespace Game50033
 
         internal FireLightField(Material occluderMaterial) => _heightfield = new FireOccluderHeight(occluderMaterial);
 
-        internal void SetWorldLayers(int layers) => _worldLayers = layers;
+        internal void SetLayers(int worldLayers, int casterLayers)
+        {
+            _worldLayers = worldLayers;
+            _casterLayers = casterLayers;
+        }
 
         internal void BeginCamera(ScriptableRenderContext context, Camera camera)
         {
@@ -96,7 +105,29 @@ namespace Game50033
                 heights = _heightfield.Record(graph, _context, camera, tuning, _worldLayers, bounds, floor);
 
             if (!heights.IsValid()) mode = FireLightFieldTuning.ShadowMode.Unshadowed;
-            var actors = mode == FireLightFieldTuning.ShadowMode.EnvironmentAndActors;
+            var planar = default(FirePlanarShadows.Atlas);
+            _planarEmitters.Clear();
+            if (mode == FireLightFieldTuning.ShadowMode.EnvironmentAndPlanar)
+            {
+                int limit = Mathf.Clamp(tuning.planarEmitters, 1, FirePlanarShadows.MaximumEmitters);
+                // Reserve slots for extended flames before pools and brief impacts.
+                foreach (var volume in emitters)
+                    if (_planarEmitters.Count < limit && volume.IsExtendedLight && volume.LightField == tuning &&
+                        volume.CanIlluminate(camera.cullingMask))
+                        _planarEmitters.Add(volume);
+                foreach (var volume in emitters)
+                    if (_planarEmitters.Count < limit && !volume.IsExtendedLight && volume.LightField == tuning &&
+                        volume.CanIlluminate(camera.cullingMask))
+                        _planarEmitters.Add(volume);
+
+                var planarResolution = Mathf.Max(resolution, Mathf.Clamp(tuning.planarResolution, 128, 1024));
+                planar = FirePlanarShadows.Record(graph, frameData, _planarEmitters, _casterLayers, tuning, bounds, floor, planarResolution);
+                if (planar.Texture.IsValid()) resolution = planarResolution;
+                else mode = FireLightFieldTuning.ShadowMode.Environment;
+            }
+
+            var actors = mode is FireLightFieldTuning.ShadowMode.EnvironmentAndActors or
+                FireLightFieldTuning.ShadowMode.EnvironmentAndPlanar;
             var textureDesc = new TextureDesc(resolution, resolution)
             {
                 name = "Fire Light Field HDR",
@@ -114,12 +145,13 @@ namespace Game50033
                 environment = graph.CreateTexture(textureDesc);
             }
 
-            RecordAccumulation(graph, camera, tuning, bounds, floor, mode, texture, environment, heights, previewSources: false);
+            RecordAccumulation(graph, camera, tuning, bounds, floor, mode, texture, environment, heights, planar, previewSources: false);
 
             var preview = tuning.shadowDebugView switch
             {
                 FireLightFieldTuning.ShadowDebugView.Heightfield => heights,
                 FireLightFieldTuning.ShadowDebugView.Illumination => texture,
+                FireLightFieldTuning.ShadowDebugView.PlanarMasks => planar.Texture,
                 _ => tuning.debugPreview ? texture : TextureHandle.nullHandle
             };
             if (tuning.shadowDebugView == FireLightFieldTuning.ShadowDebugView.EmissionSources)
@@ -127,21 +159,27 @@ namespace Game50033
                 textureDesc.name = "Fire Light Emission Sources";
                 preview = graph.CreateTexture(textureDesc);
                 RecordAccumulation(graph, camera, tuning, bounds, floor, mode, preview,
-                    TextureHandle.nullHandle, TextureHandle.nullHandle, previewSources: true);
+                    TextureHandle.nullHandle, TextureHandle.nullHandle, default, previewSources: true);
             }
             if (preview.IsValid()) frameData.GetOrCreate<FieldFrame>().field = preview;
         }
 
-        private static void RecordAccumulation(RenderGraph graph, Camera camera, FireLightFieldTuning tuning,
+        private void RecordAccumulation(RenderGraph graph, Camera camera, FireLightFieldTuning tuning,
             Vector4 bounds, float floor, FireLightFieldTuning.ShadowMode mode, TextureHandle output,
-            TextureHandle environment, TextureHandle heights, bool previewSources)
+            TextureHandle environment, TextureHandle heights, FirePlanarShadows.Atlas planar, bool previewSources)
         {
             using var builder = graph.AddRasterRenderPass<FieldPassData>(
                 previewSources ? "Fire Light Emission Sources" : "Fire Light Field", out var pass);
             pass.emitters.Clear();
+            pass.planarTiles.Clear();
+            pass.planarAtlas = planar;
             foreach (var volume in VolumetricFireVolume.ActiveVolumes)
-                if (volume.LightField == tuning && volume.CanIlluminate(camera.cullingMask))
-                    pass.emitters.Add(volume);
+            {
+                if (volume.LightField != tuning || !volume.CanIlluminate(camera.cullingMask)) continue;
+                pass.emitters.Add(volume);
+                var index = planar.Texture.IsValid() ? _planarEmitters.IndexOf(volume) : -1;
+                pass.planarTiles.Add(index >= 0 ? planar.Tile(index) : Vector4.zero);
+            }
 
             pass.bounds = bounds;
             pass.receivers = new Vector4(1f, floor, tuning.heightFalloff, tuning.overlapCompression);
@@ -161,6 +199,7 @@ namespace Game50033
             pass.instances = previewSources ? sources : 1;
 
             if (heights.IsValid()) builder.UseTexture(heights);
+            if (planar.Texture.IsValid()) builder.UseTexture(planar.Texture);
             builder.SetRenderAttachment(output, 0, AccessFlags.Write);
             if (pass.separateEnvironment)
             {
@@ -187,7 +226,12 @@ namespace Game50033
                 cmd.SetGlobalVector(OrangeId, data.orange);
                 cmd.SetGlobalVector(YellowId, data.yellow);
                 cmd.SetKeyword(ActorShadows, data.separateEnvironment);
-                foreach (var emitter in data.emitters) emitter.DrawIllumination(cmd, data.instances);
+                if (data.planarAtlas.Texture.IsValid()) cmd.SetGlobalTexture(PlanarAtlasId, data.planarAtlas.Texture);
+                for (var i = 0; i < data.emitters.Count; i++)
+                {
+                    cmd.SetGlobalVector(PlanarTileId, data.planarTiles[i]);
+                    data.emitters[i].DrawIllumination(cmd, data.instances);
+                }
                 cmd.SetKeyword(ActorShadows, false);
                 data.emitters.Clear();
             });

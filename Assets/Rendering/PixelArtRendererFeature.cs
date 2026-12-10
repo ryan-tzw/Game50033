@@ -68,7 +68,7 @@ namespace Game50033
                 && CharacterCombatHud.VisibleMeterCount > 0;
             if (VolumetricFireVolume.ActiveVolumes.Count > 0)
             {
-                _fireLightField.SetWorldLayers(worldLayers.value);
+                _fireLightField.SetLayers(worldLayers.value, spriteLayers.value);
                 renderer.EnqueuePass(_fireLightField);
             }
             renderer.EnqueuePass(_pass);
