@@ -1,8 +1,6 @@
 namespace Game50033
 {
-    using System;
     using UnityEngine;
-    using UnityEngine.Rendering;
 
     // filled energy on attack cores and wavefronts
     public sealed class ResonanceAttackAccent : MonoBehaviour
@@ -10,15 +8,11 @@ namespace Game50033
         private ResonatingAttack _attack;
         private ResonanceVisualTuning _tuning;
 
-        private static PlayerAbility[] s_abilities;
         private Vector3 _previous;
         private Vector3 _direction;
         private float _areaStartedAt;
         private bool _area;
         private HarmonicMotif _motif;
-        private Player _playerCue;
-        private PlayerAbility _cueAbility;
-        private bool _cuePending;
         private ResonanceUnifiedVisual _matching;
         private ResonanceActivationVisual _neutral;
         private ResonanceActivationVisual _amp;
@@ -28,45 +22,7 @@ namespace Game50033
         private int _contactFrame = -1;
         private readonly RaycastHit[] _obstructions = new RaycastHit[32];
         internal Reverberation DisplayedCandidate => _candidate;
-        internal static void AttachPlayer(Player player)
-        {
-            var cue = player.gameObject.AddComponent<ResonanceAttackAccent>();
-            cue._playerCue = player;
-            player.AbilityStarted += cue.PreviewUsed;
-        }
-        private void PreviewUsed(PlayerAbility ability)
-        {
-            _cuePending = false;
-            var attack = _playerCue.Abilities.GetResonanceAttack(ability);
-
-            // REV-only abilities have no RES attack to read tuning from, borrow one of the player's
-            var tuning = attack != null ? attack.PresentationTuning : null;
-            tuning ??= ResolveTuning();
-
-            if (tuning == null || (!tuning.UnifiedEnabled && attack == null)) return;
-            _cueAbility = ability;
-            _cuePending = true;
-            _tuning = tuning;
-
-            if (_tuning.UnifiedEnabled) return;
-            if (_motif == null) _motif = HarmonicMotif.Create(transform, _tuning, _tuning.motif.attackSize);
-            _motif.gameObject.SetActive(false);
-        }
-        private ResonanceVisualTuning ResolveTuning()
-        {
-            s_abilities ??= (PlayerAbility[])Enum.GetValues(typeof(PlayerAbility));
-            foreach (var slot in s_abilities)
-            {
-                var tuning = _playerCue.Abilities.GetResonanceAttack(slot)?.PresentationTuning;
-                if (tuning != null) return tuning;
-            }
-            return null;
-        }
-        private void OnDestroy()
-        {
-            if (_playerCue != null) _playerCue.AbilityStarted -= PreviewUsed;
-            StopAmp();
-        }
+        private void OnDestroy() => StopAmp();
 
         internal static void Attach(ResonatingAttack attack, ResonanceVisualTuning tuning)
         {
@@ -101,38 +57,6 @@ namespace Game50033
 
         private void LateUpdate()
         {
-            if (_playerCue != null)
-            {
-                if (_tuning != null && _tuning.UnifiedEnabled)
-                {
-                    if (_motif) _motif.gameObject.SetActive(false);
-
-                    bool res = _cuePending && _playerCue.isActiveAndEnabled && _playerCue.HasActiveInput
-                        && _playerCue.Abilities.AnimationPhase == PlayerAttackPhase.Windup
-                        && (_playerCue.Abilities.GetReadyInteractions(_cueAbility) & AbilityInteraction.Resonance) != 0;
-                    var head = _playerCue.transform.position + _playerCue.AimDirection * .45f + Vector3.up * .3f;
-                    if (res)
-                    {
-                        if (!_neutral) _neutral = ResonanceActivationVisual.CreateTrail(transform, _tuning);
-                        if (_neutral) _neutral.DrawTrail(head, _playerCue.AimDirection, _playerCue.CharacterTint, Time.unscaledTime);
-                    }
-                    else if (_neutral) _neutral.Hide();
-                    return;
-                }
-                if (_neutral) _neutral.Hide();
-                if (_motif == null || _tuning == null) return;
-                var windup = _cuePending && _playerCue.isActiveAndEnabled && _playerCue.HasActiveInput
-                    && _playerCue.Abilities.AnimationPhase == PlayerAttackPhase.Windup
-                    && (_playerCue.Abilities.GetReadyInteractions(_cueAbility) & AbilityInteraction.Resonance) != 0;
-                _motif.gameObject.SetActive(windup);
-                if (windup)
-                {
-                    _motif.transform.position = _playerCue.transform.position + _playerCue.AimDirection * 0.45f
-                        + Vector3.up * (_tuning.motif.height + 0.15f);
-                    _motif.Set(1f, _tuning.colors.res, 0.9f);
-                }
-                return;
-            }
             if (_tuning == null) return;
             var settings = _tuning.attackAccent;
             if (_area)

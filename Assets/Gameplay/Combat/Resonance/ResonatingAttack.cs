@@ -109,16 +109,6 @@ namespace Game50033
             AmpSources = null;
         }
 
-        internal ResonanceVisualTuning PresentationTuning
-        {
-            get
-            {
-                foreach (var effect in compatibleEffects)
-                    if (effect != null && effect.Visuals != null) return effect.Visuals;
-                return null;
-            }
-        }
-
         private void AttachAccent()
         {
             foreach (var effect in compatibleEffects)

@@ -152,7 +152,6 @@ namespace Game50033
             Health.Initialize();
             Health.Downed += HandleDowned;
             _initialized = true;
-            ResonanceAttackAccent.AttachPlayer(this);
         }
 
         private void ExecuteAbility(PlayerAbility ability)
