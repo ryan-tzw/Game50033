@@ -42,7 +42,8 @@ MonoBehaviour:
     revFieldRadius: 1.1
     minimumRevStrength: 0.5
     maximumRevStrength: 1.5
-    flowCost: 25
+    flowCost: 40
+    flowUpgradeMultiplier: 1.2
     speed: 26
     range: 20
     lifetime: 2

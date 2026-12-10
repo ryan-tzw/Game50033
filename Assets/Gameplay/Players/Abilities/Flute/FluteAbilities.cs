@@ -404,6 +404,8 @@ namespace Game50033
             var settings = tuning.special;
             var position = ChargePosition;
             var canResonate = ChargeResonating;
+            var upgradeMultiplier = canResonate ? settings.flowUpgradeMultiplier : 1f;
+            var baseRevStrength = Mathf.Lerp(settings.minimumRevStrength, settings.maximumRevStrength, charge);
             var direction = Player.GetAttackDirection(position, chargedProjectilePrefab.MaximumTravelDistance,
                 chargedProjectilePrefab.CollisionMask, chargedProjectilePrefab.HitVolume);
 
@@ -418,8 +420,8 @@ namespace Game50033
 
             var projectile = Spawn(chargedProjectilePrefab, position, direction);
             projectile.InitializeCharged(Player, direction,
-                Mathf.Lerp(settings.minimumDamage, settings.maximumDamage, charge), canResonate,
-                specialReverberationPrefab, Mathf.Lerp(settings.minimumRevStrength, settings.maximumRevStrength, charge),
+                Mathf.Lerp(settings.minimumDamage, settings.maximumDamage, charge) * upgradeMultiplier, canResonate,
+                specialReverberationPrefab, baseRevStrength * upgradeMultiplier, baseRevStrength,
                 chargedProjectilePrefab);
             projectile.SetChargePresentation(charge, canResonate);
             PlayVoice(ref _chargeReleaseVoice, "Flute release voice", audioTuning?.chargeRelease, audioTuning?.specialShaping, sfxSource);
@@ -591,6 +593,7 @@ namespace Game50033
                 PlayerAbility.Primary => new(("DMG", Range(tuning.primary.minimumDamage, tuning.primary.maximumDamage))),
                 PlayerAbility.Secondary => new(("DMG", Number(tuning.secondary.damage)), Cooldown(tuning.secondary.cooldown)),
                 PlayerAbility.Special => new(("DMG", Range(tuning.special.minimumDamage, tuning.special.maximumDamage)),
+                    ("Flow DMG", Number(tuning.special.maximumDamage * tuning.special.flowUpgradeMultiplier)),
                     Cooldown(tuning.special.cooldown)),
                 PlayerAbility.Defensive => new(Cooldown(tuning.defensive.cooldown)),
                 _ => default

@@ -33,6 +33,7 @@ namespace Game50033
         public Player Creator { get; private set; }
         public ReverberationEffect Effect => effect;
         public float Strength { get; private set; } = 1f;
+        internal float BurstRadiusStrength { get; private set; } = 1f;
         internal float SustainDamageMultiplier { get; private set; } = 1f;
         public float RemainingLifetime => _retired ? 0f : Mathf.Max(0f, _expiresAt - Time.time);
         public bool IsConsumed => _consumed;
@@ -105,7 +106,7 @@ namespace Game50033
 
         internal void Initialize(Player creator, float strength, ReverberationFieldShape? footprint, IAttackReplay originalAttack,
             float revealSweepSign = 0f, bool keepFullSize = false, float sustainDamageMultiplier = 1f,
-            float fieldEmissionMultiplier = 1f, bool preserveFieldHue = false)
+            float fieldEmissionMultiplier = 1f, bool preserveFieldHue = false, float? burstRadiusStrength = null)
         {
             if (creator == null)
             {
@@ -169,6 +170,7 @@ namespace Game50033
             Creator = creator;
             OriginalAttack = originalAttack;
             Strength = strength;
+            BurstRadiusStrength = burstRadiusStrength ?? strength;
             SustainDamageMultiplier = sustainDamageMultiplier;
             if (IsAvailable) _active.Add(this);
             SetVisualActive(IsAvailable);

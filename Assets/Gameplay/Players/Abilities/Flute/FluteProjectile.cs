@@ -30,6 +30,7 @@ namespace Game50033
         private float _nextTargetSearchAt;
         private Reverberation _reverberationPrefab;
         private float _revStrength;
+        private float _burstRadiusStrength;
         private bool _finished;
         private DebugProjectileTrace _debugTrace;
         private bool _pulsing;
@@ -208,14 +209,15 @@ namespace Game50033
             Initialize(source, direction, damage, true);
         }
 
-        public void InitializeCharged(Player source, Vector3 direction, float damage, bool canResonate,
-            Reverberation reverberationPrefab, float reverberationStrength, FluteProjectile replayPrefab = null)
+        internal void InitializeCharged(Player source, Vector3 direction, float damage, bool canResonate,
+            Reverberation reverberationPrefab, float reverberationStrength, float burstRadiusStrength, FluteProjectile replayPrefab)
         {
             _replayPrefab = replayPrefab;
             Initialize(source, direction, damage, canResonate);
             _reverberationPrefab = reverberationPrefab;
             _resonatingAttack.GeneratesReverberation = reverberationPrefab != null;
             _revStrength = reverberationStrength;
+            _burstRadiusStrength = burstRadiusStrength;
         }
 
         private void Initialize(Player source, Vector3 direction, float damage, bool canResonate)
@@ -604,7 +606,7 @@ namespace Game50033
             {
                 var reverberation = Instantiate(_reverberationPrefab, transform.position, Quaternion.identity);
                 var footprint = ReverberationFieldShape.Circle(tuning.special.revFieldRadius);
-                reverberation.Initialize(_source, _revStrength, footprint);
+                reverberation.Initialize(_source, _revStrength, footprint, null, burstRadiusStrength: _burstRadiusStrength);
             }
         }
 
