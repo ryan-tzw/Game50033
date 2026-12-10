@@ -478,7 +478,9 @@ namespace Game50033
                 var state = abilities != null ? abilities.GetAbilityState(slot) : default;
                 var showReady = (slot == PlayerAbility.Primary && abilities is GuitarAbilities)
                     || (slot == PlayerAbility.Secondary && canRecast);
-                _icons[i].SetCombatState(state, showReady);
+                int? empowermentCharges = slot == PlayerAbility.Secondary && abilities is GuitarAbilities guitar
+                    ? guitar.EmpowermentCharges : null;
+                _icons[i].SetCombatState(state, showReady, empowermentCharges);
                 var ready = abilities != null && abilities.isActiveAndEnabled && _player.isActiveAndEnabled
                     && _player.HasActiveInput && !_player.Health.IsDowned
                     ? abilities.GetReadyInteractions(_slots[i]) : AbilityInteraction.None;

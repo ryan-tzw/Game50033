@@ -35,7 +35,6 @@ namespace Game50033
         private int _timer = -1;
         private int _chargeCount = -1;
         private bool _deployed;
-        private int _maxCharges = -1;
         private bool _supported = true;
         private bool _spacePrompt;
 
@@ -233,7 +232,7 @@ namespace Game50033
             _countdown.style.display = _charges.style.display = DisplayStyle.None;
         }
 
-        internal void SetCombatState(PlayerAbilityState state, bool showReady)
+        internal void SetCombatState(PlayerAbilityState state, bool showReady, int? displayedCharges = null)
         {
             var ready = showReady || state.MaxCharges > 0 && state.Charges > 0;
             var coolingDown = state.Supported && !ready && state.Remaining > 0f;
@@ -243,7 +242,7 @@ namespace Game50033
                 ApplyAppearance();
                 _wipe.MarkDirtyRepaint();
             }
-            ApplyState(state, _attached && ready);
+            ApplyState(state, _attached && ready, displayedCharges);
         }
 
         internal void SetRechargeFlash(float amount)
@@ -264,7 +263,7 @@ namespace Game50033
 
         public void SetState(PlayerAbilityState state) => ApplyState(state);
 
-        private void ApplyState(PlayerAbilityState state, bool ready = false)
+        private void ApplyState(PlayerAbilityState state, bool ready = false, int? displayedCharges = null)
         {
             if (_deployed != state.Deployed)
             {
@@ -293,11 +292,12 @@ namespace Game50033
             }
             // keep zero legible through most of the final second, then fade faster near the end.
             _countdown.style.opacity = timer == 0 ? Mathf.Sqrt(state.Remaining) : 1f;
-            if (_chargeCount != state.Charges || _maxCharges != state.MaxCharges)
+            var count = displayedCharges ?? (state.MaxCharges > 1 ? state.Charges : -1);
+            if (_chargeCount != count)
             {
-                _chargeCount = state.Charges; _maxCharges = state.MaxCharges;
-                _charges.text = state.MaxCharges > 1 ? state.Charges.ToString() : string.Empty;
-                _charges.style.color = state.Charges == 0 ? (_tuning.Theme != null ? _tuning.Theme.MutedText : new Color(0.4f, 0.4f, 0.45f)) : _tuning.Foreground;
+                _chargeCount = count;
+                _charges.text = count >= 0 ? count.ToString(CultureInfo.InvariantCulture) : string.Empty;
+                _charges.style.color = count == 0 ? (_tuning.Theme != null ? _tuning.Theme.MutedText : new Color(0.4f, 0.4f, 0.45f)) : _tuning.Foreground;
             }
         }
 
