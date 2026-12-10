@@ -262,7 +262,7 @@ PrefabInstance:
       objectReference: {fileID: 11400000, guid: dadbb8d162db00f4ebeed11e968a786d, type: 2}
     - target: {fileID: 1661262397093640761, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       propertyPath: _bossHealthPoints
-      value: 25000
+      value: 35000
       objectReference: {fileID: 0}
     - target: {fileID: 4579747364318694573, guid: bd9d5189fdc83ed33b71d6f1dec3ac6c, type: 3}
       propertyPath: m_LocalPosition.x
