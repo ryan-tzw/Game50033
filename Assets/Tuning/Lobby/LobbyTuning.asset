@@ -12,14 +12,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 494159aec02f52c469f4c90f9d432bc4, type: 3}
   m_Name: LobbyTuning
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.LobbyTuning
-  unready:
-    countdownSeconds: 2
-    reselectCooldownSeconds: 2
-    labelHeight: 1.1
-    labelColor: {r: 0.45, g: 0.9, b: 1, a: 1}
-  houseCutaway:
-    fadedAlpha: 0.25
-    fadeSeconds: 0.25
+  tutorialSpeaker:
+    speaker: 6
+    character: {fileID: 0}
+    displayName: The Mic
+    color: {r: 0.953, g: 0.773, b: 0.561, a: 1}
+    voice: {fileID: 0}
+    voicePitch: {x: 0.97, y: 1.04}
+    charactersPerBlip: 3
+    voiceVolume: 0.32
+  tutorialVoiceClips:
+  - {fileID: 8300000, guid: 09f776551d355414eb6a9ca56dfee01d, type: 3}
+  - {fileID: 8300000, guid: 4247865ed05b746a5ae26fcc7d994f92, type: 3}
+  - {fileID: 8300000, guid: c0332035f5db6476e9c51a76f4dc3566, type: 3}
+  - {fileID: 8300000, guid: 617bf84b89c4246b4b8a438b807d9714, type: 3}
+  - {fileID: 8300000, guid: 815bc7ec7c2ea4fa7930ad740574688e, type: 3}
+  - {fileID: 8300000, guid: 2645e7df821294038b21321c7a661736, type: 3}
+  - {fileID: 8300000, guid: 926779a7b75c54c32b8e63bd282d35ae, type: 3}
+  - {fileID: 8300000, guid: c5eaaea192c0647eaa7d5fdd97b5a60a, type: 3}
+  tutorialVoiceInterval: 0.11
+  tutorialReadySeconds: 3
+  tutorialHintDelay: 8
   selectionRumbleSeconds: 0.22
   selectionRumbleStrength: 0.22
   zoneAurora:
@@ -87,3 +100,11 @@ MonoBehaviour:
     bandSpacing: 0.17
     bandSpeed: 0.11
     lightLevels: 4
+  unready:
+    countdownSeconds: 2
+    reselectCooldownSeconds: 2
+    labelHeight: 1.1
+    labelColor: {r: 0.45, g: 0.9, b: 1, a: 1}
+  houseCutaway:
+    fadedAlpha: 0.25
+    fadeSeconds: 0.25

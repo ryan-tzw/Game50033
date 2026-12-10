@@ -17,6 +17,8 @@ MonoBehaviour:
     layer: TransparentFX
     pixelsPerUnit: 500
     sortingOrder: 100
+    constantScreenSize: 1
+    referenceCameraSize: 5
   glyphs:
     order: 0123456789.
     normal: {fileID: 2800000, guid: ce0db3aabf07d404e9d7780717d2d9dd, type: 3}

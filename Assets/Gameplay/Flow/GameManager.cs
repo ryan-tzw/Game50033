@@ -37,7 +37,6 @@ namespace Game50033
         internal IReadOnlyDictionary<int, RunEncounterResult> RunResults => _session?.RunResults;
         private readonly HashSet<Player> _ready = new();
         private readonly HashSet<Player> _confirmReleased = new();
-        private readonly HashSet<Player> _navigationHeld = new();
         private readonly Dictionary<Player, int> _awardInspectionSteps = new();
         private readonly HashSet<Player> _awardInspectionNavigationHeld = new();
         private readonly HashSet<Player> _awardInspectionReleased = new();
@@ -85,7 +84,6 @@ namespace Game50033
             && _session.NextFullSetEncounter == flow.runScenes.Length;
         internal bool UsesResultReadyUp => State == GameState.Defeat || ShowFullSetSummary;
         internal bool CanChooseDefeatAction => State == GameState.Defeat && Mode == GameMode.BandPractice;
-        internal DefeatAction SelectedDefeatAction { get; private set; }
         internal bool ToggleResultInspection { get; set; } = true;
         internal int? InspectedAwardStep(Player player) => _awardInspectionSteps.TryGetValue(player, out var step) ? step : null;
 
@@ -109,9 +107,11 @@ namespace Game50033
         internal float CinematicTimeScale => _cinematicTimeScale;
         [SerializeField] private GameObject pauseMenu;
         [SerializeField] private GameObject tutorialPromptMenu;
+        [SerializeField] private LobbyTutorial lobbyTutorial;
         private bool _tutorialPromptOpen;
         private bool _tutorialPromptShown;
         public bool IsTutorialPromptOpen => _tutorialPromptOpen;
+        internal bool IsTutorialSkipVote { get; private set; }
         public event Action TutorialAccepted;
 
         private void Awake()
@@ -150,18 +150,13 @@ namespace Game50033
 
         private void HandlePlayerRegistered(Player player)
         {
-            if (UsesResultReadyUp)
-            {
-                _navigationHeld.Add(player);
-                ReadyChanged?.Invoke();
-            }
+            if (UsesResultReadyUp) ReadyChanged?.Invoke();
         }
 
         private void HandlePlayerUnregistered(Player player)
         {
             _ready.Remove(player);
             _confirmReleased.Remove(player);
-            _navigationHeld.Remove(player);
             _awardInspectionSteps.Remove(player);
             _awardInspectionNavigationHeld.Remove(player);
             _awardInspectionReleased.Remove(player);
@@ -193,7 +188,6 @@ namespace Game50033
 
         private void Update()
         {
-            if (IsTutorialPromptOpen) Debug.Log($"prompt open, timeScale = {Time.timeScale}");
             if (IsSceneLoading) return;
             if ((Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
             {
@@ -201,22 +195,11 @@ namespace Game50033
             }
             if (!CanReadResultsInput) return;
 
+            // the retry or lobby choice is a vote drawn by the result menu
+            if (CanChooseDefeatAction) return;
+
             var players = Players;
             if (ShowFullSetSummary) UpdateAwardInspection(players);
-            var changedAction = false;
-            if (CanChooseDefeatAction)
-            {
-                for (var i = 0; i < players.Count; i++)
-                {
-                    var player = players[i];
-                    if (player == null || _awardInspectionConsumed.Contains(player)) continue;
-                    var horizontal = player.ResultsNavigation.x;
-                    if (Mathf.Abs(horizontal) < 0.35f) _navigationHeld.Remove(player);
-                    if (Mathf.Abs(horizontal) >= 0.6f && _navigationHeld.Add(player) && !changedAction)
-                        changedAction = SelectDefeatAction(horizontal < 0f ? DefeatAction.RetryEncounter : DefeatAction.BackToLobby);
-                }
-            }
-            if (changedAction) return;
 
             var readyChanged = false;
             for (var i = 0; i < players.Count; i++)
@@ -255,7 +238,6 @@ namespace Game50033
 
                 _awardInspectionConsumed.Add(player);
                 _confirmReleased.Remove(player);
-                _navigationHeld.Add(player);
                 if (!open)
                 {
                     _awardInspectionSteps.Remove(player);
@@ -278,22 +260,24 @@ namespace Game50033
         private bool CanReadResultsInput => UsesResultReadyUp && !IsGamePaused && !_loading && !IsSceneLoading
             && Time.time >= _readyOpensAt;
 
-        internal bool SelectDefeatAction(DefeatAction action)
+        internal bool CanVoteOnResults => CanChooseDefeatAction && CanReadResultsInput;
+
+        // called by the result menu once everyone confirmed
+        internal void ResolveDefeatVote(DefeatAction action)
         {
-            if (!CanReadResultsInput || !CanChooseDefeatAction || SelectedDefeatAction == action) return false;
-            SelectedDefeatAction = action;
-            _ready.Clear();
-            _confirmReleased.Clear();
-            DefeatActionChanged?.Invoke();
-            ReadyChanged?.Invoke();
-            return true;
+            if (!CanVoteOnResults) return;
+            if (action == DefeatAction.RetryEncounter) RetryEncounter();
+            else ReturnToLobby();
         }
+
+        internal void NotifyDefeatPick() => DefeatActionChanged?.Invoke();
 
         /// <summary>Lobby: start a run from the first run scene.</summary>
         public void StartRun()
         {
-            if (State != GameState.Lobby) return;
+            if (State != GameState.Lobby || !_tutorialPromptShown || _tutorialPromptOpen || PlayerCount < 2) return;
             if (_loading || IsSceneLoading) return;
+
             _session?.Debug.ResetModifiers();
             _session?.ClearRun();
             LoadScene(flow.FirstRunScene);
@@ -343,13 +327,10 @@ namespace Game50033
 
             _ready.Clear();
             _confirmReleased.Clear();
-            _navigationHeld.Clear();
             _awardInspectionSteps.Clear();
             _awardInspectionNavigationHeld.Clear();
             _awardInspectionReleased.Clear();
             _awardInspectionConsumed.Clear();
-            foreach (var player in Players) if (player != null) _navigationHeld.Add(player);
-            SelectedDefeatAction = !victory && Mode == GameMode.BandPractice ? DefeatAction.RetryEncounter : DefeatAction.BackToLobby;
             _readyOpensAt = Time.time + flow.results.defeatReadyDelay;
             SetState(victory ? GameState.Victory : GameState.Defeat);
         }
@@ -360,8 +341,7 @@ namespace Game50033
             if (UsesResultReadyUp)
             {
                 if (PlayerCount == 0 || ReadyCount < PlayerCount || _awardInspectionSteps.Count > 0) return;
-                if (SelectedDefeatAction == DefeatAction.RetryEncounter) RetryEncounter();
-                else ReturnToLobby();
+                ReturnToLobby();
             }
             else if (VictoryLeadsToFullSetSummary) ContinueCompletedFullSet();
             else if (State == GameState.Victory) LoadNext();
@@ -407,7 +387,13 @@ namespace Game50033
 
         public void TogglePauseMenu()
         {
-            if (!pauseMenu || _loading || IsSceneLoading || IsTutorialPromptOpen) return;
+            if (_loading || IsSceneLoading || IsTutorialPromptOpen) return;
+            if (lobbyTutorial && lobbyTutorial.IsRunning)
+            {
+                TryOpenTutorialPrompt(skipVote: true);
+                return;
+            }
+            if (!pauseMenu) return;
             IsGamePaused = !IsGamePaused;
             if (pauseMenu.TryGetComponent(out PauseMenu presentation))
             {
@@ -421,11 +407,7 @@ namespace Game50033
             var inputType = IsGamePaused ? "UI" : "Player";
             foreach (var player in PlayerInput.all)
                 player.SwitchCurrentActionMap(inputType);
-            if (UsesResultReadyUp)
-            {
-                _confirmReleased.Clear();
-                foreach (var player in Players) if (player != null) _navigationHeld.Add(player);
-            }
+            if (UsesResultReadyUp) _confirmReleased.Clear();
         }
 
         internal void SetCinematicTimeScale(float scale)
@@ -500,17 +482,15 @@ namespace Game50033
             StateChanged?.Invoke(previous, next);
         }
 
-        public void OpenTutorialPrompt()
+        internal bool TryOpenTutorialPrompt(bool skipVote = false)
         {
-            if (!tutorialPromptMenu || _tutorialPromptShown || IsGamePaused || _loading) return;
+            if (State != GameState.Lobby || !tutorialPromptMenu || IsGamePaused || _loading || IsSceneLoading) return false;
+            if (skipVote ? !lobbyTutorial || !lobbyTutorial.IsRunning || PlayerCount == 0 : _tutorialPromptShown || PlayerCount < 2)
+                return false;
 
-            // the scene wipe may still be running: wait for it instead of silently doing nothing
-            if (IsSceneLoading)
-            {
-                StartCoroutine(OpenTutorialPromptWhenReady());
-                return;
-            }
-
+            if (tutorialPromptMenu.activeSelf) tutorialPromptMenu.SetActive(false);
+            IsTutorialSkipVote = skipVote;
+            if (skipVote) lobbyTutorial.SetVoteOpen(true);
             _tutorialPromptShown = true;
             _tutorialPromptOpen = true;
             IsGamePaused = true;
@@ -518,15 +498,10 @@ namespace Game50033
             tutorialPromptMenu.SetActive(true);
 
             Time.timeScale = 0f;
-            var inputType = "UI";
             foreach (var player in PlayerInput.all)
-                player.SwitchCurrentActionMap(inputType);
-        }
+                player.SwitchCurrentActionMap("UI");
 
-        private IEnumerator OpenTutorialPromptWhenReady()
-        {
-            while (IsSceneLoading) yield return null;   // unscaled wait: yield return null still runs at timeScale 0
-            OpenTutorialPrompt();
+            return true;
         }
 
         private void CloseTutorialPrompt()
@@ -544,18 +519,25 @@ namespace Game50033
             var inputType = "Player";
             foreach (var player in PlayerInput.all)
                 player.SwitchCurrentActionMap(inputType);
+            if (IsTutorialSkipVote && lobbyTutorial) lobbyTutorial.SetVoteOpen(false);
+            IsTutorialSkipVote = false;
         }
-        
+
         public void SkipTutorial()
         {
+            if (!_tutorialPromptOpen) return;
+            var skipRunningTutorial = IsTutorialSkipVote;
             CloseTutorialPrompt();
-            StartRun();
+            if (skipRunningTutorial && lobbyTutorial) lobbyTutorial.Skip();
+            else StartRun();
         }
 
         public void StartTutorial()
         {
+            if (!_tutorialPromptOpen) return;
+            var resumeTutorial = IsTutorialSkipVote;
             CloseTutorialPrompt();
-            TutorialAccepted?.Invoke();
+            if (!resumeTutorial) TutorialAccepted?.Invoke();
         }
     }
 }

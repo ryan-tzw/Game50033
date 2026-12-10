@@ -180,6 +180,11 @@ namespace Game50033
 
         private bool TryHit(Shot shot, float step, out Vector3 contact)
         {
+            // a parry shield met before any body stops the bullet there.
+            var tip = shot.Position + shot.Direction * _halfShaft;
+            var parried = ParryShield.TryFindFirst(_boss.Targets, tip, tip + shot.Direction * step, _radius,
+                out var parrier, out var parryFraction, out var parryPoint);
+            var reachable = parried ? parryFraction * step : step;
             while (true)
             {
                 Player first = null;
@@ -196,7 +201,7 @@ namespace Game50033
                     if (besideSquared > reachSquared) continue;
                     var chord = Mathf.Sqrt(reachSquared - besideSquared);
                     var entry = Mathf.Max(0f, along - chord - _halfShaft);
-                    if (along + chord < -_halfShaft || entry > step || entry >= firstEntry) continue;
+                    if (along + chord < -_halfShaft || entry > reachable || entry >= firstEntry) continue;
                     first = target.Player;
                     firstEntry = entry;
                     firstCentre = target.Centre;
@@ -208,6 +213,12 @@ namespace Game50033
                 var alongCentre = Vector3.Dot(firstCentre - shot.Position, shot.Direction);
                 var shaft = shot.Position + shot.Direction * Mathf.Clamp(alongCentre, firstEntry - _halfShaft, firstEntry + _halfShaft);
                 contact = Vector3.MoveTowards(shaft, firstCentre, _radius);
+                return true;
+            }
+            if (parried)
+            {
+                parrier.Abilities.ParryAt(parryPoint);
+                contact = parryPoint;
                 return true;
             }
             contact = default;

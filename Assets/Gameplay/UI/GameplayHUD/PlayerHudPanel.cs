@@ -196,7 +196,7 @@ namespace Game50033
             _gameplayGroup.style.opacity = downed ? _tuning.downedHudOpacity : 1f;
             _revivalCountdown.style.display = showCountdown ? DisplayStyle.Flex : DisplayStyle.None;
             if (showCountdown)
-                _revivalCountdown.text = Mathf.CeilToInt(health.RevivalRemaining) + "s";
+                _revivalCountdown.text = Mathf.CeilToInt(health.RevivalRemaining).ToString();
 
             if (downed || !_player.isActiveAndEnabled || GameManager.IsSceneLoading)
                 _revivalFlashAt = float.NegativeInfinity;

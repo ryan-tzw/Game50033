@@ -11,9 +11,10 @@ namespace Game50033
     {
         [SerializeField] private LobbyManager lobby;
         [SerializeField] private StartGameSequence startSequence;
+        [SerializeField] private LobbyTuning tuning;
+        [SerializeField] private LobbyAudio lobbyAudio;
         [Tooltip("Radius of the circle on the floor, centred on this transform.")]
         [SerializeField, Min(0.1f)] private float radius = 1.35f;
-        [SerializeField, Min(0f)] private float countdownSeconds = 3f;
         private float _remaining;
         private bool _counting;
         private bool _started;
@@ -22,22 +23,22 @@ namespace Game50033
         public bool IsCountingDown => _counting;
         internal bool HasStarted => _started;
         internal float CountdownProgress => _started ? 1f : _counting
-            ? Mathf.Clamp01(1f - _remaining / Mathf.Max(.001f, countdownSeconds)) : 0f;
+            ? Mathf.Clamp01(1f - _remaining / Mathf.Max(.001f, CountdownSeconds)) : 0f;
         internal float Radius => radius;
-        internal float CountdownSeconds => countdownSeconds;
+        internal float CountdownSeconds => tuning ? tuning.tutorialReadySeconds : 3f;
         internal int JoinedCount { get; private set; }
         internal int SpawnedMask { get; private set; }
         internal int InsideMask { get; private set; }
 
         private void Update()
         {
-            if (_started || lobby == null) return;
+            if (_started || !lobby || !startSequence) return;
 
             var total = lobby.Players.Count;
             var inside = UpdateReadiness();
             // a player who is still choosing a character (including one who went back to the house) is not spawned.
             var everyoneSpawned = lobby.AllPlayersSpawned;
-            var everyoneReady = everyoneSpawned && inside == total;
+            var everyoneReady = total >= 2 && everyoneSpawned && inside == total;
 
             if (!everyoneReady)
             {
@@ -46,10 +47,12 @@ namespace Game50033
                 return;
             }
 
+            if (!startSequence.CanOpenTutorialChoice) return;
+
             if (!_counting)
             {
                 _counting = true;
-                _remaining = countdownSeconds;
+                _remaining = CountdownSeconds;
             }
 
             _remaining -= Time.deltaTime;
@@ -57,16 +60,14 @@ namespace Game50033
             if (shownSecond != _lastTick)
             {
                 _lastTick = shownSecond;
-                lobby.GetComponent<LobbyAudio>()?.PlayCountdownTick();
+                lobbyAudio?.PlayCountdownTick();
             }
 
-            if (_remaining > 0f) return;
+            if (_remaining > 0f || !startSequence.Begin()) return;
 
             _started = true;
             _counting = false;
-
-            if (startSequence) startSequence.Begin();
-            else Debug.LogError($"{nameof(StartZone)} has no {nameof(StartGameSequence)} assigned.", this);
+            lobby.LockSelection();
         }
 
         private int UpdateReadiness()

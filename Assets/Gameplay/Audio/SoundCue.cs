@@ -80,6 +80,19 @@ namespace Game50033
 
         public bool IsEmpty => clips == null || clips.Length == 0;
 
+        // length of the longest clip
+        public float LongestClip
+        {
+            get
+            {
+                var longest = 0f;
+                if (clips == null) return longest;
+                foreach (var clip in clips)
+                    if (clip != null) longest = Mathf.Max(longest, clip.length);
+                return longest;
+            }
+        }
+
         /// Plays the sound using the existing AudioSource's mixer, volume and pause settings.
         public bool Play(AudioSource anchor)
         {

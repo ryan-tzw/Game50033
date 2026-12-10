@@ -38,6 +38,14 @@ namespace Game50033
             if (countdownTemplate) countdownTemplate.gameObject.SetActive(false);
         }
 
+        private void OnDisable()
+        {
+            foreach (var label in _labels.Values)
+                if (label) Destroy(label.gameObject);
+            _labels.Clear();
+            _elapsed.Clear();
+        }
+
         private void Update()
         {
             if (lobby == null || tuning == null) return;

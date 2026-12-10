@@ -35,9 +35,11 @@ namespace Game50033
             _meter.PresentationCleared += Clear;
         }
 
-        private void LevelChanged(int previous, int current)
+        private void LevelChanged(int previous, int current) => TrackLevel(previous, current, _meter.IsActive);
+
+        internal void TrackLevel(int previous, int current, bool active)
         {
-            if (current > previous && _meter.IsActive) _riseAt = Time.time;
+            if (current > previous && active) _riseAt = Time.time;
             else if (current < previous) _riseAt = float.NegativeInfinity;
         }
 

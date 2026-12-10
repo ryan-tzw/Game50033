@@ -3,33 +3,24 @@ namespace Game50033
     using UnityEngine;
 
     /// <summary>
-    /// Lobby -> run handoff: asks the scene's GameManager to start the run. The GameManager locks
-    /// joining, freezes the players, keeps them across scene loads and loads the first run scene
-    /// (set in the GameFlow asset).
+    /// Opens the tutorial choice when the band gathers in the exit zone.
     /// </summary>
     public sealed class StartGameSequence : MonoBehaviour
     {
         [SerializeField] private GameManager gameManager;
+        [SerializeField] private LobbyAudio lobbyAudio;
 
         public bool IsRunning { get; private set; }
 
-        public void Begin()
-        {
-            if (IsRunning) return;
+        internal bool CanOpenTutorialChoice => gameManager && !gameManager.IsGamePaused && !GameManager.IsSceneLoading;
 
-            if (gameManager == null)
-            {
-                Debug.LogError($"{nameof(StartGameSequence)} requires the scene's {nameof(GameManager)}.", this);
-                return;
-            }
+        internal bool Begin()
+        {
+            if (IsRunning || !gameManager || !gameManager.TryOpenTutorialPrompt()) return false;
 
             IsRunning = true;
-            
-
-
-            FindFirstObjectByType<LobbyAudio>()?.PlayStartGame();
-            gameManager.OpenTutorialPrompt();
-            //gameManager.StartRun();
+            lobbyAudio?.PlayStartGame();
+            return true;
         }
     }
 }

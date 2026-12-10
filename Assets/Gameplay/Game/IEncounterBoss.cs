@@ -17,7 +17,7 @@ namespace Game50033
         /// </summary>
         void SetTargets(System.Collections.Generic.IReadOnlyList<Player> livingPlayers);
 
-        void StartEncounter();
+        void StartEncounter(int playerCount);
         void RequestEncounterCancellation();
 
         /// <summary>True as soon as lethal damage ends combat for this boss.</summary>

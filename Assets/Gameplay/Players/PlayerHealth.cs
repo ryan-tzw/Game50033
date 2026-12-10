@@ -36,7 +36,7 @@ namespace Game50033
         public float PostHitInvulnerabilityRemaining => Mathf.Max(0f, _postHitImmuneUntil - Time.time);
         public float RevivalImmunityRemaining => Mathf.Max(0f, _immuneUntil - Time.time);
         public float AbilityInvulnerabilityRemaining => Mathf.Max(0f, _abilityImmuneUntil - (_hitstop != null ? _hitstop.ActionTime : Time.time));
-        private bool HasAvoidanceGrace => Time.time < _avoidanceImmuneUntil;
+        internal bool HasAvoidanceGrace => Time.time < _avoidanceImmuneUntil;
         private bool DebugInvulnerable => _player != null && _player.Session != null && _player.Session.Debug.ForPlayer(_player).Invincibility;
         public bool IsInvulnerable => DebugInvulnerable || HasAvoidanceGrace
             || PostHitInvulnerabilityRemaining > 0f || RevivalImmunityRemaining > 0f || AbilityInvulnerabilityRemaining > 0f

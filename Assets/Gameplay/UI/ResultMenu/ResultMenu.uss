@@ -24,9 +24,6 @@
     justify-content: center;
     margin-top: 14px;
 }
-.result-choice-row .crescendo-menu-button { justify-content: center; margin: 0 5px; }
-.result-choice-row .is-selected > .crescendo-menu-highlight { opacity: 1; }
-.result-choice-note { position: absolute; left: 8px; top: 17px; }
 .results--run-summary { background-color: rgba(17, 12, 23, 0.36); }
 .results--defeat .result-frame, .results--run-summary .result-frame { width: 1120px; }
 .results--run-summary .result-surface { padding: 24px 32px; }

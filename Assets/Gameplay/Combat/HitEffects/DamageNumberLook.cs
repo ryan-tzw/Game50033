@@ -27,6 +27,10 @@ namespace Game50033
             [Min(1f)] public float pixelsPerUnit = 500f;
             [Tooltip("Sorting order of the staff; the clef and digits draw just above it.")]
             public int sortingOrder = 100;
+            [Tooltip("Keep numbers the same size on screen whatever the camera zoom, in every scene and during zooms.")]
+            public bool constantScreenSize = true;
+            [Tooltip("Orthographic camera size at which numbers draw at their authored size. Other zooms are compensated.")]
+            [Min(0.1f)] public float referenceCameraSize = 5f;
         }
 
         [Serializable]

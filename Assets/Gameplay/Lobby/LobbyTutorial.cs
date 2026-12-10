@@ -4,6 +4,8 @@ namespace Game50033
     using System.Collections;
     using UnityEngine;
     using UnityEngine.Events;
+    using UnityEngine.InputSystem;
+    using UnityEngine.UIElements;
 
     /// <summary>
     /// Lobby tutorial: a list of steps. Each step plays some dialogue (players locked, camera optionally
@@ -25,19 +27,27 @@ namespace Game50033
             [Tooltip("How much: damage for Deal Damage, a count for the others.")]
             public float goalAmount = 1f;
 
+            public string objective;
+            [TextArea] public string hint;
+            public TrainingZone taskZone;
+
             [Tooltip("Before this step's dialogue (e.g. show the thing it talks about).")]
             public UnityEvent onStepStart = new();
             [Tooltip("When the players get control for this step's task (e.g. enable its trigger).")]
             public UnityEvent onTaskStart = new();
             [Tooltip("When this step's task is completed (e.g. disable its trigger, open the next area).")]
             public UnityEvent onTaskComplete = new();
-    
+
         }
         [SerializeField] private GameManager gameManager;
         [SerializeField] private TutorialDialoguePlayer dialogue;
         [SerializeField] private TutorialCombatTracker combat;
-        [Header("Triggers")]
-        [SerializeField] private TrainingZone[] taskTriggers = Array.Empty<TrainingZone>();
+        [SerializeField] private TutorialDiscordanceHUD discordanceHUD;
+        [SerializeField] private Collider houseEntrance;
+        [SerializeField] private LobbyTuning tuning;
+        [SerializeField] private UIDocument objectives;
+        [SerializeField] private CrescendoUiTheme theme;
+        [Header("Steps")]
         [SerializeField] private Step[] steps = Array.Empty<Step>();
 
         [Header("Camera")]
@@ -55,40 +65,65 @@ namespace Game50033
         [SerializeField] private UnityEvent afterTutorial = new();
 
 
+        private const int PlayerSlots = 4;
+        private readonly VisualElement[] _playerRows = new VisualElement[PlayerSlots];
+        private readonly Player[] _displayedPlayers = new Player[PlayerSlots];
+        private VisualElement _individualProgress;
+        private Coroutine _routine;
+        private Camera _focusedCamera;
+        private Vector3 _originalCameraPosition;
+        private float _originalCameraSize;
+        private bool _cameraFollowWasEnabled;
         private bool _running;
         private bool _dialogueDone;
         private bool _taskDone;
+        private bool _gathered;
         private bool _waitingForTask;
+
+        private TrainingZone _activeTaskZone;
+        private VisualElement _objectivePanel;
+        private float _previousProgress;
+        private float _lastProgressAt;
+        private Label _objective;
+        private Label _progress;
+        private Label _hint;
 
         public bool IsRunning => _running;
 
         private void OnEnable()
         {
             if (gameManager != null) gameManager.TutorialAccepted += Begin;
-            foreach (var trigger in taskTriggers)
-                if (trigger != null) trigger.PlayersEntered += CompleteTask;
             if (combat != null) combat.GoalReached += CompleteTask;
         }
 
         private void OnDisable()
         {
             if (gameManager != null) gameManager.TutorialAccepted -= Begin;
-            foreach (var trigger in taskTriggers)
-                if (trigger != null) trigger.PlayersEntered -= CompleteTask;
+            if (_running)
+            {
+                if (_routine != null) StopCoroutine(_routine);
+                Cleanup();
+            }
             if (combat != null) combat.GoalReached -= CompleteTask;
         }
 
-        public void Begin()
+        private void Begin()
         {
             if (_running || dialogue == null) return;
+            if (houseEntrance) houseEntrance.enabled = true;
+            BindObjectives();
             dialogue.gameObject.SetActive(true);
-            StartCoroutine(Run());
+            combat?.BeginLesson();
+            _routine = StartCoroutine(Run());
         }
 
         /// <summary>Call from anything the players do (a trigger zone, a target being hit...) to finish the current task.</summary>
         public void CompleteTask()
         {
-            if (_waitingForTask) _taskDone = true;
+            if (!_waitingForTask || _taskDone) return;
+
+            _taskDone = true;
+            if (_hint != null) _hint.style.display = DisplayStyle.None;
         }
 
         private IEnumerator Run()
@@ -98,7 +133,11 @@ namespace Game50033
 
             foreach (var step in steps)
             {
+                while (gameManager.IsTutorialPromptOpen) yield return null;
+
+                if (_objectivePanel != null) _objectivePanel.style.display = DisplayStyle.None;
                 step.onStepStart.Invoke();
+                while (discordanceHUD && discordanceHUD.Animating) yield return null;
 
                 // ---- dialogue: players locked, camera optionally on the focus point
                 SetPlayersLocked(true);
@@ -108,6 +147,10 @@ namespace Game50033
                 var focused = step.focusPoint != null;
                 if (focused)
                 {
+                    _focusedCamera = cam;
+                    _originalCameraPosition = startPosition;
+                    _originalCameraSize = startSize;
+                    _cameraFollowWasEnabled = cameraFollow && cameraFollow.enabled;
                     if (cameraFollow != null) cameraFollow.enabled = false;
                     var focusPosition = startPosition + FlatOffsetTo(cam, step.focusPoint.position);
                     yield return Move(cam, startPosition, focusPosition, startSize, zoomedSize);
@@ -122,25 +165,262 @@ namespace Game50033
                 if (focused)
                 {
                     yield return Move(cam, cam.transform.position, startPosition, cam.orthographicSize, startSize);
-                    if (cameraFollow != null) cameraFollow.enabled = true;
+                    RestoreCamera();
                 }
 
+                while (gameManager.IsTutorialPromptOpen) yield return null;
                 SetPlayersLocked(false);
 
                 // ---- task: players free, wait until CompleteTask() (a trigger, or the combat goal)
                 if (!step.waitForTask) continue;
                 _taskDone = false;
                 _waitingForTask = true;
+                ShowObjective(step);
+                _previousProgress = 0f;
+                _lastProgressAt = Time.time;
+                _activeTaskZone = step.taskZone;
+                if (_activeTaskZone && step.goal != TutorialGoal.Dodge)
+                {
+                    _activeTaskZone.PlayersEntered += CompleteTask;
+                    _activeTaskZone.ProgressChanged += UpdateProgress;
+                    UpdateProgress(_activeTaskZone.PlayersInside, _activeTaskZone.RequiredPlayers);
+                }
+                if (combat != null && step.goal != TutorialGoal.None)
+                {
+                    if (IsIndividual(step))
+                    {
+                        combat.PlayerProgressChanged += UpdateIndividualProgress;
+                        combat.StartGoal(step.goal, step.goalAmount);
+                        RefreshPlayerRows(step);
+                    }
+                    else
+                    {
+                        combat.GoalProgressChanged += UpdateProgress;
+                        combat.StartGoal(step.goal, step.goalAmount);
+                    }
+                }
+
                 step.onTaskStart.Invoke();
-                if (combat != null && step.goal != TutorialGoal.None) combat.StartGoal(step.goal, step.goalAmount);
-                while (!_taskDone) yield return null;
+                while (!_taskDone || gameManager.IsTutorialPromptOpen)
+                {
+                    if (IsIndividual(step)) RefreshPlayerRows(step);
+                    if (!_taskDone && _hint != null && tuning != null && tuning.tutorialHintDelay > 0f
+                        && !string.IsNullOrEmpty(step.hint)
+                        && Time.time - _lastProgressAt >= tuning.tutorialHintDelay)
+                        _hint.style.display = DisplayStyle.Flex;
+                    yield return null;
+                }
+
+                if (step.goal == TutorialGoal.Dodge && step.taskZone)
+                {
+                    // let the dash finish and gather in the circle
+                    while (AnyDodging()) yield return null;
+                    yield return Gather(step);
+                }
+
                 _waitingForTask = false;
+                UnbindTaskProgress();
                 if (combat != null) combat.ClearGoal();
                 step.onTaskComplete.Invoke();
             }
 
-            _running = false;
+            Cleanup();
             afterTutorial.Invoke();
+        }
+
+        private bool AnyDodging()
+        {
+            foreach (var player in gameManager.Players)
+                if (player && player.Movement && player.Movement.IsDodging) return true;
+            return false;
+        }
+
+        private IEnumerator Gather(Step step)
+        {
+            var zone = step.taskZone;
+            _gathered = false;
+            if (_objective != null) _objective.text = "Gather in the circle";
+            if (_hint != null) _hint.style.display = DisplayStyle.None;
+            zone.PlayersEntered += ArrivedAtZone;
+            zone.BeginGather();
+            while (!_gathered || gameManager.IsTutorialPromptOpen)
+            {
+                RefreshPlayerRows(step, zone);
+                yield return null;
+            }
+        }
+
+        private void ArrivedAtZone() => _gathered = true;
+
+        internal void SetVoteOpen(bool open) => dialogue.SetVoteOpen(open);
+
+        internal void Skip()
+        {
+            if (!_running) return;
+            StopCoroutine(_routine);
+            Cleanup();
+            afterTutorial.Invoke();
+        }
+
+        private void Cleanup()
+        {
+            _running = false;
+            _waitingForTask = false;
+            _routine = null;
+            dialogue.Finished.RemoveListener(HandleDialogueFinished);
+            dialogue.Stop();
+            if (_activeTaskZone) _activeTaskZone.gameObject.SetActive(false);
+            UnbindTaskProgress();
+            if (combat)
+            {
+                combat.ClearGoal();
+                combat.ResetDiscordance();
+            }
+            if (discordanceHUD) discordanceHUD.Hide();
+            if (objectives) objectives.gameObject.SetActive(false);
+            if (houseEntrance) houseEntrance.enabled = false;
+            RestoreCamera();
+            SetPlayersLocked(false);
+        }
+
+        private void RestoreCamera()
+        {
+            if (!_focusedCamera) return;
+            _focusedCamera.transform.position = _originalCameraPosition;
+            _focusedCamera.orthographicSize = _originalCameraSize;
+            if (cameraFollow) cameraFollow.enabled = _cameraFollowWasEnabled;
+            _focusedCamera = null;
+        }
+
+        private void BindObjectives()
+        {
+            if (!objectives) return;
+
+            objectives.gameObject.SetActive(true);
+            var root = objectives.rootVisualElement;
+            root.pickingMode = PickingMode.Ignore;
+
+            _objectivePanel = root.Q("tutorial-objectives");
+            _objective = root.Q<Label>("objective");
+            _progress = root.Q<Label>("progress");
+            _hint = root.Q<Label>("hint");
+            _individualProgress = root.Q("individual-progress");
+            for (var i = 0; i < _playerRows.Length; i++)
+                _playerRows[i] = _individualProgress.Q($"vote-p{i + 1}");
+            Array.Clear(_displayedPlayers, 0, _displayedPlayers.Length);
+            if (theme == null) return;
+
+            if (_objectivePanel != null)
+            {
+                _objectivePanel.style.backgroundColor = CrescendoDecorations.Alpha(theme.BasePlum, 0.94f);
+                _objectivePanel.style.borderLeftColor = theme.Coral;
+            }
+
+            if (_objective != null) CrescendoDecorations.StyleText(_objective, theme.Subheading, theme.Cream);
+
+            if (_progress != null) CrescendoDecorations.StyleText(_progress, theme.Label, theme.Cream);
+
+            if (_hint != null) CrescendoDecorations.StyleText(_hint, theme.Body, theme.MutedText);
+
+            CrescendoDecorations.StyleText(root.Q<Label>("tutorial-skip"), theme.Label, theme.Cream);
+
+            _individualProgress.Query<Label>().ForEach(label =>
+                CrescendoDecorations.StyleText(label, theme.Label, theme.Cream));
+        }
+
+        private void ShowObjective(Step step)
+        {
+            if (_objectivePanel != null) _objectivePanel.style.display = DisplayStyle.Flex;
+            if (_objective != null) _objective.text = step.objective;
+            if (_individualProgress != null) _individualProgress.style.display = IsIndividual(step) ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_progress != null) _progress.style.display = DisplayStyle.None;
+            if (_hint != null)
+            {
+                _hint.text = step.hint;
+                _hint.style.display = DisplayStyle.None;
+            }
+        }
+
+        private void UpdateProgress(float current, float target)
+        {
+            if (_progress != null && target > 0f)
+            {
+                _progress.style.display = DisplayStyle.Flex;
+                _progress.text = $"{Mathf.FloorToInt(current)} / {Mathf.CeilToInt(target)}";
+            }
+
+            if (current > _previousProgress)
+            {
+                _lastProgressAt = Time.time;
+                if (_hint != null) _hint.style.display = DisplayStyle.None;
+            }
+            _previousProgress = current;
+        }
+
+        private static bool IsIndividual(Step step) => step.goal is TutorialGoal.Dodge or TutorialGoal.DealDamage;
+
+        private void UpdateIndividualProgress(Player player, float progress, float target)
+        {
+            _lastProgressAt = Time.time;
+            if (_hint != null) _hint.style.display = DisplayStyle.None;
+            SetPlayerProgress(player.PlayerIndex, progress, target, _activeTaskZone != null);
+        }
+
+        private void RefreshPlayerRows(Step step, TrainingZone gatherZone = null)
+        {
+            if (_individualProgress == null) return;
+
+            var present = 0;
+            foreach (var player in gameManager.Players)
+            {
+                if (!player || player.PlayerIndex < 0 || player.PlayerIndex >= _playerRows.Length
+                    || !TutorialCombatTracker.IsConnected(player.GetComponent<PlayerInput>())) continue;
+
+                var index = player.PlayerIndex;
+                var row = _playerRows[index];
+
+                present |= 1 << index;
+                row.style.display = DisplayStyle.Flex;
+
+                if (_displayedPlayers[index] != player)
+                {
+                    _displayedPlayers[index] = player;
+                    TutorialPrompt.BindPlayerIcon(row, row.Q<Label>(className: "vote-number"), player);
+                }
+
+                if (gatherZone) SetPlayerProgress(index, gatherZone.Contains(player.transform.position) ? 1f : 0f, 1f, true, "Here", "Gather");
+                else SetPlayerProgress(index, combat.ProgressFor(player), combat.GoalTarget, step.goal == TutorialGoal.Dodge);
+            }
+            for (var i = 0; i < _playerRows.Length; i++)
+                if ((present & (1 << i)) == 0) _playerRows[i].style.display = DisplayStyle.None;
+        }
+
+        private void SetPlayerProgress(int index, float progress, float target, bool dash, string doneText = "Done", string waitText = "Dash")
+        {
+            if (index < 0 || index >= _playerRows.Length) return;
+            var row = _playerRows[index];
+            if (row == null) return;
+
+            var done = progress >= target;
+            row.Q<Label>(className: "tutorial-player-check").style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
+            var label = row.Q<Label>(className: "vote-status");
+            var text = dash ? done ? doneText : waitText : $"{Mathf.FloorToInt(progress)} / {Mathf.CeilToInt(target)}";
+            if (label.text != text) label.text = text;
+        }
+
+        private void UnbindTaskProgress()
+        {
+            if (combat)
+            {
+                combat.GoalProgressChanged -= UpdateProgress;
+                combat.PlayerProgressChanged -= UpdateIndividualProgress;
+            }
+
+            if (!_activeTaskZone) return;
+            _activeTaskZone.PlayersEntered -= CompleteTask;
+            _activeTaskZone.PlayersEntered -= ArrivedAtZone;
+            _activeTaskZone.ProgressChanged -= UpdateProgress;
+            _activeTaskZone = null;
         }
 
         private void HandleDialogueFinished() => _dialogueDone = true;
@@ -160,11 +440,13 @@ namespace Game50033
         // unscaled, so it still works if time is slowed or paused
         private IEnumerator Move(Camera cam, Vector3 fromPosition, Vector3 toPosition, float fromSize, float toSize)
         {
-            for (var t = 0f; t < panTime; t += Time.unscaledDeltaTime)
+            for (var t = 0f; t < panTime;)
             {
+                while (gameManager.IsTutorialPromptOpen) yield return null;
                 var k = easing.Evaluate(t / panTime);
                 cam.transform.position = Vector3.LerpUnclamped(fromPosition, toPosition, k);
                 if (cam.orthographic) cam.orthographicSize = Mathf.LerpUnclamped(fromSize, toSize, k);
+                t += Time.unscaledDeltaTime;
                 yield return null;
             }
 

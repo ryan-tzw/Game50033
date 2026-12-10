@@ -1,0 +1,40 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement style="flex-direction: row; justify-content: space-between; flex-wrap: wrap;">
+        <ui:VisualElement name="vote-p1" style="align-items: center; min-width: 68px; flex-grow: 1;">
+            <ui:VisualElement style="flex-direction: row; align-items: center;">
+                <ui:Image class="tutorial-player-icon" scale-mode="ScaleToFit" picking-mode="Ignore"
+                          style="width: 26px; height: 26px; border-radius: 13px; border-width: 1px; margin-right: 3px;"/>
+                <ui:Label text="P1" class="vote-number"/>
+                <ui:Label text="✓" class="tutorial-player-check" style="display: none;"/>
+            </ui:VisualElement>
+            <ui:Label class="vote-status"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="vote-p2" style="align-items: center; min-width: 68px; flex-grow: 1;">
+            <ui:VisualElement style="flex-direction: row; align-items: center;">
+                <ui:Image class="tutorial-player-icon" scale-mode="ScaleToFit" picking-mode="Ignore"
+                          style="width: 26px; height: 26px; border-radius: 13px; border-width: 1px; margin-right: 3px;"/>
+                <ui:Label text="P2" class="vote-number"/>
+                <ui:Label text="✓" class="tutorial-player-check" style="display: none;"/>
+            </ui:VisualElement>
+            <ui:Label class="vote-status"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="vote-p3" style="align-items: center; min-width: 68px; flex-grow: 1;">
+            <ui:VisualElement style="flex-direction: row; align-items: center;">
+                <ui:Image class="tutorial-player-icon" scale-mode="ScaleToFit" picking-mode="Ignore"
+                          style="width: 26px; height: 26px; border-radius: 13px; border-width: 1px; margin-right: 3px;"/>
+                <ui:Label text="P3" class="vote-number"/>
+                <ui:Label text="✓" class="tutorial-player-check" style="display: none;"/>
+            </ui:VisualElement>
+            <ui:Label class="vote-status"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="vote-p4" style="align-items: center; min-width: 68px; flex-grow: 1;">
+            <ui:VisualElement style="flex-direction: row; align-items: center;">
+                <ui:Image class="tutorial-player-icon" scale-mode="ScaleToFit" picking-mode="Ignore"
+                          style="width: 26px; height: 26px; border-radius: 13px; border-width: 1px; margin-right: 3px;"/>
+                <ui:Label text="P4" class="vote-number"/>
+                <ui:Label text="✓" class="tutorial-player-check" style="display: none;"/>
+            </ui:VisualElement>
+            <ui:Label class="vote-status"/>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

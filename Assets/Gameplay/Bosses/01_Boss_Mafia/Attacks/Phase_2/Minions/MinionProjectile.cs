@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Game50033
 {
     [RequireComponent(typeof(Rigidbody))]
-    public class MinionProjectile : MonoBehaviour
+    public class MinionProjectile : MonoBehaviour, IParryable
     {
         [SerializeField] private float speed = 8f;
         [SerializeField] private int damage = 1;
@@ -12,6 +12,17 @@ namespace Game50033
         private Vector3 _direction;
         private float _maxDistance;
         private float _travelled;
+
+        public bool CanBeParried => isActiveAndEnabled;
+        public Vector3 ParryPosition => transform.position;
+        public float ParryRadius => 0f;
+
+        // a parry shield ends the shot where it was met.
+        public void OnParried(Player parrier, Vector3 point)
+        {
+            transform.position = point;
+            Destroy(gameObject);
+        }
 
         public void Launch(Vector3 direction, float maxDistance)
         {

@@ -4,16 +4,12 @@ namespace Game50033
     using UnityEngine;
     using UnityEngine.UI;
 
-    /// <summary>
-    /// The lobby's exit circle. When every joined player has picked a character and is standing inside it,
-    /// counts down and then starts the game. Leaving the circle (or a new player joining, or anyone going back to
-    /// character select) cancels the countdown. A floor ring marks the circle and a label above it says what to do.
-    /// </summary>
     public sealed class TrainingZone : MonoBehaviour
     {
         private const int RingSegments = 64;
 
         [SerializeField] private LobbyManager lobby;
+        [SerializeField] private bool dashOnly;
         [Tooltip("Radius of the circle on the floor, centred on this transform.")]
         [SerializeField, Min(0.1f)] private float radius = 1.35f;
         [Tooltip("Floor ring drawn around the circle.")]
@@ -31,6 +27,22 @@ namespace Game50033
         private MaterialPropertyBlock _ringBlock;
         private bool _ringLit;
         public event Action PlayersEntered;
+        internal event Action<float, float> ProgressChanged;
+
+        private int _lastInside = -1;
+        private int _lastTotal = -1;
+
+        private void OnEnable() => _lastInside = -1;
+
+        // a dash only ring starts checking for everyone inside
+        internal void BeginGather()
+        {
+            dashOnly = false;
+            _lastInside = -1;
+        }
+
+        internal int RequiredPlayers => lobby != null ? lobby.Players.Count : 0;
+        internal int PlayersInside => CountSpawnedPlayersInside();
 
 
         private void Awake() => BuildRing();
@@ -39,8 +51,17 @@ namespace Game50033
 
         private void Update()
         {
-            var total = lobby.Players.Count;
-            var inside = CountSpawnedPlayersInside();
+            if (lobby == null || dashOnly) return;
+
+            var total = RequiredPlayers;
+            var inside = PlayersInside;
+            if (inside != _lastInside || total != _lastTotal)
+            {
+                _lastInside = inside;
+                _lastTotal = total;
+                ProgressChanged?.Invoke(inside, total);
+            }
+
             var everyoneSpawned = lobby.AllPlayersSpawned;
             var everyoneReady = everyoneSpawned && inside == total;
 

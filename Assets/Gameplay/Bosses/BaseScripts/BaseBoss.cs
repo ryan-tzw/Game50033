@@ -119,13 +119,14 @@ namespace Game50033
         {
             // development scenes without an encounter controller begin when the scene is ready.
             var encounter = FindFirstObjectByType<EncounterManager>();
-            if (!encounter || !encounter.ManagesBoss(this)) StartEncounter();
+            if (!encounter || !encounter.ManagesBoss(this)) StartEncounter(_session ? _session.Players.Count : 0);
         }
 
         /// <summary>Joins the fight. The EncounterManager calls this when it starts the fight (after any intro).</summary>
-        public void StartEncounter()
+        public void StartEncounter(int playerCount)
         {
             if (State != BossState.Inactive || IsDefeated) return;
+            Health.ScaleForParty(playerCount);
             _startRequested = true;
             SetState(BossState.Waiting);
         }

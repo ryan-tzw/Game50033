@@ -3,6 +3,7 @@ namespace Game50033
     using static PlayerAbilityStats;
     using System;
     using System.Collections.Generic;
+    using Game50033.Examples;
     using UnityEngine;
 
     // runs after Player so a dodge started this frame is seen before the hit advances.
@@ -77,6 +78,12 @@ namespace Game50033
         private int _lastDefensiveFrame = -10;
         private bool _parryRewarded;
         private float _debugParryAt = float.NegativeInfinity;
+        private float _parryEffectAt = float.NegativeInfinity;
+        // attack objects near the shield, by their offset from the player last frame, so a crossing can be found.
+        private readonly Collider[] _parryScan = new Collider[32];
+        private Dictionary<IParryable, Vector3> _parryTracked = new();
+        private Dictionary<IParryable, Vector3> _parryTrackedNext = new();
+        private readonly HashSet<IParryable> _parriedThisPress = new();
 
         // debug only: the areas hits actually queried, kept briefly so the gizmos can show them.
         private readonly List<(Vector3 point, float radius, float time)> _debugColumns = new();
@@ -87,7 +94,6 @@ namespace Game50033
         public Phase CurrentPhase { get; private set; }
         public ThrowState CurrentThrow { get; private set; }
         public bool IsThrowing => CurrentThrow != ThrowState.None;
-        public bool RecastUsed => _recastUsed;
         public Vector3 ThrownCymbalPosition => _cymbalPosition;
         public CrashState CurrentCrash { get; private set; }
         public bool IsCrashing => CurrentCrash != CrashState.None;
@@ -140,8 +146,7 @@ namespace Game50033
 
         public override AbilityInteraction GetReadyInteractions(PlayerAbility ability) =>
             ability == PlayerAbility.Special && crashVolume != null ? AbilityInteraction.Resonance
-                : ability == PlayerAbility.Secondary && !_recastUsed
-                && (CurrentThrow == ThrowState.Outbound || CurrentThrow == ThrowState.Returning)
+                : ability == PlayerAbility.Secondary && CanRecast
                 && tuning != null && tuning.cymbalThrow.burstReverberation != null
                 ? AbilityInteraction.Reverberation : AbilityInteraction.None;
 
@@ -181,17 +186,8 @@ namespace Game50033
 
         public float CrashRechargeRemaining => CrashCharges < MaxCrashCharges ? Mathf.Max(0f, _nextCrashChargeAt - Time.time) : 0f;
 
-        // the apex window spans the end of the outbound and the start of the return.
-        public bool InApexWindow
-        {
-            get
-            {
-                var half = tuning.cymbalThrow.apexWindow * 0.5f;
-                var elapsed = Time.time - _throwPhaseStartedAt;
-                return CurrentThrow == ThrowState.Outbound && elapsed >= tuning.cymbalThrow.outboundTime - half
-                    || CurrentThrow == ThrowState.Returning && elapsed <= half;
-            }
-        }
+        // the recast dash is open for the whole outbound flight, once per throw; never on the way back.
+        public bool CanRecast => CurrentThrow == ThrowState.Outbound && !_recastUsed;
 
         private void Awake()
         {
@@ -581,13 +577,12 @@ namespace Game50033
                 if (weaponVisual != null) weaponVisual.SetCharge(_dashDirection);
                 if (!Player.Movement.IsDisplacing || elapsed >= _dashDuration + 0.1f)
                 {
-                    Play(audioTuning?.catchCymbal);
-                    EndThrow(startCooldown: true);
+                    LandRecastDash();
                     return;
                 }
             }
 
-            if (weaponVisual != null) weaponVisual.SetThrownCymbal(_cymbalPosition, _flightSpeed, InApexWindow && !_recastUsed);
+            if (weaponVisual != null) weaponVisual.SetThrownCymbal(_cymbalPosition, _flightSpeed, CanRecast);
         }
 
         private bool FlightDamage(CymbalsTuning.ThrowSettings settings, Vector3 direction) =>
@@ -602,39 +597,31 @@ namespace Game50033
             return b > a ? Mathf.Clamp01(Mathf.Abs(curve.Evaluate(b) - curve.Evaluate(a)) / (b - a) * 0.5f) : 0f;
         }
 
+        // on the way out the recast stops the cymbal where it is and dashes the player to it. The dash's landing
+        // leaves the Burst and catches the cymbal. On the way back a recast does nothing.
         private bool TryRecast()
         {
-            if (_recastUsed) return false;
+            if (!CanRecast) return false;
             var settings = tuning.cymbalThrow;
-            var nearApex = InApexWindow;
-            _recastUsed = true;
-            Play(audioTuning?.recast);
-
-            // every recast leaves a Burst where the cymbal is.
-            if (settings.burstReverberation != null)
-            {
-                var burst = Instantiate(settings.burstReverberation, _cymbalPosition, Quaternion.identity);
-                burst.Initialize(Player, Mathf.Max(0.01f, settings.burstStrength));
-            }
-
-            if (!nearApex) return true;
-
-            // near the apex the player also dashes to the cymbal and catches it.
             var offset = _cymbalPosition - transform.position;
             offset.y = 0f;
             var distance = offset.magnitude - settings.catchOffset;
             if (distance <= 0.05f || offset.sqrMagnitude < 0.0001f)
             {
-                Play(audioTuning?.catchCymbal);
-                EndThrow(startCooldown: true);
+                // already within reach: land on the spot.
+                _recastUsed = true;
+                Play(audioTuning?.recast);
+                LandRecastDash();
                 return true;
             }
 
             _dashDirection = offset.normalized;
             _dashDuration = Mathf.Max(0.05f, distance / settings.dashSpeed);
             if (!Player.Movement.TryStartDisplacement(_dashDirection, distance, _dashDuration, settings.dashEasing))
-                return true; // could not dash; the Burst still happened and the cymbal flies on
+                return false; // could not dash; the recast stays available and the cymbal flies on
 
+            _recastUsed = true;
+            Play(audioTuning?.recast);
             CurrentThrow = ThrowState.Dashing;
             _throwPhaseStartedAt = Time.time;
             _hitThisPass.Clear();
@@ -642,6 +629,22 @@ namespace Game50033
             BlocksDodge = true;
             BlocksAbilities = true;
             return true;
+        }
+
+        // the dash has landed (or was stopped short): leave the Burst where the player is and catch the cymbal.
+        private void LandRecastDash()
+        {
+            var settings = tuning.cymbalThrow;
+            if (settings.burstReverberation != null)
+            {
+                var landing = transform.position;
+                landing.y = _cymbalPosition.y;
+                var burst = Instantiate(settings.burstReverberation, landing, Quaternion.identity);
+                burst.Initialize(Player, Mathf.Max(0.01f, settings.burstStrength),
+                    ReverberationFieldShape.Circle(settings.burstRadius));
+            }
+            Play(audioTuning?.catchCymbal);
+            EndThrow(startCooldown: true);
         }
 
         private void EndThrow(bool startCooldown)
@@ -673,6 +676,8 @@ namespace Game50033
             Play(audioTuning?.parryRaise);
             _parryStartedAt = Time.time;
             _parryRewarded = false;
+            _parryTracked.Clear();
+            _parriedThisPress.Clear();
             _parryDirection = Player.GetAttackDirection();
             _parryDirection.y = 0f;
             _parryDirection = _parryDirection.sqrMagnitude > 0.0001f
@@ -699,34 +704,99 @@ namespace Game50033
                 EndParry();
                 return;
             }
+            ScanParryables();
             if (weaponVisual != null) weaponVisual.SetParryPose(_parryDirection, elapsed / settings.raiseTime);
-            // the parry tests incoming direction; its presentation range sets the length of this guide.
+            // the shield sits at range; damage from inside the cone is blocked wherever it lands.
             Player.Session?.Debug.RecordAttack(new DebugAttackSnapshot(transform.position, _parryDirection, 0f,
                 settings.range, settings.coneAngle, Vector3.zero, 1f, live: true));
         }
 
+        private bool ShieldUp => IsParrying && isActiveAndEnabled && Player.HasActiveInput && !Player.Health.IsDowned
+            && !Player.Movement.IsDodging && Time.time - _parryStartedAt < tuning.parry.duration;
+
+        internal override bool TryGetParryShield(out ParryShield shield)
+        {
+            if (!ShieldUp)
+            {
+                shield = default;
+                return false;
+            }
+            shield = new ParryShield(transform.position, _parryDirection, tuning.parry.coneAngle * 0.5f, tuning.parry.range);
+            return true;
+        }
+
+        // an attack that checks the shield itself (a swept projectile) stopped here.
+        internal override void ParryAt(Vector3 point)
+        {
+            if (ShieldUp) RegisterParry(point, true);
+        }
+
+        // any damage arriving from inside the cone is blocked, including beams, blasts and melee with no object to
+        // meet the shield. Those show on the shield where they came from; continuous ones retry every frame while
+        // touching, so their effect is limited to one per blockEffectInterval.
         internal override bool TryParryHit(Vector3 incomingFrom)
         {
-            if (!IsParrying || !isActiveAndEnabled || !Player.HasActiveInput || Player.Movement.IsDodging) return false;
+            if (!ShieldUp) return false;
             var settings = tuning.parry;
-            if (Time.time - _parryStartedAt >= settings.duration) return false;
             incomingFrom.y = 0f;
             if (incomingFrom.sqrMagnitude < 0.00000001f
                 || Vector3.Angle(_parryDirection, incomingFrom) > settings.coneAngle * 0.5f) return false;
 
-            var firstParry = !_parryRewarded;
-            _parryRewarded = true;
-            if (firstParry) Player.Health.BeginAvoidanceGrace();
+            var point = transform.position + incomingFrom.normalized * settings.range + Vector3.up * tuning.combo.hitHeight;
+            RegisterParry(point, false);
+            return true;
+        }
+
+        // finds attack objects that cross the shield this frame. Offsets are kept relative to the player, so walking
+        // into a slow projectile counts the same as it flying in. Each object is parried once per press.
+        private void ScanParryables()
+        {
+            if (!TryGetParryShield(out var shield)) return;
+            var settings = tuning.parry;
+            var center = transform.position;
+            var count = Physics.OverlapSphereNonAlloc(center, settings.range + settings.detectionMargin, _parryScan,
+                ~0, QueryTriggerInteraction.Collide);
+            _parryTrackedNext.Clear();
+            for (var i = 0; i < count; i++)
+            {
+                var parryable = _parryScan[i].GetComponentInParent<IParryable>();
+                if (parryable == null || parryable is UnityEngine.Object destroyed && !destroyed) continue;
+                if (_parriedThisPress.Contains(parryable) || _parryTrackedNext.ContainsKey(parryable)
+                    || !parryable.CanBeParried) continue;
+                var offset = parryable.ParryPosition - center;
+                _parryTrackedNext[parryable] = offset;
+                if (!_parryTracked.TryGetValue(parryable, out var previous)
+                    || !shield.TryIntersect(center + previous, center + offset, parryable.ParryRadius, out _, out var point))
+                    continue;
+                _parriedThisPress.Add(parryable);
+                RegisterParry(point, true);
+                parryable.OnParried(Player, point);
+            }
+            (_parryTracked, _parryTrackedNext) = (_parryTrackedNext, _parryTracked);
+        }
+
+        // objects meeting the shield always ripple it where they hit. Hits with no object (beams, blasts) retry every
+        // frame while touching, so they ripple at most once per blockEffectInterval. The full parry effect and the
+        // cymbal pop are limited the same way for everything, so a bullet stream doesn't stack dozens of them.
+        private void RegisterParry(Vector3 point, bool shieldContact)
+        {
+            if (Player.Health.HasAvoidanceGrace) return;
+            if (!_parryRewarded) Player.Health.BeginAvoidanceGrace();
+            var settings = tuning.parry;
             ReportDefensiveContact();
             _debugParryAt = Time.time;
-            if (settings.parryEffect != null)
+            var effectDue = Time.time - _parryEffectAt >= settings.blockEffectInterval;
+            if ((shieldContact || effectDue) && weaponVisual != null) weaponVisual.ShowParryBlock(point);
+            if (effectDue)
             {
-                var point = tuning.combo.GetHitPoint(transform.position, incomingFrom.normalized);
-                settings.parryEffect.Play(new HitEffectRequest(point, _parryDirection, 0f, HitEffectRequest.Type.Big));
+                _parryEffectAt = Time.time;
+                if (settings.parryEffect != null)
+                    settings.parryEffect.Play(new HitEffectRequest(point, _parryDirection, 0f, HitEffectRequest.Type.Big));
+                if (weaponVisual != null) weaponVisual.PlayParryPop();
             }
-            if (weaponVisual != null) weaponVisual.PlayParryPop();
 
-            if (!firstParry) return true;
+            if (_parryRewarded) return;
+            _parryRewarded = true;
             for (var i = 0; i < settings.crashChargeReward; i++) AddCrashCharge();
             if (settings.ampReverberation != null)
             {
@@ -734,12 +804,12 @@ namespace Game50033
                 var field = Instantiate(settings.ampReverberation, transform.position, Quaternion.identity);
                 field.Initialize(Player, 1f, settings.RevFootprint(_parryDirection));
             }
-            return true;
         }
 
         private void EndParry()
         {
             IsParrying = false;
+            _parryTracked.Clear();
             _parryReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.parry.cooldown;
             BlocksMovement = false;
             BlocksDodge = false;
@@ -1042,7 +1112,7 @@ namespace Game50033
             // the thrown cymbal's damage column.
             if (IsThrowing && CurrentThrow != ThrowState.Windup)
             {
-                Gizmos.color = InApexWindow ? new Color(1f, 0.95f, 0.5f) : new Color(1f, 0.5f, 0.3f);
+                Gizmos.color = CanRecast ? new Color(1f, 0.95f, 0.5f) : new Color(1f, 0.5f, 0.3f);
                 DrawColumn(new Vector3(_cymbalPosition.x, feet, _cymbalPosition.z), tuning.cymbalThrow.hitRadius, height);
             }
 

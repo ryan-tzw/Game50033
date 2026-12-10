@@ -232,7 +232,7 @@ namespace Game50033
         /// </summary>
         internal void ReturnToSelection()
         {
-            if (State != SelectState.Spawned || _lobby == null) return;
+            if (State != SelectState.Spawned || _lobby == null || _lobby.SelectionLocked) return;
 
             var lobby = _lobby;
             var previous = Character;

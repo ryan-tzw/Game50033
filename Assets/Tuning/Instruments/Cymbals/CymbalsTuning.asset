@@ -23,6 +23,7 @@ MonoBehaviour:
       lungeDistance: 0.2
       bigHit: 0
       hitstop: 0.06
+      trailScale: 1
       plateFacing: 0
       left:
         swings: 0
@@ -41,6 +42,7 @@ MonoBehaviour:
       lungeDistance: 0.15
       bigHit: 0
       hitstop: 0.06
+      trailScale: 1
       plateFacing: 0
       left:
         swings: 1
@@ -59,6 +61,7 @@ MonoBehaviour:
       lungeDistance: 0.15
       bigHit: 0
       hitstop: 0.06
+      trailScale: 1
       plateFacing: 0
       left:
         swings: 0
@@ -77,6 +80,7 @@ MonoBehaviour:
       lungeDistance: 0.15
       bigHit: 0
       hitstop: 0.06
+      trailScale: 1
       plateFacing: 0
       left:
         swings: 1
@@ -95,6 +99,7 @@ MonoBehaviour:
       lungeDistance: 0.3
       bigHit: 1
       hitstop: 0.1
+      trailScale: 1.5
       plateFacing: 1
       left:
         swings: 1
@@ -140,7 +145,7 @@ MonoBehaviour:
       m_RotationOrder: 4
   cymbalThrow:
     windup: 0.15
-    range: 3
+    range: 3.8
     outboundTime: 0.4
     returnTime: 0.4
     outboundEasing:
@@ -156,7 +161,7 @@ MonoBehaviour:
         inWeight: 0
         outWeight: 0
       - serializedVersion: 3
-        time: 0.75
+        time: 0.7
         value: 1
         inSlope: 0
         outSlope: 0
@@ -194,9 +199,9 @@ MonoBehaviour:
     cooldown: 5
     damage: 80
     hitRadius: 0.3
-    apexWindow: 0.3
     burstReverberation: {fileID: 2889904791511872818, guid: b9c3d9e891a3c6b46bcaa981eac63eaf, type: 3}
     burstStrength: 1
+    burstRadius: 1.5
     dashSpeed: 10
     catchOffset: 0.2
     dashDamage: 100
@@ -226,9 +231,9 @@ MonoBehaviour:
       m_RotationOrder: 4
     spinSpeed: 1440
     minimumSpin: 0.2
-    apexFlashColor: {r: 1, g: 0.9801609, b: 0.8443396, a: 1}
-    apexFlashAmount: 0.4
-    apexFlashRate: 10
+    recastFlashColor: {r: 1, g: 0.9801609, b: 0.8443396, a: 1}
+    recastFlashAmount: 0.4
+    recastFlashRate: 10
   crash:
     maxCharges: 2
     rechargeTime: 6
@@ -284,22 +289,37 @@ MonoBehaviour:
     raiseTime: 0.04
     coneAngle: 120
     range: 1.25
+    detectionMargin: 2
     crashChargeReward: 1
     ampReverberation: {fileID: 6120829934472891941, guid: 9f8d5c95d3dd9672aa57f572dedaa02e, type: 3}
     ampDepth: 2
     parryEffect: {fileID: 11400000, guid: 8c765654a4db8374c93a6dc6e3c808a7, type: 2}
+    blockEffectInterval: 0.15
     parryPopScale: 1.4
     parryPopTime: 0.15
     cymbalSpread: 0.56
     shakeAmplitude: 0.025
     shakeFrequency: 28
-    arcMaterial: {fileID: 2100000, guid: 066224fa8c70ab54d97655c5d00275b7, type: 2}
-    arcWidth: 0.06
-    arcSegments: 12
-    arcColor: {r: 0.8, g: 0.7607844, b: 0.6, a: 1}
-    glowRate: 2.5
-    dimAlpha: 0.35
-    glowWidth: 1.4
+    shield:
+      material: {fileID: 2100000, guid: 077dc5c402c98ec4fa800fd228f9e6d9, type: 2}
+      height: 0.6
+      lean: 30
+      cellSize: 0.17
+      cellGap: 0.12
+      fillOpacity: 0.3
+      rimOpacity: 0.9
+      rimWidth: 0.35
+      shimmerRate: 1.5
+      shimmerAmount: 0.25
+      appearTime: 0.12
+      appearSoftness: 0.3
+      rippleSpeed: 3.5
+      rippleWidth: 0.22
+      rippleLife: 0.45
+      rippleBulge: 0.08
+      shatterTime: 0.4
+      shatterDistance: 0.3
+      shatterFall: 0.25
   weapon:
     restAngle: 70
     restDistance: 0.5
@@ -408,36 +428,8 @@ MonoBehaviour:
     trailTime: 0.1
     trailStartWidth: 0.3
     trailEndWidth: 0
-    trailColor:
-      serializedVersion: 2
-      key0: {r: 1, g: 1, b: 1, a: 0.9}
-      key1: {r: 1, g: 1, b: 1, a: 0}
-      key2: {r: 0, g: 0, b: 0, a: 0}
-      key3: {r: 0, g: 0, b: 0, a: 0}
-      key4: {r: 0, g: 0, b: 0, a: 0}
-      key5: {r: 0, g: 0, b: 0, a: 0}
-      key6: {r: 0, g: 0, b: 0, a: 0}
-      key7: {r: 0, g: 0, b: 0, a: 0}
-      ctime0: 0
-      ctime1: 65535
-      ctime2: 0
-      ctime3: 0
-      ctime4: 0
-      ctime5: 0
-      ctime6: 0
-      ctime7: 0
-      atime0: 0
-      atime1: 65535
-      atime2: 0
-      atime3: 0
-      atime4: 0
-      atime5: 0
-      atime6: 0
-      atime7: 0
-      m_Mode: 0
-      m_ColorSpace: -1
-      m_NumColorKeys: 2
-      m_NumAlphaKeys: 2
+    trailOpacity: 0.9
+    trailGreenAt: 0.35
   plates:
     style: 1
     holdSide: 0.4

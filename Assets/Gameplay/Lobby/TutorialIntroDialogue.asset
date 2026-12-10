@@ -52,7 +52,7 @@ MonoBehaviour:
     text: You can press Tab/LB to read each of your abilities.
   - id: tutorial_abilities_test
     speaker: 6
-    text: Now, test it on me. Play me some music!
+    text: Now hit me for 500 damage each. Play me some music!
   - id: tutorial_abilities_complete
     speaker: 6
     text: 'Great job!
@@ -99,8 +99,7 @@ MonoBehaviour:
       significantly.
   - id: tutorial_discordance_counter
     speaker: 6
-    text: "However, fear not! \nSuccessful Reverberation\u2013Resonance interactions
-      reduces the bosses discordance meter. "
+    text: "However, fear not! \nLanding a Resonance hit on the boss lowers its Discordance."
   - id: tutorial_discordance_demo
     speaker: 6
     text: Give it a shot, Let it rip!
@@ -112,4 +111,4 @@ MonoBehaviour:
       and you will be fine.'
   - id: tutorial_end
     speaker: 6
-    text: Thats all I got folks. Off you go...
+    text: Thats all I got folks. Off you go... goodluck!

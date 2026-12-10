@@ -23,7 +23,8 @@ namespace Game50033
         private VisualElement _defeatButtons;
         private GameManager _gameManager;
         private readonly Dictionary<int, List<ResultAwardBadge>> _modalAwards = new();
-        private VisualElement _retryChoice, _lobbyChoice, _choiceNote;
+        private VoteBoard _vote;
+        private int _voteCount = -1;
         private Label _readyCount;
         private bool _victory;
         private VisualElement _runStaffRow;
@@ -72,7 +73,11 @@ namespace Game50033
             if (!_victory)
             {
                 ShowDefeatPlayers(_results.Q("defeat-players"));
-                if (_gameManager != null && _gameManager.CanChooseDefeatAction) BuildDefeatChoices();
+                if (_gameManager != null && _gameManager.CanChooseDefeatAction)
+                {
+                    BuildDefeatChoices();
+                    SetDefeatReadyCount(0, _gameManager.PlayerCount);
+                }
             }
         }
 
@@ -248,34 +253,38 @@ namespace Game50033
         {
             var choices = _results.Q("defeat-actions");
             choices.style.display = DisplayStyle.Flex;
-            // The result action is shared. UI Toolkit mouse clicks select it, and paired players cast their own votes.
-            _retryChoice = AddChoice(choices, "Retry Encounter", DefeatAction.RetryEncounter);
-            _lobbyChoice = AddChoice(choices, "Back to Lobby", DefeatAction.BackToLobby);
-            _choiceNote = CrescendoDecorations.FloatingNote(17f, theme.Cream, theme.Coral);
-            _choiceNote.AddToClassList("result-choice-note");
+            // the board starts on retry and a tie means voting again
+            var lobbyAudio = FindFirstObjectByType<LobbyAudio>();
+            _vote = new VoteBoard(choices, theme, playerMap: true, onRejected: () => lobbyAudio?.PlayInvalid(), allowUnconfirm: true);
+            _vote.Open("Retry Encounter", "Back to Lobby", 0, -1);
+            _vote.Moved += () => _gameManager?.NotifyDefeatPick();
+            _voteCount = -1;
             var prompt = _results.Q("result-continue");
             prompt.Q("continue-icon").style.display = DisplayStyle.None;
             prompt.Insert(1, InputPromptGlyphs.Navigation(theme, true, "Choose"));
         }
 
-        private Button AddChoice(VisualElement parent, string title, DefeatAction action)
+        private void Update()
         {
-            var button = new Button(() =>
+            if (_vote == null || _gameManager == null) return;
+            if (!_gameManager.CanVoteOnResults)
             {
-                if (_gameManager != null) _gameManager.SelectDefeatAction(action);
-                else ShowDefeatChoice(action);
-            }) { focusable = false };
-            button.AddToClassList("crescendo-menu-button");
-            button.style.paddingLeft = 29;
-            var highlight = CrescendoDecorations.Strip(new Label { pickingMode = PickingMode.Ignore },
-                decorations.highlight, CrescendoDecorations.Alpha(theme.Coral, 0.48f));
-            highlight.AddToClassList("crescendo-menu-highlight");
-            button.Add(highlight);
-            var label = new Label(title) { pickingMode = PickingMode.Ignore };
-            CrescendoDecorations.StyleText(label, theme.Label, theme.Cream);
-            button.Add(label);
-            parent.Add(button);
-            return button;
+                _vote.RequireRelease();
+                return;
+            }
+
+            var winner = _vote.Update(_gameManager.Players);
+            var count = _vote.ConfirmedCount * 10 + _vote.ParticipantCount;
+            if (count != _voteCount)
+            {
+                _voteCount = count;
+                SetDefeatReadyCount(_vote.ConfirmedCount, _vote.ParticipantCount);
+            }
+            if (winner < 0) return;
+
+            _gameManager.ResolveDefeatVote(winner == 0 ? DefeatAction.RetryEncounter : DefeatAction.BackToLobby);
+            // a refused load means everyone confirms again
+            _vote.Open("Retry Encounter", "Back to Lobby", 0, -1);
         }
 
         private void ShowRunSummary(VisualElement root, GameFlow flow, IReadOnlyDictionary<int, RunEncounterResult> records, bool victory)
@@ -508,7 +517,7 @@ namespace Game50033
             _victoryPlayerImages.Clear();
             _modalAwards.Clear();
             _defeatButtons = null;
-            _retryChoice = _lobbyChoice = _choiceNote = null;
+            _vote = null;
             _gameManager = null;
             _victoryZone = null;
             _awardHud = null;
@@ -531,8 +540,6 @@ namespace Game50033
                 foreach (var image in _victoryPlayerImages)
                     if (image.sprite != sprite) image.sprite = sprite;
             }
-            if (_choiceNote != null)
-                _choiceNote.style.translate = new Translate(0f, Mathf.Sin(Time.unscaledTime * 6f) * 2f);
             if (_gameManager != null && _gameManager.UsesResultReadyUp)
                 foreach (var player in _gameManager.Players)
                 {
@@ -563,21 +570,8 @@ namespace Game50033
         {
             var count = $"{ready}/{total} ready";
             if (_readyCount != null) _readyCount.text = count;
-            else if (_retryChoice != null)
-            {
-                ShowDefeatChoice(_gameManager != null ? _gameManager.SelectedDefeatAction : DefeatAction.RetryEncounter);
-                SetContinueText($"Confirm  ({count})");
-            }
+            else if (_vote != null) SetContinueText($"Confirm / Unselect  ({count})");
             else SetContinueText($"Return to the lobby  ({count})");
-        }
-
-        private void ShowDefeatChoice(DefeatAction action)
-        {
-            var retry = action == DefeatAction.RetryEncounter;
-            _retryChoice.EnableInClassList("is-selected", retry);
-            _lobbyChoice.EnableInClassList("is-selected", !retry);
-            var selected = retry ? _retryChoice : _lobbyChoice;
-            if (_choiceNote.parent != selected) selected.Add(_choiceNote);
         }
 
         private void ShowVictory(VisualElement results)

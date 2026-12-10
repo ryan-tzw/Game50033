@@ -9,59 +9,43 @@ namespace Game50033
     {
         [SerializeField] private GameManager gameManager;
         [SerializeField] private MainMenuTuning tuning;
+        [SerializeField] private LobbyAudio lobbyAudio;
 
-        private VisualElement _overlay;
+        private VoteBoard _board;
+        private VisualElement _overlay, _card;
         private Image _backdrop;
-        private Button _skip;
-        private Button _yes;
-        private CrescendoMenuControls.FloatingNote _focusNote;
         private Coroutine _capture;
         private RenderTexture _blurredFrame;
         private CrescendoPanelTransition _transition;
-        private VisualElement _card;
+        private int _openedFrame;
+        private float _resolveAt = -1f;
+        private int _winner;
 
         private void OnEnable()
         {
             var root = GetComponent<UIDocument>().rootVisualElement;
             _overlay = root.Q("tutorial-overlay");
-            _backdrop = root.Q<Image>("tutorial-backdrop");   // optional: only needed for the blur
+            _backdrop = root.Q<Image>("tutorial-backdrop");
             _card = root.Q("tutorial-container");
-            _skip = root.Q<Button>("skip-button");
-            _yes = root.Q<Button>("yes-button");
 
-            _focusNote = StyleScreen(root);
+            _openedFrame = Time.frameCount;
+            _resolveAt = -1f;
+            StyleScreen(root);
             _transition = new CrescendoPanelTransition(_card, tuning.decorations.transitions, tuning.theme.Coral);
             _transition.Reset(false);
 
-            _skip.clicked += gameManager.SkipTutorial;
-            _yes.clicked += gameManager.StartTutorial;
-
-            // blur only if there's a backdrop image to show it on
             if (_backdrop != null && tuning.pauseBlurShader != null && tuning.pauseBlurRadius > 0f && !Application.isBatchMode)
             {
                 _overlay.style.visibility = Visibility.Hidden;
                 _capture = StartCoroutine(CaptureBackdrop());
             }
-            else
-            {
-                // same timing as the pause menu: open once this frame has finished, not inside OnEnable
-                _capture = StartCoroutine(OpenAtEndOfFrame());
-            }
-        }
-
-        private IEnumerator OpenAtEndOfFrame()
-        {
-            yield return new WaitForEndOfFrame();
-            _capture = null;
-            Open();
+            else Open();
         }
 
         internal void Open()
         {
             _card.SetEnabled(true);
-            if (_capture != null) return;
-            _transition.SetVisible(true);
-            _yes.schedule.Execute(_yes.Focus);
+            if (_capture == null) _transition.SetVisible(true);
         }
 
         internal void Close()
@@ -70,27 +54,55 @@ namespace Game50033
             _transition.SetVisible(false, afterClose: () => gameObject.SetActive(false));
         }
 
-        // same styling as the pause menu, but with the tutorial's own element names
-        private CrescendoMenuControls.FloatingNote StyleScreen(VisualElement root)
+        private void StyleScreen(VisualElement root)
         {
             var controls = new CrescendoMenuControls(tuning);
-            var options = root.Q("tutorial-options");
-            var card = root.Q("tutorial-container");
-            controls.DecorateCard(card, options);
-            controls.StyleHeading(root.Q<Label>("tutorial-title"));
-            controls.StyleButton(root.Q<Button>("yes-button"), "play");
-            controls.StyleButton(root.Q<Button>("skip-button"), "arrow-left");
-            if (options != null) options.Add(InputPromptGlyphs.Navigation(tuning.theme, false, "Move"));
-            return controls.AddFloatingNote(card);
+            var theme = tuning.theme;
+
+            controls.DecorateCard(_card, root.Q("tutorial-options"));
+
+            var title = root.Q<Label>("tutorial-title");
+            if (gameManager.IsTutorialSkipVote) title.text = "Skip the tutorial?";
+            controls.StyleHeading(title);
+            controls.StyleText(root.Q<Label>("vote-instructions"), theme.Body, theme.MutedText, 16f);
+
+            var skipVote = gameManager.IsTutorialSkipVote;
+            _board = new VoteBoard(root, theme, onConfirmed: () => lobbyAudio?.PlayConfirm(), allowUnconfirm: true);
+            // skip vote starts on No and a tie keeps the tutorial going
+            _board.Open("Yes", "No", skipVote ? 1 : 0, skipVote ? 1 : 0);
         }
 
         private void Update()
         {
-            var time = Time.unscaledTime;
-            CrescendoDecorations.UpdateDecorationTime(time);
-            if (_transition.IsOpen && _overlay.style.visibility.value != Visibility.Hidden && _yes.focusController?.focusedElement == null)
-                _yes.Focus();
-            _focusNote.Update(time);
+            CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
+            if (!gameManager.IsTutorialPromptOpen || _capture != null || Time.frameCount <= _openedFrame) return;
+
+            // let the last confirm cue finish before moving on
+            if (_resolveAt < 0f)
+            {
+                _winner = _board.Update(gameManager.Players);
+                if (_winner < 0) return;
+                _resolveAt = Time.unscaledTime + (lobbyAudio ? lobbyAudio.ConfirmLength : 0f);
+            }
+            if (Time.unscaledTime < _resolveAt) return;
+
+            _resolveAt = -1f;
+            var skip = gameManager.IsTutorialSkipVote ? _winner == 0 : _winner == 1;
+            if (skip) gameManager.SkipTutorial();
+            else gameManager.StartTutorial();
+        }
+
+        internal static void BindPlayerIcon(VisualElement row, Label number, Player player)
+        {
+            var tint = player.CharacterTint;
+
+            number.style.color = tint;
+
+            var icon = row.Q<Image>(className: "tutorial-player-icon");
+
+            icon.image = player.Character != null ? player.Character.Portrait : null;
+            icon.style.borderTopColor = icon.style.borderBottomColor =
+                icon.style.borderLeftColor = icon.style.borderRightColor = tint;
         }
 
         private IEnumerator CaptureBackdrop()
@@ -131,10 +143,6 @@ namespace Game50033
 
         private void OnDisable()
         {
-            // remove the clicks added in OnEnable, so reopening doesn't fire them twice
-            if (_skip != null) _skip.clicked -= gameManager.SkipTutorial;
-            if (_yes != null) _yes.clicked -= gameManager.StartTutorial;
-
             if (_capture != null)
             {
                 StopCoroutine(_capture);

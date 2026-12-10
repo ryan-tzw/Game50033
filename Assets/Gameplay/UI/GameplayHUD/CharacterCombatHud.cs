@@ -173,8 +173,7 @@ namespace Game50033
                 }
                 _previous[index] = state;
 
-                var recast = slot == PlayerAbility.Secondary && _cymbals != null && !_cymbals.RecastUsed &&
-                    _cymbals.CurrentThrow is CymbalsAbilities.ThrowState.Outbound or CymbalsAbilities.ThrowState.Returning;
+                var recast = slot == PlayerAbility.Secondary && _cymbals != null && _cymbals.CanRecast;
                 var flash = _tuning.abilityIconFlash.Evaluate(now - _abilityFlashAt[index]);
                 _icons[i].SetAttachedState(state, recast);
                 _icons[i].SetRechargeFlash(flash);

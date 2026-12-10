@@ -3,6 +3,7 @@ namespace Game50033
     using System;
     using Examples;
     using UnityEngine;
+    using UnityEngine.Serialization;
 
     [CreateAssetMenu(menuName = "Game50033/Tuning/Cymbals", fileName = "CymbalsTuning")]
     public sealed class CymbalsTuning : ScriptableObject
@@ -53,6 +54,8 @@ namespace Game50033
             public HitEffectRequest.Type bigHit;
             [Tooltip("Seconds the attacker freezes when this hit lands on something; nothing on a miss.")]
             [Min(0f)] public float hitstop;
+            [Tooltip("Multiplies the slash trail's length and width for this hit; above 1 makes a heavier streak.")]
+            [Min(0f)] public float trailScale;
             [Tooltip("Held-plate styles only: how a swinging plate is turned. Circle faces the camera like a slashing disc; "
                 + "Clash turns the plates upright and face to face; Shield turns the face toward the aim.")]
             public PlateFacing plateFacing;
@@ -68,35 +71,35 @@ namespace Game50033
                 new Hit
                 {
                     label = "Right forward bash",
-                    windup = 0.12f, approach = 0.08f, followThrough = 0.08f, recovery = 0.16f, hitstop = 0.06f,
+                    windup = 0.12f, approach = 0.08f, followThrough = 0.08f, recovery = 0.16f, hitstop = 0.06f, trailScale = 1f,
                     damage = 1f, lungeDistance = 0.25f,
                     right = new HandMotion { swings = true, startPose = new Vector2(25f, 0.2f), endPose = new Vector2(5f, 0.9f) },
                 },
                 new Hit
                 {
                     label = "Left slash to right",
-                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f,
+                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f, trailScale = 1f,
                     damage = 1f, lungeDistance = 0.2f,
                     left = new HandMotion { swings = true, startPose = new Vector2(-80f, 0.7f), endPose = new Vector2(80f, 0.65f) },
                 },
                 new Hit
                 {
                     label = "Right slash to left",
-                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f,
+                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f, trailScale = 1f,
                     damage = 1f, lungeDistance = 0.2f,
                     right = new HandMotion { swings = true, startPose = new Vector2(80f, 0.7f), endPose = new Vector2(-80f, 0.65f) },
                 },
                 new Hit
                 {
                     label = "Left slash to right",
-                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f,
+                    windup = 0.1f, approach = 0.07f, followThrough = 0.09f, recovery = 0.14f, hitstop = 0.06f, trailScale = 1f,
                     damage = 1f, lungeDistance = 0.2f,
                     left = new HandMotion { swings = true, startPose = new Vector2(-80f, 0.7f), endPose = new Vector2(80f, 0.65f) },
                 },
                 new Hit
                 {
                     label = "Both cymbals clash",
-                    windup = 0.18f, approach = 0.08f, followThrough = 0.12f, recovery = 0.3f, hitstop = 0.1f,
+                    windup = 0.18f, approach = 0.08f, followThrough = 0.12f, recovery = 0.3f, hitstop = 0.1f, trailScale = 1.5f,
                     damage = 2.5f, lungeDistance = 0.35f, bigHit = HitEffectRequest.Type.Big,
                     left = new HandMotion { swings = true, startPose = new Vector2(-75f, 0.55f), endPose = new Vector2(0f, 0.85f) },
                     right = new HandMotion { swings = true, startPose = new Vector2(75f, 0.55f), endPose = new Vector2(0f, 0.85f) },
@@ -154,11 +157,11 @@ namespace Game50033
             [Min(0.01f)] public float hitRadius = 0.35f;
 
             [Header("Recast")]
-            [Tooltip("Total seconds, centred on the apex, in which a recast also dashes to the cymbal.")]
-            [Min(0f)] public float apexWindow = 0.5f;
-            [Tooltip("Spawned at the cymbal on any recast.")]
+            [Tooltip("Spawned where the recast dash lands. The recast (a dash to the cymbal) is only possible on the way out.")]
             public Reverberation burstReverberation;
             [Min(0.01f)] public float burstStrength = 1f;
+            [Tooltip("Radius of the landing Burst's circle on the ground, in metres. Sets its gameplay area and its look; the prefab's own sphere is 0.5.")]
+            [Min(0.05f)] public float burstRadius = 1f;
 
             [Header("Recast dash")]
             [Min(0.1f)] public float dashSpeed = 14f;
@@ -173,11 +176,11 @@ namespace Game50033
             public float spinSpeed = 1440f;
             [Tooltip("Share of the spin kept at zero speed, so the cymbal never looks frozen.")]
             [Range(0f, 1f)] public float minimumSpin = 0.2f;
-            [Tooltip("Flash on the cymbal while the apex window is open.")]
-            public Color apexFlashColor = new(1f, 0.95f, 0.6f, 1f);
-            [Range(0f, 1f)] public float apexFlashAmount = 0.6f;
-            [Tooltip("Flash pulses per second while the apex window is open.")]
-            [Min(0f)] public float apexFlashRate = 10f;
+            [Tooltip("Flash on the cymbal while the recast dash is available (the whole way out).")]
+            [FormerlySerializedAs("apexFlashColor")] public Color recastFlashColor = new(1f, 0.95f, 0.6f, 1f);
+            [FormerlySerializedAs("apexFlashAmount")] [Range(0f, 1f)] public float recastFlashAmount = 0.6f;
+            [Tooltip("Flash pulses per second while the recast dash is available.")]
+            [FormerlySerializedAs("apexFlashRate")] [Min(0f)] public float recastFlashRate = 10f;
         }
 
         [Serializable]
@@ -345,8 +348,10 @@ namespace Game50033
             [Header("Cone")]
             [Tooltip("Full angle of the cone, centred on the aim locked when parry starts.")]
             [Range(1f, 180f)] public float coneAngle = 60f;
-            [Tooltip("Radius of the parry curve. The Amp field starts at this curve.")]
+            [Tooltip("Radius of the parry shield: attack objects that cross it are parried there. The Amp field starts at this curve.")]
             [Min(0.1f)] public float range = 2.5f;
+            [Tooltip("How far past the shield attack objects are watched, so a fast one is seen before it crosses.")]
+            [Min(0f)] public float detectionMargin = 2f;
             [Header("Reward")]
             [Tooltip("Crash charges granted by the first parry of a press; later parries in the same press give nothing more.")]
             [Min(0)] public int crashChargeReward = 1;
@@ -355,7 +360,10 @@ namespace Game50033
             [Min(0.1f)] public float ampDepth = 2f;
             [Tooltip("Played where each projectile is parried. Optional; use one without damage numbers.")]
             public HitEffect parryEffect;
-            [Tooltip("Scale pop on both cymbals (and a flash on the parry line) when a projectile is parried.")]
+            [Tooltip("Shortest time between block effects for hits with no object to meet the shield (beams, blasts, melee); "
+                + "those retry every frame while touching.")]
+            [Min(0f)] public float blockEffectInterval = 0.15f;
+            [Tooltip("Scale pop on both cymbals when something is parried (at most once per blockEffectInterval).")]
             [Min(1f)] public float parryPopScale = 1.4f;
             [Min(0.01f)] public float parryPopTime = 0.15f;
 
@@ -367,18 +375,54 @@ namespace Game50033
             [Tooltip("Shakes per second.")]
             [Min(0f)] public float shakeFrequency = 28f;
 
-            [Header("Parry line")]
-            [Tooltip("Unlit, vertex-coloured material for the arc drawn along the end of the cone.")]
-            public Material arcMaterial;
-            [Min(0f)] public float arcWidth = 0.06f;
-            [Min(2)] public int arcSegments = 12;
-            public Color arcColor = new(0.8f, 0.95f, 1f, 0.85f);
-            [Tooltip("Glow cycles per second while the parry is up.")]
-            [Min(0f)] public float glowRate = 2.5f;
-            [Tooltip("Brightness at the dimmest point of the glow, as a fraction of the arc colour's alpha.")]
-            [Range(0f, 1f)] public float dimAlpha = 0.35f;
-            [Tooltip("Width multiplier at the brightest point of the glow.")]
-            [Min(1f)] public float glowWidth = 1.4f;
+            [Header("Shield look")]
+            public ParryShieldLook shield = new();
+        }
+
+        // the look of the parry shield: a curved wall of hex cells on the shield arc, coloured from the palette.
+        // Presentation only; what the shield blocks is decided by CymbalsAbilities.
+        [Serializable]
+        public sealed class ParryShieldLook
+        {
+            [Tooltip("Game50033/Cymbals Parry Shield.")]
+            public Material material;
+            [Tooltip("Height of the wall (m), from the ground up.")]
+            [Min(0.05f)] public float height = 0.6f;
+            [Tooltip("Tilt of the wall in over the player (degrees). Leaning in reads as a dome under the angled camera; "
+                + "the base stays on the shield arc.")]
+            [Range(-45f, 60f)] public float lean = 30f;
+            [Tooltip("Hex cell size, centre to corner (m). Keep it several world pixels wide or the cells turn to noise.")]
+            [Min(0.02f)] public float cellSize = 0.17f;
+            [Tooltip("Gap between cells, as a fraction of the cell size.")]
+            [Range(0f, 0.6f)] public float cellGap = 0.12f;
+            [Range(0f, 1f)] public float fillOpacity = 0.3f;
+            [Range(0f, 1f)] public float rimOpacity = 0.9f;
+            [Tooltip("How much of each cell, from its edge inwards, is drawn as the bright rim.")]
+            [Range(0.01f, 1f)] public float rimWidth = 0.35f;
+            [Tooltip("Per-cell brightness flicker while the shield is up: cycles per second.")]
+            [Min(0f)] public float shimmerRate = 1.5f;
+            [Range(0f, 1f)] public float shimmerAmount = 0.25f;
+
+            [Header("Appear")]
+            [Tooltip("Time for the cells to grow from the middle of the arc out to its ends.")]
+            [Min(0.01f)] public float appearTime = 0.12f;
+            [Tooltip("How many metres of arc are growing at once; larger is a softer sweep.")]
+            [Min(0.01f)] public float appearSoftness = 0.3f;
+
+            [Header("Block ripple")]
+            [Min(0.1f)] public float rippleSpeed = 3.5f;
+            [Min(0.01f)] public float rippleWidth = 0.22f;
+            [Min(0.05f)] public float rippleLife = 0.45f;
+            [Tooltip("How far the ripple pushes cells outwards (m).")]
+            [Min(0f)] public float rippleBulge = 0.08f;
+
+            [Header("Shatter")]
+            [Tooltip("Time for every cell to break away after the parry drops.")]
+            [Min(0.05f)] public float shatterTime = 0.4f;
+            [Tooltip("How far breaking cells fly out from the shield (m).")]
+            [Min(0f)] public float shatterDistance = 0.3f;
+            [Tooltip("How far breaking cells drop (m).")]
+            [Min(0f)] public float shatterFall = 0.25f;
         }
 
         [Serializable]
@@ -414,11 +458,10 @@ namespace Game50033
             [Min(0.01f)] public float trailTime = 0.09f;
             [Min(0f)] public float trailStartWidth = 0.2f;
             [Min(0f)] public float trailEndWidth = 0f;
-            public Gradient trailColor = new()
-            {
-                colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                alphaKeys = new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) },
-            };
+            [Tooltip("Opacity at the cymbal; the streak fades out to nothing at its tail.")]
+            [Range(0f, 1f)] public float trailOpacity = 0.9f;
+            [Tooltip("How far along the streak (0 at the cymbal, 1 at the tail) the palette's hot colour has turned into its body green.")]
+            [Range(0.01f, 1f)] public float trailGreenAt = 0.35f;
         }
 
         public enum PlateFacing

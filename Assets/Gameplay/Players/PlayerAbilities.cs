@@ -89,6 +89,14 @@ namespace Game50033
         internal virtual void InterruptAttack() => Cancel();
         internal virtual void InterruptForDamage() => Cancel();
         internal virtual bool TryParryHit(Vector3 incomingFrom) => false;
+        // the active parry shield, for attacks that check it as they move (see ParryShield and IParryable).
+        internal virtual bool TryGetParryShield(out ParryShield shield)
+        {
+            shield = default;
+            return false;
+        }
+        // an attack was stopped or turned harmless by this player's shield at point.
+        internal virtual void ParryAt(Vector3 point) { }
 
         protected virtual void OnDisable()
         {

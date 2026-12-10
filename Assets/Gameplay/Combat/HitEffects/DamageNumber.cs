@@ -13,6 +13,8 @@ namespace Game50033
         private Vector3 _origin;
         private Color _color;
         private float _rise;
+        private float _scale;
+        private float _referenceCameraSize;
         private float _lifetime;
         private float _startedAt;
 
@@ -85,6 +87,8 @@ namespace Game50033
             number._origin = position;
             number._color = style.color;
             number._rise = style.riseDistance;
+            number._scale = style.scale;
+            number._referenceCameraSize = look.rendering.constantScreenSize ? look.rendering.referenceCameraSize : 0f;
             number._lifetime = Mathf.Max(0.01f, style.lifetime);
             number._startedAt = Time.time;
             number.UpdatePose(0f);
@@ -126,8 +130,12 @@ namespace Game50033
         {
             // quick ease-out rise, holding opaque for the first half before fading.
             var eased = 1f - (1f - t) * (1f - t);
-            transform.position = _origin + Vector3.up * (_rise * eased);
             var camera = Camera.main;
+            // the number is a world object, so camera zoom would change its size on screen; undo that every frame.
+            var zoom = camera != null && camera.orthographic && _referenceCameraSize > 0f
+                ? camera.orthographicSize / _referenceCameraSize : 1f;
+            transform.localScale = Vector3.one * (_scale * zoom);
+            transform.position = _origin + Vector3.up * (_rise * eased * zoom);
             if (camera != null) transform.rotation = camera.transform.rotation;
             var color = _color;
             color.a *= t < 0.5f ? 1f : 1f - (t - 0.5f) * 2f;
