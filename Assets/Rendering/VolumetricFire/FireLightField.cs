@@ -18,6 +18,7 @@ namespace Game50033
         private static readonly int EnvironmentId = Shader.PropertyToID("_CrescendoFireLightEnvironment");
         private static readonly int ShadowSettingsId = Shader.PropertyToID("_CrescendoFireShadowSettings");
         private static readonly int ShadowSamplingId = Shader.PropertyToID("_CrescendoFireShadowSampling");
+        private static readonly int ShadowStyleId = Shader.PropertyToID("_CrescendoFireShadowStyle");
         private static readonly int SourcePreviewId = Shader.PropertyToID("_CrescendoFireSourcePreview");
         private static readonly GlobalKeyword ActorShadows = GlobalKeyword.Create("_CRESCENDO_FIRE_ACTOR_SHADOWS");
         private static readonly int TextureId = Shader.PropertyToID("_CrescendoFireLightField");
@@ -41,6 +42,7 @@ namespace Game50033
             internal Vector4 shadows, sampling, sourcePreview;
             internal TextureHandle heights;
             internal bool separateEnvironment;
+            internal Vector4 shadowStyle;
             internal int instances;
         }
 
@@ -153,6 +155,7 @@ namespace Game50033
             var sources = Mathf.Clamp(tuning.sourceSamples, 1, 3);
             pass.sampling = new Vector4(tuning.shadowStrength, tuning.receiverHeight, sources,
                 Mathf.Clamp(tuning.heightfieldResolution, 64, 512));
+            pass.shadowStyle = new Vector4(Mathf.Max(0f, tuning.sourceSpread), tuning.shadowEdgeContrast, 0f, 0f);
             pass.sourcePreview = new Vector4(tuning.debugReceiver.x, tuning.debugReceiver.y, previewSources ? 1f : 0f, 0f);
             pass.separateEnvironment = environment.IsValid();
             pass.instances = previewSources ? sources : 1;
@@ -178,6 +181,7 @@ namespace Game50033
                 if (data.heights.IsValid()) cmd.SetGlobalTexture(HeightId, data.heights);
                 cmd.SetGlobalVector(ShadowSamplingId, data.sampling);
                 cmd.SetGlobalVector(SourcePreviewId, data.sourcePreview);
+                cmd.SetGlobalVector(ShadowStyleId, data.shadowStyle);
                 cmd.SetGlobalVector(EmitterId, data.emission);
                 cmd.SetGlobalVector(NoiseId, data.noise);
                 cmd.SetGlobalVector(OrangeId, data.orange);

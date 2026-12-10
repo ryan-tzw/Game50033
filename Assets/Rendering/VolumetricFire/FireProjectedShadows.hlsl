@@ -8,6 +8,7 @@ float4 _CrescendoFireLightReceiver;
 float4 _CrescendoFireShadowSettings; // mode, maximum ray steps, height bias, softness
 float4 _CrescendoFireShadowSampling; // strength, receiver height above floor, source samples, heightfield resolution
 float4 _CrescendoFireSourcePreview; // receiver XZ, preview enabled
+float4 _CrescendoFireShadowStyle; // source spread, edge contrast
 
 float2 FireLocalXZ(float2 worldXZ)
 {
@@ -18,7 +19,7 @@ float4 FireRepresentativeSource(float2 receiver, int sampleIndex, bool sweptTrai
 {
     float count = _CrescendoFireShadowSampling.z;
     float offset = count > 1.0 ? 2.0 * (sampleIndex + .5) / count - 1.0 : 0.0;
-    float spread = _CrescendoFireLightEmitter.y;
+    float spread = _CrescendoFireShadowStyle.x;
     float radius = length(receiver);
     float2 radial = radius > .0001 ? receiver / radius : float2(0.0, 1.0);
     float2 tangent = float2(radial.y, -radial.x);
@@ -113,6 +114,7 @@ float2 FireProjectedVisibility(float2 receiverLocal, bool sweptTrail)
 
     float2 receiver = mul(_FireLocalToWorld, float4(receiverLocal.x, 0.0, receiverLocal.y, 1.0)).xz;
     float2 visibility = 0.0;
+    float2 darkest = 1.0;
     float total = 0.0;
     UNITY_LOOP
     for (int i = 0; i < (int)_CrescendoFireShadowSampling.z; i++)
@@ -121,10 +123,14 @@ float2 FireProjectedVisibility(float2 receiverLocal, bool sweptTrail)
         if (source.w <= 0.0) continue;
         float2 distance = receiver - source.xy;
         float weight = rcp(1.0 + dot(distance, distance));
-        visibility += FireTraceVisibility(source.xyz, receiver) * weight;
+        float2 sampleVisibility = FireTraceVisibility(source.xyz, receiver);
+        visibility += sampleVisibility * weight;
+        darkest = min(darkest, sampleVisibility);
         total += weight;
     }
-    return total > 0.0 ? visibility / total : 1.0;
+    // Keep a readable shadow edge within an extended flame. Contributions from
+    // separate volumes still blend independently and can fill the shadow.
+    return total > 0.0 ? lerp(visibility / total, darkest, _CrescendoFireShadowStyle.y) : 1.0;
 }
 
 #endif

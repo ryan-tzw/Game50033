@@ -31,6 +31,10 @@ namespace Game50033
         [Range(64, 512)] public int heightfieldResolution = 256;
         [Range(4, 32)] public int shadowSteps = 16;
         [Range(1, 3)] public int sourceSamples = 3;
+        [Tooltip("Spread in world units between nearby shadow samples on rings, jets and trails. Smaller values give sharper shadows.")]
+        [Min(0f)] public float sourceSpread = 2.2f;
+        [Tooltip("How strongly an occluded sample darkens a shadow when nearby parts of that same flame still provide light.")]
+        [Range(0f, 1f)] public float shadowEdgeContrast = .65f;
         [Range(0f, 1f)] public float shadowStrength = .75f;
         [Min(.01f)] public float heightBias = .12f;
         [Min(.01f)] public float softness = .14f;
