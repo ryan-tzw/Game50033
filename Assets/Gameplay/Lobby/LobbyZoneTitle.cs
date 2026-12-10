@@ -73,7 +73,7 @@ namespace Game50033
                 radius, span: title.arcSpan, tilt: title.tilt,
                 overprint: title.showOverprint ? title.overprintOffset : Vector2.zero,
                 outline: title.showOutline ? title.outlineWidth : 0f,
-                count: curved ? startZone.JoinedCount : 0, spawned: curved ? startZone.SpawnedMask : 0,
+                count: curved ? Mathf.Max(2, startZone.JoinedCount) : 0, spawned: curved ? startZone.SpawnedMask : 0,
                 inside: curved ? startZone.InsideMask : 0,
                 indicators: curved ? (indicators.size, indicators.spacing, indicators.verticalOffset) : default);
             if (_atlasDirty || _geometry != key)
