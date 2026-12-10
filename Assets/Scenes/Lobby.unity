@@ -1715,6 +1715,8 @@ MonoBehaviour:
   tuning: {fileID: 11400000, guid: 474c3b846c4c79b4aa4ed3e324beff1a, type: 2}
   script: {fileID: 11400000, guid: 89c7088ca39592d4ab1588eb2b90cb1e, type: 2}
   lobbyTuning: {fileID: 11400000, guid: 3e042fc926cc63d48b4e2136d47bd3be, type: 2}
+  gameManager: {fileID: 385350575}
+  theme: {fileID: 11400000, guid: a393f42fde2a81db4890e71160de48cd, type: 2}
   lineIds: []
   lineImages:
   - lineId: tutorial_rev_icon
