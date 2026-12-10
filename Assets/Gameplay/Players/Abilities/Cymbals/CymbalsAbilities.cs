@@ -158,8 +158,16 @@ namespace Game50033
             if (tuning == null || !GetAbilityState(ability).Supported) return default;
             if (ability == PlayerAbility.Primary)
             {
-                var hits = System.Array.ConvertAll(tuning.combo.hits, hit => Number(hit.damage));
-                return new PlayerAbilityStats(("DMG", string.Join(" / ", hits)));
+                var hits = tuning.combo.hits;
+                if (hits == null || hits.Length == 0) return default;
+                var minimum = hits[0].damage;
+                var maximum = minimum;
+                foreach (var hit in hits)
+                {
+                    minimum = Mathf.Min(minimum, hit.damage);
+                    maximum = Mathf.Max(maximum, hit.damage);
+                }
+                return new PlayerAbilityStats(("DMG", PlayerAbilityStats.Range(minimum, maximum)));
             }
 
             return ability switch

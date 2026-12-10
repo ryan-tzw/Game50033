@@ -19,19 +19,25 @@ namespace Game50033
         private void Awake()
         {
             if (MusicManager.Current == null && managerPrefab != null) Instantiate(managerPrefab);
-            if (mode == SceneMusicMode.OnReveal) MusicManager.Current?.StopMusic();
+            if (mode == SceneMusicMode.OnReveal)
+            {
+                MusicManager.Current?.StopMusic();
+                if (music && music.loadState == AudioDataLoadState.Unloaded) music.LoadAudioData();
+            }
         }
         private void Start()
         {
             if (mode == SceneMusicMode.OnReveal) return;
             Apply();
         }
-        public void Apply()
+        public void Apply() => ApplyWithFade(null);
+
+        internal void ApplyWithFade(float? fadeSeconds)
         {
             var manager = MusicManager.Current;
             if (manager == null || mode == SceneMusicMode.Keep) return;
             if (mode == SceneMusicMode.Silence) manager.StopMusic();
-            else manager.PlayMusic(music, volume);
+            else manager.PlayMusic(music, volume, fadeSeconds);
         }
     }
 }

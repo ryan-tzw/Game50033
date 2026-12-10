@@ -1,0 +1,23 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="BossEncounterReveal.uss"/>
+    <ui:VisualElement name="encounter-reveal" class="encounter-reveal" picking-mode="Ignore">
+        <ui:VisualElement name="upper-ink" class="encounter-reveal__ribbon encounter-reveal__ribbon--upper" picking-mode="Ignore"/>
+        <ui:VisualElement name="lower-ink" class="encounter-reveal__ribbon encounter-reveal__ribbon--lower" picking-mode="Ignore"/>
+        <ui:VisualElement name="ribbon-face" class="encounter-reveal__ribbon encounter-reveal__ribbon--face" picking-mode="Ignore"/>
+        <ui:VisualElement name="signature-bark" class="encounter-reveal__signature encounter-reveal__bark" style="display: none;" picking-mode="Ignore">
+            <ui:VisualElement class="encounter-reveal__bark-ring" picking-mode="Ignore"/>
+            <ui:VisualElement class="encounter-reveal__bark-ring encounter-reveal__bark-ring--inner" picking-mode="Ignore"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="signature-bottle" class="encounter-reveal__signature encounter-reveal__bottle" style="display: none;" picking-mode="Ignore"/>
+        <ui:VisualElement name="signature-arc" class="encounter-reveal__signature encounter-reveal__arc" style="display: none;" picking-mode="Ignore"/>
+        <ui:VisualElement name="title" class="encounter-reveal__title" picking-mode="Ignore">
+            <ui:Label name="number-overprint" class="encounter-reveal__number-ink" picking-mode="Ignore"/>
+            <ui:Label name="encounter-number" class="encounter-reveal__number" picking-mode="Ignore"/>
+            <ui:VisualElement class="encounter-reveal__name" picking-mode="Ignore">
+                <ui:Label name="boss-overprint" class="encounter-reveal__name-ink" picking-mode="Ignore"/>
+                <ui:Label name="boss-name" class="encounter-reveal__name-face" picking-mode="Ignore"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="hit-flash" class="encounter-reveal__flash" picking-mode="Ignore"/>
+    </ui:VisualElement>
+</ui:UXML>

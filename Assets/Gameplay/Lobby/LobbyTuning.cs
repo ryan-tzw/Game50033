@@ -29,6 +29,7 @@ namespace Game50033
         {
             text = "ONWARD", offset = new Vector3(0f, .68f, 0f), yaw = -10f, tilt = 12f, bobAmplitude = .035f
         };
+        public ReadinessIndicatorSettings onwardReadinessIndicators = new();
         public ZoneTitleSettings changeClassTitle = new()
         {
             text = "CHANGE CLASS", offset = new Vector3(-.08f, 2.55f, 1.65f), size = .39f, yaw = 6f, tilt = 14f,
@@ -86,6 +87,17 @@ namespace Game50033
             [Min(.025f)] public float bandSpacing = .17f;
             public float bandSpeed = .11f;
             [Range(2, 8)] public int lightLevels = 4;
+        }
+
+        [Serializable]
+        public sealed class ReadinessIndicatorSettings
+        {
+            [Tooltip("Indicator half-size relative to the Onward title size.")]
+            [Min(0f)] public float size = .095f;
+            [Tooltip("Centre-to-centre spacing along the arc relative to the Onward title size.")]
+            [Min(0f)] public float spacing = .32f;
+            [Tooltip("Vertical offset relative to the Onward title size. Negative moves the row down.")]
+            public float verticalOffset = -.54f;
         }
 
         [Serializable]

@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: MafiaSpiral
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.MafiaSpiralTuning
   streams: 5
-  rotationSpeed: 65
-  shotInterval: 0.035
-  projectileSpeed: 8
+  rotationSpeed: 60
+  shotInterval: 0.1
+  projectileSpeed: 7
   projectileLength: 0.3
   projectileWidth: 0.12
   projectileLifetime: 3

@@ -28,13 +28,46 @@ namespace Game50033
         private float _completedAt = -1f;
         private float _startSweep;
         private float _unreadyBlend;
+        private TrainingZone _training;
+        private float _trainingRadius;
+        private bool _trainingOpen;
+
+        internal static LobbyZoneAurora CreateTrainingMarker(TrainingZone zone, LobbyTuning tuning, Material material,
+            float radius, float floorHeight)
+        {
+            // Keep the curtain's usual fade-out when tutorial progression disables the trigger.
+            var host = new GameObject(zone.name + " aurora");
+            host.transform.SetParent(zone.transform.parent, false);
+            host.transform.SetPositionAndRotation(zone.transform.position, Quaternion.identity);
+            var aurora = host.AddComponent<LobbyZoneAurora>();
+            aurora.tuning = tuning;
+            aurora.material = material;
+            aurora.floorHeight = floorHeight;
+            aurora._training = zone;
+            aurora._trainingRadius = radius;
+            aurora.BuildRenderer();
+            return aurora;
+        }
+
+        internal void OpenTrainingMarker()
+        {
+            _trainingOpen = true;
+            enabled = true;
+        }
+
+        internal void CloseTrainingMarker() => _trainingOpen = false;
 
         private void Awake()
         {
             _start = GetComponent<StartZone>();
             _unready = GetComponent<UnreadyZone>();
+            if (_start || _unready) BuildRenderer();
+        }
+
+        private void BuildRenderer()
+        {
             int layer = LayerMask.NameToLayer("PixelWorldVFX");
-            if (!tuning || !material || (!_start && !_unready) || layer < 0) return;
+            if (!tuning || !material || layer < 0) return;
 
             var visual = new GameObject("Zone aurora") { layer = layer };
             visual.transform.SetParent(transform, false);
@@ -74,18 +107,10 @@ namespace Game50033
             _renderer.enabled = age < 1f;
             if (!_renderer.enabled) return;
 
-            float radius = _start ? _start.Radius : _unready.Radius;
+            float radius = _start ? _start.Radius : _unready ? _unready.Radius : _trainingRadius;
             float height = settings.curtainHeight * (_start ? 1f : settings.unreadyHeightMultiplier);
             float halfWidth = Mathf.Min(settings.haloHalfWidth, radius * .95f);
-            var geometry = new Vector4(radius, height, halfWidth, floorHeight);
-            if (_geometry != geometry)
-            {
-                _geometry = geometry;
-                float diameter = 2f * (radius + halfWidth);
-                _mesh.bounds = new Bounds(Vector3.up * (floorHeight + height * .5f),
-                    new Vector3(diameter, height + .02f, diameter));
-                _properties.SetVector(Geometry, geometry);
-            }
+            SetGeometry(radius, height, halfWidth);
 
             float progress = 1f;
             float curtainOpacity = 1f;
@@ -100,15 +125,20 @@ namespace Game50033
                 if (!complete && settings.startFadeInSeconds > 0f)
                     curtainOpacity = Mathf.SmoothStep(0f, 1f, progress * duration / settings.startFadeInSeconds);
             }
-            else if (_unready)
+            else
             {
-                bool active = _unready.IsCountingDown;
+                bool active = _unready ? _unready.IsCountingDown : _trainingOpen && _training.PlayersInside > 0;
                 float target = active ? 1f : 0f;
                 float duration = active ? settings.unreadyFadeInSeconds : settings.unreadyFadeOutSeconds;
                 _unreadyBlend = duration > 0f
                     ? Mathf.MoveTowards(_unreadyBlend, target, Time.deltaTime / duration)
                     : target;
                 curtainOpacity = Mathf.SmoothStep(0f, 1f, _unreadyBlend);
+                if (_training && !_trainingOpen && _unreadyBlend <= 0f)
+                {
+                    enabled = false;
+                    return;
+                }
             }
             var title = _start ? tuning.onwardTitle : tuning.changeClassTitle;
             _properties.SetVector(State, new Vector4(progress, _start && !complete ? 1f : 0f,
@@ -122,6 +152,19 @@ namespace Game50033
             _properties.SetColor(ZoneTint, title.tint);
             _properties.SetColor(Highlight, title.highlight);
             _renderer.SetPropertyBlock(_properties);
+        }
+
+        private void SetGeometry(float radius, float height, float halfWidth)
+        {
+            var geometry = new Vector4(radius, height, halfWidth, floorHeight);
+            if (_geometry != geometry)
+            {
+                _geometry = geometry;
+                float diameter = 2f * (radius + halfWidth);
+                _mesh.bounds = new Bounds(Vector3.up * (floorHeight + height * .5f),
+                    new Vector3(diameter, height + .02f, diameter));
+                _properties.SetVector(Geometry, geometry);
+            }
         }
 
         private void OnDestroy()

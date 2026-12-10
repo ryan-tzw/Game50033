@@ -15,6 +15,8 @@ namespace Game50033
         private static MusicManager _current;
         private AudioSource _target;
         private float _targetVolume = 1f;
+        private float _firstLevel, _secondLevel;
+        private float _encounterRevealGain = 1f;
         private Coroutine _fade;
         private Coroutine _prepare;
 
@@ -60,12 +62,34 @@ namespace Game50033
             // Keep scene music independent of the gameplay session.
             transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
-            if (firstSource != null) firstSource.ignoreListenerPause = false;
-            if (secondSource != null) secondSource.ignoreListenerPause = false;
+            if (firstSource != null)
+            {
+                firstSource.ignoreListenerPause = false;
+                _firstLevel = firstSource.volume;
+            }
+            if (secondSource != null)
+            {
+                secondSource.ignoreListenerPause = false;
+                _secondLevel = secondSource.volume;
+            }
+        }
+
+        internal void SetEncounterRevealGain(float gain)
+        {
+            _encounterRevealGain = gain;
+            ApplySourceLevels();
+        }
+
+        private void ApplySourceLevels()
+        {
+            if (firstSource) firstSource.volume = _firstLevel * _encounterRevealGain;
+            if (secondSource) secondSource.volume = _secondLevel * _encounterRevealGain;
         }
 
         /// Crossfades to a clip at volume 0 to 1 with the Music group on top
-        public void PlayMusic(AudioClip clip, float volume = 1f)
+        public void PlayMusic(AudioClip clip, float volume = 1f) => PlayMusic(clip, volume, null);
+
+        internal void PlayMusic(AudioClip clip, float volume, float? fadeSeconds)
         {
             if (SoundCue.IsChangingScene) return;
             if (clip == null) { StopMusic(); return; }
@@ -73,27 +97,29 @@ namespace Game50033
             CancelPreparation();
             if (clip.loadState != AudioDataLoadState.Loaded)
             {
-                _prepare = StartCoroutine(PrepareMusic(clip, volume));
+                _prepare = StartCoroutine(PrepareMusic(clip, volume, fadeSeconds));
                 return;
             }
             _targetVolume = Mathf.Clamp01(volume);
             if (_target != null && _target.clip == clip && (_target.isPlaying || AudioListener.pause))
             {
-                BeginFade();
+                BeginFade(fadeSeconds);
                 return;
             }
             var next = firstSource.clip == clip && firstSource.isPlaying ? firstSource
                 : secondSource.clip == clip && secondSource.isPlaying ? secondSource
-                : firstSource.volume <= secondSource.volume ? firstSource : secondSource;
+                : _firstLevel <= _secondLevel ? firstSource : secondSource;
             if (next.clip != clip || !next.isPlaying)
             {
                 next.Stop();
                 next.clip = clip;
-                next.volume = 0f;
+                if (next == firstSource) _firstLevel = 0f;
+                else _secondLevel = 0f;
+                ApplySourceLevels();
                 next.Play();
             }
             _target = next;
-            BeginFade();
+            BeginFade(fadeSeconds);
         }
 
         public void StopMusic()
@@ -110,11 +136,13 @@ namespace Game50033
             if (_fade != null) StopCoroutine(_fade);
             _fade = null;
             _target = null;
-            if (firstSource != null) { firstSource.Stop(); firstSource.clip = null; firstSource.volume = 0f; }
-            if (secondSource != null) { secondSource.Stop(); secondSource.clip = null; secondSource.volume = 0f; }
+            _firstLevel = _secondLevel = 0f;
+            SetEncounterRevealGain(1f);
+            if (firstSource != null) { firstSource.Stop(); firstSource.clip = null; }
+            if (secondSource != null) { secondSource.Stop(); secondSource.clip = null; }
         }
 
-        private IEnumerator PrepareMusic(AudioClip clip, float volume)
+        private IEnumerator PrepareMusic(AudioClip clip, float volume, float? fadeSeconds)
         {
             if (clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
             while (clip.loadState == AudioDataLoadState.Loading) yield return null;
@@ -124,7 +152,7 @@ namespace Game50033
                 Debug.LogWarning($"Could not load music '{clip.name}'.", this);
                 yield break;
             }
-            PlayMusic(clip, volume);
+            PlayMusic(clip, volume, fadeSeconds);
         }
 
         private void CancelPreparation()
@@ -134,24 +162,25 @@ namespace Game50033
             _prepare = null;
         }
 
-        private void BeginFade()
+        private void BeginFade(float? fadeSeconds = null)
         {
             if (_fade != null) StopCoroutine(_fade);
-            _fade = StartCoroutine(Fade());
+            _fade = StartCoroutine(Fade(fadeSeconds ?? crossfadeSeconds));
         }
 
-        private IEnumerator Fade()
+        private IEnumerator Fade(float duration)
         {
-            var firstVolume = firstSource.volume;
-            var secondVolume = secondSource.volume;
+            var firstVolume = _firstLevel;
+            var secondVolume = _secondLevel;
             var elapsed = 0f;
             yield return null;
             do
             {
                 elapsed += Time.unscaledDeltaTime;
-                var t = crossfadeSeconds <= 0f ? 1f : Mathf.Clamp01(elapsed / crossfadeSeconds);
-                firstSource.volume = Mathf.Lerp(firstVolume, _target == firstSource ? _targetVolume : 0f, t);
-                secondSource.volume = Mathf.Lerp(secondVolume, _target == secondSource ? _targetVolume : 0f, t);
+                var t = duration <= 0f ? 1f : Mathf.Clamp01(elapsed / duration);
+                _firstLevel = Mathf.Lerp(firstVolume, _target == firstSource ? _targetVolume : 0f, t);
+                _secondLevel = Mathf.Lerp(secondVolume, _target == secondSource ? _targetVolume : 0f, t);
+                ApplySourceLevels();
                 if (t >= 1f) break;
                 yield return null;
             } while (true);

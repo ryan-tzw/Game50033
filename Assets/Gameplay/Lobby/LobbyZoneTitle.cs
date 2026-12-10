@@ -23,7 +23,8 @@ namespace Game50033
         private readonly List<Vector2> _glyphKind = new();
         private readonly List<int> _indices = new();
         private (Font font, string text, float size, float tracking, float radius, float span,
-            float tilt, Vector2 overprint, float outline, int count, int spawned, int inside) _geometry;
+            float tilt, Vector2 overprint, float outline, int count, int spawned, int inside,
+            (float size, float spacing, float verticalOffset) indicators) _geometry;
         private bool _atlasDirty = true;
 
         private void OnEnable()
@@ -67,12 +68,14 @@ namespace Game50033
             transform.SetPositionAndRotation(centre + frame * offset + Vector3.up * bob, frame);
 
             float radius = curved ? Mathf.Max(.1f, startZone.Radius + title.radialOffset) : 0f;
+            var indicators = tuning.onwardReadinessIndicators;
             var key = (font: tuning.zoneTitleFont, text: title.text, size: title.size, tracking: title.tracking,
                 radius, span: title.arcSpan, tilt: title.tilt,
                 overprint: title.showOverprint ? title.overprintOffset : Vector2.zero,
                 outline: title.showOutline ? title.outlineWidth : 0f,
                 count: curved ? startZone.JoinedCount : 0, spawned: curved ? startZone.SpawnedMask : 0,
-                inside: curved ? startZone.InsideMask : 0);
+                inside: curved ? startZone.InsideMask : 0,
+                indicators: curved ? (indicators.size, indicators.spacing, indicators.verticalOffset) : default);
             if (_atlasDirty || _geometry != key)
             {
                 _geometry = key;
@@ -92,7 +95,7 @@ namespace Game50033
 
         private void RebuildMesh()
         {
-            var (font, text, size, tracking, radius, span, tilt, overprint, outline, count, spawned, inside) = _geometry;
+            var (font, text, size, tracking, radius, span, tilt, overprint, outline, count, spawned, inside, indicators) = _geometry;
             font.RequestCharactersInTexture(text, AtlasSize);
             _atlasDirty = false;
             _positions.Clear();
@@ -118,10 +121,10 @@ namespace Game50033
             if (overprint != Vector2.zero) AddWord(fit, verticalCentre, width, Ink.Overprint);
             AddWord(fit, verticalCentre, width, Ink.Face);
 
+            float spacing = size * indicators.spacing, half = size * indicators.size;
+            float y = size * indicators.verticalOffset;
             for (int i = 0; i < count; ++i)
             {
-                float spacing = size * .32f, half = size * .095f;
-                float y = -size * .54f;
                 var basis = GlyphPose((i - (count - 1) * .5f) * spacing, radius, tilt);
                 int bit = 1 << i;
                 float state = (inside & bit) != 0 ? 3f : (spawned & bit) != 0 ? 2f : 1f;
@@ -137,7 +140,7 @@ namespace Game50033
 
         private void AddWord(float fit, float verticalCentre, float width, Ink ink)
         {
-            var (font, text, size, tracking, radius, _, tilt, overprint, outline, _, _, _) = _geometry;
+            var (font, text, size, tracking, radius, _, tilt, overprint, outline, _, _, _, _) = _geometry;
             float scale = size / AtlasSize;
             float cursor = -width * .5f;
             Vector2 printOffset = overprint * size;

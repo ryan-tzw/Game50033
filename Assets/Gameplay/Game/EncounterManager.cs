@@ -59,11 +59,14 @@ namespace Game50033
         private int _startingPlayers = 1;
         private bool _defeatPending;
         private Func<IReadOnlyList<Player>, IEnumerator> _intro;
+        private readonly List<PlayerHealth> _protectedDuringIntro = new();
         private bool UsesLegacyDiscordance => discordance != null && _bossMeters.Count == 0;
         [Min(1), Tooltip("Target fight duration in seconds for full clear-time points.")]
         public int TargetFightTime = 120;
         internal EncounterScore TeamScore { get; private set; }
-        internal string ResultBossName => _bosses.OfType<BaseBoss>().FirstOrDefault()?.DisplayName;
+        internal BaseBoss PrimaryBoss => _bosses.OfType<BaseBoss>().FirstOrDefault();
+        internal string ResultBossName => PrimaryBoss?.DisplayName;
+        internal bool HasBossReveal { get; private set; }
 
         public IReadOnlyList<Player> LivingPlayers => _session != null ? _session.LivingPlayers : Array.Empty<Player>();
         private IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
@@ -96,6 +99,38 @@ namespace Game50033
         internal bool ManagesBoss(IEncounterBoss boss) => gameManager && _bosses.Contains(boss);
 
         internal void SetIntro(Func<IReadOnlyList<Player>, IEnumerator> intro) => _intro = intro;
+
+        internal BossEncounterReveal CreateBossReveal(BaseBoss boss)
+        {
+            var flow = gameManager ? gameManager.Flow : null;
+            var scene = gameObject.scene.name;
+            var index = flow != null ? flow.RunIndex(scene) : -1;
+            var tuning = flow != null ? flow.bossReveal : null;
+            var profile = tuning != null ? tuning.Find(scene) : null;
+            if (!boss || index < 0 || profile == null || !tuning.titleCard || !tuning.panel || !tuning.theme)
+                return null;
+
+            HasBossReveal = true;
+            return new BossEncounterReveal(transform, tuning, profile, boss, index + 1);
+        }
+
+        internal void BeginIntroProtection()
+        {
+            if (_protectedDuringIntro.Count != 0) return;
+            foreach (var player in Players)
+            {
+                if (!player || !player.Health) continue;
+                player.Health.SetEncounterIntroProtection(this, true);
+                _protectedDuringIntro.Add(player.Health);
+            }
+        }
+
+        internal void EndIntroProtection()
+        {
+            foreach (var health in _protectedDuringIntro)
+                if (health) health.SetEncounterIntroProtection(this, false);
+            _protectedDuringIntro.Clear();
+        }
 
         internal BossHealth GetDebugDamageTarget()
         {
@@ -161,6 +196,7 @@ namespace Game50033
 
         private void OnDisable()
         {
+            EndIntroProtection();
             _awardStats.Stop();
             if (gameManager == null) return;
             gameManager.StateChanged -= HandleStateChanged;
@@ -196,6 +232,7 @@ namespace Game50033
             var intro = _intro?.Invoke(Players);
             if (intro != null)
             {
+                BeginIntroProtection();
                 StartCoroutine(BeginAfterIntro(intro));
                 return;
             }
@@ -207,7 +244,8 @@ namespace Game50033
         private IEnumerator BeginAfterIntro(IEnumerator intro)
         {
             yield return intro;
-            if (!isActiveAndEnabled) yield break;
+            if (!isActiveAndEnabled || SoundCue.IsChangingScene) yield break;
+            EndIntroProtection();
             PlacePlayers(useSpawnPoints: false);
             BeginFight();
         }
@@ -353,6 +391,7 @@ namespace Game50033
         public void StartFight()
         {
             if (IsFightStarted || gameManager == null || gameManager.State != GameState.Encounter) return;
+            EndIntroProtection();
             IsFightStarted = true;
             _startedAt = Time.time;
             _awardStats.Start(Players);

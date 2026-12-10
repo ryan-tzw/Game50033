@@ -77,8 +77,8 @@
     margin-bottom: 3px;
     border-radius: 6px;
 }
-.ability-inspect-stat-name { flex-shrink: 1; }
-.ability-inspector .ability-inspect-stat-value { margin-left: 6px; flex-shrink: 0; }
+.ability-inspector .ability-inspect-stat-name { flex-shrink: 1; white-space: nowrap; }
+.ability-inspector .ability-inspect-stat-value { margin-left: 6px; flex-shrink: 0; white-space: nowrap; }
 .ability-inspector .inspect-effects { flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
 .ability-inspector .instrument-card-effect { margin-right: 6px; }
 .ability-inspector .instrument-card-effect > .instrument-card-label { margin-left: 6px; }

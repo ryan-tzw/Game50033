@@ -1,5 +1,8 @@
 namespace Game50033
 {
+    using System.Collections.Generic;
+    using System.Text;
+    using System.Text.RegularExpressions;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -17,8 +20,6 @@ namespace Game50033
         [SerializeField] private CrescendoUiTheme theme;
         [SerializeField] private CrescendoUiPlaygroundTuning decorations;
         [SerializeField] private CutsceneTuning tuning;
-        [SerializeField, Min(1f)] private float imageSize = 32f;
-        [SerializeField, Min(0f)] private float imageGap = 8f;
 
         private VisualElement _dialogue;
         private VisualElement _surface, _backing, _dither, _speakerTag, _note;
@@ -31,9 +32,11 @@ namespace Game50033
         private VisualElement _skipButtons;
         private VisualElement _fade;
         private CrescendoPanelTransition _transition;
+        internal CrescendoUiPlaygroundTuning Decorations => decorations;
         private string _text = string.Empty;
-        private Image _image;
-        private string _imagePrefix = string.Empty;
+        private static readonly Regex SpriteTag = new Regex("<sprite [^>]+>|<sprite=[^>]+>");
+        private readonly List<int> _visibleOffsets = new();
+        internal string VisibleText { get; private set; } = string.Empty;
 
         private void OnEnable() => Bind(GetComponent<UIDocument>().rootVisualElement);
 
@@ -55,18 +58,6 @@ namespace Game50033
                 return;
             }
 
-            if (_image == null)
-            {
-                _image = new Image { name = "dialogue-image", scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
-                _image.style.position = Position.Absolute;
-                _image.style.left = 0f;
-                _image.style.top = 0f;
-                _image.style.width = imageSize;
-                _image.style.height = imageSize;
-                _image.style.display = DisplayStyle.None;
-                _line.Add(_image);
-            }
-
             _speakerAccent = null;
             if (theme != null && decorations != null && tuning != null)
                 ApplyPresentation(root);
@@ -74,16 +65,6 @@ namespace Game50033
                 _continue.Add(new Label("Continue") { pickingMode = PickingMode.Ignore });
             _transition = new CrescendoPanelTransition(_dialogue, decorations?.transitions, theme != null ? theme.Coral : Color.clear);
             _transition.Reset(false);
-        }
-
-        public void ShowImage(Sprite sprite)
-        {
-            if (_image == null) return;
-            _image.sprite = sprite;
-            _image.style.display = sprite != null ? DisplayStyle.Flex : DisplayStyle.None;
-
-            // invisible space at the start of the first line, as wide as the icon plus the gap
-            _imagePrefix = sprite != null ? $"<space={imageSize + imageGap}px>" : string.Empty;
         }
 
         private void ApplyPresentation(VisualElement root)
@@ -170,23 +151,65 @@ namespace Game50033
         public void ShowLine(string speaker, Color color, string text)
         {
             if (_dialogue == null) return;
-            _text = text ?? string.Empty;
+            PrepareText(text ?? string.Empty);
             _speaker.text = speaker;
             ApplySpeakerAccent(color);
             _transition.SetVisible(true, decorations?.transitions?.dialogueOpening);
             SetVisibleCharacters(0);
         }
 
+        private void PrepareText(string text)
+        {
+            _text = text;
+            _visibleOffsets.Clear();
+            if (!SpriteTag.IsMatch(text))
+            {
+                VisibleText = text;
+                return;
+            }
+
+            var visible = new StringBuilder(text.Length);
+            var index = 0;
+            foreach (Match tag in SpriteTag.Matches(text))
+            {
+                while (index < tag.Index)
+                {
+                    _visibleOffsets.Add(index);
+                    visible.Append(text[index++]);
+                }
+                _visibleOffsets.Add(index);
+                visible.Append('\uFFFC');
+                index += tag.Length;
+            }
+            while (index < text.Length)
+            {
+                _visibleOffsets.Add(index);
+                visible.Append(text[index++]);
+            }
+            VisibleText = visible.ToString();
+        }
+
+        internal void ReplaceLineText(string text) => PrepareText(text);
+
         public void SetVisibleCharacters(int count)
         {
             if (_line == null) return;
-            count = Mathf.Clamp(count, 0, _text.Length);
-            var typed = count >= _text.Length ? _text : _text.Substring(0, count) + HiddenTag + _text.Substring(count);
-            _line.text = _imagePrefix + typed;   // the space sits before the typed text, so typing never cuts it
-            _continue.style.visibility = count >= _text.Length ? Visibility.Visible : Visibility.Hidden;
+            count = Mathf.Clamp(count, 0, LineLength);
+            if (count == LineLength)
+                _line.text = _text;
+            else
+            {
+                var offset = _visibleOffsets.Count == 0 ? count : _visibleOffsets[count];
+                var hidden = _text.Substring(offset);
+                // Sprite alpha is independent of text alpha. Retain its quad and metrics while hidden.
+                if (_visibleOffsets.Count != 0)
+                    hidden = SpriteTag.Replace(hidden, tag => tag.Value.Insert(tag.Length - 1, " color=#FFFFFF00"));
+                _line.text = _text.Substring(0, offset) + HiddenTag + hidden;
+            }
+            _continue.style.visibility = count == LineLength ? Visibility.Visible : Visibility.Hidden;
         }
 
-        public int LineLength => _text.Length;
+        public int LineLength => VisibleText.Length;
 
         public void HideLine()
         {

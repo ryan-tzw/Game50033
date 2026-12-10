@@ -67,15 +67,12 @@ namespace Game50033
 
         private readonly Dictionary<Player, float> _playerProgress = new();
         private readonly Dictionary<Player, DashAttempt> _dashAttempts = new();
-        private int _lessonResonanceBaseline;
 
         internal bool IsIndividualGoal => CurrentGoal is TutorialGoal.DealDamage or TutorialGoal.Dodge;
         internal float ProgressFor(Player player) => _playerProgress.TryGetValue(player, out var progress) ? progress : 0f;
 
         internal static bool IsConnected(PlayerInput input) =>
             input && input.inputIsActive && !input.hasMissingRequiredDevices && input.devices.Count > 0;
-
-        internal void BeginLesson() => _lessonResonanceBaseline = Resonances;
 
         public TutorialGoal CurrentGoal { get; private set; }
         public float GoalProgress { get; private set; }
@@ -140,9 +137,7 @@ namespace Game50033
                         _dashAttempts.Add(player, new DashAttempt(this, player));
             }
 
-            if (CurrentGoal == TutorialGoal.Resonance)
-                Progress(goal, Mathf.Max(0, Resonances - _lessonResonanceBaseline));
-            if (GoalProgress == 0f) GoalProgressChanged?.Invoke(0f, GoalTarget);
+            GoalProgressChanged?.Invoke(0f, GoalTarget);
         }
 
         public void ClearGoal()

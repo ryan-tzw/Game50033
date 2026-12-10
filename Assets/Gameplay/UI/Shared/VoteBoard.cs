@@ -18,12 +18,13 @@ namespace Game50033
             public bool Right;
             public bool Confirmed;
             public bool ConfirmReleased;
+            public bool MouseReleased;
         }
 
         private readonly Vote[] _votes = new Vote[MaxPlayers];
         private readonly VisualElement[] _icons = new VisualElement[MaxPlayers];
         private readonly Label[] _checks = new Label[MaxPlayers];
-        private readonly VisualElement _board, _left, _right;
+        private readonly VisualElement _board, _leftOption, _rightOption;
         private readonly Label _leftLabel, _rightLabel;
         private readonly bool _playerMap;
         private readonly bool _allowUnconfirm;
@@ -37,20 +38,21 @@ namespace Game50033
         // a player moved their pick to the other option
         public event Action Moved;
 
-        public VoteBoard(VisualElement root, CrescendoUiTheme theme, bool playerMap = false,
+        public VoteBoard(VisualElement root, CrescendoUiTheme theme, CrescendoUiPlaygroundTuning decorations, bool playerMap = false,
             Action onConfirmed = null, Action onRejected = null, bool allowUnconfirm = false)
         {
             _board = root.Q("vote-board");
-            _left = root.Q("vote-left");
-            _right = root.Q("vote-right");
-            _leftLabel = _left.Q<Label>();
-            _rightLabel = _right.Q<Label>();
+            _leftOption = root.Q("vote-left-option");
+            _rightOption = root.Q("vote-right-option");
+            _leftLabel = _leftOption.Q<Label>();
+            _rightLabel = _rightOption.Q<Label>();
             _playerMap = playerMap;
             _allowUnconfirm = allowUnconfirm;
             _onConfirmed = onConfirmed;
             _onRejected = onRejected;
 
-            root.Query<Label>(className: "vote-option").ForEach(label => StyleText(label, theme.Body, theme.Cream, 23f));
+            DecorateOption(_leftOption, _leftLabel, theme, decorations);
+            DecorateOption(_rightOption, _rightLabel, theme, decorations);
             for (var i = 0; i < MaxPlayers; i++)
             {
                 _icons[i] = root.Q($"vote-icon-p{i + 1}");
@@ -59,6 +61,13 @@ namespace Game50033
                 StyleText(_checks[i], theme.Numbers, theme.BasePlum, 16f);
                 _icons[i].style.display = DisplayStyle.None;
             }
+        }
+
+        private static void DecorateOption(VisualElement option, Label label, CrescendoUiTheme theme,
+            CrescendoUiPlaygroundTuning decorations)
+        {
+            CrescendoMenuControls.AddHighlight(option, theme, decorations);
+            StyleText(label, theme.Body, theme.Cream, decorations.typography.menuOption.size);
         }
 
         private static void StyleText(VisualElement element, CrescendoUiTheme.Typography role, Color color, float size)
@@ -77,12 +86,18 @@ namespace Game50033
             Array.Clear(_votes, 0, _votes.Length);
             ConfirmedCount = 0;
             ParticipantCount = 0;
+            StyleOption(_leftOption, false, false);
+            StyleOption(_rightOption, false, false);
         }
 
         // confirm only counts again after everyone lets go of it
         public void RequireRelease()
         {
-            for (var i = 0; i < MaxPlayers; i++) _votes[i].ConfirmReleased = false;
+            for (var i = 0; i < MaxPlayers; i++)
+            {
+                _votes[i].ConfirmReleased = false;
+                _votes[i].MouseReleased = false;
+            }
         }
 
         // winning option once everyone confirmed or -1 until then
@@ -93,6 +108,8 @@ namespace Game50033
             var confirmed = 0;
             var leftVotes = 0;
             var rightVotes = 0;
+            var leftPicked = false;
+            var rightPicked = false;
 
             foreach (var player in players)
             {
@@ -105,6 +122,7 @@ namespace Game50033
                 {
                     vote = new Vote { Player = player, Input = player.GetComponent<PlayerInput>(), Right = _start == 1 };
                     TutorialPrompt.BindPlayerIcon(_icons[index], _icons[index].Q<Label>(className: "vote-number"), player);
+                    _icons[index].Q<Image>(className: "tutorial-player-icon").tintColor = player.CharacterTint;
                 }
 
                 var available = TutorialCombatTracker.IsConnected(vote.Input)
@@ -115,6 +133,8 @@ namespace Game50033
                     var wasConfirmed = vote.Confirmed;
                     if (!vote.Confirmed || _allowUnconfirm) Read(ref vote);
                     if (vote.Confirmed && !wasConfirmed) PopIcon(_icons[index]);
+                    if (vote.Right) rightPicked = true;
+                    else leftPicked = true;
                     if (vote.Confirmed)
                     {
                         confirmed++;
@@ -126,6 +146,7 @@ namespace Game50033
                 {
                     vote.Confirmed = false;
                     vote.ConfirmReleased = false;
+                    vote.MouseReleased = false;
                 }
 
                 var icon = _icons[index];
@@ -144,8 +165,8 @@ namespace Game50033
             ConfirmedCount = confirmed;
             ParticipantCount = connected;
             PlaceIcons(present);
-            _leftLabel.EnableInClassList("vote-option--active", AnyPicking(present, false));
-            _rightLabel.EnableInClassList("vote-option--active", AnyPicking(present, true));
+            StyleOption(_leftOption, leftPicked, leftVotes > 0);
+            StyleOption(_rightOption, rightPicked, rightVotes > 0);
             if (connected == 0 || confirmed != connected) return -1;
             if (leftVotes > rightVotes) return 0;
             if (rightVotes > leftVotes) return 1;
@@ -155,9 +176,12 @@ namespace Game50033
             for (var i = 0; i < MaxPlayers; i++)
             {
                 _votes[i].Confirmed = false;
-                _votes[i].ConfirmReleased = false;
+                _checks[i].style.display = DisplayStyle.None;
             }
+            RequireRelease();
             ConfirmedCount = 0;
+            StyleOption(_leftOption, leftPicked, false);
+            StyleOption(_rightOption, rightPicked, false);
             Shake();
             _onRejected?.Invoke();
             return -1;
@@ -174,11 +198,10 @@ namespace Game50033
             }
         }
 
-        private bool AnyPicking(int present, bool right)
+        private static void StyleOption(VisualElement option, bool selected, bool confirmed)
         {
-            for (var i = 0; i < MaxPlayers; i++)
-                if ((present & (1 << i)) != 0 && _votes[i].Right == right) return true;
-            return false;
+            option.EnableInClassList("vote-option--active", selected);
+            option.EnableInClassList("vote-option--confirmed", confirmed);
         }
 
         // bounce through the pop class and let the owner play its confirm cue
@@ -233,7 +256,8 @@ namespace Game50033
                 pressed = submit.WasPressedThisFrame();
             }
 
-            if (!vote.Confirmed) ReadChoice(ref vote, navigation);
+            if (ReadMouseVote(ref vote)) return;
+            if (!vote.Confirmed && Mathf.Abs(navigation) >= .5f) Pick(ref vote, navigation > 0f);
 
             if (!held) vote.ConfirmReleased = true;
             else if (vote.ConfirmReleased && pressed)
@@ -243,19 +267,32 @@ namespace Game50033
             }
         }
 
-        private void ReadChoice(ref Vote vote, float navigation)
+        private bool ReadMouseVote(ref Vote vote)
         {
-            if (Mathf.Abs(navigation) >= .5f) Pick(ref vote, navigation > 0f);
             foreach (var device in vote.Input.devices)
             {
-                if (device is not Mouse mouse || !mouse.leftButton.wasPressedThisFrame || _board.panel == null) continue;
+                if (device is not Mouse mouse) continue;
+                if (!mouse.leftButton.wasPressedThisFrame)
+                {
+                    if (!mouse.leftButton.isPressed) vote.MouseReleased = true;
+                    continue;
+                }
+                if (!vote.MouseReleased || _board.panel == null) continue;
+
                 var position = mouse.position.ReadValue();
                 position.y = Screen.height - position.y;
                 var point = RuntimePanelUtils.ScreenToPanel(_board.panel, position);
-                if (_left.worldBound.Contains(point)) Pick(ref vote, false);
-                if (_right.worldBound.Contains(point)) Pick(ref vote, true);
-            }
+                var right = _rightOption.ContainsPoint(_rightOption.WorldToLocal(point));
+                if (!right && !_leftOption.ContainsPoint(_leftOption.WorldToLocal(point))) continue;
+                if (vote.Confirmed && vote.Right != right) return false;
 
+                Pick(ref vote, right);
+                vote.Confirmed = !vote.Confirmed;
+                vote.MouseReleased = false;
+                vote.ConfirmReleased = false;
+                return true;
+            }
+            return false;
         }
 
         private void Pick(ref Vote vote, bool right)

@@ -18,7 +18,7 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
 
 ## Game modes
 
-Choose a mode after selecting **Play**. **Band Practice** lets the team retry the current encounter after defeat or restart it from pause. On defeat, use left/right to choose Retry Encounter or Back to Lobby, then have everyone confirm with E or the controller's bottom face button. Changing the choice clears all votes.
+Choose a mode after selecting **Play**. **Band Practice** lets the team retry the current encounter after defeat or restart it from pause. On defeat, use left/right to choose Retry Encounter or Back to Lobby, then confirm with E or the controller's bottom face button. In both the defeat and tutorial votes, the keyboard/mouse player can also click an option to vote. Confirm again or click the same option to undo your vote while others are still voting.
 
 **Full Set** runs through the three encounters in order. A team defeat opens the run summary immediately. After the final victory, stand together in the glowing circle to open it. Everyone confirms to return to the lobby. The selected mode stays active in the lobby until you go back to the main menu.
 
@@ -143,8 +143,8 @@ The layered-art redesign was checked in isolated Unity Play mode at 1920×1080 a
 | Browse characters | A / D or ← / → | Left stick left / right |
 | Pick the highlighted character (you appear at your slot’s coloured floor ring) | Click its portrait, or E | Bottom face button |
 | Back out of the lobby (while picking) | Q | Right face button (B / ○ / Switch A) |
-| Unready (change character after picking) | Stand in the Change Class halo below the mic for 2 seconds; the countdown shows above your head. Leaving the ring cancels it | Same |
-| Hit the mic dummy | Left click | Left face button (X / □ / Switch Y) |
+| Unready (change character after picking) | Stand in the Change Class halo below the training dummy for 2 seconds; the countdown shows above your head. Leaving the ring cancels it | Same |
+| Hit the training dummy | Left click | Left face button (X / □ / Switch Y) |
 | Start the game | Everyone who joined has picked and stands in the yellow zone by the door for 3 seconds | Same |
 
 Each character can only be picked by one player. Characters taken by someone else are dimmed and show **Taken by another player** when highlighted.
@@ -217,7 +217,7 @@ For a quick check, dodge in `GuitarPrimaryTest`, dodge into its wall, spend both
 | `Assets/Gameplay/Bosses` | Boss movement/targeting prototype (`BaseBoss`) and animated bone projectile (`Bone`); damage/phases unfinished |
 | `Assets/Gameplay/Lobby` | Lobby state, select panels, start zone, lobby → run handoff (`StartGameSequence`), adopting players returning from a run |
 | `Assets/Gameplay/Characters` | `CharacterDefinition` / `CharacterRoster` and their data assets (`Data/`) |
-| `Assets/Gameplay/Combat` | `IHittable` (shared "can be hit" interface), mic training dummy, shared REV/RES mechanics |
+| `Assets/Gameplay/Combat` | `IHittable` (shared "can be hit" interface), training dummy, shared REV/RES mechanics |
 | `Assets/Gameplay/Players/Abilities/Guitar` | Guitar Primary combo, Strum/empowerment, overhead Special, weapon/VFX, prefabs, tuning types and art |
 | `Assets/Gameplay/Players/Abilities/Cymbals` | Cymbals Primary combo, two-cymbal weapon motion, prefab variant and placeholder art |
 | `Assets/Gameplay/Flow` | Scene-local `GameManager` (game state, scene order, reset, results ready-up), `GameFlow` run order, scene names, placeholder cutscene (`PlaceholderCutscene`) |
@@ -248,7 +248,7 @@ Player sprites use `Assets/Rendering/PlayerShadows/PlayerShadowReceiver.mat` to 
 Player body animation uses the base prefab’s Animator and `Assets/Gameplay/Players/Animation/Player.controller`. Idle (frames 0–1), Walk (8–11) and Run (12–15) loop at **8 FPS** and switch based on actual horizontal movement, including collision blocking. `Assets/Tuning/Players/PlayerAnimationTuning.asset` sets the idle cutoff (0.05 units/s) and run threshold (above 1.5 units/s). The Animator pauses with the player’s hitstop. Attack (4–5), TakeDamage (6–7), Jump (24–31) and Death (36–39) are prepared as non-looping 8 FPS clips and disconnected states; they are not triggered yet. Edit frame sequences and playback timing in Unity’s Animation window. Guitar Primary, Secondary and Special override locomotion with held body poses: **Windup uses literal sheet frame 4, Active frame 2, Recovery frame 0**. These are the AttackWindup/AttackActive/AttackRecovery clips, selected by the controller’s `AttackPhase` parameter using the ability’s existing timings. Completion/cancellation resumes normal locomotion; hitstop holds the current attack pose. Horizontal movement input flips the body sprite, retaining facing when stationary or moving vertically.
 
 
-For integration, open `Lobby`, select Guitar, and attack the mic dummy. The same selected Guitar player and controller pairing continue through the cutscene into `Game`.
+For integration, open `Lobby`, select Guitar, and attack the training dummy. The same selected Guitar player and controller pairing continue through the cutscene into `Game`.
 
 Tune Guitar in **`Assets/Tuning/Instruments/Guitar/GuitarTuning.asset`**. Its five foldout sections contain the shared configuration used by every Guitar player:
 
