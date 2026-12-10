@@ -4,7 +4,7 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
 
 - **Unity:** 6000.3.24f1 (URP)
 - **Scene flow:** `MainMenu` → `Intro` → `Lobby` → `BossOneScene` → `MafiaTest` → `Boss3` → back to `Lobby`. The order is authored in `Assets/Tuning/Flow/GameFlow.asset`. Start from Lobby to skip the main menu and story intro in the Editor.
-  - **Main menu:** Play opens the mode picker. Use W/S, the arrow keys, the controller stick or the mouse. Select with E or the bottom face button. Settings saves Master, Music and SFX volumes.
+  - **Main menu:** Play opens the mode picker. Use W/S, the arrow keys, the controller stick or the mouse. Select with E or the bottom face button. Settings saves Master, Music and SFX volumes under Audio. Audio and Gameplay tabs sit above the controls. Use left/right to switch tabs or adjust a focused slider, and up/down to move between tabs and controls. Gameplay can skip the opening story intro or automatically decline the optional tutorial after the lobby ready countdown. Both options default to off.
   - **Story intro:** Press the confirm input to finish a line or advance dialogue. Hold it to skip to the Lobby.
   - Players carry their instruments and device pairings into every encounter. Fresh encounters reset health, charges and cooldowns.
   - **Victory:** The team grade and fight time appear over the arena. Stand together in the glowing circle to continue. After the final Full Set victory, the circle leads to the run summary and lobby ready-up.
