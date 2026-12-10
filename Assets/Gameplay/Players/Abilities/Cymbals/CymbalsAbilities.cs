@@ -55,6 +55,8 @@ namespace Game50033
         private float _flightSpeed;
         private int _lastSecondaryFrame = -10;
         private bool _recastUsed;
+        // true while Secondary has stayed held since the press that threw; a gap in the calls (release, dodge, stun) ends it.
+        private bool _heldSinceThrow;
 
         // special: crash, a triangular shockwave from the hitting point plus the combo's hit circle there; charges refill one at a time.
         private readonly HashSet<IHittable> _hitThisCrash = new();
@@ -482,6 +484,7 @@ namespace Game50033
             // Player retries this every frame while held; a recast needs a fresh press, not the throw's own hold.
             var freshPress = _lastSecondaryFrame < Time.frameCount - 1;
             _lastSecondaryFrame = Time.frameCount;
+            if (freshPress) _heldSinceThrow = false;
 
             if (CurrentThrow == ThrowState.Outbound || CurrentThrow == ThrowState.Returning)
                 return freshPress && TryRecast();
@@ -494,6 +497,7 @@ namespace Game50033
             CurrentThrow = ThrowState.Windup;
             _throwPhaseStartedAt = Time.time;
             _recastUsed = false;
+            _heldSinceThrow = true;
             // the throw motion roots the player; a dash cancels it. Abilities stay unblocked so the held
             // button keeps registering (BlocksAbilities would stop the calls and fake a fresh recast press).
             BlocksMovement = true;
@@ -541,6 +545,9 @@ namespace Game50033
                 _cymbalPosition = Vector3.LerpUnclamped(_throwOrigin, apex, settings.outboundEasing.Evaluate(t)) + height;
                 _flightSpeed = Slope(settings.outboundEasing, t);
                 if (!FlightDamage(settings, _throwDirection)) return;
+                // still holding the throw's own press at the apex: dash to the cymbal automatically.
+                if (t >= 1f && settings.holdToDashAtApex && _heldSinceThrow && Time.frameCount - _lastSecondaryFrame <= 1
+                    && TryRecast()) return;
                 if (t >= 1f)
                 {
                     CurrentThrow = ThrowState.Returning;

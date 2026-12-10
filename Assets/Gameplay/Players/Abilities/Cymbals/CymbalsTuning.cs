@@ -156,6 +156,8 @@ namespace Game50033
             [Min(0.01f)] public float hitRadius = 0.35f;
 
             [Header("Recast")]
+            [Tooltip("Keep holding the throw's press until the apex to dash there automatically. Releasing first cancels it; a fresh press still dashes at once.")]
+            public bool holdToDashAtApex = true;
             [Tooltip("Spawned where the recast dash lands. The recast (a dash to the cymbal) is only possible on the way out.")]
             public Reverberation burstReverberation;
             [Min(0.01f)] public float burstStrength = 1f;
