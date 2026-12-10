@@ -17,6 +17,7 @@ namespace Game50033
         private Vector3 _gameplayPosition;
         private float _gameplaySize;
         private bool _running;
+        private BossEncounterReveal _reveal;
 
         private void Awake() => GetComponent<EncounterManager>().SetIntro(CreateSequence);
 
@@ -135,17 +136,32 @@ namespace Game50033
             Physics.SyncTransforms();
             FrameParty();
 
+            var encounter = GetComponent<EncounterManager>();
+            var boss = encounter.PrimaryBoss;
+            var reveal = tuning.introRevealDuration > 0f && gameplayCamera.orthographic ? encounter.CreateBossReveal(boss) : null;
+            var revealStarted = false;
+            void BeginReveal()
+            {
+                if (reveal == null || revealStarted || SoundCue.IsChangingScene) return;
+                revealStarted = true;
+                _reveal = reveal;
+                boss.PlayIntro();
+                StartCoroutine(ShowBoss(reveal));
+            }
+
             var walkLimit = walkDistance / tuning.introWalkSpeed + 2f;
             var elapsed = 0f;
-            while (_running && elapsed < walkLimit)
+            while (_running && !SoundCue.IsChangingScene && elapsed < walkLimit)
             {
                 var done = true;
+                var clearedDoorway = true;
                 for (var i = 0; i < party.Length; i++)
                 {
                     var controller = controllers[i];
                     if (!controller || !controller.enabled) continue;
                     var position = controller.transform.position;
                     var waypoint = nextWaypoint[i];
+                    clearedDoorway &= waypoint >= waypoints.Length;
                     var offset = (waypoint < waypoints.Length ? waypoints[waypoint] : lineup[i]) - position;
                     offset.y = 0f;
                     if (offset.sqrMagnitude <= 0.0004f && waypoint < waypoints.Length)
@@ -164,12 +180,16 @@ namespace Game50033
                     controller.Move(Vector3.ClampMagnitude(offset, tuning.introWalkSpeed * Time.deltaTime));
                     done = false;
                 }
-                FrameParty();
+                if (!revealStarted)
+                {
+                    FrameParty();
+                    if (clearedDoorway) BeginReveal();
+                }
                 if (done) break;
                 yield return null;
                 elapsed += Time.deltaTime;
             }
-            if (!_running) yield break;
+            if (!_running || SoundCue.IsChangingScene) yield break;
 
             // keep a blocked controller from trapping the encounter in its intro.
             for (var i = 0; i < party.Length; i++)
@@ -181,11 +201,20 @@ namespace Game50033
                 controller.Move(Vector3.zero);
                 party[i].FaceForScriptedMove(gameplayInward);
             }
-            FrameParty();
+            if (!revealStarted)
+            {
+                FrameParty();
+                BeginReveal();
+            }
             arena.SetEntrancePassable(false);
             door.Close();
-            while (_running && door && door.IsMoving) yield return null;
-            if (!_running) yield break;
+            while (_running && !SoundCue.IsChangingScene && ((door && door.IsMoving) || _reveal != null)) yield return null;
+            if (!_running || SoundCue.IsChangingScene) yield break;
+            if (revealStarted)
+            {
+                RestoreCamera();
+                yield break;
+            }
 
             var closePosition = gameplayCamera.transform.position;
             var closeSize = gameplayCamera.orthographicSize;
@@ -200,6 +229,16 @@ namespace Game50033
                 elapsed += Time.deltaTime;
             }
             if (_running) RestoreCamera();
+        }
+
+        private IEnumerator ShowBoss(BossEncounterReveal reveal)
+        {
+            yield return reveal.Play(gameplayCamera, _gameplayPosition, _gameplaySize, tuning.introRevealDuration,
+                reachedBoss: () =>
+                {
+                    if (revealMusic) revealMusic.ApplyWithFade(reveal.SoundtrackFadeSeconds);
+                });
+            _reveal = null;
         }
 
         private static void Place(CharacterController controller, Vector3 position)
@@ -219,6 +258,8 @@ namespace Game50033
 
         private void OnDisable()
         {
+            _reveal?.Stop();
+            _reveal = null;
             if (!_running) return;
             RestoreCamera();
             if (arena) arena.SetEntrancePassable(false);

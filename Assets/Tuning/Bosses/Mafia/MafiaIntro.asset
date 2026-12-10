@@ -18,7 +18,7 @@ MonoBehaviour:
     focusTime: 5
   - name: Boss
     panTime: 0.65
-    focusTime: 0.55
+    focusTime: 1.9
   playerSpacing: 1.5
   walkSpeed: 3.35
   sharedWalkTiming: {fileID: 11400000, guid: 0523c64a10ebe436aa44dd16231849f1, type: 2}

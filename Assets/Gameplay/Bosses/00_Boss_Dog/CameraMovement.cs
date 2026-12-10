@@ -21,8 +21,6 @@ namespace Game50033
         [Header("Focus (e.g. boss intro)")]
         [Tooltip("How fast it pans to and from a focus target. Lower = slower, more cinematic pan.")]
         [SerializeField, Min(0.1f)] private float panSmoothing = 2.5f;
-        [Tooltip("Roughly how long the pan takes before the hold time starts.")]
-
         public event Action FocusReached;
         public event Action FocusHoldEnded;
         public event Action FocusFinished;
@@ -36,6 +34,7 @@ namespace Game50033
         private bool _holding;
         private bool _introDone;
         private Coroutine _focusRoutine;
+        private BossEncounterReveal _bossReveal;
         private GameSession _session;
 
         private void Awake()
@@ -82,9 +81,51 @@ namespace Game50033
             if (focus == null) return;
             // an approach that was following a player ends here, so the pan returns to where it left off.
             if (!_holding && !_introDone) _restLookAt = transform.position - Offset;
+            CancelBossReveal();
             if (_focusRoutine != null) StopCoroutine(_focusRoutine);
             _focusRoutine = StartCoroutine(FocusRoutine(focus, panTime, holdTime));
         }
+
+        internal void FocusOnBoss(Transform focus, float panTime, float holdTime, BossEncounterReveal reveal)
+        {
+            if (reveal == null || !TryGetComponent(out Camera camera) || !camera.orthographic)
+            {
+                FocusOn(focus, panTime, holdTime);
+                return;
+            }
+
+            CancelBossReveal();
+            if (_focusRoutine != null) StopCoroutine(_focusRoutine);
+            if (!_holding && !_introDone) _restLookAt = transform.position - Offset;
+            _focusTarget = focus;
+            _bossReveal = reveal;
+            var end = (_holding ? _holdPoint : _restLookAt) + Offset;
+            _focusRoutine = StartCoroutine(BossFocusRoutine(camera, end, panTime, holdTime));
+        }
+
+        private IEnumerator BossFocusRoutine(Camera camera, Vector3 end, float panTime, float holdTime)
+        {
+            yield return _bossReveal.Play(camera, end, camera.orthographicSize, 2f * panTime + holdTime,
+                () => FocusReached?.Invoke(), () => FocusHoldEnded?.Invoke());
+            _bossReveal = null;
+            _focusTarget = null;
+            _focusRoutine = null;
+            if (SoundCue.IsChangingScene) yield break;
+            _introDone = true;
+            FocusFinished?.Invoke();
+        }
+
+        internal void CancelBossReveal()
+        {
+            if (_bossReveal == null) return;
+            if (_focusRoutine != null) StopCoroutine(_focusRoutine);
+            _bossReveal.Stop();
+            _bossReveal = null;
+            _focusTarget = null;
+            _focusRoutine = null;
+        }
+
+        private void OnDisable() => CancelBossReveal();
 
         private IEnumerator FocusRoutine(Transform focus, float panTime, float holdTime)
         {
@@ -103,6 +144,7 @@ namespace Game50033
 
         private void LateUpdate()
         {
+            if (_bossReveal != null) return;
             if (_focusRoutine != null && Time.time >= _revealAt)
             {
                 _revealAt = float.PositiveInfinity;

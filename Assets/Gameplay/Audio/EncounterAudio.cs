@@ -113,6 +113,13 @@ namespace Game50033
             if (_inBattle || bossAudio == null || (gameManager != null && gameManager.IsShowingResults)) return;
             _inBattle = true;
             _nextIdle = Time.time + bossAudio.idleInterval;
+            if (encounter != null && encounter.HasBossReveal)
+            {
+                var tuning = gameManager && gameManager.Flow ? gameManager.Flow.bossReveal : null;
+                if (revealMusic && tuning) revealMusic.ApplyWithFade(tuning.soundtrackFadeSeconds);
+                return;
+            }
+
             revealMusic?.Apply();
             bossAudio.intro.Play(bossAudio.output);
         }

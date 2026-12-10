@@ -26,6 +26,7 @@ namespace Game50033
         private float _reviveAt;
         private float _immuneUntil;
         private float _postHitImmuneUntil;
+        private UnityEngine.Object _encounterIntroProtection;
 
         public int CurrentHealth { get; private set; }
         public int MaxHealth => tuning.maxHealth;
@@ -38,7 +39,7 @@ namespace Game50033
         public float AbilityInvulnerabilityRemaining => Mathf.Max(0f, _abilityImmuneUntil - (_hitstop != null ? _hitstop.ActionTime : Time.time));
         internal bool HasAvoidanceGrace => Time.time < _avoidanceImmuneUntil;
         private bool DebugInvulnerable => _player != null && _player.Session != null && _player.Session.Debug.ForPlayer(_player).Invincibility;
-        public bool IsInvulnerable => DebugInvulnerable || HasAvoidanceGrace
+        public bool IsInvulnerable => _encounterIntroProtection || DebugInvulnerable || HasAvoidanceGrace
             || PostHitInvulnerabilityRemaining > 0f || RevivalImmunityRemaining > 0f || AbilityInvulnerabilityRemaining > 0f
             || (_movement != null && _movement.IsInvulnerable);
 
@@ -116,6 +117,12 @@ namespace Game50033
 
         internal void ClearPostHitInvulnerability() => _postHitImmuneUntil = 0f;
 
+        internal void SetEncounterIntroProtection(UnityEngine.Object owner, bool enabled)
+        {
+            if (enabled) _encounterIntroProtection = owner;
+            else if (_encounterIntroProtection == owner) _encounterIntroProtection = null;
+        }
+
         // Called on the first confirmed dodge, ability evade, or directional parry of an activation.
         internal void BeginAvoidanceGrace()
         {
@@ -141,7 +148,7 @@ namespace Game50033
 
         internal bool TryTakeDamage(int damage, Vector3 incomingFrom, IEncounterBoss bossSource)
         {
-            if (damage <= 0 || CurrentHealth <= 0 || IsDowned || HasAvoidanceGrace || DebugInvulnerable
+            if (_encounterIntroProtection || damage <= 0 || CurrentHealth <= 0 || IsDowned || HasAvoidanceGrace || DebugInvulnerable
                 || PostHitInvulnerabilityRemaining > 0f || RevivalImmunityRemaining > 0f) return false;
             if (_movement != null && _movement.IsInvulnerable)
             {
@@ -170,7 +177,7 @@ namespace Game50033
 
         internal bool TakeDebugDamage(int damage)
         {
-            if (!isActiveAndEnabled || damage <= 0 || IsDowned) return false;
+            if (_encounterIntroProtection || !isActiveAndEnabled || damage <= 0 || IsDowned) return false;
             return ApplyDamage(damage, null);
         }
 

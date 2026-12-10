@@ -109,7 +109,7 @@ namespace Game50033
         [Min(0.1f)] public float introWalkSpeed = 1.8f;
         [Min(0.4f)] public float introPlayerSpacing = 0.72f;
         [Min(0.1f)] public float introCameraSize = 2.65f;
-        [Min(0f)] public float introRevealDuration = 1.1f;
+        [Min(0f)] public float introRevealDuration = 2.4f;
         [Min(0f), Tooltip("Total time for the door's closing anticipation and slam.")]
         public float doorCloseDuration = 1.05f;
         [Tooltip("Door travel over normalized close time. The first lift overshoots and settles at 20% before the final slam.")]
