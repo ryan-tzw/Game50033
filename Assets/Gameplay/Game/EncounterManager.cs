@@ -49,6 +49,7 @@ namespace Game50033
         private GameSession _session;
         private readonly Dictionary<Player, int> _damage = new();
         private readonly Dictionary<Player, int> _legacyDiscordanceHealth = new();
+        private readonly HashSet<ResonanceHitSource> _confirmedLegacyResonances = new();
         private readonly EncounterAwardStats _awardStats = new();
         private Dictionary<int, EncounterAward> _awards = new();
         public string BattleOutcome { get; private set; }
@@ -142,7 +143,6 @@ namespace Game50033
             gameManager.StateChanged += HandleStateChanged;
             gameManager.EncounterEnding += CaptureResults;
             gameManager.ReadyChanged += RefreshReadyLabels;
-            if (UsesLegacyDiscordance) ResonanceResolver.Activated += HandleResonance;
             // boss-owned meters: pass their value and level on through this encounter's events, so listeners
             // (the Discordance rise/drop sounds) work the same for every boss.
             foreach (var meter in _bossMeters)
@@ -166,7 +166,7 @@ namespace Game50033
             gameManager.StateChanged -= HandleStateChanged;
             gameManager.EncounterEnding -= CaptureResults;
             gameManager.ReadyChanged -= RefreshReadyLabels;
-            ResonanceResolver.Activated -= HandleResonance;
+            _confirmedLegacyResonances.Clear();
             foreach (var meter in _bossMeters)
             {
                 if (!meter) continue;
@@ -381,20 +381,20 @@ namespace Game50033
             if (player == null) return;
             _damage.TryGetValue(player, out var total);
             _damage[player] = total + (int)applied;
+            if (!UsesLegacyDiscordance || !IsFightStarted) return;
+
+            var scale = discordance.referencePlayers / (float)Mathf.Max(1, _startingPlayers);
+            for (var source = hit.ResonanceSource; source != null; source = source.PreviousAmp)
+                if (source.Session == _session && _confirmedLegacyResonances.Add(source))
+                    AddDiscordance(-discordance.reductionPerResonance * scale);
         }
 
         private void HandleBossPhaseChanged(int phase) => _bossPhase = Mathf.Max(1, phase);
 
-        private void HandleResonance(ResonanceActivation activation)
-        {
-            if (discordance == null || gameManager.State != GameState.Encounter) return;
-            var scale = discordance.referencePlayers / (float)Mathf.Max(1, _startingPlayers);
-            AddDiscordance(-discordance.reductionPerResonance * scale);
-        }
-
         // every encounter starts the meter at 0, in the boss's current phase, with the team at fight start.
         private void StartDiscordance()
         {
+            _confirmedLegacyResonances.Clear();
             _bossPhase = 1;
             foreach (var boss in _bosses) _bossPhase = Mathf.Max(_bossPhase, boss.Phase);
 

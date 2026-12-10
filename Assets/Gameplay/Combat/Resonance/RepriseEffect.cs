@@ -11,7 +11,7 @@ namespace Game50033
 
         internal override void Execute(in ResonanceActivation activation)
         {
-            if (damageMultiplier > 0f) activation.Reverberation.OriginalAttack?.Replay(damageMultiplier, Visuals, reprise: true, fieldTint: activation.Creator.CharacterTint);
+            if (damageMultiplier > 0f) activation.Reverberation.OriginalAttack?.Replay(damageMultiplier, Visuals, reprise: true, fieldTint: activation.Creator.CharacterTint, hitSource: activation.HitSource);
         }
     }
 }

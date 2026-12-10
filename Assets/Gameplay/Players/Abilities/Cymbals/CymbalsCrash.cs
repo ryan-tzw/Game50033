@@ -43,7 +43,7 @@ namespace Game50033
         public void PresentAmpIgnition(ResonanceVisualTuning visuals) =>
             ResonanceActivationVisual.Ignite(visuals, _tip + Vector3.up * .08f, _direction, _width * .35f);
 
-        public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint)
+        public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint, ResonanceHitSource hitSource)
         {
             if (_owner == null || _volume == null || !_volume.enabled) return;
             if (_owner.Abilities is CymbalsAbilities voice) voice.PlayReplayEcho();
@@ -59,7 +59,7 @@ namespace Game50033
                 debug.RecordAttack(DebugAttackSnapshot.Capsule(_circleBottom, _circleTop, _radius, reverberation: true));
             }
             var colliders = new Collider[64];
-            Resolve(damageMultiplier, colliders, Collect(colliders), new HashSet<IHittable>());
+            Resolve(damageMultiplier, colliders, Collect(colliders), new HashSet<IHittable>(), hitSource);
         }
 
         internal int Collect(Collider[] colliders)
@@ -87,7 +87,7 @@ namespace Game50033
 
         // returns whether any target took damage.
         internal bool Resolve(float damageMultiplier, Collider[] colliders, int count, HashSet<IHittable> hitTargets,
-            CymbalsAbilities live = null)
+            ResonanceHitSource hitSource, CymbalsAbilities live = null)
         {
             var landedAny = false;
             var liveImpact = live != null;
@@ -114,7 +114,7 @@ namespace Game50033
 
                 hitTargets.Add(target);
                 var landed = target.TakeHit(HitInfo.FromResonatingAttack(_owner.gameObject, damage, _direction, _damage,
-                    isReplay: !liveImpact));
+                    isReplay: !liveImpact, resonanceSource: hitSource));
                 landedAny |= landed > 0f;
                 if (_owner == null || liveImpact && (live == null || !live.isActiveAndEnabled || _owner.Health.IsDowned)) return landedAny;
                 if (_hitEffect != null && landed > 0f)

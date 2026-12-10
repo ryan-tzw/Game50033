@@ -37,6 +37,7 @@ namespace Game50033
         private float? _replayDistance;
         private float? _replayLifetime;
         private bool _isReplay;
+        private ResonanceHitSource _replayHitSource;
         private TromboneProjectile _replayPrefab;
         private Vector3 _stepOrigin;
         private bool _finished;
@@ -218,7 +219,7 @@ namespace Game50033
             {
                 var damage = _damage * _resonatingAttack.DamageMultiplier;
                 var landed = target.TakeHit(HitInfo.FromResonatingAttack(_sourcePlayer.gameObject, damage, _flightDirection,
-                    _damage, _isReplay));
+                    _damage, _isReplay, _replayHitSource ?? _resonatingAttack.AmpSources));
 
                 var resonated = _isReplay || _resonatingAttack.DamageMultiplier > 1f;
                 var hitType = resonated ? HitEffectRequest.Type.Resonance
@@ -305,7 +306,7 @@ namespace Game50033
                 _remainingLifetime = remainingLifetime;
             }
 
-            public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint)
+            public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint, ResonanceHitSource hitSource)
             {
                 if (_owner == null || _prefab == null) return;
                 if (_owner.Abilities is TromboneAbilities voice) voice.PlayReplayEcho(_prefab.kind);
@@ -314,6 +315,7 @@ namespace Game50033
                 shot._replayDistance = _remainingDistance;
                 shot._replayLifetime = _remainingLifetime;
                 shot._isReplay = true;
+                shot._replayHitSource = hitSource;
                 shot.Initialize(_owner, _direction, _damage * damageMultiplier, canResonate: false, pressure: _pressure);
                 ResonanceActivationVisual.Reconstruct(visuals, shot.transform.position, _direction, shot._hitVolume.bounds.extents.x, fieldTint, reprise);
             }

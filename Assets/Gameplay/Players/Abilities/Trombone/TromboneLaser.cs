@@ -49,7 +49,7 @@ namespace Game50033
             && collider.GetComponentInParent<Player>() == null && collider.GetComponentInParent<IHittable>() == null;
 
         internal static Vector3? Fire(Player source, TromboneTuning tuning, Vector3 origin, Vector3 direction, float length,
-            float width, float damage, float pressure, bool replay, bool hitTerrain, RaycastHit[] sweep, Collider[] initial)
+            float width, float damage, float pressure, bool replay, bool hitTerrain, RaycastHit[] sweep, Collider[] initial, ResonanceHitSource hitSource = null)
         {
             float radius = width * .5f;
             var end = origin + direction * length;
@@ -89,7 +89,7 @@ namespace Game50033
                 if (target == null || target is Behaviour owner && !owner.isActiveAndEnabled || !targets.Add(target)) return;
                 var contact = collider.ClosestPoint(point);
                 var hit = new HitInfo(source.gameObject, damage, direction, replay ? damage : 0f,
-                    replay ? ResonanceHitKind.Replay : ResonanceHitKind.None);
+                    replay ? ResonanceHitKind.Replay : ResonanceHitKind.None, hitSource);
                 var targetCentre = target is Component component ? component.transform.position : collider.bounds.center;
                 var landed = target.TakeHit(hit);
                 if (landed <= 0f) return;
@@ -196,13 +196,13 @@ namespace Game50033
                 _scene = SceneManager.GetActiveScene();
             }
 
-            public void Replay(float multiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint)
+            public void Replay(float multiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint, ResonanceHitSource hitSource)
             {
                 if (!_source || !_source.isActiveAndEnabled || !_source.HasActiveInput || SceneManager.GetActiveScene() != _scene) return;
                 if (_source.Abilities is TromboneAbilities abilities) abilities.PlayLaserRelease(replay: true);
                 ResonanceActivationVisual.Reconstruct(visuals, _origin, _direction, _width * 3f, fieldTint, reprise);
                 Fire(_source, _tuning, _origin, _direction, _length, _width, _damage * multiplier,
-                    _pressure, true, _hitTerrain, null, null);
+                    _pressure, true, _hitTerrain, null, null, hitSource);
             }
         }
     }

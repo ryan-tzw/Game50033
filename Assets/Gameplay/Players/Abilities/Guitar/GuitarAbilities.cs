@@ -560,6 +560,7 @@ namespace Game50033
                 var smash = new GuitarSmash(Player, centre, _direction, _specialRadius, _specialSweetSpotRadius,
                     _damageMultiplier, tuning, vfx);
                 var resonanceDamage = 1f;
+                ResonanceHitSource ampSources = null;
                 if (smashResonance != null)
                 {
                     smashResonance.GeneratesReverberation = special.repriseReverberation != null;
@@ -569,6 +570,7 @@ namespace Game50033
                     {
                         ResonanceResolver.ActivateInGroundCircle(smashResonance, centre, _specialRadius);
                         resonanceDamage = smashResonance.DamageMultiplier;
+                        ampSources = smashResonance.AmpSources;
                     }
                     finally
                     {
@@ -577,7 +579,7 @@ namespace Game50033
                 }
                 if (!IsResolvingSmash) return;
 
-                var hitstop = smash.Resolve(resonanceDamage, _hitThisSwing, _hurtboxBuffer, ref _hitBuffer, this);
+                var hitstop = smash.Resolve(resonanceDamage, _hitThisSwing, _hurtboxBuffer, ref _hitBuffer, ampSources, this);
                 if (!IsResolvingSmash) return;
                 if (special.repriseReverberation != null)
                 {

@@ -12,8 +12,13 @@ namespace Game50033
         public readonly Vector3 Direction;
         public readonly float ResonanceDamage;
         public readonly ResonanceHitKind ResonanceKind;
+        internal readonly ResonanceHitSource ResonanceSource;
 
         public HitInfo(GameObject attacker, float damage, Vector3 direction, float resonanceDamage = 0f, ResonanceHitKind resonanceKind = ResonanceHitKind.None)
+            : this(attacker, damage, direction, resonanceDamage, resonanceKind, null) { }
+
+        internal HitInfo(GameObject attacker, float damage, Vector3 direction, float resonanceDamage,
+            ResonanceHitKind resonanceKind, ResonanceHitSource resonanceSource)
         {
             Attacker = attacker;
             var player = attacker != null ? attacker.GetComponentInParent<Player>() : null;
@@ -26,12 +31,13 @@ namespace Game50033
             Direction = direction;
             ResonanceDamage = resonanceDamage * multiplier;
             ResonanceKind = resonanceDamage > 0f ? resonanceKind : ResonanceHitKind.None;
+            ResonanceSource = ResonanceKind != ResonanceHitKind.None ? resonanceSource : null;
         }
 
         internal static HitInfo FromResonatingAttack(GameObject attacker, float damage, Vector3 direction,
-            float unboostedDamage, bool isReplay) =>
+            float unboostedDamage, bool isReplay, ResonanceHitSource resonanceSource) =>
             new(attacker, damage, direction, isReplay ? damage : Mathf.Max(0f, damage - unboostedDamage),
-                isReplay ? ResonanceHitKind.Replay : ResonanceHitKind.Amplification);
+                isReplay ? ResonanceHitKind.Replay : ResonanceHitKind.Amplification, resonanceSource);
     }
 
     /// <summary>

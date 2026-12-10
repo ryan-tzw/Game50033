@@ -21,6 +21,7 @@ namespace Game50033
         public Player SourcePlayer { get; private set; }
         public Collider HitVolume => hitVolume;
         internal float DamageMultiplier { get; private set; } = 1f;
+        internal ResonanceHitSource AmpSources { get; private set; }
         internal IAttackReplay AreaReplay { get; set; }
         internal Func<Vector3, IAttackReplay> CaptureProjectileReplay { private get; set; }
         internal IAttackReplay CaptureReplay(Vector3 contact) => AreaReplay ?? CaptureProjectileReplay?.Invoke(contact);
@@ -94,14 +95,18 @@ namespace Game50033
             SourcePlayer = null;
         }
 
-        internal void ApplyDamageMultiplier(float multiplier)
+        internal void ApplyAmp(float multiplier, ResonanceHitSource source)
         {
+            if (multiplier <= 1f) return;
             DamageMultiplier = Mathf.Max(DamageMultiplier, multiplier);
+            source.PreviousAmp = AmpSources;
+            AmpSources = source;
         }
 
         internal void ResetDamageMultiplier()
         {
             DamageMultiplier = 1f;
+            AmpSources = null;
         }
 
         internal ResonanceVisualTuning PresentationTuning

@@ -68,6 +68,7 @@ namespace Game50033
         private GameSession _session;
         private readonly HashSet<Player> _dodging = new();
         private readonly HashSet<Reverberation> _knownFields = new();
+        private readonly HashSet<ResonanceHitSource> _confirmedResonances = new();
         private readonly Dictionary<Player, int> _lastHealth = new();
 
         private IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
@@ -93,6 +94,7 @@ namespace Game50033
         {
             ResonanceResolver.Activated -= HandleResonance;
             if (dummy != null) dummy.Hit -= HandleDummyHit;
+            _confirmedResonances.Clear();
         }
 
         // ================================================== goals
@@ -239,6 +241,7 @@ namespace Game50033
             PlayerHitDummy?.Invoke(player, landed);
             Progress(TutorialGoal.LandHits, 1f);
             Progress(TutorialGoal.DealDamage, landed);
+            ReduceDiscordanceForHit(hit.ResonanceSource);
         }
 
         private void HandleResonance(ResonanceActivation activation)
@@ -246,9 +249,11 @@ namespace Game50033
             Resonances++;
             ResonanceTriggered?.Invoke();
             Progress(TutorialGoal.Resonance, 1f);
+        }
 
-            // a Resonance always lowers the meter when there's something to lower, running or not
-            if (discordance == null || Discordance <= 0f) return;
+        private void ReduceDiscordanceForHit(ResonanceHitSource source)
+        {
+            if (discordance == null || source == null) return;
 
             // same scaling as the encounter: fewer players = each Resonance counts for more
             var playerCount = 0;
@@ -256,7 +261,9 @@ namespace Game50033
             var scale = discordance.referencePlayers / (float)Mathf.Max(1, playerCount);
 
             var before = Discordance;
-            AddDiscordance(-discordance.reductionPerResonance * scale);
+            for (; source != null; source = source.PreviousAmp)
+                if (_confirmedResonances.Add(source))
+                    AddDiscordance(-discordance.reductionPerResonance * scale);
             Progress(TutorialGoal.ReduceDiscordance, before - Discordance);
         }
 

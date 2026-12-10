@@ -23,6 +23,7 @@ namespace Game50033
         private Collider[] _overlaps = new Collider[16];
         private GameManager _flow;
         private float _damageStrength;
+        private ResonanceHitSource _hitSource;
         private float _expiresAt;
         private bool _finished;
 
@@ -47,7 +48,7 @@ namespace Game50033
         }
 
         internal void Initialize(Player creator, Player resonator, float strength, ResonanceVisualTuning visuals,
-            float damageMultiplier, ReverberationFieldShape footprint, Vector3[] edges = null)
+            float damageMultiplier, ReverberationFieldShape footprint, Vector3[] edges = null, ResonanceHitSource hitSource = null)
         {
             if (creator == null)
             {
@@ -72,6 +73,7 @@ namespace Game50033
 
             _visuals = visuals;
             _flow = FindFirstObjectByType<GameManager>();
+            _hitSource = hitSource;
             Creator = creator;
             SourcePlayer = resonator;
             _shape = footprint;
@@ -147,7 +149,7 @@ namespace Game50033
                 if (debuff == null) debuff = owner.gameObject.AddComponent<SustainDebuff>();
                 debuff.Refresh(target, owner, hit.transform, hit.transform.InverseTransformPoint(hit.bounds.center),
                     SourcePlayer, direction.sqrMagnitude > .0001f ? direction.normalized : Vector3.forward,
-                    _damageStrength, damagePerTick, tickInterval, debuffDuration, _visuals, _flow, this);
+                    _damageStrength, damagePerTick, tickInterval, debuffDuration, _visuals, _flow, this, _hitSource);
             }
         }
 

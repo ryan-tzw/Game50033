@@ -23,6 +23,7 @@ namespace Game50033
         [SerializeField] private DiscordanceTuning tuning;
 
         private readonly HashSet<PlayerHealth> _subscribedHealth = new();
+        private readonly HashSet<ResonanceHitSource> _confirmedResonances = new();
         private IEncounterBoss _boss;
         private GameSession _session;
         private float _resonancePartyScale;
@@ -62,14 +63,14 @@ namespace Game50033
             _session.PlayerRegistered += SubscribeToDamage;
             _session.PlayerUnregistered += UnsubscribeFromDamage;
             foreach (var player in _session.Players) SubscribeToDamage(player);
-            ResonanceResolver.Activated += HandleResonance;
+            _boss.Damaged += HandleDamaged;
         }
 
         internal void StopEncounter()
         {
             if (ReferenceEquals(_session, null)) return;
 
-            ResonanceResolver.Activated -= HandleResonance;
+            _boss.Damaged -= HandleDamaged;
             _session.PlayerRegistered -= SubscribeToDamage;
             _session.PlayerUnregistered -= UnsubscribeFromDamage;
             _session = null;
@@ -77,6 +78,7 @@ namespace Game50033
             foreach (var health in _subscribedHealth)
                 health.DamagedByBoss -= HandleBossDamage;
             _subscribedHealth.Clear();
+            _confirmedResonances.Clear();
             PresentationCleared?.Invoke();
         }
 
@@ -116,17 +118,17 @@ namespace Game50033
                 SetValue(Value + pipsLost * tuning.gainPerHit);
         }
 
-        private void HandleResonance(ResonanceActivation activation)
+        private void HandleDamaged(HitInfo hit, float applied)
         {
-            if (_session != null && !_boss.IsDefeated
-                && activation.Creator != null && activation.Resonator != null
-                && activation.Creator.Session == _session && activation.Resonator.Session == _session)
+            if (!IsActive || applied <= 0f) return;
+            for (var source = hit.ResonanceSource; source != null; source = source.PreviousAmp)
             {
+                if (source.Session != _session || !_confirmedResonances.Add(source)) continue;
                 var before = Value;
                 SetValue(Value - tuning.reductionPerResonance * _resonancePartyScale);
                 if (Value < before)
-                    ResonanceReduced?.Invoke(new DiscordanceReduction(before - Value, activation.GlyphWorldCentre,
-                        activation.GlyphDischargeDelay));
+                    ResonanceReduced?.Invoke(new DiscordanceReduction(before - Value, source.GlyphCentre,
+                        Mathf.Max(0f, source.DischargeAt - Time.time)));
             }
         }
 

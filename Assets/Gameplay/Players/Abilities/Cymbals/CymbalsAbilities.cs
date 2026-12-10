@@ -905,7 +905,7 @@ namespace Game50033
                     if (!isActiveAndEnabled || Player.Health.IsDowned) return;
                 }
 
-                if (crash.Resolve(crashVolume.DamageMultiplier, _crashBuffer, count, _hitThisCrash, this)
+                if (crash.Resolve(crashVolume.DamageMultiplier, _crashBuffer, count, _hitThisCrash, crashVolume.AmpSources, this)
                     && isActiveAndEnabled && !Player.Health.IsDowned)
                     Player.Hitstop.Request(settings.hitstop);
             }

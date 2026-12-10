@@ -12,7 +12,7 @@ namespace Game50033
         internal override void Execute(in ResonanceActivation activation)
         {
             bool first = activation.Attack.DamageMultiplier <= 1f && damageMultiplier > 1f;
-            activation.Attack.ApplyDamageMultiplier(damageMultiplier);
+            activation.Attack.ApplyAmp(damageMultiplier, activation.HitSource);
             if (!first || !ResonanceActivationVisual.IsAvailable(Visuals)) return;
             if (activation.Attack.AreaReplay is { } area) area.PresentAmpIgnition(Visuals);
             else activation.Attack.GetComponent<ResonanceAttackAccent>()?.Amplify(Visuals, activation.AttackDirection);

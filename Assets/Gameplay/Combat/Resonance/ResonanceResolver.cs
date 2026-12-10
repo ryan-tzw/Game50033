@@ -5,6 +5,24 @@ namespace Game50033
     using System.Collections.Generic;
     using UnityEngine;
 
+    // Reference identity is unique per activation and survives the consumed field.
+    internal sealed class ResonanceHitSource
+    {
+        internal readonly GameSession Session;
+        internal readonly Vector3 GlyphCentre;
+        internal readonly float DischargeAt;
+
+        // An attack can carry several Amps. Each is linked once, before the attack deals damage.
+        internal ResonanceHitSource PreviousAmp { get; set; }
+
+        internal ResonanceHitSource(GameSession session, Vector3 glyphCentre, float dischargeDelay)
+        {
+            Session = session;
+            GlyphCentre = glyphCentre;
+            DischargeAt = Time.time + dischargeDelay;
+        }
+    }
+
     public readonly struct ResonanceActivation
     {
         public readonly Reverberation Reverberation;
@@ -21,6 +39,7 @@ namespace Game50033
         internal readonly Vector3 GroundAimPoint;
         internal readonly Vector3 GlyphWorldCentre;
         internal readonly float GlyphDischargeDelay;
+        internal readonly ResonanceHitSource HitSource;
         internal readonly Vector3 AttackDirection;
         internal readonly Vector3 VisualContact;
         internal readonly Vector3[] VisualEdges;
@@ -42,6 +61,8 @@ namespace Game50033
             GroundAimPoint = reverberation.GroundAimPoint;
             GlyphWorldCentre = reverberation.GlyphWorldCentre;
             GlyphDischargeDelay = ResonanceActivationVisual.DischargeDelay(Effect.Visuals, Effect.Glyph);
+            var session = Resonator.Session;
+            HitSource = new ResonanceHitSource(Creator.Session == session ? session : null, GlyphWorldCentre, GlyphDischargeDelay);
             AttackDirection = direction;
             VisualContact = visualContact;
             VisualEdges = Effect is SustainEffect || ResonanceActivationVisual.IsAvailable(Effect.Visuals)

@@ -56,7 +56,7 @@ namespace Game50033
 
             // Keep the field separate so consuming the REV does not remove it.
             var field = Instantiate(lingeringFieldPrefab, activation.GroundOrigin, Quaternion.identity);
-            field.Initialize(activation.Creator, activation.Resonator, activation.Strength, Visuals, activation.SustainDamageMultiplier, activation.Footprint, activation.VisualEdges);
+            field.Initialize(activation.Creator, activation.Resonator, activation.Strength, Visuals, activation.SustainDamageMultiplier, activation.Footprint, activation.VisualEdges, activation.HitSource);
         }
 
         private void Log(in ResonanceActivation activation, string message)
@@ -99,7 +99,7 @@ namespace Game50033
                 if (explosionDamage > 0f)
                 {
                     var dealt = explosionDamage * activation.Strength * activation.SustainDamageMultiplier;
-                    target.TakeHit(new HitInfo(attacker, dealt, direction, resonanceDamage: dealt, resonanceKind: ResonanceHitKind.SustainImpact));
+                    target.TakeHit(new HitInfo(attacker, dealt, direction, dealt, ResonanceHitKind.SustainImpact, activation.HitSource));
                 }
             }
         }
