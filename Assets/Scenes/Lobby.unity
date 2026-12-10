@@ -1715,7 +1715,6 @@ MonoBehaviour:
   tuning: {fileID: 11400000, guid: 474c3b846c4c79b4aa4ed3e324beff1a, type: 2}
   script: {fileID: 11400000, guid: 89c7088ca39592d4ab1588eb2b90cb1e, type: 2}
   lobbyTuning: {fileID: 11400000, guid: 3e042fc926cc63d48b4e2136d47bd3be, type: 2}
-  gameManager: {fileID: 385350575}
   theme: {fileID: 11400000, guid: a393f42fde2a81db4890e71160de48cd, type: 2}
   lineIds: []
   lineImages:
@@ -5469,7 +5468,7 @@ MonoBehaviour:
     waitForTask: 1
     goal: 0
     goalAmount: 1
-    objective: Gather by the mic
+    objective: Gather by the dummy
     hint: Everyone needs to stand in the lit circle.
     taskZone: {fileID: 1740153461}
     onStepStart:
@@ -5560,8 +5559,8 @@ MonoBehaviour:
     waitForTask: 1
     goal: 1
     goalAmount: 500
-    objective: Hit the mic for 500 each
-    hint: Try an attack on the mic. Hold Tab or LB to see your abilities.
+    objective: Hit the dummy for 500 each
+    hint: Try an attack on the dummy. Hold Tab or LB to see your abilities.
     taskZone: {fileID: 0}
     onStepStart:
       m_PersistentCalls:
@@ -13983,7 +13982,7 @@ GameObject:
   - component: {fileID: 2011138024}
   - component: {fileID: 2011138027}
   m_Layer: 0
-  m_Name: TrainingDummy (Mic)
+  m_Name: TrainingDummy
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

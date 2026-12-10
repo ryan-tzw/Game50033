@@ -75,7 +75,6 @@ namespace Game50033
         private float _originalCameraSize;
         private bool _cameraFollowWasEnabled;
         private bool _running;
-        private bool _dialogueDone;
         private bool _taskDone;
         private bool _gathered;
         private bool _waitingForTask;
@@ -156,11 +155,8 @@ namespace Game50033
                     yield return Move(cam, startPosition, focusPosition, startSize, zoomedSize);
                 }
 
-                _dialogueDone = false;
-                dialogue.Finished.AddListener(HandleDialogueFinished);
-                dialogue.Play(step.lineIds);
-                while (!_dialogueDone) yield return null;
-                dialogue.Finished.RemoveListener(HandleDialogueFinished);
+                dialogue.Play(step.lineIds, gameManager);
+                while (dialogue && dialogue.isActiveAndEnabled && dialogue.IsPlaying) yield return null;
 
                 if (focused)
                 {
@@ -267,8 +263,7 @@ namespace Game50033
             _running = false;
             _waitingForTask = false;
             _routine = null;
-            dialogue.Finished.RemoveListener(HandleDialogueFinished);
-            dialogue.Stop();
+            if (dialogue) dialogue.Stop();
             if (_activeTaskZone) _activeTaskZone.gameObject.SetActive(false);
             UnbindTaskProgress();
             if (combat)
@@ -422,8 +417,6 @@ namespace Game50033
             _activeTaskZone.ProgressChanged -= UpdateProgress;
             _activeTaskZone = null;
         }
-
-        private void HandleDialogueFinished() => _dialogueDone = true;
 
         // how far to slide the camera (flat on the ground) so it looks at the target instead of where it looks now
         private static Vector3 FlatOffsetTo(Camera cam, Vector3 target)

@@ -6,7 +6,7 @@
     <ui:VisualElement name="tutorial-objectives" class="crescendo-panel-surface" picking-mode="Ignore"
                       style="position: absolute; top: 122px; right: 4%; width: 344px; max-width: 54%; border-color: rgba(243, 228, 207, 0.35); border-left-width: 3px; border-left-color: rgb(239, 130, 107); background-color: rgba(28, 23, 34, 0.94); padding: 10px 14px;">
         <ui:VisualElement picking-mode="Ignore" style="flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap;">
-            <ui:Label name="objective" text="Gather by the mic" picking-mode="Ignore"
+            <ui:Label name="objective" text="Gather by the dummy" picking-mode="Ignore"
                       style="color: rgb(243, 228, 207); font-size: 22px; white-space: normal; margin: 0;"/>
             <ui:Label name="progress" text="0 / 2" picking-mode="Ignore"
                       style="color: rgb(243, 228, 207); font-size: 18px; margin: 0 0 0 8px;"/>

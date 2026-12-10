@@ -20,7 +20,6 @@ namespace Game50033
         [SerializeField] private CutsceneTuning tuning;
         [SerializeField] private DialogueScript script;
         [SerializeField] private LobbyTuning lobbyTuning;
-        [SerializeField] private GameManager gameManager;
         [SerializeField] private CrescendoUiTheme theme;
         [Tooltip("Lines played by Play() with no arguments. Tutorial steps pass their own lines instead.")]
         [SerializeField] private string[] lineIds = Array.Empty<string>();
@@ -38,6 +37,7 @@ namespace Game50033
 
         private VisualElement _dialogue, _navigationRow, _hudRow;
         private NavigationControl _back, _next;
+        private GameManager _gameManager;
 
         private string[] _playing = Array.Empty<string>();   // the lines currently being played
         private int _line;
@@ -55,9 +55,9 @@ namespace Game50033
 
         private void Awake()
         {
-            if (!view) return;
+            if (!view || !view.TryGetComponent(out UIDocument document)) return;
             // The cutscene document starts with a black overlay. Mount it only when the lobby runs.
-            view.GetComponent<UIDocument>().enabled = true;
+            document.enabled = true;
             view.enabled = true;
         }
 
@@ -68,36 +68,48 @@ namespace Game50033
             view.SetSkipProgress(0f);
             view.SetFade(0f);
 
-            var root = view.GetComponent<UIDocument>().rootVisualElement;
+            var root = view.GetComponent<UIDocument>()?.rootVisualElement;
             foreach (var name in new[] { "skip", "bar-top", "bar-bottom" })
             {
-                var element = root.Q(name);
+                var element = root?.Q(name);
                 if (element != null) element.style.display = DisplayStyle.None;
             }
         }
 
         public void Play() => Play(lineIds);
 
-        public void Play(string[] ids)
+        public void Play(string[] ids) => Play(ids, FindFirstObjectByType<GameManager>());
+
+        internal void Play(string[] ids, GameManager gameManager)
         {
             if (IsPlaying) return;
-            if (view == null || tuning == null || script == null || gameManager == null)
-            {
-                Debug.LogError("TutorialDialoguePlayer is missing its view, tuning, script or game manager.", this);
-                return;
-            }
             if (ids == null || ids.Length == 0)
             {
                 finished.Invoke();
                 return;
             }
 
-            BindNavigation();
-            _back.ClearFeedback();
-            _next.ClearFeedback();
-            _playing = ids;
-            IsPlaying = true;
-            ShowLine(0);
+            if (!isActiveAndEnabled || !view || !view.isActiveAndEnabled || !tuning || !script || !gameManager)
+            {
+                Debug.LogError($"Tutorial dialogue could not start (player active: {isActiveAndEnabled}, view active: {view && view.isActiveAndEnabled}, tuning: {(bool)tuning}, script: {(bool)script}, game manager: {(bool)gameManager}).", this);
+                return;
+            }
+
+            try
+            {
+                BindNavigation();
+                _back.ClearFeedback();
+                _next.ClearFeedback();
+                _gameManager = gameManager;
+                _playing = ids;
+                ShowLine(0);
+                IsPlaying = true;
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error, this);
+                Stop();
+            }
         }
 
         // Read after the game manager and the vote prompt have handled their inputs.
@@ -141,7 +153,7 @@ namespace Game50033
         // Consume at most one eligible press per frame, in session roster order.
         private bool TryReadNavigation(out Navigation direction, out Player source)
         {
-            foreach (var player in gameManager.Players)
+            foreach (var player in _gameManager.Players)
             {
                 if (!player || !player.TryGetComponent(out PlayerInput input) || !TutorialCombatTracker.IsConnected(input))
                     continue;
@@ -186,14 +198,20 @@ namespace Game50033
 
         private void BindNavigation()
         {
-            var root = view.GetComponent<UIDocument>().rootVisualElement;
-            var content = root.Q("dialogue-content");
-            if (_navigationRow?.parent != content.parent)
+            var root = view.GetComponent<UIDocument>()?.rootVisualElement;
+            var dialogue = root?.Q("dialogue");
+            var content = dialogue?.Q("dialogue-content");
+            var line = content?.Q<Label>("line");
+            var continuation = content?.Q("continue");
+            if (content?.parent == null || line == null || continuation == null)
+                throw new InvalidOperationException("Tutorial dialogue is missing its panel, content, line or continuation element.");
+
+            _dialogue = dialogue;
+            if (_navigationRow?.parent != content.parent || _back == null || _next == null)
             {
-                _dialogue = root.Q("dialogue");
-                content.Q("continue").style.display = DisplayStyle.None;
+                _navigationRow?.RemoveFromHierarchy();
+                continuation.style.display = DisplayStyle.None;
                 content.style.flexShrink = 0f;
-                var line = content.Q<Label>("line");
                 line.style.flexShrink = 0f;
                 var inlineImage = line.Q("dialogue-image");
                 if (inlineImage != null)
@@ -225,7 +243,7 @@ namespace Game50033
             }
 
             var hud = FindFirstObjectByType<GameplayHUD>();
-            _hudRow = hud ? hud.GetComponent<UIDocument>().rootVisualElement.Q("players") : null;
+            _hudRow = hud ? hud.GetComponent<UIDocument>()?.rootVisualElement?.Q("players") : null;
             PositionAboveHud();
         }
 

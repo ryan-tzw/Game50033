@@ -87,7 +87,7 @@ MonoBehaviour:
     voiceVolume: 0.85
   - speaker: 6
     character: {fileID: 0}
-    displayName: The Mic
+    displayName: Dummy
     color: {r: 0.9372549, g: 0.50980392, b: 0.41960784, a: 1}
     voice: {fileID: 8300000, guid: ecd0986f96c9feb4fa1669d6f09df0cf, type: 3}
     voicePitch: {x: 0.75, y: 0.9}

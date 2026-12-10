@@ -23,7 +23,7 @@ MonoBehaviour:
   tutorialSpeaker:
     speaker: 6
     character: {fileID: 0}
-    displayName: The Mic
+    displayName: Dummy
     color: {r: 0.953, g: 0.773, b: 0.561, a: 1}
     voice: {fileID: 0}
     voicePitch: {x: 0.97, y: 1.04}
