@@ -471,9 +471,14 @@ namespace Game50033
                 _shownPreviewRevision = chosen != null ? chosen.PreviewRevision : -1;
             }
             var abilities = _player.Abilities;
+            var canRecast = abilities is CymbalsAbilities cymbals && cymbals.CanRecast;
             for (var i = 0; i < 4; i++)
             {
-                _icons[i].SetState(abilities != null ? abilities.GetAbilityState(_slots[i]) : default);
+                var slot = _slots[i];
+                var state = abilities != null ? abilities.GetAbilityState(slot) : default;
+                var showReady = (slot == PlayerAbility.Primary && abilities is GuitarAbilities)
+                    || (slot == PlayerAbility.Secondary && canRecast);
+                _icons[i].SetCombatState(state, showReady);
                 var ready = abilities != null && abilities.isActiveAndEnabled && _player.isActiveAndEnabled
                     && _player.HasActiveInput && !_player.Health.IsDowned
                     ? abilities.GetReadyInteractions(_slots[i]) : AbilityInteraction.None;

@@ -193,7 +193,7 @@ namespace Game50033
             _border.style.unityMaterial = _coolingDown ? unpaletted : _borderPalette;
             _symbol.MarkDirtyRepaint();
             _background.SetAppearance(_tuning, _accent, _coolingDown);
-            if (!_attached) return;
+            if (_compactFrame.style.display != DisplayStyle.Flex) return;
 
             var outline = _coolingDown ? new Color(.65f, .65f, .65f) : _tuning.Foreground;
             var frame = _compactFrame.style;
@@ -233,7 +233,7 @@ namespace Game50033
             _countdown.style.display = _charges.style.display = DisplayStyle.None;
         }
 
-        internal void SetAttachedState(PlayerAbilityState state, bool showReady)
+        internal void SetCombatState(PlayerAbilityState state, bool showReady)
         {
             var ready = showReady || state.MaxCharges > 0 && state.Charges > 0;
             var coolingDown = state.Supported && !ready && state.Remaining > 0f;
@@ -241,8 +241,9 @@ namespace Game50033
             {
                 _coolingDown = coolingDown;
                 ApplyAppearance();
+                _wipe.MarkDirtyRepaint();
             }
-            ApplyState(state, ready);
+            ApplyState(state, _attached && ready);
         }
 
         internal void SetRechargeFlash(float amount)

@@ -177,7 +177,7 @@ namespace Game50033
 
                 var showReady = hideCooldown || slot == PlayerAbility.Secondary && _cymbals != null && _cymbals.CanRecast;
                 var flash = _tuning.abilityIconFlash.Evaluate(now - _abilityFlashAt[index]);
-                _icons[i].SetAttachedState(state, showReady);
+                _icons[i].SetCombatState(state, showReady);
                 _icons[i].SetRechargeFlash(flash);
                 bottomHud.SetRechargeFlash(i, flash);
             }
