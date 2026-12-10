@@ -25,6 +25,10 @@ namespace Game50033
         private readonly InteractionBadge _revBadge;
         private readonly InteractionBadge _resBadge;
         private GameplayHudTuning _tuning;
+        private Color _accent;
+        private StyleMaterialDefinition _artPalette;
+        private StyleMaterialDefinition _borderPalette;
+        private bool _coolingDown;
         private float _size;
         private float _fraction = -1;
         private float _wipeOpacity;
@@ -139,20 +143,18 @@ namespace Game50033
 
         public void SetAppearance(Color accent, Texture2D artwork, Material palette, bool dodge, string prompt, VectorImage image, bool circularPrompt, bool playStation = false)
         {
-            _background.SetAppearance(_tuning, accent);
+            _accent = accent;
             _symbol.image = artwork;
             _symbol.tintColor = dodge ? _tuning.dodgeTint : Color.white;
-            _symbol.style.unityMaterial = new StyleMaterialDefinition(dodge ? null : palette);
+            _artPalette = new StyleMaterialDefinition(dodge ? null : palette);
+            _borderPalette = new StyleMaterialDefinition((Material)null);
             if (!dodge && palette != null)
             {
                 var borderMaterial = MaterialDefinition.FromMaterial(palette);
                 borderMaterial.SetFloat("_PaletteLayer", 2f);
-                _border.style.unityMaterial = new StyleMaterialDefinition(borderMaterial);
+                _borderPalette = new StyleMaterialDefinition(borderMaterial);
             }
-            else
-            {
-                _border.style.unityMaterial = new StyleMaterialDefinition((Material)null);
-            }
+            ApplyAppearance();
             var promptOutline = _compactFrame.style.display == DisplayStyle.Flex
                 ? _tuning.Foreground : Color.Lerp(accent, _tuning.Foreground, 0.75f);
             _prompt.style.borderTopColor = _prompt.style.borderBottomColor =
@@ -182,7 +184,21 @@ namespace Game50033
             _promptImage.vectorImage = image;
             _promptImage.style.display = image != null && !_spacePrompt ? DisplayStyle.Flex : DisplayStyle.None;
             _prompt.MarkDirtyRepaint();
+        }
+
+        private void ApplyAppearance()
+        {
+            var unpaletted = new StyleMaterialDefinition { keyword = StyleKeyword.None };
+            _symbol.style.unityMaterial = _coolingDown ? unpaletted : _artPalette;
+            _border.style.unityMaterial = _coolingDown ? unpaletted : _borderPalette;
             _symbol.MarkDirtyRepaint();
+            _background.SetAppearance(_tuning, _accent, _coolingDown);
+            if (!_attached) return;
+
+            var outline = _coolingDown ? new Color(.65f, .65f, .65f) : _tuning.Foreground;
+            var frame = _compactFrame.style;
+            frame.borderTopColor = frame.borderBottomColor = frame.borderLeftColor = frame.borderRightColor = outline;
+            _face.style.backgroundColor = _coolingDown ? HudAccentGradient.ToGrayscale(_tuning.Ink) : _tuning.Ink;
         }
 
         internal void SetInteractionBadges(AbilityInteraction interactions, AbilityInteraction conditional = AbilityInteraction.None)
@@ -220,6 +236,12 @@ namespace Game50033
         internal void SetAttachedState(PlayerAbilityState state, bool canRecast)
         {
             var ready = canRecast || state.MaxCharges > 0 && state.Charges > 0;
+            var coolingDown = state.Supported && !ready && state.Remaining > 0f;
+            if (_coolingDown != coolingDown)
+            {
+                _coolingDown = coolingDown;
+                ApplyAppearance();
+            }
             ApplyState(state, ready);
         }
 
@@ -285,7 +307,7 @@ namespace Game50033
             var size = _wipe.contentRect.size;
             var center = size * 0.5f;
             var radius = size.magnitude * 0.5f + 2;
-            painter.fillColor = new Color(0, 0, 0.015f, _wipeOpacity);
+            painter.fillColor = new Color(0, 0, _coolingDown ? 0f : 0.015f, _wipeOpacity);
             painter.BeginPath();
             if (_fraction >= 0.999f)
             {
