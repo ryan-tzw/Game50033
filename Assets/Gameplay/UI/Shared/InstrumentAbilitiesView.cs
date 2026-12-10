@@ -31,6 +31,20 @@ namespace Game50033
         internal int ThemeRevision => theme.Revision;
         internal int TuningRevision => tuning.Revision;
         internal float CardWidth => Mathf.Min(tuning.abilityPanelWidth, hud.columnWidth);
+        internal CrescendoUiTheme Theme => theme;
+        internal float InspectionBackingClearance => hud.inspectBackingScale
+            * (tuning.backing.protrusion + Mathf.Max(0f, tuning.backing.offset.y));
+
+        internal void ApplyInspectionSurface(VisualElement surface)
+        {
+            var style = surface.style;
+            style.backgroundColor = hud.inspectBackground;
+            style.borderTopColor = style.borderRightColor = style.borderBottomColor = style.borderLeftColor = hud.Foreground;
+            style.borderTopWidth = style.borderRightWidth = style.borderBottomWidth = style.borderLeftWidth = hud.panelBorderWidth;
+            style.borderTopLeftRadius = style.borderTopRightRadius =
+                style.borderBottomLeftRadius = style.borderBottomRightRadius = hud.panelCornerRadius;
+            style.paddingTop = style.paddingRight = style.paddingBottom = style.paddingLeft = hud.inspectPadding;
+        }
 
         internal VisualElement BuildExplainer(CharacterDefinition character, RevPreviewType effects, AbilityInteraction interactions)
         {

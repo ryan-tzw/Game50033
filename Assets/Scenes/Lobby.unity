@@ -5453,6 +5453,7 @@ MonoBehaviour:
   objectives: {fileID: 99383102}
   theme: {fileID: 11400000, guid: a393f42fde2a81db4890e71160de48cd, type: 2}
   decorations: {fileID: 11400000, guid: 907316164b2e4cfa28ceaf6b44649308, type: 2}
+  hudTuning: {fileID: 11400000, guid: b90e28e2a18ad3ae090dec8fdcfb1f0e, type: 2}
   steps:
   - lineIds:
     - tutorial_intro_one
@@ -9756,7 +9757,7 @@ MonoBehaviour:
   radius: 1.35
   tuning: {fileID: 11400000, guid: 3e042fc926cc63d48b4e2136d47bd3be, type: 2}
   auroraMaterial: {fileID: 2100000, guid: a497604330367177996da9a200b45e31, type: 2}
-  floorHeight: 0.12
+  floorHeight: 0.28
 --- !u!4 &1546950862
 Transform:
   m_ObjectHideFlags: 0
@@ -11124,7 +11125,7 @@ MonoBehaviour:
   radius: 1.35
   tuning: {fileID: 11400000, guid: 3e042fc926cc63d48b4e2136d47bd3be, type: 2}
   auroraMaterial: {fileID: 2100000, guid: a497604330367177996da9a200b45e31, type: 2}
-  floorHeight: 0.12
+  floorHeight: 0.28
 --- !u!4 &1740153463
 Transform:
   m_ObjectHideFlags: 0

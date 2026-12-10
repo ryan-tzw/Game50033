@@ -61,16 +61,6 @@ MonoBehaviour:
     toonStylisation: 0.85
     lightLevels: 4
     completionPulseSeconds: 0.38
-  trainingAurora:
-    tint: {r: 0.87058824, g: 0.6784314, b: 0.38039216, a: 1}
-    highlight: {r: 0.9529412, g: 0.89411765, b: 0.8117647, a: 1}
-    height: 0.24
-    haloHalfWidth: 0.22
-    intensity: 0.83
-    haloVisibility: 0.64
-    wispOpacity: 0.26
-    fadeInSeconds: 0.17
-    fadeOutSeconds: 0.24
   zoneTitleFont: {fileID: 12800000, guid: c1181f8d3df21cd15813d06039b62644, type: 3}
   titleOverprintColour: {r: 0.9372549, g: 0.50980395, b: 0.41960785, a: 1}
   titleOutlineColour: {r: 0.10980392, g: 0.09019608, b: 0.13333334, a: 1}

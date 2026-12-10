@@ -10,7 +10,6 @@ Shader "Game50033/Lobby/Zone Aurora"
         _Style ("Intensity, Idle Halo, Stylisation, Light Levels", Vector) = (1.1, 0.2, 0.85, 4)
         _CrestIntensity ("Crest Intensity", Float) = 0.16
         _CurtainOpacity ("Curtain Opacity", Range(0, 1)) = 1
-        [HideInInspector] _TrainingWisp ("Training Wisp", Float) = 0
     }
 
     SubShader
@@ -32,7 +31,6 @@ Shader "Game50033/Lobby/Zone Aurora"
             CBUFFER_START(UnityPerMaterial)
                 half4 _ZoneTint, _Highlight;
                 float4 _Geometry, _State, _Rings, _Style;
-                float _TrainingWisp;
                 float _CrestIntensity, _CurtainOpacity;
             CBUFFER_END
 
@@ -108,12 +106,6 @@ Shader "Game50033/Lobby/Zone Aurora"
                     colour = lerp(_Highlight.rgb, _ZoneTint.rgb, lerp(v, Stepped(v), _Style.z));
                 }
 
-                if (_TrainingWisp > .5)
-                {
-                    float sweep = .60 + .22 * sin((angle * 13 - _Time.y * .38) * 6.283185)
-                        + .18 * sin((angle * 23 + _Time.y * .57) * 6.283185);
-                    light *= lerp(sweep, .70 + .30 * sweep, input.halo);
-                }
                 return half4(colour * light * _Style.x * (1 + _State.z * .55) * _State.w, 0);
             }
             ENDHLSL

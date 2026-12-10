@@ -11,7 +11,7 @@ namespace Game50033
         [SerializeField, Min(0.1f)] private float radius = 1.35f;
         [SerializeField] private LobbyTuning tuning;
         [SerializeField] private Material auroraMaterial;
-        [SerializeField, Min(0f)] private float floorHeight = 0.12f;
+        [SerializeField, Min(0f)] private float floorHeight = 0.28f;
 
         private LobbyZoneAurora _aurora;
         public event Action PlayersEntered;
@@ -30,7 +30,7 @@ namespace Game50033
 
         private void OnDisable()
         {
-            if (_aurora) _aurora.CloseTrainingMarker(false);
+            if (_aurora) _aurora.CloseTrainingMarker();
         }
 
         private void OnDestroy()
@@ -46,7 +46,7 @@ namespace Game50033
         }
 
         internal int RequiredPlayers => lobby != null ? lobby.Players.Count : 0;
-        internal int PlayersInside => CountSpawnedPlayersInside();
+        internal int PlayersInside => lobby ? CountSpawnedPlayersInside() : 0;
 
 
         private void Update()
@@ -64,7 +64,6 @@ namespace Game50033
 
             if (!lobby.AllPlayersSpawned || inside != total) return;
 
-            if (_aurora) _aurora.CloseTrainingMarker(true);
             gameObject.SetActive(false);
             PlayersEntered?.Invoke();
         }

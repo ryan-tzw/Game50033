@@ -20,7 +20,6 @@ namespace Game50033
 
         [Header("Zone aurora")]
         public ZoneAuroraSettings zoneAurora = new();
-        public TrainingAuroraSettings trainingAurora = new();
 
         [Header("Zone typography")]
         public Font zoneTitleFont;
@@ -57,20 +56,6 @@ namespace Game50033
             [Range(0f, 1f)] public float toonStylisation = .85f;
             [Range(2, 8)] public int lightLevels = 4;
             [Min(.01f)] public float completionPulseSeconds = .38f;
-        }
-
-        [Serializable]
-        public sealed class TrainingAuroraSettings
-        {
-            public Color tint = new Color32(222, 173, 97, 255);
-            public Color highlight = new Color32(243, 228, 207, 255);
-            [Min(0.01f)] public float height = 0.24f;
-            [Min(0.01f)] public float haloHalfWidth = 0.22f;
-            [Min(0f)] public float intensity = 0.83f;
-            [Range(0f, 1f)] public float haloVisibility = 0.64f;
-            [Range(0f, 1f)] public float wispOpacity = 0.26f;
-            [Min(0.01f)] public float fadeInSeconds = 0.17f;
-            [Min(0.01f)] public float fadeOutSeconds = 0.24f;
         }
 
         [Serializable]

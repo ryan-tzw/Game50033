@@ -13,7 +13,6 @@ namespace Game50033
         private static readonly int Style = Shader.PropertyToID("_Style");
         private static readonly int ZoneTint = Shader.PropertyToID("_ZoneTint");
         private static readonly int Highlight = Shader.PropertyToID("_Highlight");
-        private static readonly int TrainingWisp = Shader.PropertyToID("_TrainingWisp");
         private static readonly int CurtainOpacity = Shader.PropertyToID("_CurtainOpacity");
 
         [SerializeField] private LobbyTuning tuning;
@@ -29,13 +28,14 @@ namespace Game50033
         private float _completedAt = -1f;
         private float _startSweep;
         private float _unreadyBlend;
-        private float _trainingRadius, _trainingBlend, _trainingClosedAt = -1f;
-        private bool _trainingOpen, _trainingComplete;
+        private TrainingZone _training;
+        private float _trainingRadius;
+        private bool _trainingOpen;
 
         internal static LobbyZoneAurora CreateTrainingMarker(TrainingZone zone, LobbyTuning tuning, Material material,
             float radius, float floorHeight)
         {
-            // The marker is a sibling so a completed trigger can disappear immediately while its light fades.
+            // Keep the curtain's usual fade-out when tutorial progression disables the trigger.
             var host = new GameObject(zone.name + " aurora");
             host.transform.SetParent(zone.transform.parent, false);
             host.transform.SetPositionAndRotation(zone.transform.position, Quaternion.identity);
@@ -43,6 +43,7 @@ namespace Game50033
             aurora.tuning = tuning;
             aurora.material = material;
             aurora.floorHeight = floorHeight;
+            aurora._training = zone;
             aurora._trainingRadius = radius;
             aurora.BuildRenderer();
             return aurora;
@@ -51,18 +52,10 @@ namespace Game50033
         internal void OpenTrainingMarker()
         {
             _trainingOpen = true;
-            _trainingComplete = false;
-            _trainingClosedAt = -1f;
             enabled = true;
         }
 
-        internal void CloseTrainingMarker(bool completed)
-        {
-            if (!_trainingOpen) return;
-            _trainingOpen = false;
-            _trainingComplete = completed;
-            _trainingClosedAt = Time.unscaledTime;
-        }
+        internal void CloseTrainingMarker() => _trainingOpen = false;
 
         private void Awake()
         {
@@ -104,12 +97,6 @@ namespace Game50033
             if (!_renderer) return;
 
             var settings = tuning.zoneAurora;
-            if (_trainingRadius > 0f)
-            {
-                UpdateTrainingMarker(settings);
-                return;
-            }
-
             float age = 0f;
             bool complete = _start && _start.HasStarted;
             if (complete)
@@ -120,7 +107,7 @@ namespace Game50033
             _renderer.enabled = age < 1f;
             if (!_renderer.enabled) return;
 
-            float radius = _start ? _start.Radius : _unready.Radius;
+            float radius = _start ? _start.Radius : _unready ? _unready.Radius : _trainingRadius;
             float height = settings.curtainHeight * (_start ? 1f : settings.unreadyHeightMultiplier);
             float halfWidth = Mathf.Min(settings.haloHalfWidth, radius * .95f);
             SetGeometry(radius, height, halfWidth);
@@ -138,15 +125,20 @@ namespace Game50033
                 if (!complete && settings.startFadeInSeconds > 0f)
                     curtainOpacity = Mathf.SmoothStep(0f, 1f, progress * duration / settings.startFadeInSeconds);
             }
-            else if (_unready)
+            else
             {
-                bool active = _unready.IsCountingDown;
+                bool active = _unready ? _unready.IsCountingDown : _trainingOpen && _training.PlayersInside > 0;
                 float target = active ? 1f : 0f;
                 float duration = active ? settings.unreadyFadeInSeconds : settings.unreadyFadeOutSeconds;
                 _unreadyBlend = duration > 0f
                     ? Mathf.MoveTowards(_unreadyBlend, target, Time.deltaTime / duration)
                     : target;
                 curtainOpacity = Mathf.SmoothStep(0f, 1f, _unreadyBlend);
+                if (_training && !_trainingOpen && _unreadyBlend <= 0f)
+                {
+                    enabled = false;
+                    return;
+                }
             }
             var title = _start ? tuning.onwardTitle : tuning.changeClassTitle;
             _properties.SetVector(State, new Vector4(progress, _start && !complete ? 1f : 0f,
@@ -159,41 +151,6 @@ namespace Game50033
             _properties.SetFloat(CurtainOpacity, curtainOpacity);
             _properties.SetColor(ZoneTint, title.tint);
             _properties.SetColor(Highlight, title.highlight);
-            _renderer.SetPropertyBlock(_properties);
-        }
-
-        private void UpdateTrainingMarker(LobbyTuning.ZoneAuroraSettings style)
-        {
-            var settings = tuning.trainingAurora;
-            float pulse = 0f;
-            if (_trainingOpen)
-            {
-                _trainingBlend = Mathf.MoveTowards(_trainingBlend, 1f,
-                    Time.unscaledDeltaTime / Mathf.Max(0.01f, settings.fadeInSeconds));
-            }
-            else
-            {
-                float duration = _trainingComplete ? style.completionPulseSeconds : settings.fadeOutSeconds;
-                float age = Mathf.Clamp01((Time.unscaledTime - _trainingClosedAt) / Mathf.Max(0.01f, duration));
-                if (age >= 1f)
-                {
-                    _trainingBlend = 0f;
-                    enabled = false;
-                    return;
-                }
-                pulse = _trainingComplete ? Mathf.Sin(age * Mathf.PI) : 0f;
-            }
-
-            float fade = _trainingOpen ? 1f : 1f - Mathf.Clamp01((Time.unscaledTime - _trainingClosedAt)
-                / Mathf.Max(0.01f, _trainingComplete ? style.completionPulseSeconds : settings.fadeOutSeconds));
-            SetGeometry(_trainingRadius, settings.height, Mathf.Min(settings.haloHalfWidth, _trainingRadius * 0.95f));
-            _properties.SetVector(State, new Vector4(1f, 0f, pulse, _trainingBlend * fade));
-            _properties.SetVector(Rings, new Vector4(style.upwardSpeed, style.ringsPerHeight, style.ringWidth, style.crestWidth));
-            _properties.SetVector(Style, new Vector4(settings.intensity, settings.haloVisibility, style.toonStylisation, style.lightLevels));
-            _properties.SetFloat(CurtainOpacity, settings.wispOpacity);
-            _properties.SetFloat(TrainingWisp, 1f);
-            _properties.SetColor(ZoneTint, settings.tint);
-            _properties.SetColor(Highlight, settings.highlight);
             _renderer.SetPropertyBlock(_properties);
         }
 

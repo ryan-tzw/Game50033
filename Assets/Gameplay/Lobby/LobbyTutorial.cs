@@ -48,6 +48,7 @@ namespace Game50033
         [SerializeField] private UIDocument objectives;
         [SerializeField] private CrescendoUiTheme theme;
         [SerializeField] private CrescendoUiPlaygroundTuning decorations;
+        [SerializeField] private GameplayHudTuning hudTuning;
         [Header("Steps")]
         [SerializeField] private Step[] steps = Array.Empty<Step>();
 
@@ -305,29 +306,13 @@ namespace Game50033
             _hint = root.Q<Label>("hint");
             _skipPrompts = root.Q("tutorial-skip-prompts");
             _hintSource = string.Empty;
+            DecorateObjectives();
             RefreshHintGlyphs(InputPromptGlyphs.PresentControllers);
             _individualProgress = root.Q("individual-progress");
             for (var i = 0; i < _playerRows.Length; i++)
                 _playerRows[i] = _individualProgress.Q($"vote-p{i + 1}");
             Array.Clear(_displayedPlayers, 0, _displayedPlayers.Length);
             if (theme == null) return;
-
-            var content = root.Q("tutorial-objective-content");
-            if (decorations != null && content?.parent == _objectivePanel)
-            {
-                var surface = CrescendoDecorations.Surface(decorations.panel, theme.BasePlum, theme.Cream);
-                surface.name = "tutorial-objective-surface";
-                surface.pickingMode = PickingMode.Ignore;
-                surface.style.backgroundColor = CrescendoDecorations.Alpha(theme.BasePlum, 1f);
-                var backing = CrescendoDecorations.Backing(decorations.panel, decorations.backing,
-                    decorations.backingMaterial, theme.Coral, edgeScale: 0.42f);
-                _objectivePanel.Insert(0, backing);
-                _objectivePanel.Add(surface);
-                surface.Add(CrescendoDecorations.CornerInk(decorations.dither, decorations.ditherMaterial, theme.Coral));
-                content.RemoveFromClassList("crescendo-panel-surface");
-                content.style.backgroundColor = StyleKeyword.Null;
-                surface.Add(content);
-            }
 
             if (_objective != null) CrescendoDecorations.StyleText(_objective, theme.Subheading, theme.Cream);
 
@@ -347,6 +332,25 @@ namespace Game50033
                 CrescendoDecorations.StyleText(label, theme.Label, theme.Cream));
         }
 
+        private void DecorateObjectives()
+        {
+            var surface = _objectivePanel?.Q("tutorial-objective-surface");
+            if (surface == null || surface.Q("corner-dither") != null) return;
+
+            var gameplayHud = FindFirstObjectByType<GameplayHUD>();
+            var inspection = gameplayHud ? gameplayHud.InspectionView : null;
+            if (inspection == null && theme != null && decorations != null && hudTuning != null)
+                inspection = new InstrumentAbilitiesView(theme, decorations, hudTuning, null);
+            if (inspection == null) return;
+
+            if (theme == null) theme = inspection.Theme;
+            inspection.ApplyInspectionSurface(surface);
+            var (backing, dither) = inspection.BuildInspectionDecoration(theme.Coral, 0);
+            _objectivePanel.style.marginBottom = inspection.InspectionBackingClearance;
+            _objectivePanel.Insert(0, backing);
+            surface.Insert(0, dither);
+        }
+
         private void LateUpdate()
         {
             if (!_running || !objectives) return;
@@ -364,6 +368,7 @@ namespace Game50033
 
         private void ShowObjective(Step step)
         {
+            DecorateObjectives();
             if (_objectivePanel != null) _objectivePanel.style.display = DisplayStyle.Flex;
             if (_objective != null) _objective.text = step.objective;
             if (_individualProgress != null) _individualProgress.style.display = IsIndividual(step) ? DisplayStyle.Flex : DisplayStyle.None;

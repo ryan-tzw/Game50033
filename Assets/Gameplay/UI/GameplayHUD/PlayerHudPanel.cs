@@ -241,10 +241,7 @@ namespace Game50033
             style.width = _tuning.columnWidth;
             style.height = StyleKeyword.Auto;
             style.marginLeft = style.marginRight = _tuning.playerGap * 0.5f;
-            _inspectSurface.style.borderTopWidth = _inspectSurface.style.borderBottomWidth = _tuning.panelBorderWidth;
-            _inspectSurface.style.borderLeftWidth = _inspectSurface.style.borderRightWidth = _tuning.panelBorderWidth;
-            _inspectSurface.style.borderTopLeftRadius = _inspectSurface.style.borderTopRightRadius = _tuning.panelCornerRadius;
-            _inspectSurface.style.borderBottomLeftRadius = _inspectSurface.style.borderBottomRightRadius = _tuning.panelCornerRadius;
+            _abilitiesView.ApplyInspectionSurface(_inspectSurface);
             _gameplay.style.height = controlsHeight;
             _gameplayGroup.style.width = _revivalFlash.style.width = groupWidth;
             _gameplayGroup.style.height = _revivalFlash.style.height = controlsHeight;
@@ -285,12 +282,6 @@ namespace Game50033
                 _icons[i].Configure(_tuning, i == 4, compactFrame: true);
                 if (i < 4) _icons[i].style.marginRight = _tuning.iconGap;
             }
-            var inspectPadding = _tuning.inspectPadding;
-            _inspectSurface.style.paddingLeft = _inspectSurface.style.paddingRight = inspectPadding;
-            _inspectSurface.style.paddingTop = _inspectSurface.style.paddingBottom = inspectPadding;
-            _inspectSurface.style.backgroundColor = _tuning.inspectBackground;
-            _inspectSurface.style.borderTopColor = _inspectSurface.style.borderBottomColor =
-                _inspectSurface.style.borderLeftColor = _inspectSurface.style.borderRightColor = foreground;
             _inspectCaption.style.unityTextOutlineColor = _tuning.Ink;
             _inspectCaption.style.unityTextOutlineWidth = 0.75f;
             _inspectCaption.style.unityFontStyleAndWeight = FontStyle.Bold;
