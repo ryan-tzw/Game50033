@@ -71,41 +71,52 @@ half PlayerMainLightShadow(float4 shadowCoord, float3 positionWS, half4 shadowMa
 }
 
 #if defined(ADDITIONAL_LIGHT_CALCULATE_SHADOWS) && !USE_CLUSTER_LIGHT_LOOP
-// use URP's Forward additional-light indices to select the environment-only spot tile.
-#define FILTERED_SPOT_SHADOWS
-TEXTURE2D_SHADOW(_FilteredSpotShadowMap);
-float4x4 _FilteredSpotWorldToShadow[8];
-float4 _FilteredSpotShadowTiles[8];
-float4 _FilteredSpotShadowMapSize;
-int _FilteredSpotShadowCount;
-static float3 filteredSpotReceiverWS;
+// use URP's Forward additional-light indices to find each light's environment-only slices.
+#define FILTERED_PUNCTUAL_SHADOWS
+TEXTURE2D_SHADOW(_FilteredPunctualShadowMap);
+float4x4 _FilteredPunctualWorldToShadow[24];
+float4 _FilteredPunctualShadowTiles[24];
+// x: Forward light index, y: first atlas slice, z: number of faces
+float4 _FilteredPunctualShadowLights[8];
+float4 _FilteredPunctualShadowLightPositions[8];
+float4 _FilteredPunctualShadowMapSize;
+int _FilteredPunctualShadowCount;
+static float3 filteredPunctualReceiverWS;
 
-half FilteredSpotLightShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowMask, half4 occlusionProbeChannels)
+half FilteredPunctualLightShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowMask, half4 occlusionProbeChannels)
 {
     UNITY_LOOP
-    for (int i = 0; i < _FilteredSpotShadowCount; i++)
+    for (int i = 0; i < _FilteredPunctualShadowCount; i++)
     {
-        float4 tile = _FilteredSpotShadowTiles[i];
-        if (lightIndex != (int)tile.w) continue;
+        float4 light = _FilteredPunctualShadowLights[i];
+        if (lightIndex != (int)light.x) continue;
+
+        int slice = (int)light.y;
+        if (light.z > 1.0)
+        {
+            // URP's face order, evaluated at the same physical surface as the shadow matrix.
+            slice += CubeMapFaceID(filteredPunctualReceiverWS - _FilteredPunctualShadowLightPositions[i].xyz);
+        }
+        float4 tile = _FilteredPunctualShadowTiles[slice];
 
         half4 shadowParams = GetAdditionalLightShadowParams(lightIndex);
         half realtimeShadow = 1.0h;
         if (tile.z > 0.0)
         {
-            float4 coord = mul(_FilteredSpotWorldToShadow[i], float4(filteredSpotReceiverWS, 1.0));
+            float4 coord = mul(_FilteredPunctualWorldToShadow[slice], float4(filteredPunctualReceiverWS, 1.0));
             if (coord.w > 0.0)
             {
                 coord.xyz /= coord.w;
                 if (all(coord.xy >= 0.0) && all(coord.xy <= 1.0))
                 {
                     ShadowSamplingData sampling = GetAdditionalLightShadowSamplingData(lightIndex);
-                    sampling.shadowmapSize = _FilteredSpotShadowMapSize;
-                    sampling.shadowOffset0 = _FilteredSpotShadowMapSize.xyxy * float4(-0.5, -0.5, 0.5, -0.5);
-                    sampling.shadowOffset1 = _FilteredSpotShadowMapSize.xyxy * float4(-0.5, 0.5, 0.5, 0.5);
-                    // keep soft-shadow taps inside this spot's tile.
-                    float2 margin = _FilteredSpotShadowMapSize.xy * 4.0;
+                    sampling.shadowmapSize = _FilteredPunctualShadowMapSize;
+                    sampling.shadowOffset0 = _FilteredPunctualShadowMapSize.xyxy * float4(-0.5, -0.5, 0.5, -0.5);
+                    sampling.shadowOffset1 = _FilteredPunctualShadowMapSize.xyxy * float4(-0.5, 0.5, 0.5, 0.5);
+                    // keep soft-shadow taps inside this face's tile.
+                    float2 margin = _FilteredPunctualShadowMapSize.xy * 4.0;
                     coord.xy = tile.xy + clamp(coord.xy * tile.z, margin, tile.z - margin);
-                    realtimeShadow = SampleShadowmap(TEXTURE2D_ARGS(_FilteredSpotShadowMap, sampler_LinearClampCompare),
+                    realtimeShadow = SampleShadowmap(TEXTURE2D_ARGS(_FilteredPunctualShadowMap, sampler_LinearClampCompare),
                         coord, sampling, shadowParams, false);
                 }
             }
