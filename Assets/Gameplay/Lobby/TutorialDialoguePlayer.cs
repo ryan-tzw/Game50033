@@ -20,6 +20,8 @@ namespace Game50033
         [SerializeField] private CutsceneTuning tuning;
         [SerializeField] private DialogueScript script;
         [SerializeField] private LobbyTuning lobbyTuning;
+        [SerializeField] private GameManager gameManager;
+        [SerializeField] private CrescendoUiTheme theme;
         [Tooltip("Lines played by Play() with no arguments. Tutorial steps pass their own lines instead.")]
         [SerializeField] private string[] lineIds = Array.Empty<string>();
         [Tooltip("Optional: an icon shown at the start of these lines.")]
@@ -31,6 +33,11 @@ namespace Game50033
 
         public UnityEvent Finished => finished;
         public bool IsPlaying { get; private set; }
+
+        private enum Navigation { None, Back, Next }
+
+        private VisualElement _dialogue, _navigationRow, _hudRow;
+        private NavigationControl _back, _next;
 
         private string[] _playing = Array.Empty<string>();   // the lines currently being played
         private int _line;
@@ -57,17 +64,16 @@ namespace Game50033
         private void Start()
         {
             if (view == null) return;
-            view.HideLine();
+            if (!IsPlaying) view.HideLine();
             view.SetSkipProgress(0f);
             view.SetFade(0f);
 
-            var skip = view.GetComponent<UnityEngine.UIElements.UIDocument>().rootVisualElement.Q("skip");
-            var barTop = view.GetComponent<UnityEngine.UIElements.UIDocument>().rootVisualElement.Q("bar-top");
-            var barBottom = view.GetComponent<UnityEngine.UIElements.UIDocument>().rootVisualElement.Q("bar-bottom");
-            if (skip != null) skip.style.display = UnityEngine.UIElements.DisplayStyle.None;
-            if (barTop != null) barTop.style.display = UnityEngine.UIElements.DisplayStyle.None;
-            if (barBottom != null) barBottom.style.display = UnityEngine.UIElements.DisplayStyle.None;
-
+            var root = view.GetComponent<UIDocument>().rootVisualElement;
+            foreach (var name in new[] { "skip", "bar-top", "bar-bottom" })
+            {
+                var element = root.Q(name);
+                if (element != null) element.style.display = DisplayStyle.None;
+            }
         }
 
         public void Play() => Play(lineIds);
@@ -75,9 +81,9 @@ namespace Game50033
         public void Play(string[] ids)
         {
             if (IsPlaying) return;
-            if (view == null || tuning == null || script == null)
+            if (view == null || tuning == null || script == null || gameManager == null)
             {
-                Debug.LogError("TutorialDialoguePlayer is missing its view, tuning or script.", this);
+                Debug.LogError("TutorialDialoguePlayer is missing its view, tuning, script or game manager.", this);
                 return;
             }
             if (ids == null || ids.Length == 0)
@@ -86,44 +92,164 @@ namespace Game50033
                 return;
             }
 
+            BindNavigation();
+            _back.ClearFeedback();
+            _next.ClearFeedback();
             _playing = ids;
             IsPlaying = true;
             ShowLine(0);
         }
 
-        private void Update()
+        // Read after the game manager and the vote prompt have handled their inputs.
+        private void LateUpdate()
         {
+            _back?.UpdateFeedback();
+            _next?.UpdateFeedback();
             if (!IsPlaying || _voteOpen) return;
 
-            // type the page out (unscaled, so it still works while the game is paused)
-            var length = view.LineLength;
-            if (_shownCharacters < length)
+            PositionAboveHud();
+            if (Time.frameCount > _shownFrame && TryReadNavigation(out var direction, out var player))
             {
-                var before = Mathf.FloorToInt(_shownCharacters);
-                _shownCharacters = Mathf.Min(length, _shownCharacters + tuning.dialogue.charactersPerSecond * Time.unscaledDeltaTime);
-                var after = Mathf.FloorToInt(_shownCharacters);
-                view.SetVisibleCharacters(after);
-                Babble(before, after);
+                if (direction == Navigation.Back)
+                {
+                    _back.ShowFeedback(player);
+                    if (_page > 0) ShowPage(_page - 1);
+                    else ShowLine(_line - 1, lastPage: true);
+                    RevealPage();
+                }
+                else
+                {
+                    _next.ShowFeedback(player);
+                    if (_shownCharacters < view.LineLength) RevealPage();
+                    else if (_page + 1 < _pages.Length) ShowPage(_page + 1);
+                    else if (_line + 1 < _playing.Length) ShowLine(_line + 1);
+                    else Finish();
+                }
+                return;
             }
 
-            // a press on the frame a line appears was meant for the line before it.
-            if (!AdvancePressed() || Time.frameCount <= _shownFrame) return;
-
-            if (_shownCharacters < length)
-            {
-                _shownCharacters = length;
-                view.SetVisibleCharacters(length);
-            }
-            else if (_page + 1 < _pages.Length) ShowPage(_page + 1);
-            else if (_line + 1 < _playing.Length) ShowLine(_line + 1);
-            else Finish();
+            if (_shownCharacters >= view.LineLength) return;
+            var before = Mathf.FloorToInt(_shownCharacters);
+            _shownCharacters = Mathf.Min(view.LineLength, _shownCharacters + tuning.dialogue.charactersPerSecond * Time.unscaledDeltaTime);
+            var after = Mathf.FloorToInt(_shownCharacters);
+            view.SetVisibleCharacters(after);
+            Babble(before, after);
         }
 
-        private void ShowLine(int index)
+        private bool CanGoBack => _line > 0 || _page > 0;
+
+        // Consume at most one eligible press per frame, in session roster order.
+        private bool TryReadNavigation(out Navigation direction, out Player source)
+        {
+            foreach (var player in gameManager.Players)
+            {
+                if (!player || !player.TryGetComponent(out PlayerInput input) || !TutorialCombatTracker.IsConnected(input))
+                    continue;
+                foreach (var device in input.devices)
+                {
+                    direction = ReadNavigation(device);
+                    if (direction == Navigation.None) continue;
+                    source = player;
+                    return true;
+                }
+            }
+
+            direction = Navigation.None;
+            source = null;
+            return false;
+        }
+
+        private Navigation ReadNavigation(InputDevice device)
+        {
+            switch (device)
+            {
+                case Keyboard keyboard:
+                    if (CanGoBack && keyboard.qKey.wasPressedThisFrame) return Navigation.Back;
+                    if (keyboard.eKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame
+                        || keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)
+                        return Navigation.Next;
+                    break;
+                case Gamepad pad:
+                    if (CanGoBack && pad.buttonEast.wasPressedThisFrame) return Navigation.Back;
+                    if (pad.buttonSouth.wasPressedThisFrame) return Navigation.Next;
+                    break;
+                case Mouse mouse when mouse.leftButton.wasPressedThisFrame && _navigationRow.panel != null:
+                    var position = mouse.position.ReadValue();
+                    position.y = Screen.height - position.y;
+                    var point = RuntimePanelUtils.ScreenToPanel(_navigationRow.panel, position);
+                    if (CanGoBack && _back.Button.worldBound.Contains(point)) return Navigation.Back;
+                    if (_next.Button.worldBound.Contains(point)) return Navigation.Next;
+                    break;
+            }
+            return Navigation.None;
+        }
+
+        private void BindNavigation()
+        {
+            var root = view.GetComponent<UIDocument>().rootVisualElement;
+            var content = root.Q("dialogue-content");
+            if (_navigationRow?.parent != content.parent)
+            {
+                _dialogue = root.Q("dialogue");
+                content.Q("continue").style.display = DisplayStyle.None;
+                content.style.flexShrink = 0f;
+                var line = content.Q<Label>("line");
+                line.style.flexShrink = 0f;
+                var inlineImage = line.Q("dialogue-image");
+                if (inlineImage != null)
+                {
+                    var textArea = new VisualElement { pickingMode = PickingMode.Ignore };
+                    textArea.style.alignSelf = Align.Stretch;
+                    content.Insert(content.IndexOf(line), textArea);
+                    textArea.Add(line);
+                    textArea.Add(inlineImage);
+                }
+
+                // To keep footer in the surface's layout, below the full height of the wrapped text.
+                _navigationRow = new VisualElement { name = "tutorial-navigation", pickingMode = PickingMode.Ignore };
+                _navigationRow.style.alignSelf = Align.Stretch;
+                _navigationRow.style.flexDirection = FlexDirection.Row;
+                _navigationRow.style.flexShrink = 0f;
+                _navigationRow.style.justifyContent = Justify.SpaceBetween;
+                _navigationRow.style.alignItems = Align.Center;
+                _navigationRow.style.marginTop = 8f;
+                _navigationRow.style.paddingTop = 8f;
+                if (theme != null)
+                {
+                    _navigationRow.style.borderTopWidth = 1f;
+                    _navigationRow.style.borderTopColor = CrescendoDecorations.Alpha(theme.Cream, 0.2f);
+                }
+                content.parent.Add(_navigationRow);
+                _back = new NavigationControl(_navigationRow, "Back", "Q", "B", theme, portraitAfter: true);
+                _next = new NavigationControl(_navigationRow, "Next", "E", "A", theme, portraitAfter: false);
+            }
+
+            var hud = FindFirstObjectByType<GameplayHUD>();
+            _hudRow = hud ? hud.GetComponent<UIDocument>().rootVisualElement.Q("players") : null;
+            PositionAboveHud();
+        }
+
+        private void PositionAboveHud()
+        {
+            const float minimumBottom = 148f;
+            const float hudGap = 24f;
+            var bottom = minimumBottom;
+            if (_hudRow?.parent != null && _hudRow.worldBound.height > 0f)
+            {
+                var hudBounds = _hudRow.parent.worldBound;
+                var dialogueHeight = _dialogue.parent.worldBound.height;
+                if (hudBounds.height > 0f && dialogueHeight > 0f)
+                {
+                    var hudTopFromBottom = hudBounds.yMax - _hudRow.worldBound.yMin;
+                    bottom = Mathf.Max(bottom, hudTopFromBottom / hudBounds.height * dialogueHeight + hudGap);
+                }
+            }
+            if (_dialogue.style.bottom.value.value != bottom) _dialogue.style.bottom = bottom;
+        }
+
+        private void ShowLine(int index, bool lastPage = false)
         {
             _line = index;
-            _shownFrame = Time.frameCount;
-
             var id = _playing[index];
             view.ShowImage(FindImage(id));   // null hides it for lines without an icon
 
@@ -145,7 +271,7 @@ namespace Game50033
             _speakerName = style != null ? style.Name : line.speaker.ToString();
             _speakerColor = style != null ? style.Color : Color.white;
             _pages = line.Pages;
-            ShowPage(0);
+            ShowPage(lastPage ? _pages.Length - 1 : 0);
         }
 
         private Sprite FindImage(string lineId)
@@ -161,7 +287,14 @@ namespace Game50033
             _shownFrame = Time.frameCount;
             _shownCharacters = 0f;
             _lettersSinceBlip = Mathf.Max(0, (_speakerStyle?.charactersPerBlip ?? 1) - 1);
+            _back.Button.SetEnabled(CanGoBack);
             view.ShowLine(_speakerName, _speakerColor, _pages[page]);
+        }
+
+        private void RevealPage()
+        {
+            _shownCharacters = view.LineLength;
+            view.SetVisibleCharacters(view.LineLength);
         }
 
         private void Babble(int fromCharacter, int toCharacter)
@@ -202,11 +335,19 @@ namespace Game50033
         {
             _voteOpen = open;
             _shownFrame = Time.frameCount;
-            if (open && voiceSource) voiceSource.Stop();
+            if (!open) return;
+            _back?.ClearFeedback();
+            _next?.ClearFeedback();
+            if (voiceSource) voiceSource.Stop();
         }
 
         internal void Stop()
         {
+            if (IsPlaying)
+            {
+                _back?.ClearFeedback();
+                _next?.ClearFeedback();
+            }
             IsPlaying = false;
             _voteOpen = false;
             if (voiceSource) voiceSource.Stop();
@@ -220,19 +361,138 @@ namespace Game50033
             finished.Invoke();
         }
 
-        private static bool AdvancePressed()
+        private sealed class NavigationControl
         {
-            var keyboard = Keyboard.current;
-            if (keyboard != null && (keyboard.eKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame
-                    || keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
-                return true;
+            private const float FeedbackDuration = 0.68f;
+            private const float PortraitSize = 48f;
+            private readonly Image _portrait;
+            private readonly Color _surfaceColor;
+            private readonly Color _restingOutline;
+            private float _pressedAt = float.NegativeInfinity;
+            private Color _instrumentColor;
 
-            var mouse = Mouse.current;
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame) return true;
+            internal Button Button { get; }
 
-            foreach (var gamepad in Gamepad.all)
-                if (gamepad.buttonSouth.wasPressedThisFrame) return true;
-            return false;
+            internal NavigationControl(VisualElement row, string caption, string key, string face,
+                CrescendoUiTheme theme, bool portraitAfter)
+            {
+                var group = new VisualElement { pickingMode = PickingMode.Ignore };
+                group.style.flexDirection = FlexDirection.Row;
+                group.style.alignItems = Align.Center;
+                row.Add(group);
+
+                _surfaceColor = theme != null ? theme.BasePlum : new Color32(28, 23, 34, 255);
+                _restingOutline = CrescendoDecorations.Alpha(theme != null ? theme.Cream : Color.white, 0.35f);
+
+                Button = new Button { name = "tutorial-" + caption.ToLowerInvariant(), focusable = false };
+                Button.style.flexDirection = FlexDirection.Row;
+                Button.style.minWidth = 120f;
+                Button.style.height = 40f;
+                Button.style.marginLeft = Button.style.marginRight = 0f;
+                Button.style.marginTop = Button.style.marginBottom = 0f;
+                Button.style.borderTopWidth = Button.style.borderBottomWidth =
+                    Button.style.borderLeftWidth = Button.style.borderRightWidth = 2f;
+                var label = new Label(caption) { pickingMode = PickingMode.Ignore };
+                label.style.fontSize = 18f;
+                if (theme != null)
+                {
+                    CrescendoDecorations.StyleText(label, theme.Label, theme.Cream);
+                    var prompts = new VisualElement { pickingMode = PickingMode.Ignore };
+                    prompts.AddToClassList("input-prompt-options");
+                    InputPromptGlyphs.RefreshAlternatives(prompts, key, face, theme);
+                    foreach (var badge in prompts.Children())
+                    {
+                        badge.style.height = badge.style.minWidth = 27f;
+                        if (badge.ClassListContains("input-prompt-face"))
+                        {
+                            badge.style.width = 27f;
+                            badge.style.borderTopLeftRadius = badge.style.borderTopRightRadius =
+                                badge.style.borderBottomLeftRadius = badge.style.borderBottomRightRadius = 14f;
+                        }
+                        var glyph = badge.Q<Label>();
+                        if (glyph != null) glyph.style.fontSize = 17f;
+                    }
+                    Button.Add(prompts);
+                }
+                Button.Add(label);
+                group.Add(Button);
+
+                var portraitSlot = new VisualElement { pickingMode = PickingMode.Ignore };
+                // Reserve space for the portrait at its largest scale.
+                portraitSlot.style.width = portraitSlot.style.height = 60f;
+                portraitSlot.style.justifyContent = Justify.Center;
+                portraitSlot.style.alignItems = Align.Center;
+                portraitSlot.style.marginLeft = portraitSlot.style.marginRight = 4f;
+                group.Insert(portraitAfter ? 1 : 0, portraitSlot);
+
+                _portrait = new Image
+                {
+                    name = Button.name + "-portrait",
+                    pickingMode = PickingMode.Ignore,
+                    scaleMode = ScaleMode.ScaleToFit
+                };
+                _portrait.style.width = _portrait.style.height = PortraitSize;
+                _portrait.style.paddingTop = _portrait.style.paddingBottom =
+                    _portrait.style.paddingLeft = _portrait.style.paddingRight = 2f;
+                _portrait.style.borderTopWidth = _portrait.style.borderBottomWidth =
+                    _portrait.style.borderLeftWidth = _portrait.style.borderRightWidth = 3f;
+                _portrait.style.borderTopLeftRadius = _portrait.style.borderTopRightRadius =
+                    _portrait.style.borderBottomLeftRadius = _portrait.style.borderBottomRightRadius = PortraitSize * 0.5f;
+                _portrait.style.overflow = Overflow.Hidden;
+                portraitSlot.Add(_portrait);
+                ClearFeedback();
+            }
+
+            internal void ShowFeedback(Player player)
+            {
+                _instrumentColor = player.CharacterTint;
+                _portrait.image = player.Character?.Portrait;
+                _portrait.style.visibility = _portrait.image != null ? Visibility.Visible : Visibility.Hidden;
+                _portrait.style.backgroundColor = Color.Lerp(_surfaceColor, _instrumentColor, 0.16f);
+                SetOutline(_portrait, _instrumentColor);
+                _pressedAt = Time.unscaledTime;
+                UpdateFeedback();
+            }
+
+            internal void UpdateFeedback()
+            {
+                if (float.IsNegativeInfinity(_pressedAt)) return;
+                var age = Time.unscaledTime - _pressedAt;
+                if (age >= FeedbackDuration)
+                {
+                    ClearFeedback();
+                    return;
+                }
+
+                const float popPeak = 0.065f;
+                var scale = age < popPeak
+                    ? Mathf.SmoothStep(0.9f, 1.2f, age / popPeak)
+                    : Mathf.SmoothStep(1.2f, 1f, Mathf.InverseLerp(popPeak, 0.22f, age));
+                _portrait.style.scale = new Scale(new Vector3(scale, scale, 1f));
+                _portrait.style.opacity = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.18f, FeedbackDuration, age));
+                SetButtonHighlight(Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.06f, 0.36f, age)));
+            }
+
+            internal void ClearFeedback()
+            {
+                _pressedAt = float.NegativeInfinity;
+                _portrait.style.visibility = Visibility.Hidden;
+                _portrait.image = null;
+                SetButtonHighlight(0f);
+            }
+
+            private void SetButtonHighlight(float strength)
+            {
+                var background = Color.Lerp(_surfaceColor, _instrumentColor, strength * 0.35f);
+                Button.style.backgroundColor = CrescendoDecorations.Alpha(background, Mathf.Lerp(0.6f, 1f, strength));
+                SetOutline(Button, Color.Lerp(_restingOutline, _instrumentColor, strength));
+            }
+
+            private static void SetOutline(VisualElement element, Color color)
+            {
+                element.style.borderTopColor = element.style.borderBottomColor =
+                    element.style.borderLeftColor = element.style.borderRightColor = color;
+            }
         }
     }
 }
