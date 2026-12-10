@@ -191,6 +191,8 @@ namespace Game50033
             if (IsSceneLoading) return;
             if ((Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
             {
+                if (IsGamePaused && pauseMenu && pauseMenu.TryGetComponent(out PauseMenu presentation)
+                    && presentation.TryCloseSettings()) return;
                 TogglePauseMenu();
             }
             if (!CanReadResultsInput) return;

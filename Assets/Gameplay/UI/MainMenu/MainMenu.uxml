@@ -2,6 +2,7 @@
     <Style src="../Shared/CrescendoUI.uss" />
     <Style src="../Shared/CrescendoMenu.uss" />
     <Style src="MainMenu.uss" />
+    <ui:Template name="SettingsPanel" src="SettingsPanel.uxml" />
     <ui:VisualElement name="menu-root" class="menu-root">
         <ui:VisualElement name="logo" class="menu-logo" picking-mode="Ignore">
             <ui:Label name="logo-overprint" text="Crescendo" class="menu-logo-text" picking-mode="Ignore" />
@@ -35,36 +36,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="settings-overlay" class="settings-overlay">
-            <ui:VisualElement name="settings-panel" class="settings-panel">
-                <ui:VisualElement name="settings-options" class="crescendo-menu-card-content">
-                    <ui:Label name="settings-title" text="Settings" class="crescendo-menu-heading" />
-                    <ui:VisualElement name="settings-tabs" class="settings-tabs">
-                        <ui:Button name="audio" text="Audio" class="crescendo-menu-button settings-category" />
-                        <ui:Button name="gameplay" text="Gameplay" class="crescendo-menu-button settings-category" />
-                    </ui:VisualElement>
-                    <ui:VisualElement class="settings-content">
-                        <ui:VisualElement name="audio-options">
-                            <ui:VisualElement class="crescendo-volume-row">
-                                <ui:Slider name="master-volume" label="Master volume" low-value="0" high-value="1" value="1" class="crescendo-volume-slider settings-control" />
-                                <ui:Label name="master-value" class="crescendo-volume-value" picking-mode="Ignore" />
-                            </ui:VisualElement>
-                            <ui:VisualElement class="crescendo-volume-row">
-                                <ui:Slider name="music-volume" label="Music volume" low-value="0" high-value="1" value="1" class="crescendo-volume-slider settings-control" />
-                                <ui:Label name="music-value" class="crescendo-volume-value" picking-mode="Ignore" />
-                            </ui:VisualElement>
-                            <ui:VisualElement class="crescendo-volume-row">
-                                <ui:Slider name="sfx-volume" label="SFX volume" low-value="0" high-value="1" value="1" class="crescendo-volume-slider settings-control" />
-                                <ui:Label name="sfx-value" class="crescendo-volume-value" picking-mode="Ignore" />
-                            </ui:VisualElement>
-                        </ui:VisualElement>
-                        <ui:VisualElement name="gameplay-options" style="display: none;">
-                            <ui:Toggle name="skip-intro" label="Skip intro cutscene" class="crescendo-menu-button settings-toggle settings-control" />
-                            <ui:Toggle name="skip-tutorial" label="Skip tutorial prompt" class="crescendo-menu-button settings-toggle settings-control" />
-                        </ui:VisualElement>
-                    </ui:VisualElement>
-                    <ui:Button name="back" text="Back" class="crescendo-menu-button settings-back" />
-                </ui:VisualElement>
-            </ui:VisualElement>
+            <ui:Instance template="SettingsPanel" name="settings-host" class="settings-host" />
         </ui:VisualElement>
         <ui:VisualElement name="hint" class="menu-hint" picking-mode="Ignore">
             <ui:VisualElement name="menu-buttons" class="input-prompt-options" picking-mode="Ignore" />

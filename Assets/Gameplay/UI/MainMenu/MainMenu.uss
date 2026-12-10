@@ -68,59 +68,6 @@
     background-color: rgba(28, 23, 34, 0.30);
     display: none;
 }
-.settings-panel {
-    width: 880px;
-    max-width: 90%;
-}
-.settings-tabs {
-    flex-direction: row;
-    flex-shrink: 0;
-    margin-bottom: 12px;
-}
-.settings-tabs .settings-category {
-    flex: 1;
-}
-.settings-tabs > #audio {
-    margin-right: 38px;
-}
-.settings-content {
-    height: 240px;
-    flex-shrink: 0;
-}
-.settings-category {
-    -unity-text-align: middle-center;
-}
-.settings-category--selected > .crescendo-menu-highlight {
-    opacity: 0.65;
-}
-.settings-category--selected:focus > .crescendo-menu-highlight {
-    opacity: 1;
-}
-.settings-toggle {
-    height: 68px;
-    margin: 0 0 6px 0;
-    justify-content: space-between;
-}
-.settings-toggle > .unity-toggle__input {
-    flex-grow: 0;
-    align-items: center;
-}
-.settings-toggle .unity-toggle__checkmark {
-    display: none;
-}
-.settings-toggle-state {
-    position: absolute;
-    right: 14px;
-    top: 0;
-    bottom: 0;
-    margin: 0;
-    -unity-text-align: middle-right;
-}
-.settings-back {
-    align-self: flex-start;
-    min-width: 140px;
-    margin-top: 10px;
-}
 .menu-hint {
     flex-direction: row;
     align-items: center;

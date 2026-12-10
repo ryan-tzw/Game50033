@@ -1,6 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="../Shared/CrescendoUI.uss" />
     <Style src="../Shared/CrescendoMenu.uss" />
+    <ui:Template name="SettingsPanel" src="../MainMenu/SettingsPanel.uxml" />
     <ui:VisualElement name="pause-overlay" class="crescendo-pause-overlay">
         <ui:Image name="pause-backdrop" class="crescendo-pause-backdrop" scale-mode="ScaleAndCrop" tint-color="#d7d1de" picking-mode="Ignore" />
         <ui:VisualElement name="pause-card" class="crescendo-pause-card">
@@ -9,8 +10,10 @@
                 <ui:Button name="resume" text="Resume" class="crescendo-menu-button" />
                 <ui:Button name="retry-encounter" text="Restart" class="crescendo-menu-button" />
                 <ui:Button name="restart" text="Back to Lobby" class="crescendo-menu-button" />
+                <ui:Button name="settings" text="Settings" class="crescendo-menu-button" />
                 <ui:Button name="quit" text="Main Menu" class="crescendo-menu-button" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:Instance template="SettingsPanel" name="settings-host" class="settings-host" />
     </ui:VisualElement>
 </ui:UXML>

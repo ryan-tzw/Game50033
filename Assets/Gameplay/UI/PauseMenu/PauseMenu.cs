@@ -22,6 +22,8 @@ namespace Game50033
         private RenderTexture _blurredFrame;
         private CrescendoPanelTransition _transition;
         private VisualElement _card;
+        private SettingsPanel _settingsView;
+        private int _settingsClosedFrame = -1;
         private InputAction _moveAction, _submitAction, _clickAction;
         private InputDevice _moveDevice, _submitDevice, _clickDevice, _pendingMove;
         private VisualElement _playerBadge;
@@ -41,8 +43,9 @@ namespace Game50033
             var restart = root.Q<Button>("restart");
             var quit = root.Q<Button>("quit");
 
-            _focusNote = StyleScreen(root, tuning);
+            _focusNote = StyleScreen(root, tuning, persistSettings: true, out _settingsView);
             _card = root.Q("pause-card");
+            WireSettings(root, _settingsView, CloseSettings);
             BindSelectionFeedback();
             _transition = new CrescendoPanelTransition(_card, tuning.decorations.transitions, tuning.theme.Coral);
             _transition.Reset(false);
@@ -66,6 +69,7 @@ namespace Game50033
         internal void Open()
         {
             HideSelectionFeedback();
+            _card.style.display = DisplayStyle.Flex;
             _card.SetEnabled(true);
             if (_capture != null) return;
             _transition.SetVisible(true);
@@ -75,11 +79,44 @@ namespace Game50033
         internal void Close()
         {
             _pendingMove = null;
+            if (_settingsView.IsVisible)
+            {
+                VolumeSettings.Save();
+                gameObject.SetActive(false);
+                return;
+            }
             _card.SetEnabled(false);
             _transition.SetVisible(false, afterClose: () => gameObject.SetActive(false));
         }
 
+        internal bool TryCloseSettings()
+        {
+            if (_settingsView?.IsOpen == true)
+            {
+                CloseSettings();
+                return true;
+            }
+
+            // Escape can arrive both as a UI cancel and through GameManager in the same frame.
+            return _settingsView?.IsVisible == true || _settingsClosedFrame == Time.frameCount;
+        }
+
+        private void CloseSettings()
+        {
+            VolumeSettings.Save();
+            _settingsClosedFrame = Time.frameCount;
+            ReturnToPause(_settingsView, _card, _card.Q<Button>("settings"));
+        }
+
         internal static CrescendoMenuControls.FloatingNote StyleScreen(VisualElement root, MainMenuTuning tuning)
+        {
+            var note = StyleScreen(root, tuning, persistSettings: false, out var settings);
+            WireSettings(root, settings);
+            return note;
+        }
+
+        private static CrescendoMenuControls.FloatingNote StyleScreen(VisualElement root, MainMenuTuning tuning,
+            bool persistSettings, out SettingsPanel settings)
         {
             var controls = new CrescendoMenuControls(tuning);
             var options = root.Q("pause-options");
@@ -90,9 +127,46 @@ namespace Game50033
             controls.StyleButton(root.Q<Button>("resume"), "play");
             controls.StyleButton(root.Q<Button>("retry-encounter"), "rotate-ccw");
             controls.StyleButton(root.Q<Button>("restart"), "arrow-left");
+            controls.StyleButton(root.Q<Button>("settings"), "settings");
             controls.StyleButton(root.Q<Button>("quit"), "house");
             options.Add(InputPromptGlyphs.Navigation(tuning.theme, false, "Move"));
-            return controls.AddFloatingNote(card);
+            var host = root.Q("settings-host");
+            var adjust = InputPromptGlyphs.Navigation(tuning.theme, true, "Adjust");
+            settings = new SettingsPanel(host, adjust, controls, tuning, persistSettings);
+            var hints = new VisualElement();
+            hints.AddToClassList("settings-hints");
+            hints.Add(InputPromptGlyphs.Navigation(tuning.theme, false, "Move"));
+            hints.Add(adjust);
+            host.Q("settings-options").Add(hints);
+            return controls.AddFloatingNote(root.Q("pause-overlay"));
+        }
+
+        private static void WireSettings(VisualElement root, SettingsPanel view, System.Action back = null)
+        {
+            var card = root.Q("pause-card");
+            var button = card.Q<Button>("settings");
+            button.clicked += () =>
+            {
+                card.style.display = DisplayStyle.None;
+                view.Open();
+            };
+            back ??= () => ReturnToPause(view, card, button);
+            view.Back.clicked += back;
+            root.RegisterCallback<NavigationCancelEvent>(evt =>
+            {
+                if (!view.IsOpen) return;
+                back();
+                evt.StopPropagation();
+            });
+        }
+
+        private static void ReturnToPause(SettingsPanel view, VisualElement card, Button button)
+        {
+            view.Close(() =>
+            {
+                card.style.display = DisplayStyle.Flex;
+                button.schedule.Execute(button.Focus);
+            });
         }
 
         private void Update()
@@ -100,7 +174,10 @@ namespace Game50033
             var time = Time.unscaledTime;
             CrescendoDecorations.UpdateDecorationTime(time);
             if (_transition.IsOpen && _overlay.style.visibility.value != Visibility.Hidden && _resume.focusController?.focusedElement == null)
-                _resume.Focus();
+            {
+                if (_settingsView.IsOpen) _settingsView.Audio.Focus();
+                else if (!_settingsView.IsVisible) _resume.Focus();
+            }
             _focusNote.Update(time);
         }
 
@@ -294,6 +371,9 @@ namespace Game50033
 
         private void OnDisable()
         {
+            if (_settingsView?.IsVisible == true) VolumeSettings.Save();
+            _settingsView = null;
+            _settingsClosedFrame = -1;
             if (_moveAction != null)
             {
                 _moveAction.performed -= TrackMove;
