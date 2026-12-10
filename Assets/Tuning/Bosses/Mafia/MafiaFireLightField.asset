@@ -17,8 +17,8 @@ MonoBehaviour:
   resolution: 256
   worldCentre: {x: 0, y: 0}
   worldSize: {x: 36, y: 36}
-  intensity: 0.95
-  falloffDistance: 2.2
+  intensity: 2
+  falloffDistance: 3.6
   heightFalloff: 0.8
   overlapCompression: 0.65
   trailIntensity: 0.5
@@ -31,9 +31,9 @@ MonoBehaviour:
   heightfieldResolution: 256
   shadowSteps: 16
   sourceSamples: 3
-  shadowStrength: 0.75
-  heightBias: 0.12
-  softness: 0.14
+  shadowStrength: 0.94
+  heightBias: 0.07
+  softness: 0.085
   receiverHeight: 0.04
   shadowDebugView: 0
   debugReceiver: {x: 0, y: 0}
