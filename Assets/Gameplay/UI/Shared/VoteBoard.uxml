@@ -2,11 +2,15 @@
     <ui:VisualElement name="vote-board" style="flex-direction: row;">
         <ui:VisualElement name="vote-left" style="flex-grow: 1; flex-basis: 0; margin-right: 14px;">
                 <ui:VisualElement style="height: 108px;"/>
-                <ui:Label text="Yes" class="crescendo-menu-button vote-option" style="-unity-text-align: middle-center; border-color: rgba(243, 228, 207, 0.35);"/>
+                <ui:VisualElement name="vote-left-option" class="crescendo-menu-button vote-option">
+                    <ui:Label text="Yes" class="crescendo-menu-button-text vote-option-label" picking-mode="Ignore"/>
+                </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="vote-right" style="flex-grow: 1; flex-basis: 0; margin-left: 14px;">
                 <ui:VisualElement style="height: 108px;"/>
-                <ui:Label text="No" class="crescendo-menu-button vote-option" style="-unity-text-align: middle-center; border-color: rgba(243, 228, 207, 0.35);"/>
+                <ui:VisualElement name="vote-right-option" class="crescendo-menu-button vote-option">
+                    <ui:Label text="No" class="crescendo-menu-button-text vote-option-label" picking-mode="Ignore"/>
+                </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="vote-icons" picking-mode="Ignore" style="position: absolute; left: 0; right: 0; top: 0; height: 108px;">
                     <ui:VisualElement name="vote-icon-p1" class="vote-icon" picking-mode="Ignore" style="display: none; position: absolute; top: 38px; left: 25%; width: 60px; height: 60px; margin-left: -30px; transition-property: left, translate, opacity, scale; transition-duration: 0.28s, 0.28s, 0.2s, 0.14s; transition-timing-function: ease-out-cubic;">

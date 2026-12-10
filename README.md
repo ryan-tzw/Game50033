@@ -18,7 +18,7 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
 
 ## Game modes
 
-Choose a mode after selecting **Play**. **Band Practice** lets the team retry the current encounter after defeat or restart it from pause. On defeat, use left/right to choose Retry Encounter or Back to Lobby, then have everyone confirm with E or the controller's bottom face button. Changing the choice clears all votes.
+Choose a mode after selecting **Play**. **Band Practice** lets the team retry the current encounter after defeat or restart it from pause. On defeat, use left/right to choose Retry Encounter or Back to Lobby, then confirm with E or the controller's bottom face button. In both the defeat and tutorial votes, the keyboard/mouse player can also click an option to vote. Confirm again or click the same option to undo your vote while others are still voting.
 
 **Full Set** runs through the three encounters in order. A team defeat opens the run summary immediately. After the final victory, stand together in the glowing circle to open it. Everyone confirms to return to the lobby. The selected mode stays active in the lobby until you go back to the main menu.
 

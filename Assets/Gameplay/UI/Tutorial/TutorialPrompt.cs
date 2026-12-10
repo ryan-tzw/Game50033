@@ -67,7 +67,8 @@ namespace Game50033
             controls.StyleText(root.Q<Label>("vote-instructions"), theme.Body, theme.MutedText, 16f);
 
             var skipVote = gameManager.IsTutorialSkipVote;
-            _board = new VoteBoard(root, theme, onConfirmed: () => lobbyAudio?.PlayConfirm(), allowUnconfirm: true);
+            _board = new VoteBoard(root, theme, tuning.decorations,
+                onConfirmed: () => lobbyAudio?.PlayConfirm(), allowUnconfirm: true);
             // skip vote starts on No and a tie keeps the tutorial going
             _board.Open("Yes", "No", skipVote ? 1 : 0, skipVote ? 1 : 0);
         }
