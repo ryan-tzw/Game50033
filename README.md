@@ -4,13 +4,13 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
 
 - **Unity:** 6000.3.24f1 (URP)
 - **Scene flow:** `MainMenu` → `Intro` → `Lobby` → `BossOneScene` → `MafiaTest` → `Boss3` → back to `Lobby`. The order is authored in `Assets/Tuning/Flow/GameFlow.asset`. Start from Lobby to skip the main menu and story intro in the Editor.
-  - **Main menu:** Play opens the mode picker. Use W/S, the arrow keys, the controller stick or the mouse. Select with E or the bottom face button. Settings saves Master, Music and SFX volumes.
+  - **Main menu:** Play opens the mode picker. Use W/S, the arrow keys, the controller stick or the mouse. Select with E or the bottom face button. Settings is available from the main menu and pause menu. It saves Master, Music and SFX volumes under Audio. Audio and Gameplay tabs sit above the controls. Use left/right to switch tabs or adjust a focused slider, and up/down to move between tabs and controls. Gameplay can skip the opening story intro or automatically decline the optional tutorial after the lobby ready countdown. Both options default to off.
   - **Story intro:** Press the confirm input to finish a line or advance dialogue. Hold it to skip to the Lobby.
   - Players carry their instruments and device pairings into every encounter. Fresh encounters reset health, charges and cooldowns.
   - **Victory:** The team grade and fight time appear over the arena. Stand together in the glowing circle to continue. After the final Full Set victory, the circle leads to the run summary and lobby ready-up.
   - **Defeat:** The results panel opens once the whole team has been downed and their death animations have finished. Each player confirms the selected action.
-  - **Discordance** starts at 0 every fight, rises over time and when players are hit, and drops with each successful Resonance. The boss HUD shows the meter and active buffs. At 33%, conventional damage is reduced. At 66%, the boss waits less between attacks. At 100%, Overcharge strengthens the resistance, further shortens the attack interval, cuts mandatory recovery to one quarter, and removes optional post-attack idle time. These effects lift as Discordance drops. Telegraphs, active attacks and projectile speeds keep their authored timing. Each boss has its own tuning asset in `Assets/Tuning/Encounters/`.
-  - Back in the Lobby, everyone keeps their character and stands at their spawn point, ready. Stand in the cyan ring to pick again; new players can join.
+  - **Discordance** starts at 0 every fight, rises over time and when players are hit, and drops once per Resonance activation that damages the boss. The boss HUD shows the meter and active buffs. At 33%, conventional damage is reduced. At 66%, the boss waits less between attacks. At 100%, Overcharge strengthens the resistance, further shortens the attack interval, cuts mandatory recovery to one quarter, and removes optional post-attack idle time. These effects lift as Discordance drops. Telegraphs, active attacks and projectile speeds keep their authored timing. Each boss has its own tuning asset in `Assets/Tuning/Encounters/`.
+  - Back in the Lobby, everyone keeps their character and stands at their spawn point, ready. Stand in the Change Class halo to pick again; new players can join.
 
 ---
 
@@ -18,7 +18,7 @@ A music-themed, 2D top-down boss rush for 2–4 players in local co-op. See `50.
 
 ## Game modes
 
-Choose a mode after selecting **Play**. **Band Practice** lets the team retry the current encounter after defeat or restart it from pause. On defeat, use left/right to choose Retry Encounter or Back to Lobby, then have everyone confirm with E or the controller's bottom face button. Changing the choice clears all votes.
+Choose a mode after selecting **Play**. **Band Practice** lets the team retry the current encounter after defeat or restart it from pause. On defeat, use left/right to choose Retry Encounter or Back to Lobby, then confirm with E or the controller's bottom face button. In both the defeat and tutorial votes, the keyboard/mouse player can also click an option to vote. Confirm again or click the same option to undo your vote while others are still voting.
 
 **Full Set** runs through the three encounters in order. A team defeat opens the run summary immediately. After the final victory, stand together in the glowing circle to open it. Everyone confirms to return to the lobby. The selected mode stays active in the lobby until you go back to the main menu.
 
@@ -74,13 +74,15 @@ Gamepad buttons are bound by **position**, not by the letter printed on them. Sw
 
 During character selection, use D-pad left/right or the left stick to browse instruments on your turn.
 
+The lobby's keyboard-to-gamepad bridge is available in all builds for two-player testing on one keyboard.
+
 ### Runtime debug menu
 
 Press **F1** to open or close the mouse-operated debug panel. It is available in all builds. The game continues running; mouse attacks are suppressed only while the pointer is over the panel. Keyboard movement and other controllers remain active.
 
 **Boss attack controls** appears when an active boss is present. Select a current-phase attack and choose **Queue next** for one cast or **Repeat selected** to keep using it. Turn repeat off to resume the regular deck. The controls respect normal targeting, windup, and recovery. **Set HP below Phase 2 threshold** lowers the selected boss’s HP and requests its normal transition. The attack choices refresh when Phase 2 starts. To test Boss 3’s Lightning Dash, queue Electric Knives in Phase 2, wait for the blue tethers, then queue Lightning Dash.
 
-In the Unity Editor and Development builds, enable **F1 → Global → Track player damage** to show each player's damage, average DPS and the REV/RES portion of their damage. Boss totals count HP actually removed after resistance. Practice dummies count damage dealt. The boss clock starts with the fight or when tracking is enabled, whichever is later. Practice DPS starts with the first tracked hit. The overlay stays visible when F1 closes. Scene changes, encounter reloads and toggling tracking off clear the totals.
+In any build, enable **F1 → Global → Track player damage** to show each player's damage, average DPS and the REV/RES portion of their damage. Boss totals count HP actually removed after resistance. Practice dummies count damage dealt. The boss clock starts with the fight or when tracking is enabled, whichever is later. Practice DPS starts with the first tracked hit. The overlay stays visible when F1 closes. Scene changes, encounter reloads and toggling tracking off clear the totals.
 
 In **F1 → Encounter Testing**, load Boss 1, Boss 2 (Mafia), or Boss 3 directly once every joined player has picked an instrument. You can also restart the current fight or return to the lobby. A restart uses the normal encounter reset. **Disable Discordance increase** blocks gains from time and damage for the session. **Reset Discordance** clears the current meter. **Play ending (wins Boss 3)** plays the game's ending without a full Full Set run: from the lobby it loads Boss 3 and starts once the arena intro ends; inside Boss 3 it starts at once. **Lose fight (bus ride)** (once a fight has started) downs everyone and plays the boarding school bus ride that follows a Full Set defeat, in any mode; Full Set then shows the run summary, Band Practice goes back to the lobby. Collapse sections to save screen space or scroll to reach more controls.
 
@@ -116,7 +118,7 @@ Layered grayscale art lives in `Assets/Gameplay/UI/GameplayHUD/Art/AbilityIcons/
 
 The four square icons show the current instrument's live cooldowns with radial darkening and numeric seconds. The circular dodge icon shows actual charges and next-charge recharge, with a lighter wipe while a charge remains. Five hearts track PlayerHealth; missing hearts are black, including all five while downed. No display timer runs independently from gameplay. Unimplemented/unconfigured slots are darkened rather than falsely ready. Charge-based abilities such as Cymbals Crash also show their existing charges.
 
-Cyan rings mark abilities that can leave a Reverberation. An amber star marks abilities that can resonate with a field. The picker and inspection panel show what each ability can do. During gameplay, a conditional badge dims until its effect is available, pulses once when it becomes available, and stays bright until the opportunity ends. Read the ability description for the trigger.
+Cyan rings mark abilities that can leave a Reverberation. An amber star marks abilities that can resonate with a field. The picker and inspection panel show what each ability can do. During gameplay, a conditional badge dims until its effect is available, pulses once when it becomes available, and stays bright until the opportunity ends. Read the ability description for the trigger. Sustain activates in place. The standing wave follows the original REV footprint, and its interior flashes when a damage tick lands.
 
 Prompts follow each PlayerInput's paired control scheme, including a KB/M player assigned to any player index. KB/M order is **Left Click, Right Click, Q, E, Space**. Gamepad order is **X, Y, A, B, RT**, with circular face-button badges. Defensive and Special therefore exchange display positions between schemes while their bindings stay unchanged. Mouse prompts use the supplied SVGs. The Space prompt is drawn as a bracket inside a square badge.
 
@@ -141,8 +143,8 @@ The layered-art redesign was checked in isolated Unity Play mode at 1920×1080 a
 | Browse characters | A / D or ← / → | Left stick left / right |
 | Pick the highlighted character (you appear at your slot’s coloured floor ring) | Click its portrait, or E | Bottom face button |
 | Back out of the lobby (while picking) | Q | Right face button (B / ○ / Switch A) |
-| Unready (change character after picking) | Stand in the cyan ring below the mic for 2 seconds; the countdown shows above your head. Leaving the ring cancels it | Same |
-| Hit the mic dummy | Left click | Left face button (X / □ / Switch Y) |
+| Unready (change character after picking) | Stand in the Change Class halo below the training dummy for 2 seconds; the countdown shows above your head. Leaving the ring cancels it | Same |
+| Hit the training dummy | Left click | Left face button (X / □ / Switch Y) |
 | Start the game | Everyone who joined has picked and stands in the yellow zone by the door for 3 seconds | Same |
 
 Each character can only be picked by one player. Characters taken by someone else are dimmed and show **Taken by another player** when highlighted.
@@ -215,7 +217,7 @@ For a quick check, dodge in `GuitarPrimaryTest`, dodge into its wall, spend both
 | `Assets/Gameplay/Bosses` | Boss movement/targeting prototype (`BaseBoss`) and animated bone projectile (`Bone`); damage/phases unfinished |
 | `Assets/Gameplay/Lobby` | Lobby state, select panels, start zone, lobby → run handoff (`StartGameSequence`), adopting players returning from a run |
 | `Assets/Gameplay/Characters` | `CharacterDefinition` / `CharacterRoster` and their data assets (`Data/`) |
-| `Assets/Gameplay/Combat` | `IHittable` (shared "can be hit" interface), mic training dummy, shared REV/RES mechanics |
+| `Assets/Gameplay/Combat` | `IHittable` (shared "can be hit" interface), training dummy, shared REV/RES mechanics |
 | `Assets/Gameplay/Players/Abilities/Guitar` | Guitar Primary combo, Strum/empowerment, overhead Special, weapon/VFX, prefabs, tuning types and art |
 | `Assets/Gameplay/Players/Abilities/Cymbals` | Cymbals Primary combo, two-cymbal weapon motion, prefab variant and placeholder art |
 | `Assets/Gameplay/Flow` | Scene-local `GameManager` (game state, scene order, reset, results ready-up), `GameFlow` run order, scene names, placeholder cutscene (`PlaceholderCutscene`) |
@@ -246,7 +248,7 @@ Player sprites use `Assets/Rendering/PlayerShadows/PlayerShadowReceiver.mat` to 
 Player body animation uses the base prefab’s Animator and `Assets/Gameplay/Players/Animation/Player.controller`. Idle (frames 0–1), Walk (8–11) and Run (12–15) loop at **8 FPS** and switch based on actual horizontal movement, including collision blocking. `Assets/Tuning/Players/PlayerAnimationTuning.asset` sets the idle cutoff (0.05 units/s) and run threshold (above 1.5 units/s). The Animator pauses with the player’s hitstop. Attack (4–5), TakeDamage (6–7), Jump (24–31) and Death (36–39) are prepared as non-looping 8 FPS clips and disconnected states; they are not triggered yet. Edit frame sequences and playback timing in Unity’s Animation window. Guitar Primary, Secondary and Special override locomotion with held body poses: **Windup uses literal sheet frame 4, Active frame 2, Recovery frame 0**. These are the AttackWindup/AttackActive/AttackRecovery clips, selected by the controller’s `AttackPhase` parameter using the ability’s existing timings. Completion/cancellation resumes normal locomotion; hitstop holds the current attack pose. Horizontal movement input flips the body sprite, retaining facing when stationary or moving vertically.
 
 
-For integration, open `Lobby`, select Guitar, and attack the mic dummy. The same selected Guitar player and controller pairing continue through the cutscene into `Game`.
+For integration, open `Lobby`, select Guitar, and attack the training dummy. The same selected Guitar player and controller pairing continue through the cutscene into `Game`.
 
 Tune Guitar in **`Assets/Tuning/Instruments/Guitar/GuitarTuning.asset`**. Its five foldout sections contain the shared configuration used by every Guitar player:
 
@@ -298,7 +300,7 @@ Tune Cymbals in **`Assets/Tuning/Instruments/Cymbals/CymbalsTuning.asset`**:
 - **Combo / Hitting point**: `hitDistance` and `hitRadius` (the damage circle on the ground plane), shared by all five hits. `hitHeight` is only where the cymbals meet visually. `hitColumnHeight` is how tall the damage area is, measured from the feet, so tall or raised targets are still hit. Trigger colliders never count as hits.
 - **Throw**: windup, range, outbound and return time, and speed curves (by default it slows to a stop at the apex, then speeds up back to you). Also cooldown, flight damage and radius, apex window (total seconds around the apex in which a recast also dashes), the Burst Reverberation prefab and strength, dash speed, catch offset and damage, spin speed and minimum spin, and the apex flash.
 - **Parry**: duration, cooldown, raise time, cone angle and range, the projectile tag, Crash charges rewarded, the parry effect and cymbal pop, the stance (cymbal spread, shake amplitude and frequency), and the parry line (material, width, segments, colour, glow rate, dim brightness, glow width).
-- **Crash**: max charges and recharge time, windup, impact hold and recovery, damage, triangle length and far-end width, and the waves (material, count, duration, stagger, slant, width, colour).
+- **Crash**: max charges and recharge time, windup, impact hold and recovery, damage, cone flank length and width, and the waves (material, count, duration, stagger, slant, width, colour).
 - **Debug**: Show Hitboxes draws every Cymbals hit area as gizmos in play mode (turn on Gizmos in the Game view toolbar); areas real hits used flash red for Hitbox Flash Time.
 - **Weapon**: guard pose, clash spacing, easing curves per phase, sprite and impact scale. **Slash trail** sets the streak behind each swinging cymbal: material (`Abilities/Cymbals/Art/CymbalsTrail.mat`), time (length), start and end width, and colour.
 - **Combo / Hits / Big Hit** chooses the big-hit style of the hit effect; it's on for the clash.

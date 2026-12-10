@@ -1,6 +1,8 @@
 namespace Game50033
 {
+    using System.Collections.Generic;
     using UnityEngine;
+    using UnityEngine.SceneManagement;
     using UnityEngine.UIElements;
     using static DiscordanceVisualFeedback;
 
@@ -27,9 +29,35 @@ namespace Game50033
         private bool? _shown;
         private readonly DiscordanceVisualFeedback _inkFeedback = new();
         private DiscordanceMeterInk _meterInk;
-        private VisualElement _resonanceStream;
-        private Camera _streamCamera;
+        private sealed class ReductionFlight
+        {
+            internal readonly Vector3 Origin;
+            internal readonly float Amount, StartedAt, FlightDuration, Bend;
+            internal readonly int Seed;
+            internal float ArrivedAt = float.PositiveInfinity;
+            internal float ImpactFraction;
+
+            internal ReductionFlight(DiscordanceReduction reduction, float maximum, float flightDuration, int seed)
+            {
+                Origin = reduction.GlyphCentre;
+                Amount = reduction.Amount / maximum;
+                FlightDuration = flightDuration;
+                Seed = seed;
+                Bend = seed % 2 == 0 ? 1f : -.8f;
+                StartedAt = Time.time + reduction.DepartureDelay;
+            }
+        }
+
+        private readonly List<ReductionFlight> _reductions = new();
+        private readonly List<DiscordanceMeterInk.RemovedInk> _removedInk = new();
+        private VisualElement _resonanceFlightLayer;
+        private Camera _flightCamera;
+        private float _displayedDiscordance;
+        private float _discordanceFillSlant;
         private bool _inkVisible;
+        private int _nextFlightSeed;
+        private float _latestImpact = float.NegativeInfinity;
+        private static readonly Color WhiteGold = new Color(1f, .98f, .85f);
 
         private void Start()
         {
@@ -68,9 +96,11 @@ namespace Game50033
             {
                 _inkFeedback.Bind(_discordance);
                 BuildMarkers(root, _discordance.Thresholds, _discordance.Maximum);
-                _discordance.ValueChanged += UpdateDiscordance;
+                _discordance.ResonanceReduced += QueueReduction;
+                _discordance.PresentationCleared += ClearReductions;
                 _discordance.LevelChanged += UpdateStatuses;
-                UpdateDiscordance(_discordance.Value);
+                SceneManager.activeSceneChanged += OnSceneChanged;
+                SetDiscordance(_discordance.Value / _discordance.Maximum);
                 UpdateStatuses(_discordance.Level, _discordance.Level);
             }
 
@@ -79,6 +109,8 @@ namespace Game50033
                 gameManager.StateChanged += UpdateVisibility;
                 UpdateVisibility(gameManager.State, gameManager.State);
             }
+            else
+                RefreshVisibility();
         }
 
         internal void BindTutorial(VisualElement root, TutorialCombatTracker tracker)
@@ -91,7 +123,7 @@ namespace Game50033
             BuildMarkers(root, tracker.DiscordanceSettings?.thresholds ?? System.Array.Empty<float>(), tracker.DiscordanceMax);
             _panel.AddToClassList("boss-hud--tutorial");
             TrackerLevelChanged(tracker.DiscordanceLevel, tracker.DiscordanceLevel);
-            SetDiscordance(tracker.Discordance, tracker.DiscordanceMax);
+            SetDiscordance(tracker.Discordance / tracker.DiscordanceMax);
         }
 
         internal bool TutorialIntroAnimating { get; private set; }
@@ -160,14 +192,20 @@ namespace Game50033
         internal void ShowTutorial(bool visible)
         {
             if (_panel == null) return;
-            if (!visible) ResetTutorialIntro();
+            _shown = visible;
             _panel.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!visible) ClearInk();
+            if (visible) return;
+            ResetTutorialIntro();
+            ClearReductions();
+            _resonanceFlightLayer?.RemoveFromHierarchy();
+            _resonanceFlightLayer = null;
         }
 
         internal void PresentTutorial(TutorialCombatTracker tracker)
         {
-            if (_meterInk != null) PresentDiscordance(tracker.Discordance, tracker.DiscordanceMax, tracker.DiscordanceLevel);
+            if (_meterInk == null) return;
+            var release = UpdateReductions(tracker.Discordance / tracker.DiscordanceMax);
+            PresentDiscordance(tracker.DiscordanceLevel, release);
         }
 
         internal void TrackerLevelChanged(int previous, int current)
@@ -176,8 +214,8 @@ namespace Game50033
             _inkFeedback.TrackLevel(previous, current, true);
         }
 
-        internal void TrackerResonanceReduced(float before, float after, Vector3 origin) =>
-            _inkFeedback.RecordReduction(before, after, origin);
+        internal void TrackerResonanceReduced(DiscordanceReduction reduction, float maximum) =>
+            TryQueueFlight(reduction, maximum);
 
         private void BindView(VisualElement root, string displayName, bool hasDiscordance)
         {
@@ -198,6 +236,7 @@ namespace Game50033
                 _styledPanel = _panel;
             }
             _discordanceValue = root.Q<Label>("discordance-value");
+            _displayedDiscordance = -1f;
             _statuses = new[]
             {
                 root.Q("resistance-status"),
@@ -239,19 +278,24 @@ namespace Game50033
             BuildMarkers(root, new[] { 33f, 66f, 100f }, 100f);
             UpdateHealth(18650f, 30000f);
             UpdatePhaseMarker(15000f, 30000f, 1);
-            SetDiscordance(76f, 100f);
+            SetDiscordance(.76f);
             UpdateStatuses(2, 2);
         }
 
         private void OnDisable()
         {
             _inkFeedback.Bind(null);
-            ClearInk();
+            ClearReductions();
+            _resonanceFlightLayer?.RemoveFromHierarchy();
+            _resonanceFlightLayer = null;
+            _shown = null;
+            SceneManager.activeSceneChanged -= OnSceneChanged;
             if (_health != null) _health.HealthChanged -= UpdateHealth;
             if (boss != null) boss.PhaseChanged -= UpdatePhase;
             if (_discordance != null)
             {
-                _discordance.ValueChanged -= UpdateDiscordance;
+                _discordance.ResonanceReduced -= QueueReduction;
+                _discordance.PresentationCleared -= ClearReductions;
                 _discordance.LevelChanged -= UpdateStatuses;
             }
             if (gameManager != null) gameManager.StateChanged -= UpdateVisibility;
@@ -293,7 +337,7 @@ namespace Game50033
             var healthTint = new Color32(173, 42, 78, 255);
             Color discordanceTint = new Color32(125, 70, 174, 255);
             PaintMeter(_panel.Q("health"), _healthFill, healthTint, healthHeight);
-            var discordanceFillSlant = PaintMeter(_discordanceBar, _discordanceFill, discordanceTint, discordanceHeight);
+            _discordanceFillSlant = PaintMeter(_discordanceBar, _discordanceFill, discordanceTint, discordanceHeight);
 
             // Each outline is drawn inside its row. Overlap the rows by one outline width to share a seam.
             _discordanceBar.style.marginTop = -border;
@@ -312,7 +356,7 @@ namespace Game50033
 
             if (discordanceVisuals != null)
             {
-                _meterInk = new DiscordanceMeterInk(discordanceVisuals, discordanceFillSlant, slant, border);
+                _meterInk = new DiscordanceMeterInk(discordanceVisuals, _discordanceFillSlant, slant, border);
                 _meterInk.style.display = DisplayStyle.None;
                 _meterInk.Overprint.style.display = DisplayStyle.None;
                 _discordanceBar.Insert(0, _meterInk.Overprint);
@@ -383,13 +427,15 @@ namespace Game50033
             _phaseBreak.EnableInClassList("boss-marker--reached", phase >= 2);
         }
 
-        private void UpdateDiscordance(float value) => SetDiscordance(value, _discordance.Maximum);
-
-        internal void SetDiscordance(float value, float maximum)
+        private void SetDiscordance(float fraction)
         {
-            var fraction = Mathf.Clamp01(value / maximum);
+            fraction = Mathf.Clamp01(fraction);
+            if (_displayedDiscordance == fraction) return;
+            var percent = Mathf.FloorToInt(100f * fraction);
+            if (percent != Mathf.FloorToInt(100f * _displayedDiscordance))
+                _discordanceValue.text = $"{percent}%";
+            _displayedDiscordance = fraction;
             _discordanceFill.style.width = Length.Percent(100f * fraction);
-            _discordanceValue.text = $"{Mathf.FloorToInt(100f * fraction)}%";
         }
 
         private void UpdateStatuses(int previous, int current)
@@ -413,85 +459,384 @@ namespace Game50033
             RefreshVisibility();
         }
 
-        private void Update()
+        private void LateUpdate()
         {
             RefreshVisibility();
-            if (_meterInk == null || _shown != true || _discordance == null || !_discordance.IsActive)
+            if (_discordance == null) return;
+            var actual = _discordance.Value / _discordance.Maximum;
+            if (_shown != true || !_discordance.IsActive || GameManager.IsSceneLoading)
             {
+                if (_reductions.Count > 0) ClearReductions();
                 ClearInk();
+                SetDiscordance(actual);
                 return;
             }
 
-            PresentDiscordance(_discordance.Value, _discordance.Maximum, _discordance.Level);
+            var release = UpdateReductions(actual);
+            if (_meterInk != null) PresentDiscordance(_discordance.Level, release);
         }
 
-        private void PresentDiscordance(float value, float maximum, int level)
+        private void PresentDiscordance(int level, float release)
         {
-            var release = _inkFeedback.ReleaseProgress(discordanceVisuals.resonanceDuration);
-            var pulse = _inkFeedback.PulseProgress(discordanceVisuals.thresholdPulseDuration);
-            var fraction = Mathf.Clamp01(value / maximum);
-            if (level == 0 && release >= 1f)
-            {
-                ClearInk();
-                return;
-            }
-
-            _inkVisible = _meterInk.Present(level, fraction, pulse, release, _inkFeedback.Before, _inkFeedback.After);
             var shake = level >= 3 ? discordanceVisuals.overchargedShake : level == 2 ? discordanceVisuals.stageTwoShake : 0f;
             shake *= Ease(release);
             var time = Time.time * discordanceVisuals.motionSpeed;
-            _discordanceBar.style.translate = new Translate(Mathf.Sin(time * 32f) * shake, Mathf.Sin(time * 43f) * shake * .45f);
-            PresentStream(discordanceVisuals.showResonanceStream && release < .45f);
+            var sinceImpact = Time.time - _latestImpact;
+            var kick = sinceImpact < discordanceVisuals.impactShakeDuration
+                ? discordanceVisuals.impactShakeAmplitude * (1f - Ease(sinceImpact / discordanceVisuals.impactShakeDuration))
+                    * Mathf.Cos(sinceImpact * 76f)
+                : 0f;
+            var offset = new Vector2(Mathf.Sin(time * 32f) * shake - kick,
+                Mathf.Sin(time * 43f) * shake * .45f + kick * .3f);
+
+            if (level == 0 && release >= 1f)
+            {
+                ClearInk();
+            }
+            else
+            {
+                var pulse = _inkFeedback.PulseProgress(discordanceVisuals.thresholdPulseDuration);
+                _inkVisible = _meterInk.Present(level, _displayedDiscordance, pulse, release, offset, _removedInk);
+            }
+
+            _discordanceBar.style.translate = new Translate(offset.x, offset.y);
         }
 
         private void ClearInk()
         {
+            _meterInk?.ClearSpray();
             if (!_inkVisible) return;
             _inkVisible = false;
             _meterInk.style.display = DisplayStyle.None;
             _meterInk.Overprint.style.display = DisplayStyle.None;
             _discordanceBar.style.translate = new Translate(0f, 0f);
-            PresentStream(false);
         }
 
-        private void PresentStream(bool visible)
+        internal bool TryPreviewResonance(BaseBoss source)
         {
-            if (_resonanceStream == null && visible)
+            if (source != boss || !isActiveAndEnabled || _discordance == null || !_discordance.IsActive)
+                return false;
+
+            var sprite = source.GetComponentInChildren<SpriteRenderer>();
+            var origin = sprite != null ? sprite.bounds.center : source.transform.position;
+            return TryQueueFlight(new DiscordanceReduction(0f, origin, 0f), _discordance.Maximum);
+        }
+
+        private void QueueReduction(DiscordanceReduction reduction) => TryQueueFlight(reduction, _discordance.Maximum);
+
+        private bool TryQueueFlight(DiscordanceReduction reduction, float maximum)
+        {
+            if (_meterInk == null || !discordanceVisuals.showResonanceFlight || _shown != true
+                || _panel.panel == null || GameManager.IsSceneLoading) return false;
+            if (!_flightCamera) _flightCamera = Camera.main;
+            if (!_flightCamera || _flightCamera.WorldToViewportPoint(reduction.GlyphCentre).z <= 0f) return false;
+
+            _reductions.Add(new ReductionFlight(reduction, maximum,
+                Mathf.Max(.01f, discordanceVisuals.resonanceFlightDuration), _nextFlightSeed++ % 256));
+            if (_resonanceFlightLayer != null) return true;
+            _resonanceFlightLayer = new VisualElement { name = "discordance-resonance-flights", pickingMode = PickingMode.Ignore };
+            _resonanceFlightLayer.style.position = Position.Absolute;
+            _resonanceFlightLayer.style.left = _resonanceFlightLayer.style.right =
+                _resonanceFlightLayer.style.top = _resonanceFlightLayer.style.bottom = 0f;
+            _resonanceFlightLayer.generateVisualContent += DrawFlights;
+            _panel.parent.Add(_resonanceFlightLayer);
+            return true;
+        }
+
+        private float UpdateReductions(float actual)
+        {
+            if (_reductions.Count == 0)
             {
-                _resonanceStream = new VisualElement { pickingMode = PickingMode.Ignore };
-                _resonanceStream.style.position = Position.Absolute;
-                _resonanceStream.style.left = _resonanceStream.style.right = _resonanceStream.style.top = _resonanceStream.style.bottom = 0f;
-                _resonanceStream.generateVisualContent += DrawStream;
-                _panel.parent.Insert(0, _resonanceStream);
+                SetDiscordance(actual);
+                return 1f;
             }
-            if (_resonanceStream == null) return;
-            _resonanceStream.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
-            if (visible) _resonanceStream.MarkDirtyRepaint();
+
+            var now = Time.time;
+            var reductionTime = Mathf.Max(.01f, discordanceVisuals.meterReductionDuration);
+            var impactTime = Mathf.Max(discordanceVisuals.meterImpactDuration, discordanceVisuals.residualSparkleLifetime);
+            var effectTime = Mathf.Max(reductionTime, impactTime);
+            // Keep authoritative gains live. Only the unrevealed portion of each reduction stays on the HUD.
+            var pending = 0f;
+            for (var i = _reductions.Count - 1; i >= 0; i--)
+            {
+                var flight = _reductions[i];
+                var sinceArrival = now - flight.ArrivedAt;
+                if (sinceArrival >= effectTime)
+                    _reductions.RemoveAt(i);
+                else
+                {
+                    var remaining = 1f - Mathf.Clamp01(sinceArrival / reductionTime);
+                    pending += flight.Amount * remaining * remaining;
+                }
+            }
+
+            SetDiscordance(actual + pending);
+            var newestRelease = 1f;
+            _removedInk.Clear();
+            foreach (var flight in _reductions)
+            {
+                if (float.IsPositiveInfinity(flight.ArrivedAt))
+                {
+                    if (now - flight.StartedAt < flight.FlightDuration) continue;
+                    flight.ArrivedAt = _latestImpact = now;
+                    flight.ImpactFraction = _displayedDiscordance;
+                }
+                var release = Mathf.Clamp01((now - flight.ArrivedAt) / reductionTime);
+                if (release >= 1f || flight.Amount <= 0f) continue;
+                newestRelease = Mathf.Min(newestRelease, release);
+                _removedInk.Add(new DiscordanceMeterInk.RemovedInk(flight.ImpactFraction,
+                    Mathf.Max(0f, flight.ImpactFraction - flight.Amount), release));
+            }
+
+            _resonanceFlightLayer.style.display = _reductions.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            _resonanceFlightLayer.MarkDirtyRepaint();
+            return newestRelease;
         }
 
-        private void DrawStream(MeshGenerationContext context)
+        private void ClearReductions()
         {
-            if (!_streamCamera) _streamCamera = Camera.main;
-            if (!_streamCamera || _streamCamera.WorldToViewportPoint(_inkFeedback.Origin).z <= 0f) return;
-            var start = _resonanceStream.WorldToLocal(RuntimePanelUtils.CameraTransformWorldToPanel(
-                _resonanceStream.panel, _inkFeedback.Origin, _streamCamera));
-            var end = _resonanceStream.WorldToLocal(_meterInk.LocalToWorld(new Vector2(
-                _meterInk.contentRect.width * _inkFeedback.After, _meterInk.contentRect.height * .5f)));
-            var progress = _inkFeedback.ReleaseProgress(discordanceVisuals.resonanceDuration) / .45f;
-            var offset = Vector2.Perpendicular((end - start).normalized) * Mathf.Min(76f, Vector2.Distance(start, end) * .16f);
-            var painter = context.painter2D;
-            for (var i = 0; i < 8; i++)
+            ClearInk();
+            _reductions.Clear();
+            _removedInk.Clear();
+            _latestImpact = float.NegativeInfinity;
+            if (_discordanceBar != null) _discordanceBar.style.translate = new Translate(0f, 0f);
+            _flightCamera = null;
+            if (_resonanceFlightLayer != null) _resonanceFlightLayer.style.display = DisplayStyle.None;
+            if (_discordance != null && _discordanceFill != null && _discordanceValue != null)
+                SetDiscordance(_discordance.Value / _discordance.Maximum);
+        }
+
+        private void OnSceneChanged(Scene previous, Scene current) => ClearReductions();
+
+        private Vector2 FillBoundary(float fraction)
+        {
+            var track = _discordanceFill.parent;
+            var rect = track.contentRect;
+            var edge = rect.width * fraction;
+            var slant = Mathf.Min(_discordanceFillSlant, edge * .4f);
+            return _resonanceFlightLayer.WorldToLocal(track.LocalToWorld(
+                rect.position + new Vector2(edge - slant * .5f, rect.height * .5f)));
+        }
+
+        private void DrawFlights(MeshGenerationContext context)
+        {
+            var now = Time.time;
+            foreach (var flight in _reductions)
             {
-                var u = Ease(progress) - i * .045f;
-                if (u <= 0f || u >= 1f) continue;
-                var point = Vector2.LerpUnclamped(start, end, u) + offset * (4f * u * (1f - u));
-                var tint = discordanceVisuals.lilacInk;
-                tint.a *= discordanceVisuals.streamOpacity * (1f - Ease(progress)) * (1f - i / 8f);
-                painter.fillColor = tint;
+                var arrived = !float.IsPositiveInfinity(flight.ArrivedAt);
+                var impactAge = arrived ? now - flight.ArrivedAt : 0f;
+                var elapsed = arrived ? flight.FlightDuration + impactAge : now - flight.StartedAt;
+                if (elapsed < 0f) continue;
+                var end = FillBoundary(arrived ? flight.ImpactFraction : _displayedDiscordance);
+                if (_flightCamera && _flightCamera.WorldToViewportPoint(flight.Origin).z > 0f
+                    && (!arrived || impactAge < discordanceVisuals.sparkleTrailDuration))
+                {
+                    var start = _resonanceFlightLayer.WorldToLocal(RuntimePanelUtils.CameraTransformWorldToPanel(
+                        _resonanceFlightLayer.panel, flight.Origin, _flightCamera));
+                    DrawComet(context, flight, elapsed, start, end, arrived);
+                }
+
+                if (arrived) DrawImpact(context, end, impactAge, flight.Seed);
+            }
+        }
+
+        private void DrawComet(MeshGenerationContext context, ReductionFlight flight, float elapsed, Vector2 start, Vector2 end, bool arrived)
+        {
+            var painter = context.painter2D;
+            var tuning = discordanceVisuals;
+            var gold = tuning.resonanceGold;
+            var delta = end - start;
+            var side = Vector2.Perpendicular(delta.normalized);
+            var bend = side * (flight.Bend * Mathf.Min(tuning.flightBend, delta.magnitude * .28f));
+            var centre = PositionAt(elapsed);
+            var radius = tuning.sparkleDiameter * .5f * Mathf.Lerp(1f, tuning.sparkleArrivalScale,
+                Mathf.InverseLerp(.55f, 1f, elapsed / flight.FlightDuration));
+            radius *= Mathf.Lerp(.7f, 1f, Ease(elapsed / .04f));
+
+            var trailStart = Mathf.Max(0f, elapsed - tuning.sparkleTrailDuration);
+            var trailEnd = Mathf.Min(elapsed, flight.FlightDuration);
+            if (trailStart < trailEnd && delta.sqrMagnitude > 1f)
+            {
+                var ribbonOpacity = tuning.sparkleRibbonOpacity * (arrived
+                    ? 1f - Ease((elapsed - flight.FlightDuration) / tuning.sparkleTrailDuration) : 1f);
+                PaintRibbon(radius * .4f, gold, ribbonOpacity * .46f);
+                PaintRibbon(radius * .14f, Color.Lerp(gold, WhiteGold, .42f), ribbonOpacity);
+
+                var count = tuning.sparkleTrailParticleCount;
+                for (var i = count - 1; i >= 0; i--)
+                {
+                    var seed = flight.Seed * 67f + i;
+                    var age = Mathf.Pow((i + Mathf.Lerp(.5f, Hash(seed), tuning.sparkleTrailSpacingRandomness)) / count, 1.35f);
+                    var at = elapsed - tuning.sparkleTrailDuration * age;
+                    if (at <= 0f || at >= flight.FlightDuration) continue;
+                    var life = Mathf.Clamp01(age / Mathf.Lerp(.55f, 1.1f, Hash(seed + .2f)));
+                    var fade = (1f - life) * (1f - life);
+                    if (fade < .005f) continue;
+                    var point = PositionAt(at) + side * ((Hash(seed + .4f) - .5f) * radius * (.25f + age * .8f));
+                    var size = Mathf.Lerp(tuning.sparkleTrailSizeRange.x, tuning.sparkleTrailSizeRange.y, Hash(seed + .6f));
+                    var tint = Color.Lerp(gold, WhiteGold, Hash(seed + .8f) * .7f);
+                    PaintDisc(painter, point, size * .5f * (1f - life * .5f), tint,
+                        tuning.sparkleTrailOpacity * fade * (.55f + .45f * Hash(seed + 1.1f)));
+                }
+            }
+
+            if (arrived) return;
+
+            var launch = 1f - Ease(elapsed / .15f);
+            if (launch > 0f && tuning.launchFlashStrength > 0f)
+            {
+                var strength = launch * tuning.launchFlashStrength;
+                PaintGlow(context, start, tuning.sparkleDiameter * .8f, gold, strength * .72f);
+                PaintSparkle(painter, start, tuning.sparkleDiameter * .32f * launch, WhiteGold, strength);
+            }
+
+            PaintGlow(context, centre, radius * 1.65f, gold, tuning.sparkleGlowIntensity * .76f);
+            var spin = elapsed * tuning.sparkleSpinSpeed * Mathf.Deg2Rad;
+            PaintSparkle(painter, centre, radius, gold, 1f, spin);
+            PaintSparkle(painter, centre, radius * .76f, WhiteGold, 1f, spin);
+
+            Vector2 PositionAt(float seconds)
+            {
+                var t = Mathf.Pow(Mathf.Clamp01(seconds / flight.FlightDuration), tuning.flightAcceleration);
+                return Vector2.LerpUnclamped(start, end, t) + bend * (2f * t * (1f - t));
+            }
+
+            void PaintRibbon(float width, Color tint, float opacity)
+            {
+                if (opacity <= 0f) return;
+                const int segments = 12;
+                painter.fillColor = WithOpacity(tint, opacity);
                 painter.BeginPath();
-                painter.Arc(point, Mathf.Lerp(2.5f, .8f, i / 8f), 0f, 360f);
+                painter.MoveTo(PositionAt(trailStart));
+                for (var i = 1; i <= segments; i++)
+                    painter.LineTo(RibbonEdge(i / (float)segments, 1f));
+                for (var i = segments; i >= 1; i--)
+                    painter.LineTo(RibbonEdge(i / (float)segments, -1f));
                 painter.ClosePath();
                 painter.Fill();
+
+                Vector2 RibbonEdge(float u, float sign)
+                {
+                    var at = Mathf.Lerp(trailStart, trailEnd, u);
+                    var tangent = PositionAt(at + .003f) - PositionAt(at - .003f);
+                    return PositionAt(at) + Vector2.Perpendicular(tangent.normalized) * (width * u * u * sign);
+                }
+            }
+        }
+
+        private void DrawImpact(MeshGenerationContext context, Vector2 point, float elapsed, int seed)
+        {
+            var painter = context.painter2D;
+            var tuning = discordanceVisuals;
+            var gold = tuning.resonanceGold;
+            var progress = elapsed / Mathf.Max(.01f, tuning.meterImpactDuration);
+            var flash = 1f - Ease(progress * 2.15f);
+            var intensity = tuning.meterImpactIntensity;
+            var radius = tuning.meterImpactSize * .5f;
+            PaintGlow(context, point, radius * 1.8f, gold, flash * intensity);
+            // A wide, shallow contact flash collapses before the shards finish dispersing.
+            PaintDisc(painter, point, radius * flash * .28f, WhiteGold, flash * intensity);
+            var flare = tuning.meterFlareWidth * flash;
+            PaintStreak(painter, point - Vector2.right * flare, point + Vector2.right * flare * .25f,
+                4f * flash, gold, flash * intensity);
+
+            for (var i = 0; i < tuning.impactBurstParticleCount; i++)
+            {
+                var id = seed * 37f + i;
+                var angle = (i + .7f * Hash(id)) / tuning.impactBurstParticleCount * Mathf.PI * 2f;
+                var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                var lifetime = Mathf.Lerp(.53f, 1.12f, Hash(id + .2f));
+                var age = progress / lifetime;
+                if (age >= 1f) continue;
+                var fade = 1f - age;
+                var tip = point + direction * (radius * .12f + tuning.impactBurstSpread * Ease(age) * Mathf.Lerp(.5f, 1f, Hash(id + .4f)));
+                var tail = tip - direction * tuning.impactStreakLength * Mathf.Lerp(.4f, 1f, Hash(id + .6f)) * fade * Ease(age * 5f);
+                PaintStreak(painter, tail, tip, Mathf.Lerp(1.2f, 3.5f, Hash(id + .8f)) * fade,
+                    Color.Lerp(gold, WhiteGold, Hash(id + 1.1f)), intensity * fade);
+            }
+
+            var residual = tuning.residualSparkleLifetime > 0f ? 1f - Ease(elapsed / tuning.residualSparkleLifetime) : 0f;
+            PaintGlow(context, point, radius * .6f, gold, residual * intensity * .32f);
+            PaintSparkle(painter, point + new Vector2(3f, -5f), radius * .2f * residual, gold, residual * intensity);
+        }
+
+        private static Color WithOpacity(Color tint, float opacity)
+        {
+            tint.a *= Mathf.Clamp01(opacity);
+            return tint;
+        }
+
+        private static void PaintGlow(MeshGenerationContext context, Vector2 centre, float radius, Color tint, float opacity)
+        {
+            if (radius <= 0f || opacity <= .005f) return;
+            const int segments = 24;
+            const int rings = 4;
+            var mesh = context.Allocate(1 + segments * rings, segments * (3 + (rings - 1) * 6));
+            AddVertex(centre, opacity);
+            for (var ring = 1; ring <= rings; ring++)
+            {
+                var u = ring / (float)rings;
+                for (var i = 0; i < segments; i++)
+                {
+                    var angle = i * Mathf.PI * 2f / segments;
+                    AddVertex(centre + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (radius * u),
+                        opacity * (1f - u) * (1f - u));
+                    var current = (ushort)(1 + (ring - 1) * segments + i);
+                    var next = (ushort)(1 + (ring - 1) * segments + (i + 1) % segments);
+                    mesh.SetNextIndex(ring == 1 ? (ushort)0 : (ushort)(current - segments));
+                    mesh.SetNextIndex(current);
+                    mesh.SetNextIndex(next);
+                    if (ring == 1) continue;
+                    mesh.SetNextIndex((ushort)(current - segments));
+                    mesh.SetNextIndex(next);
+                    mesh.SetNextIndex((ushort)(next - segments));
+                }
+            }
+
+            void AddVertex(Vector2 point, float alpha) => mesh.SetNextVertex(new Vertex
+            {
+                position = new Vector3(point.x, point.y, Vertex.nearZ),
+                tint = WithOpacity(tint, alpha)
+            });
+        }
+
+        private static void PaintDisc(Painter2D painter, Vector2 centre, float radius, Color tint, float opacity)
+        {
+            if (radius <= 0f || opacity <= .005f) return;
+            painter.fillColor = WithOpacity(tint, opacity);
+            painter.BeginPath();
+            painter.Arc(centre, radius, 0f, 360f);
+            painter.ClosePath();
+            painter.Fill();
+        }
+
+        private static void PaintStreak(Painter2D painter, Vector2 start, Vector2 end, float width, Color tint, float opacity)
+        {
+            if (width <= 0f || opacity <= .005f || (end - start).sqrMagnitude < .01f) return;
+            painter.strokeColor = WithOpacity(tint, opacity);
+            painter.lineWidth = width;
+            painter.lineCap = LineCap.Round;
+            painter.BeginPath();
+            painter.MoveTo(start);
+            painter.LineTo(end);
+            painter.Stroke();
+        }
+
+        private static void PaintSparkle(Painter2D painter, Vector2 centre, float radius, Color tint, float opacity, float rotation = 0f)
+        {
+            if (radius <= 0f || opacity <= .005f) return;
+            painter.fillColor = WithOpacity(tint, opacity);
+            painter.BeginPath();
+            painter.MoveTo(Point(0));
+            for (var i = 1; i < 8; i++) painter.LineTo(Point(i));
+            painter.ClosePath();
+            painter.Fill();
+
+            Vector2 Point(int i)
+            {
+                var angle = i * Mathf.PI * .25f + rotation;
+                var reach = radius * (i % 2 == 0 ? 1f : .27f) * (i % 4 == 2 ? .83f : 1f);
+                return centre + new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)) * reach;
             }
         }
 

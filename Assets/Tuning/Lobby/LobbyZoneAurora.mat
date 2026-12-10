@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: LobbyZoneAurora
+  m_Shader: {fileID: 4800000, guid: 5c52a60e1b9189491a6395a09559bf4c, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _CrestIntensity: 0.16
+    m_Colors:
+    - _Geometry: {r: 1.35, g: 0.85, b: 0.24, a: 0.12}
+    - _Highlight: {r: 0.95, g: 0.89, b: 0.81, a: 1}
+    - _Rings: {r: 1, g: 2.8, b: 0.19, a: 0.17}
+    - _State: {r: 0, g: 0, b: 0, a: 1}
+    - _Style: {r: 1.1, g: 0.2, b: 0.85, a: 4}
+    - _ZoneTint: {r: 0.94, g: 0.50999993, b: 0.41999996, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

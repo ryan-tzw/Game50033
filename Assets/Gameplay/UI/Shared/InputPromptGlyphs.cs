@@ -11,6 +11,20 @@ namespace Game50033
 
     internal static class InputPromptGlyphs
     {
+        internal static string ExpandInline(string text, PromptControllers controllers) =>
+            text.Replace("[Dodge]", InlineAlternatives("Space", "XboxRT", "PSR2", controllers))
+                .Replace("[Inspect]", InlineAlternatives("Tab", "XboxLT", "PSL2", controllers));
+
+        private static string InlineAlternatives(string key, string xbox, string playStation, PromptControllers controllers)
+        {
+            var text = InlineSprite(key);
+            if ((controllers & PromptControllers.Xbox) != 0) text += " / " + InlineSprite(xbox);
+            if ((controllers & PromptControllers.PlayStation) != 0) text += " / " + InlineSprite(playStation);
+            return text;
+        }
+
+        private static string InlineSprite(string name) => $"<sprite=\"TutorialInputIcons\" name=\"{name}\">";
+
         internal static VisualElement Navigation(CrescendoUiTheme theme, bool horizontal, string caption)
         {
             var hint = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -84,10 +98,19 @@ namespace Game50033
         {
             get
             {
+                var controllers = PresentControllers;
+                return controllers == PromptControllers.None ? PromptControllers.Xbox : controllers;
+            }
+        }
+
+        internal static PromptControllers PresentControllers
+        {
+            get
+            {
                 var controllers = PromptControllers.None;
                 foreach (var pad in Gamepad.all)
                     if (pad.enabled) controllers |= pad is DualShockGamepad ? PromptControllers.PlayStation : PromptControllers.Xbox;
-                return controllers == PromptControllers.None ? PromptControllers.Xbox : controllers;
+                return controllers;
             }
         }
 
@@ -150,7 +173,12 @@ namespace Game50033
         internal static void RefreshAlternatives(VisualElement host, string key, string face, CrescendoUiTheme theme)
         {
             if (host == null) return;
-            var controllers = ConnectedControllers;
+            RefreshAlternatives(host, key, face, theme, ConnectedControllers);
+        }
+
+        internal static void RefreshAlternatives(VisualElement host, string key, string face, CrescendoUiTheme theme,
+            PromptControllers controllers)
+        {
             if (host.userData is PromptControllers previous && previous == controllers) return;
             host.userData = controllers;
             host.Clear();
@@ -162,6 +190,38 @@ namespace Game50033
                 host.Add(badge);
             }
             host.Add(Badge(key, theme, false));
+        }
+
+        internal static void RefreshPausePrompts(VisualElement host, CrescendoUiTheme theme, PromptControllers controllers)
+        {
+            host.Clear();
+            host.Add(Badge("Esc", theme, false));
+            if (controllers == PromptControllers.None) return;
+
+            var badge = Badge(null, theme, true);
+            var menu = new VisualElement { name = "controller-menu", pickingMode = PickingMode.Ignore };
+            menu.AddToClassList("input-prompt-symbol");
+            menu.generateVisualContent += context =>
+            {
+                var bounds = menu.contentRect;
+                if (bounds.width <= 0f) return;
+                var center = bounds.center;
+                var painter = context.painter2D;
+                painter.strokeColor = theme.Cream;
+                painter.lineWidth = bounds.width * 0.075f;
+                var half = bounds.width * 0.225f;
+                var pitch = bounds.width * 0.15f;
+                painter.BeginPath();
+                for (int i = -1; i <= 1; i++)
+                {
+                    var y = center.y + i * pitch;
+                    painter.MoveTo(new Vector2(center.x - half, y));
+                    painter.LineTo(new Vector2(center.x + half, y));
+                }
+                painter.Stroke();
+            };
+            badge.Add(menu);
+            host.Add(badge);
         }
 
         private static VisualElement Badge(string text, CrescendoUiTheme theme, bool face)

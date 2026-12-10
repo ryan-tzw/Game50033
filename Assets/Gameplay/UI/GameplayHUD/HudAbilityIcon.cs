@@ -25,13 +25,16 @@ namespace Game50033
         private readonly InteractionBadge _revBadge;
         private readonly InteractionBadge _resBadge;
         private GameplayHudTuning _tuning;
+        private Color _accent;
+        private StyleMaterialDefinition _artPalette;
+        private StyleMaterialDefinition _borderPalette;
+        private bool _coolingDown;
         private float _size;
         private float _fraction = -1;
         private float _wipeOpacity;
         private int _timer = -1;
         private int _chargeCount = -1;
         private bool _deployed;
-        private int _maxCharges = -1;
         private bool _supported = true;
         private bool _spacePrompt;
 
@@ -139,20 +142,18 @@ namespace Game50033
 
         public void SetAppearance(Color accent, Texture2D artwork, Material palette, bool dodge, string prompt, VectorImage image, bool circularPrompt, bool playStation = false)
         {
-            _background.SetAppearance(_tuning, accent);
+            _accent = accent;
             _symbol.image = artwork;
             _symbol.tintColor = dodge ? _tuning.dodgeTint : Color.white;
-            _symbol.style.unityMaterial = new StyleMaterialDefinition(dodge ? null : palette);
+            _artPalette = new StyleMaterialDefinition(dodge ? null : palette);
+            _borderPalette = new StyleMaterialDefinition((Material)null);
             if (!dodge && palette != null)
             {
                 var borderMaterial = MaterialDefinition.FromMaterial(palette);
                 borderMaterial.SetFloat("_PaletteLayer", 2f);
-                _border.style.unityMaterial = new StyleMaterialDefinition(borderMaterial);
+                _borderPalette = new StyleMaterialDefinition(borderMaterial);
             }
-            else
-            {
-                _border.style.unityMaterial = new StyleMaterialDefinition((Material)null);
-            }
+            ApplyAppearance();
             var promptOutline = _compactFrame.style.display == DisplayStyle.Flex
                 ? _tuning.Foreground : Color.Lerp(accent, _tuning.Foreground, 0.75f);
             _prompt.style.borderTopColor = _prompt.style.borderBottomColor =
@@ -182,7 +183,21 @@ namespace Game50033
             _promptImage.vectorImage = image;
             _promptImage.style.display = image != null && !_spacePrompt ? DisplayStyle.Flex : DisplayStyle.None;
             _prompt.MarkDirtyRepaint();
+        }
+
+        private void ApplyAppearance()
+        {
+            var unpaletted = new StyleMaterialDefinition { keyword = StyleKeyword.None };
+            _symbol.style.unityMaterial = _coolingDown ? unpaletted : _artPalette;
+            _border.style.unityMaterial = _coolingDown ? unpaletted : _borderPalette;
             _symbol.MarkDirtyRepaint();
+            _background.SetAppearance(_tuning, _accent, _coolingDown);
+            if (_compactFrame.style.display != DisplayStyle.Flex) return;
+
+            var outline = _coolingDown ? new Color(.65f, .65f, .65f) : _tuning.Foreground;
+            var frame = _compactFrame.style;
+            frame.borderTopColor = frame.borderBottomColor = frame.borderLeftColor = frame.borderRightColor = outline;
+            _face.style.backgroundColor = _coolingDown ? HudAccentGradient.ToGrayscale(_tuning.Ink) : _tuning.Ink;
         }
 
         internal void SetInteractionBadges(AbilityInteraction interactions, AbilityInteraction conditional = AbilityInteraction.None)
@@ -217,10 +232,17 @@ namespace Game50033
             _countdown.style.display = _charges.style.display = DisplayStyle.None;
         }
 
-        internal void SetAttachedState(PlayerAbilityState state, bool canRecast)
+        internal void SetCombatState(PlayerAbilityState state, bool showReady, int? displayedCharges = null)
         {
-            var ready = canRecast || state.MaxCharges > 0 && state.Charges > 0;
-            ApplyState(state, ready);
+            var ready = showReady || state.MaxCharges > 0 && state.Charges > 0;
+            var coolingDown = state.Supported && !ready && state.Remaining > 0f;
+            if (_coolingDown != coolingDown)
+            {
+                _coolingDown = coolingDown;
+                ApplyAppearance();
+                _wipe.MarkDirtyRepaint();
+            }
+            ApplyState(state, _attached && ready, displayedCharges);
         }
 
         internal void SetRechargeFlash(float amount)
@@ -241,7 +263,7 @@ namespace Game50033
 
         public void SetState(PlayerAbilityState state) => ApplyState(state);
 
-        private void ApplyState(PlayerAbilityState state, bool ready = false)
+        private void ApplyState(PlayerAbilityState state, bool ready = false, int? displayedCharges = null)
         {
             if (_deployed != state.Deployed)
             {
@@ -270,11 +292,12 @@ namespace Game50033
             }
             // keep zero legible through most of the final second, then fade faster near the end.
             _countdown.style.opacity = timer == 0 ? Mathf.Sqrt(state.Remaining) : 1f;
-            if (_chargeCount != state.Charges || _maxCharges != state.MaxCharges)
+            var count = displayedCharges ?? (state.MaxCharges > 1 ? state.Charges : -1);
+            if (_chargeCount != count)
             {
-                _chargeCount = state.Charges; _maxCharges = state.MaxCharges;
-                _charges.text = state.MaxCharges > 1 ? state.Charges.ToString() : string.Empty;
-                _charges.style.color = state.Charges == 0 ? (_tuning.Theme != null ? _tuning.Theme.MutedText : new Color(0.4f, 0.4f, 0.45f)) : _tuning.Foreground;
+                _chargeCount = count;
+                _charges.text = count >= 0 ? count.ToString(CultureInfo.InvariantCulture) : string.Empty;
+                _charges.style.color = count == 0 ? (_tuning.Theme != null ? _tuning.Theme.MutedText : new Color(0.4f, 0.4f, 0.45f)) : _tuning.Foreground;
             }
         }
 
@@ -285,7 +308,7 @@ namespace Game50033
             var size = _wipe.contentRect.size;
             var center = size * 0.5f;
             var radius = size.magnitude * 0.5f + 2;
-            painter.fillColor = new Color(0, 0, 0.015f, _wipeOpacity);
+            painter.fillColor = new Color(0, 0, _coolingDown ? 0f : 0.015f, _wipeOpacity);
             painter.BeginPath();
             if (_fraction >= 0.999f)
             {

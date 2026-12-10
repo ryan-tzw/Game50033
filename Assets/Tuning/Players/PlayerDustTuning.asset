@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 505fa9a1edb59976e890e1f7542bd6c1, type: 3}
+  m_Name: PlayerDustTuning
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.PlayerDustTuning
+  material: {fileID: 2100000, guid: 5664bf68c8e179690b72aea5ffba4f21, type: 2}
+  walkingEnabled: 1
+  walkingRate: 7
+  dodgeEnabled: 1
+  dodgeBurstCount: 12
+  dodgeTrailRate: 12
+  dodgeBurstSizeMultiplier: 1.6
+  dodgeTrailSizeMultiplier: 1.25
+  dodgeBurstArcRadius: 0.28
+  dodgeBurstArcAngle: 150
+  dodgeBurstLifetime: 0.62
+  dodgeBurstOpacity: 0.65
+  dodgeBurstBackwardSpeed: 1.8
+  dodgeBurstVerticalScale: 0.62
+  color: {r: 0.73333335, g: 0.7019608, b: 0.6313726, a: 1}
+  opacity: 0.48
+  lifetime: 0.34
+  lifetimeVariation: {x: 0.75, y: 1.25}
+  size: 0.28
+  sizeVariation: {x: 0.55, y: 1.35}
+  heightAboveFeet: 0.045
+  spawnSpread: 0.05
+  backwardSpeed: 0.55
+  lateralSpeed: 0.42
+  riseSpeed: 0.28
+  drag: 3.8

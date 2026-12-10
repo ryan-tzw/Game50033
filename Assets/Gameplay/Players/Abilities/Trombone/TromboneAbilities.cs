@@ -311,14 +311,7 @@ namespace Game50033
             {
                 var centre = origin + _specialDirection * (length * .5f);
                 centre.y = 0f;
-                var footprint = new ReverberationFieldShape
-                {
-                    kind = ReverberationFieldShapeKind.Capsule,
-                    direction = new Vector2(_specialDirection.x, _specialDirection.z),
-                    outerRadius = width * .5f,
-                    halfLength = length * .5f,
-                    stretchFactor = 1f
-                };
+                var footprint = ReverberationFieldShape.Capsule(_specialDirection, width, length);
                 var replay = new TromboneLaser.LaserReplay(Player, tuning, origin, _specialDirection, length,
                     width, _specialDamage, _specialPressure, hitTerrain);
                 var field = Instantiate(specialReverberationPrefab, centre, Quaternion.identity);

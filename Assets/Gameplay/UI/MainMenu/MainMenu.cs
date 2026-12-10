@@ -1,14 +1,13 @@
 namespace Game50033
 {
     using UnityEngine;
-    using UnityEngine.Audio;
     using UnityEngine.UIElements;
 
     /// <summary>
-    /// Play opens the mode picker, then the story intro and lobby. Settings holds volume sliders.
+    /// Play opens the mode picker, then the story intro and lobby. Settings holds audio and gameplay options.
     /// Quit closes the game. Works with no joined players: UI Toolkit reads the project-wide UI actions, so
     /// any keyboard, mouse or gamepad can drive it. An option is always focused (Start by default), so a
-    /// controller only needs up/down and confirm; mouse hover is never required.
+    /// controller can navigate and confirm without mouse hover.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(UIDocument))]
@@ -16,8 +15,6 @@ namespace Game50033
     {
         [Tooltip("Run order asset; Start loads its intro scene, or its lobby scene when no intro is set.")]
         [SerializeField] private GameFlow flow;
-        [Tooltip("Mixer whose exposed volume parameters the Settings sliders drive.")]
-        [SerializeField] private AudioMixer mixer;
         [SerializeField] private MainMenuTuning tuning;
 
         private VisualElement _mainPanel;
@@ -27,10 +24,6 @@ namespace Game50033
         private Button _start;
         private Button _settings;
         private Button _quit;
-        private Button _back;
-        private Slider _master;
-        private Slider _music;
-        private Slider _sfx;
         private VisualElement _hint, _menuButtons;
         private Label _hintAction;
         private bool _showingSettings;
@@ -44,8 +37,8 @@ namespace Game50033
         private int _logoRevision;
         private int _logoThemeRevision;
 
-        private CrescendoPanelTransition _settingsTransition;
         private CrescendoPanelTransition _modeTransition;
+        private SettingsPanel _settingsView;
 
         private void OnEnable()
         {
@@ -61,17 +54,13 @@ namespace Game50033
             _start = root.Q<Button>("start");
             _settings = root.Q<Button>("settings");
             _quit = root.Q<Button>("quit");
-            _back = root.Q<Button>("back");
-            _master = root.Q<Slider>("master-volume");
-            _music = root.Q<Slider>("music-volume");
-            _sfx = root.Q<Slider>("sfx-volume");
             _hint = root.Q("hint");
             _hintAction = _hint.Q<Label>("hint-action");
             _menuButtons = _hint.Q("menu-buttons");
             _logo = root.Q("logo");
             if (_mainPanel == null || _settingsPanel == null || _modePanel == null || _bandPractice == null
                 || _fullSet == null || _modeBack == null || _start == null || _settings == null || _quit == null
-                || _back == null || _master == null || _music == null || _sfx == null || _logo == null || tuning == null
+                || _settingsPanel.Q("settings-host") == null || _logo == null || tuning == null
                 || tuning.theme == null || tuning.decorations == null)
             {
                 Debug.LogError("MainMenu could not find its elements in the UXML.", this);
@@ -83,8 +72,7 @@ namespace Game50033
             RefreshLogo();
             _logo.parent.RegisterCallback<GeometryChangedEvent>(ResizeLogo);
             _focusNote = StyleScreen(root, controls, tuning);
-            _settingsTransition = new CrescendoPanelTransition(root.Q("settings-panel"), tuning.decorations.transitions, tuning.theme.Coral);
-            _settingsTransition.Reset(false);
+            _settingsView = new SettingsPanel(root.Q("settings-host"), _hint.Q("hint-adjust"), controls, tuning);
             _modeTransition = new CrescendoPanelTransition(_modePanel, tuning.decorations.transitions, tuning.theme.Coral);
             _modeTransition.Reset(false);
 
@@ -94,13 +82,10 @@ namespace Game50033
             _modeBack.clicked += CloseModes;
             _settings.clicked += OpenSettings;
             _quit.clicked += Quit;
-            _back.clicked += CloseSettings;
+            _settingsView.Back.clicked += CloseSettings;
             root.RegisterCallback<NavigationCancelEvent>(HandleCancel);
 
-            VolumeSettings.ApplyAll(mixer);
-            BindSlider(_master, root.Q<Label>("master-value"), VolumeSettings.Channel.Master, controls);
-            BindSlider(_music, root.Q<Label>("music-value"), VolumeSettings.Channel.Music, controls);
-            BindSlider(_sfx, root.Q<Label>("sfx-value"), VolumeSettings.Channel.Sfx, controls);
+            VolumeSettings.ApplyAll(tuning.mixer);
 
             ShowPanel(settings: false, _start);
         }
@@ -108,9 +93,7 @@ namespace Game50033
         private static CrescendoMenuControls.FloatingNote StyleScreen(VisualElement root, CrescendoMenuControls controls, MainMenuTuning tuning)
         {
             controls.DecorateCard(root.Q("main-panel"), root.Q("main-options"));
-            controls.DecorateCard(root.Q("settings-panel"), root.Q("settings-options"));
             controls.DecorateCard(root.Q("mode-panel"), root.Q("mode-options"));
-            controls.StyleHeading(root.Q<Label>("settings-title"));
             controls.StyleHeading(root.Q<Label>("mode-title"));
             controls.AddHighlight(root.Q<Button>("band-practice"));
             controls.AddHighlight(root.Q<Button>("full-set"));
@@ -123,7 +106,6 @@ namespace Game50033
             controls.StyleButton(root.Q<Button>("start"), "play", 1.25f);
             controls.StyleButton(root.Q<Button>("settings"), "settings", 1.25f);
             controls.StyleButton(root.Q<Button>("quit"), "log-out", 1.25f);
-            controls.StyleButton(root.Q<Button>("back"), "arrow-left");
             var hint = root.Q("hint");
             hint.Insert(0, InputPromptGlyphs.Navigation(tuning.theme, false, "Move"));
             var adjust = InputPromptGlyphs.Navigation(tuning.theme, true, "Adjust");
@@ -143,17 +125,10 @@ namespace Game50033
             root.Q("main-panel").style.display = settings || modes ? DisplayStyle.None : DisplayStyle.Flex;
             root.Q("settings-overlay").style.display = settings ? DisplayStyle.Flex : DisplayStyle.None;
             root.Q("mode-panel").style.display = modes ? DisplayStyle.Flex : DisplayStyle.None;
+            var settingsView = new SettingsPanel(root.Q("settings-host"), root.Q("hint-adjust"), controls, tuning, persist: false);
+            if (settings) settingsView.ShowPreview();
             UpdateHints(root.Q("hint"), root.Q("menu-buttons"), root.Q<Label>("hint-action"), tuning.theme, settings);
-            foreach (var (channel, volume) in new[] { ("master", 0.8f), ("music", 0.65f), ("sfx", 0.9f) })
-            {
-                var slider = root.Q<Slider>(channel + "-volume");
-                var label = root.Q<Label>(channel + "-value");
-                controls.StyleSlider(slider, label);
-                slider.SetValueWithoutNotify(volume);
-                label.text = $"{Mathf.RoundToInt(volume * 100f)}%";
-                slider.RegisterValueChangedCallback(evt => label.text = $"{Mathf.RoundToInt(evt.newValue * 100f)}%");
-            }
-            var focus = root.Q(settings ? "master-volume" : modes ? "band-practice" : "start");
+            var focus = settings ? settingsView.Audio : root.Q(modes ? "band-practice" : "start");
             focus.schedule.Execute(focus.Focus);
             return () => note.Update(Time.unscaledTime);
         }
@@ -168,7 +143,7 @@ namespace Game50033
             _modeBack.clicked -= CloseModes;
             _settings.clicked -= OpenSettings;
             _quit.clicked -= Quit;
-            _back.clicked -= CloseSettings;
+            if (_settingsView != null) _settingsView.Back.clicked -= CloseSettings;
             VolumeSettings.Save();
         }
 
@@ -194,50 +169,24 @@ namespace Game50033
 
         private void ResizeLogo(GeometryChangedEvent change) => _controls.FitLogo(_logo, change.newRect.width);
 
-        private void BindSlider(Slider slider, Label value, VolumeSettings.Channel channel, CrescendoMenuControls controls)
-        {
-            controls.StyleSlider(slider, value);
-            slider.lowValue = 0f;
-            slider.highValue = 1f;
-            slider.SetValueWithoutNotify(VolumeSettings.Get(channel));
-            value.text = $"{Mathf.RoundToInt(slider.value * 100f)}%";
-            slider.RegisterValueChangedCallback(evt =>
-            {
-                VolumeSettings.Set(mixer, channel, evt.newValue);
-                value.text = $"{Mathf.RoundToInt(evt.newValue * 100f)}%";
-            });
-            // left/right steps by the tuning's volume step (the built-in step is 1%, too slow on a controller);
-            // up/down still moves focus.
-            slider.RegisterCallback<NavigationMoveEvent>(evt =>
-            {
-                var direction = evt.direction == NavigationMoveEvent.Direction.Left ? -1f
-                    : evt.direction == NavigationMoveEvent.Direction.Right ? 1f : 0f;
-                if (direction == 0f) return;
-                var step = tuning != null ? tuning.volumeStep : 0.1f;
-                slider.value = Mathf.Clamp01(Mathf.Round((slider.value + direction * step) / step) * step);
-                evt.StopImmediatePropagation();
-            }, TrickleDown.TrickleDown);
-        }
-
         private void ShowPanel(bool settings, Focusable focus)
         {
             _mainPanel.style.display = settings ? DisplayStyle.None : DisplayStyle.Flex;
             if (settings)
             {
                 _settingsPanel.style.display = DisplayStyle.Flex;
-                _settingsTransition.SetVisible(true);
+                _settingsView.Open();
             }
             else
             {
-                _settingsTransition.SetVisible(false,
-                    afterClose: () => _settingsPanel.style.display = DisplayStyle.None);
+                _settingsView.Close(() => _settingsPanel.style.display = DisplayStyle.None);
             }
             _showingSettings = settings;
             _menuButtons.userData = null;
             UpdateHints(_hint, _menuButtons, _hintAction, tuning.theme, settings);
             _defaultFocus = focus;
             // focus after layout so the newly shown panel can take it.
-            _hint.schedule.Execute(() => focus.Focus());
+            if (!settings) _hint.schedule.Execute(() => focus.Focus());
         }
 
         private void RefreshHintButtons() => InputPromptGlyphs.RefreshAlternatives(_menuButtons,
@@ -254,7 +203,7 @@ namespace Game50033
         {
             if (GameManager.IsSceneLoading) return;
             if (_audio != null) _audio.PlaySettingsOpen();
-            ShowPanel(settings: true, _master);
+            ShowPanel(settings: true, _settingsView.Audio);
         }
 
         private void CloseSettings()
@@ -302,9 +251,8 @@ namespace Game50033
         {
             if (_loading || !_showingModes) return;
             if (_audio != null) _audio.PlayConfirm();
-            // the story intro plays first when the flow names one; it loads the lobby when it ends.
             var next = flow == null ? SceneNames.Lobby
-                : string.IsNullOrEmpty(flow.introScene) ? flow.lobbyScene : flow.introScene;
+                : GameplaySettings.SkipIntro || string.IsNullOrEmpty(flow.introScene) ? flow.lobbyScene : flow.introScene;
             _loading = GameManager.LoadSceneAsync(next, flow != null ? flow.transitions : null);
             if (!_loading) return;
             GameSession.SelectMode(mode);
@@ -322,5 +270,6 @@ namespace Game50033
             Application.Quit();
 #endif
         }
+
     }
 }

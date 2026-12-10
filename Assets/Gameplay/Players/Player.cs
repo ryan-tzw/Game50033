@@ -152,7 +152,6 @@ namespace Game50033
             Health.Initialize();
             Health.Downed += HandleDowned;
             _initialized = true;
-            ResonanceAttackAccent.AttachPlayer(this);
         }
 
         private void ExecuteAbility(PlayerAbility ability)
@@ -390,7 +389,7 @@ namespace Game50033
             Movement.CancelDisplacement();
             Movement.ReadInput(Vector2.zero);
             Movement.StopEntrance();
-            if (Abilities != null) Abilities.Cancel();
+            Abilities?.InterruptForDamage();
         }
 
         // Called by GameManager at encounter entry, on a playable victory, and on return to the lobby.

@@ -158,7 +158,7 @@ MonoBehaviour:
     windup: 0.2
     active: 0.2
     recovery: 0.28
-    cooldown: 0.5
+    cooldown: 0
     damage: 36
     empowermentMultiplier: 1.5
     empowermentCharges: 2

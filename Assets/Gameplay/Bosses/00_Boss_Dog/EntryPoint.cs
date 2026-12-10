@@ -28,6 +28,7 @@ namespace Game50033
         private bool _triggered;
         private bool _waitingForArenaView;
         private bool _entrancePrepared;
+        private bool _walkingIn;
         private float WalkSpeedLimit => Mathf.Max(0.1f, tuning.walkSpeed);
         private float TargetWalkDuration => Mathf.Max(0.1f, tuning.WalkTiming.entranceWalkDuration);
 
@@ -39,17 +40,17 @@ namespace Game50033
 
         private void OnEnable()
         {
-            _camera.FocusReached += PrepareEntrance;
-            _camera.FocusHoldEnded += StagePartyIfNeeded;
+            _camera.FocusReached += BeginWalkIn;
             _camera.FocusFinished += HandleArenaViewReady;
         }
 
         private void OnDisable()
         {
-            _camera.FocusReached -= PrepareEntrance;
-            _camera.FocusHoldEnded -= StagePartyIfNeeded;
+            _camera.FocusReached -= BeginWalkIn;
             _camera.FocusFinished -= HandleArenaViewReady;
             StopAllCoroutines();
+            _camera.CancelBossReveal();
+            if (_encounter) _encounter.EndIntroProtection();
             RestoreEntrance();
             ReleasePlayers();
         }
@@ -69,15 +70,24 @@ namespace Game50033
             _camera.HoldAt(cameraLockCoordinates);
             _waitingForArenaView = true;
             var reveal = tuning.intros[1];
+            if (_encounter) _encounter.BeginIntroProtection();
             bossPrefab.PlayIntro();
-            _camera.FocusOn(bossPrefab.transform, reveal.panTime, reveal.focusTime);
+            _camera.FocusOnBoss(bossPrefab.transform, reveal.panTime, reveal.focusTime, _encounter?.CreateBossReveal(bossPrefab));
         }
 
         private void HandleArenaViewReady()
         {
             if (!_waitingForArenaView) return;
-            PrepareEntrance();
+            BeginWalkIn();
             _waitingForArenaView = false;
+        }
+
+        private void BeginWalkIn()
+        {
+            if (!_waitingForArenaView || _walkingIn) return;
+            _walkingIn = true;
+            PrepareEntrance();
+            StagePartyIfNeeded();
             StartCoroutine(WalkAllPlayers());
         }
 
@@ -105,8 +115,7 @@ namespace Game50033
 
         private void StagePartyIfNeeded()
         {
-            if (!_waitingForArenaView || walkInStaging == null) return;
-            PrepareEntrance();
+            if (walkInStaging == null) return;
             var reach = TargetWalkDuration * WalkSpeedLimit * GetTravelFactor(out _, out _);
             for (var i = 0; i < _lockedPlayers.Count; i++)
             {
@@ -155,7 +164,8 @@ namespace Game50033
                 var spot = arenaSpawnPosition.position + LaneOffset(i);
                 StartCoroutine(WalkToSlot(_lockedPlayers[i], spot, () => arrived++));
             }
-            yield return new WaitUntil(() => arrived >= count);
+            yield return new WaitUntil(() => SoundCue.IsChangingScene || (arrived >= count && !_waitingForArenaView));
+            if (SoundCue.IsChangingScene) yield break;
 
             RestoreEntrance();
             arenaCollider.gameObject.SetActive(true);

@@ -62,10 +62,12 @@ namespace Game50033
             button.Add(label);
         }
 
-        internal void AddHighlight(VisualElement control)
+        internal void AddHighlight(VisualElement control) => AddHighlight(control, _theme, _decorations);
+
+        internal static void AddHighlight(VisualElement control, CrescendoUiTheme theme, CrescendoUiPlaygroundTuning decorations)
         {
             var highlight = CrescendoDecorations.Strip(new Label { pickingMode = PickingMode.Ignore },
-                _decorations.highlight, CrescendoDecorations.Alpha(_theme.Coral, 0.36f));
+                decorations.highlight, CrescendoDecorations.Alpha(theme.Coral, 0.36f));
             highlight.AddToClassList("crescendo-menu-highlight");
             control.hierarchy.Insert(0, highlight);
         }

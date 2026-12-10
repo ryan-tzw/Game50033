@@ -56,7 +56,7 @@ MonoBehaviour:
   introWalkSpeed: 1.8
   introPlayerSpacing: 0.72
   introCameraSize: 2.65
-  introRevealDuration: 1.1
+  introRevealDuration: 2.4
   doorCloseDuration: 1.05
   doorCloseCurve:
     serializedVersion: 2

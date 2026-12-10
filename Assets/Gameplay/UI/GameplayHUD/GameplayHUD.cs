@@ -33,6 +33,7 @@ namespace Game50033
         private bool _resultsLayout;
         private int _appliedRevision = -1;
         private InstrumentAbilitiesView _abilitiesView;
+        internal InstrumentAbilitiesView InspectionView => _abilitiesView;
 
         private void Start()
         {

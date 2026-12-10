@@ -151,7 +151,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.MainMenu
   flow: {fileID: 11400000, guid: 14ca858943e43894ebb232cc56125d45, type: 2}
-  mixer: {fileID: 24100000, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
   tuning: {fileID: 11400000, guid: 1b0be99f29b6c0543977b544c8a4f376, type: 2}
 --- !u!114 &1365308285
 MonoBehaviour:

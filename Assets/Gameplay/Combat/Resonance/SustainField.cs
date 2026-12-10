@@ -14,17 +14,16 @@ namespace Game50033
         [SerializeField, Min(0.01f)] private float duration = 3f;
         [SerializeField, Min(.01f)] private float debuffDuration = 3f;
         [SerializeField] private LayerMask hitMask = ~0;
-        // Previous visual reference
-        [SerializeField] private ReverberationEnergyField energyFieldPrefab;
-
-        private ReverberationEnergyField _visual;
-        private ReverberationReceptor _marker;
+        private ResonanceActivationVisual _visual;
         private ResonanceVisualTuning _visuals;
+        private ReverberationFieldShape _shape;
+        private Vector3[] _edges;
+        private float _reach;
         private readonly HashSet<IHittable> _overlapping = new();
         private Collider[] _overlaps = new Collider[16];
         private GameManager _flow;
-        private float _strength;
         private float _damageStrength;
+        private ResonanceHitSource _hitSource;
         private float _expiresAt;
         private bool _finished;
 
@@ -40,11 +39,16 @@ namespace Game50033
 
         public void Initialize(Player creator, Player resonator, float strength = 1f, ResonanceVisualTuning visuals = null)
         {
-            Initialize(creator, resonator, strength, visuals, 1f);
+            Initialize(creator, resonator, strength, visuals, 1f, new ReverberationFieldShape
+            {
+                kind = ReverberationFieldShapeKind.Circle,
+                outerRadius = radius * strength,
+                stretchFactor = 1f
+            });
         }
 
         internal void Initialize(Player creator, Player resonator, float strength, ResonanceVisualTuning visuals,
-            float damageMultiplier)
+            float damageMultiplier, ReverberationFieldShape footprint, Vector3[] edges = null, ResonanceHitSource hitSource = null)
         {
             if (creator == null)
             {
@@ -69,36 +73,19 @@ namespace Game50033
 
             _visuals = visuals;
             _flow = FindFirstObjectByType<GameManager>();
+            _hitSource = hitSource;
             Creator = creator;
             SourcePlayer = resonator;
-            _strength = strength;
+            _shape = footprint;
+            _edges = edges ?? ReverberationOverlap.BuildEdges(footprint, out _, out _);
+            foreach (var edge in _edges) _reach = Mathf.Max(_reach, edge.sqrMagnitude);
+            _reach = Mathf.Sqrt(_reach);
             _damageStrength = strength * damageMultiplier;
             _expiresAt = Time.time + Mathf.Max(0.01f, duration);
 
-            if (energyFieldPrefab != null)
-            {
-                var ground = transform.position;
-                ground.y = 0f;
-                _visual = Instantiate(energyFieldPrefab, ground, Quaternion.identity);
-                _visual.transform.SetParent(transform, true);
-                _visual.SetShape(new ReverberationFieldShape
-                {
-                    kind = ReverberationFieldShapeKind.Circle,
-                    outerRadius = radius * _strength,
-                    stretchFactor = 1f
-                });
-                // activated sustain is gold so it does not read as an unused REV
-                var color = visuals != null ? visuals.sustain.fieldColor : creator.CharacterTint;
-                var background = visuals != null ? visuals.sustain.backgroundColor : Color.Lerp(Color.black, color, 0.35f);
-                _visual.ConfigureGameplayAppearance(color, background, Camera.main,
-                    _visual.GetSpawnAnimation(Time.time, 0f), _expiresAt, damageMultiplier > 1f ? 1.3f : 1f);
-                // unified mode: the aura already shows the damaging area
-                if (visuals == null || !visuals.UnifiedEnabled)
-                {
-                    _marker = ReverberationReceptor.Create(transform, visuals, ReverberationGlyph.Sustain, ground,
-                        radius * _strength, _expiresAt, true);
-                }
-            }
+            _visual = ResonanceActivationVisual.StandingWave(transform.position, visuals, _shape, _edges, _reach, duration,
+                damageMultiplier > 1f, creator.CharacterTint);
+            if (_flow) _flow.EncounterReset += End;
             SetVisualActive(true);
             ApplyDebuffs();
         }
@@ -127,9 +114,7 @@ namespace Game50033
 
             if (SourcePlayer == null || _flow != null && _flow.IsShowingResults || Time.time >= _expiresAt)
             {
-                _finished = true;
-                SetVisualActive(false);
-                Destroy(gameObject);
+                Finish(SourcePlayer != null && !(_flow != null && _flow.IsShowingResults) && Time.time >= _expiresAt);
                 return;
             }
 
@@ -138,25 +123,25 @@ namespace Game50033
 
         private void ApplyDebuffs()
         {
-            if (damagePerTick <= 0f || (_flow != null && _flow.IsShowingResults)) return;
+            if (_reach <= 0f || damagePerTick <= 0f || (_flow != null && _flow.IsShowingResults)) return;
             _overlapping.Clear();
             var centre = transform.position;
-            var damageRadius = radius * _strength;
             if (SourcePlayer.Session?.Debug.ShowHitboxes == true)
-                SourcePlayer.Session.Debug.RecordAttack(DebugAttackSnapshot.Capsule(centre, centre, damageRadius,
-                    live: true, reverberation: true));
+                SourcePlayer.Session.Debug.RecordAttack(DebugFootprint(centre));
 
             int count;
-            while ((count = Physics.OverlapSphereNonAlloc(centre, damageRadius, _overlaps, hitMask,
-                QueryTriggerInteraction.Ignore)) == _overlaps.Length)
+            while ((count = Physics.OverlapBoxNonAlloc(centre, Vector3.one * _reach, _overlaps,
+                Quaternion.identity, hitMask, QueryTriggerInteraction.Ignore)) == _overlaps.Length)
                 Array.Resize(ref _overlaps, _overlaps.Length * 2);
 
             for (int i = 0; i < count; i++)
             {
                 var hit = _overlaps[i];
                 var target = hit.GetComponentInParent<IHittable>();
-                if (target is not Behaviour owner || !owner.isActiveAndEnabled || !_overlapping.Add(target)
-                    || owner is BossHealth boss && (boss.IsDead || !boss.AcceptsHits)) continue;
+                if (target is not Behaviour owner || !owner.isActiveAndEnabled || _overlapping.Contains(target)
+                    || owner is BossHealth boss && (boss.IsDead || !boss.AcceptsHits)
+                    || !ReverberationOverlap.OverlapsGroundCollider(_edges, centre, hit)) continue;
+                _overlapping.Add(target);
 
                 var direction = hit.bounds.center - centre;
                 direction.y = 0f;
@@ -164,21 +149,51 @@ namespace Game50033
                 if (debuff == null) debuff = owner.gameObject.AddComponent<SustainDebuff>();
                 debuff.Refresh(target, owner, hit.transform, hit.transform.InverseTransformPoint(hit.bounds.center),
                     SourcePlayer, direction.sqrMagnitude > .0001f ? direction.normalized : Vector3.forward,
-                    _damageStrength, damagePerTick, tickInterval, debuffDuration, _visuals, _flow, GetInstanceID());
+                    _damageStrength, damagePerTick, tickInterval, debuffDuration, _visuals, _flow, this, _hitSource);
             }
+        }
+
+        internal void PulseTick()
+        {
+            if (!_finished && _visual) _visual.PulseTick();
+        }
+
+        private DebugAttackSnapshot DebugFootprint(Vector3 centre)
+        {
+            var direction = new Vector3(_shape.direction.x, 0f, _shape.direction.y);
+            if (direction.sqrMagnitude < .0001f) direction = Vector3.forward;
+            if (_shape.kind == ReverberationFieldShapeKind.Capsule)
+            {
+                var half = direction.normalized * _shape.halfLength;
+                return DebugAttackSnapshot.Capsule(centre - half, centre + half, _shape.outerRadius,
+                    live: true, reverberation: true);
+            }
+            var stretch = new Vector3(_shape.stretchAxis.x, 0f, _shape.stretchAxis.y);
+            if (stretch.sqrMagnitude < .0001f) stretch = Vector3.forward;
+            var sweep = _shape.kind == ReverberationFieldShapeKind.AnnularSector ? _shape.sweepAngle : 360f;
+            return new DebugAttackSnapshot(centre, direction.normalized, _shape.innerRadius, _shape.outerRadius,
+                sweep, stretch.normalized, Mathf.Max(1f, _shape.stretchFactor), live: true, reverberation: true);
+        }
+
+        private void End() => Finish(false);
+
+        private void Finish(bool expired)
+        {
+            _finished = true;
+            if (_visual) _visual.FinishStanding(expired);
+            _visual = null;
+            Destroy(gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            if (_flow) _flow.EncounterReset -= End;
+            if (_visual) _visual.FinishStanding(false);
         }
 
         private void SetVisualActive(bool active)
         {
-            if (_visual != null)
-            {
-                _visual.gameObject.SetActive(active);
-            }
-            if (_marker != null)
-            {
-                _marker.gameObject.SetActive(active);
-            }
+            if (_visual) _visual.SetStandingVisible(active);
         }
-
     }
 }

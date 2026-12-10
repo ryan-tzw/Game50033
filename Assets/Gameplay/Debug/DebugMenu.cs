@@ -18,11 +18,9 @@ namespace Game50033
         private UIDocument _document;
         private VisualElement _panel;
         private HitboxDebugOverlay _hitboxOverlay;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private VisualElement _damageReadout;
         private readonly List<VisualElement> _damageRows = new();
         private float _nextDamageRefresh;
-#endif
         private GameManager _gameManager;
         private EncounterManager _encounter;
         private VisualElement _encounterControls;
@@ -32,7 +30,7 @@ namespace Game50033
         private Button _playEnding;
         private Button _playBusRide;
         private const string FinaleScenePath = "Assets/Scenes/Boss3.unity";
-        private Button _resetDiscordance;
+        private Button _resetDiscordance, _previewResonance;
         private Slider _bossDiscordance;
         private int _shownDiscordancePercent = -1;
         private Button _damageBossButton;
@@ -200,6 +198,10 @@ namespace Game50033
             _resetDiscordance = new Button(() => _encounter?.ResetDiscordance())
             { name = "reset-discordance", text = "Reset Discordance", focusable = false };
             _encounterControls.Add(_resetDiscordance);
+            _previewResonance = new Button(PreviewResonance)
+            { name = "preview-resonance", text = "Preview RES comet from boss", focusable = false };
+            _previewResonance.SetEnabled(false);
+            _encounterControls.Add(_previewResonance);
 
 
             // all things global
@@ -232,7 +234,6 @@ namespace Game50033
             globalDamage.SetValueWithoutNotify(_session.Debug.PlayerDamageMultiplier);
             globalDamage.RegisterValueChangedCallback(evt => _session.Debug.PlayerDamageMultiplier = evt.newValue);
             global.Add(globalDamage);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             var trackDamage = new Toggle("Track player damage")
             {
                 name = "track-player-damage",
@@ -256,7 +257,6 @@ namespace Game50033
             root.Add(_damageReadout);
             _nextDamageRefresh = 0f;
             RefreshDamageReadout();
-#endif
             global.Add(new Button(() =>
             {
                 _session.Debug.ResetModifiers();
@@ -612,7 +612,6 @@ namespace Game50033
             _damageMultiplier.SetValueWithoutNotify(DamageOptions[Mathf.Max(0, damageIndex)]);
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private static VisualElement DamageRow(string player, string total, string dps, string resonance)
         {
             var row = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -656,14 +655,11 @@ namespace Game50033
             }
             for (int i = rowIndex; i < _damageRows.Count; i++) _damageRows[i].style.display = DisplayStyle.None;
         }
-#endif
 
         private void LateUpdate()
         {
             if (_session == null || _hitboxOverlay == null) return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (_damageReadout != null) RefreshDamageReadout();
-#endif
             if (visualizationTuning != null) _session.Debug.ExpireAttackSnapshots(visualizationTuning.snapshotDuration);
             var show = visualizationTuning != null && (_session.Debug.ShowInvisibleWalls || _session.Debug.ShowHitboxes
                 && (_session.Debug.ShowPlayerHurtboxes || _session.Debug.ShowEnemyHurtboxes
@@ -673,11 +669,20 @@ namespace Game50033
             if (show) _hitboxOverlay.MarkDirtyRepaint();
         }
 
+        private void PreviewResonance()
+        {
+            var boss = SelectedBoss;
+            if (!boss || boss.IsDefeated || GameManager.IsSceneLoading) return;
+            foreach (var hud in FindObjectsByType<BossEncounterHUD>(FindObjectsSortMode.None))
+                if (hud.TryPreviewResonance(boss)) break;
+        }
+
         private void RefreshDiscordanceSlider(BaseBoss boss)
         {
             var meter = boss ? boss.GetComponent<BossDiscordance>() : null;
             var active = meter && meter.IsActive && meter.Maximum > 0f;
             _bossDiscordance.SetEnabled(active);
+            _previewResonance.SetEnabled(active);
             var value = active ? 100f * (meter.Value / meter.Maximum) : 0f;
             _bossDiscordance.SetValueWithoutNotify(value);
             var percent = active ? Mathf.FloorToInt(value) : -1;

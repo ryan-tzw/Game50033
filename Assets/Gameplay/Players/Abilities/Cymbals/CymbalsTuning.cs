@@ -1,6 +1,7 @@
 namespace Game50033
 {
     using System;
+    using Examples;
     using UnityEngine;
     using UnityEngine.Serialization;
 
@@ -203,11 +204,11 @@ namespace Game50033
             [Min(0f)] public float hitstop = 0.12f;
 
             [Header("Area")]
-            [Tooltip("Damage once per target in the triangle or in the combo hit circle at its tip.")]
+            [Tooltip("Damage once per target in the cone or in the combo hit circle at its tip.")]
             [Min(0f)] public float damage = 4f;
-            [Tooltip("Triangle length, from its tip at the combo hitting point forward along the aim.")]
+            [Tooltip("Forward distance to the two flank endpoints. The centre of the arc reaches farther.")]
             [Min(0.1f)] public float length = 3f;
-            [Tooltip("Full width of the triangle at its far end.")]
+            [Tooltip("Width between the two flank endpoints. Together with length, this sets the cone angle.")]
             [Min(0.1f)] public float width = 3f;
 
             [Header("Windup pose (presentation only)")]
@@ -221,8 +222,26 @@ namespace Game50033
             [Header("Impact effect (presentation only)")]
             public CrashEffectSettings effect = new();
 
-            // triangle corners on the ground plane: tip at the hitting point, base at the far end.
-            public void GetTriangle(Vector3 tip, Vector3 aim, out Vector3 left, out Vector3 right)
+            internal const int ArcSegments = 24;
+            internal float HalfAngle => Mathf.Atan2(width * 0.5f, length);
+            internal float Reach => new Vector2(width * 0.5f, length).magnitude;
+
+            internal Vector3 ArcPoint(int index)
+            {
+                var angle = Mathf.Lerp(-HalfAngle, HalfAngle, (float)index / ArcSegments);
+                return new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * Reach;
+            }
+
+            // Vertex zero is the tip. The remaining vertices trace the arc from left to right.
+            internal Vector3[] LocalFootprint()
+            {
+                var points = new Vector3[ArcSegments + 2];
+                for (var i = 0; i <= ArcSegments; i++)
+                    points[i + 1] = ArcPoint(i);
+                return points;
+            }
+
+            internal void GetFlanks(Vector3 tip, Vector3 aim, out Vector3 left, out Vector3 right)
             {
                 var side = Vector3.Cross(Vector3.up, aim) * (width * 0.5f);
                 var far = tip + aim * length;
@@ -253,23 +272,25 @@ namespace Game50033
         public sealed class CrashEffectSettings
         {
             [Header("Materials")]
-            [Tooltip("Game50033/Cymbals Crash Bands: the pressure wave across the triangle.")]
+            [Tooltip("Game50033/Cymbals Crash Bands: the pressure wave and damage preview.")]
             public Material bandMaterial;
             [Tooltip("Game50033/Cymbals Crash Particle: copied per particle shape at runtime.")]
             public Material particleMaterial;
 
             [Header("Pressure bands")]
-            [Tooltip("Seconds for a band to sweep from the tip to the far end of the triangle.")]
+            [Tooltip("Seconds for a band to sweep from the clash to the outer arc.")]
             [Min(0.01f)] public float travelTime = 0.08f;
             [Tooltip("Seconds the bands and wash take to fade after they arrive.")]
             [Min(0.01f)] public float decayTime = 0.5f;
             [Range(1, 4)] public int bandCount = 3;
             [Tooltip("Delay between successive bands.")]
             [Min(0f)] public float bandStagger = 0.035f;
-            [Tooltip("Band thickness as a fraction of the triangle's reach.")]
+            [Tooltip("Band thickness as a fraction of the wave's reach.")]
             [Range(0.02f, 0.5f)] public float bandThickness = 0.16f;
             [Tooltip("Opacity of the faint fill behind the lead band.")]
-            [Range(0f, 1f)] public float washOpacity = 0.18f;
+            [Range(0f, 1f)] public float washOpacity = 0.12f;
+            [Tooltip("Fraction of each half-width over which the bands fade into the flanks.")]
+            [Range(0f, 1f)] public float bandEdgeTaper = 0.28f;
             [Tooltip("How much each band's tail breaks into pieces.")]
             [Range(0f, 1f)] public float breakup = 0.45f;
             [Tooltip("Size of a breakup cell in metres.")]
@@ -278,7 +299,7 @@ namespace Game50033
             public float groundOffset = 0.02f;
 
             [Header("Clash burst")]
-            [Tooltip("Height of the burst above the triangle's tip.")]
+            [Tooltip("Height of the burst above the cone's tip.")]
             public float burstHeight = 0.3f;
             [Min(0.01f)] public float burstSize = 1.1f;
             [Min(0.01f)] public float burstTime = 0.22f;
@@ -300,7 +321,7 @@ namespace Game50033
             public Vector2 spikeHeight = new(0.22f, 0.42f);
             [Tooltip("Base radius as a fraction of the height.")]
             [Range(0.05f, 1f)] public float spikeWidth = 0.32f;
-            [Tooltip("Degrees each spike leans from vertical toward the triangle's far edge.")]
+            [Tooltip("Degrees each spike leans from vertical toward the cone's outer arc.")]
             [Range(0f, 80f)] public float spikeLean = 35f;
             [Tooltip("Random turn of each spike's lean around the aim, in degrees.")]
             [Range(0f, 90f)] public float spikeYawJitter = 25f;
@@ -315,6 +336,18 @@ namespace Game50033
             public Vector2 dustLife = new(0.5f, 0.8f);
             [Min(0f)] public float dustSpeed = 0.5f;
 
+            [Header("Lingering ground dust")]
+            [Range(0, 52)] public int aftermathPuffs = 48;
+            public Vector2 aftermathSize = new(0.26f, 0.58f);
+            public Vector2 aftermathLife = new(1.2f, 2f);
+            [Min(0f)] public float aftermathSpeed = 1.65f;
+            [Min(0f)] public float aftermathDrag = 6f;
+            [Tooltip("Additional backward kick as a fraction of outward speed.")]
+            [Range(0f, 1f)] public float aftermathKick = 0.18f;
+            [Range(0f, 1f)] public float aftermathOpacity = 0.30f;
+            public Color aftermathDark = new(0.38f, 0.40f, 0.36f);
+            public Color aftermathLight = new(0.56f, 0.58f, 0.52f);
+
             [Header("Sidewash")]
             [Tooltip("Streaks thrown outward off each side of the triangle as the wave passes.")]
             [Min(0)] public int sidewashPerSide = 5;
@@ -328,6 +361,16 @@ namespace Game50033
         [Serializable]
         public sealed class ParrySettings
         {
+            internal ReverberationFieldShape RevFootprint(Vector3 direction) => new()
+            {
+                kind = ReverberationFieldShapeKind.AnnularSector,
+                direction = new Vector2(direction.x, direction.z),
+                innerRadius = range,
+                outerRadius = range + ampDepth,
+                sweepAngle = coneAngle,
+                stretchFactor = 1f
+            };
+
             [Header("Timing")]
             [Tooltip("How long the parry can block frontal damage. A dash ends it early.")]
             [Min(0.05f)] public float duration = 0.2f;

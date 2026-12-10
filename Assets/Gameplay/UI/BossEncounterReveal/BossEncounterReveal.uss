@@ -1,0 +1,119 @@
+.encounter-reveal {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    overflow: hidden;
+}
+.encounter-reveal__ribbon {
+    position: absolute;
+    left: -16%;
+    width: 132%;
+    rotate: -6deg;
+}
+.encounter-reveal__ribbon--upper {
+    top: 67%;
+    height: 7%;
+    rotate: -9deg;
+}
+.encounter-reveal__ribbon--lower {
+    top: 83%;
+    height: 7%;
+    rotate: -4deg;
+}
+.encounter-reveal__ribbon--face {
+    top: 60%;
+    height: 28%;
+    border-top-width: 3px;
+    border-bottom-width: 5px;
+}
+.encounter-reveal__title {
+    position: absolute;
+    left: 9%;
+    right: 9%;
+    top: 67%;
+    align-items: flex-start;
+    transform-origin: 0% 50%;
+    visibility: hidden;
+}
+.encounter-reveal__number {
+    margin: 0 0 1px 4px;
+    padding: 3px 19px;
+    font-size: 25px;
+    rotate: -3deg;
+    letter-spacing: 2px;
+    white-space: nowrap;
+}
+.encounter-reveal__number-ink {
+    position: absolute;
+    top: -38px;
+    right: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 174px;
+    rotate: -8deg;
+    -unity-text-align: middle-right;
+}
+.encounter-reveal__name {
+    position: relative;
+    max-width: 100%;
+}
+.encounter-reveal__name-ink, .encounter-reveal__name-face {
+    margin: 0;
+    padding: 0 6px 10px 0;
+    font-size: 112px;
+    letter-spacing: -2px;
+    white-space: nowrap;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgb(28, 23, 34);
+}
+.encounter-reveal__name-ink {
+    position: absolute;
+    left: 0;
+    top: 0;
+    opacity: 0.88;
+}
+.encounter-reveal__flash {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    opacity: 0;
+}
+.encounter-reveal__signature {
+    position: absolute;
+    opacity: 0;
+}
+.encounter-reveal__bark {
+    width: 330px;
+    height: 210px;
+    left: 50%;
+    top: 45%;
+    translate: -50% -50%;
+    rotate: -12deg;
+}
+.encounter-reveal__bark-ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    border-width: 4px;
+    border-radius: 50%;
+}
+.encounter-reveal__bark-ring--inner {
+    left: 16%;
+    right: 16%;
+    top: 16%;
+    bottom: 16%;
+    border-width: 2px;
+    opacity: 0.64;
+}
+.encounter-reveal__bottle, .encounter-reveal__arc {
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}

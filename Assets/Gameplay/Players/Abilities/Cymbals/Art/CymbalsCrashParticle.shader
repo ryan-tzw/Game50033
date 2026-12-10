@@ -5,7 +5,7 @@ Shader "Game50033/Cymbals Crash Particle"
     // the Spike shape is a mesh particle and also needs Normal (UV.y runs from its base to its point).
     Properties
     {
-        [Enum(Burst,0,Spike,1,Dust,2,Streak,3)] _Shape("Shape", Float) = 0
+        [Enum(Burst,0,Spike,1,Dust,2,Streak,3,Aftermath,4)] _Shape("Shape", Float) = 0
         _HotColor("Hot", Color) = (0.9, 0.96, 0.93, 1)
         _BodyColor("Body", Color) = (0.44, 0.79, 0.61, 1)
         _RimColor("Rim", Color) = (0.7, 0.9, 0.8, 1)
@@ -25,6 +25,8 @@ Shader "Game50033/Cymbals Crash Particle"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            #include "Assets/Rendering/DustPuff.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _HotColor, _BodyColor, _RimColor, _DeepColor;
@@ -123,13 +125,7 @@ Shader "Game50033/Cymbals Crash Particle"
             // a puff that swells and thins out, with a ragged edge.
             half4 Dust(float2 c, float age, float seed)
             {
-                float r = length(c);
-                float radius = lerp(0.45, 1.0, 1 - pow(1 - age, 2));
-                float theta = atan2(c.y, c.x);
-                float ragged = 0.85 + 0.15 * Hash(floor(theta * 2.5 + seed * 7.0));
-                if (r > radius * ragged) return 0;
-                half alpha = Step4(pow(1 - age, 1.4) * (r < radius * 0.55 ? 1.0 : 0.6));
-                return half4(1, 1, 1, alpha);
+                return half4(1, 1, 1, Step4(DustPuffOpacity(c, age, seed)));
             }
 
             // a diamond streak for the sidewash; the renderer stretches it along the velocity.
@@ -142,6 +138,20 @@ Shader "Game50033/Cymbals Crash Particle"
                 return half4(color, Step4(1 - age));
             }
 
+            half4 Aftermath(float2 c, float age, float seed)
+            {
+                float expansion = 1 - (1 - age) * (1 - age);
+                float radius = lerp(0.52, 0.96, expansion);
+                c.x += c.y * (seed - 0.5) * 0.7;
+                float2 cloud = c / float2(radius, radius * lerp(0.55, 0.48, age));
+                float grain = Hash(dot(floor(c * 12), float2(1, 73)) + seed * 49);
+                float shape = length(cloud) + 0.23 * (grain - 0.5)
+                    + 0.13 * sin(cloud.x * 6 + cloud.y * 4 + seed * 20);
+                float edge = 1 - smoothstep(0.42, 0.95, shape);
+                float fade = smoothstep(0, 0.035, age) * (1 - smoothstep(0.18, 1, age));
+                return half4(lerp(0.76, 1, grain).xxx, edge * fade * lerp(0.50, 1, grain));
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 c = input.uvAgeSeed.xy * 2 - 1;
@@ -151,7 +161,8 @@ Shader "Game50033/Cymbals Crash Particle"
                 if (_Shape < 0.5) result = Burst(c, age, seed);
                 else if (_Shape < 1.5) result = Spike(input.uvAgeSeed.y, input.normalWS, age);
                 else if (_Shape < 2.5) result = Dust(c, age, seed);
-                else result = Streak(c, age);
+                else if (_Shape < 3.5) result = Streak(c, age);
+                else result = Aftermath(c, age, seed);
                 result.rgb *= input.color.rgb;
                 result.a *= input.color.a;
                 clip(result.a - 0.01);

@@ -39,18 +39,22 @@ namespace Game50033
             _vfx = vfx;
         }
 
-        public void Replay(float damageMultiplier)
+        public void PresentAmpIgnition(ResonanceVisualTuning visuals) =>
+            ResonanceActivationVisual.Ignite(visuals, _centre + Vector3.up * .08f, _direction, _radius * .35f);
+
+        public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint, ResonanceHitSource hitSource)
         {
             if (_owner == null) return;
             if (_owner.Abilities is GuitarAbilities voice) voice.PlayReplayEcho();
+            ResonanceActivationVisual.Reconstruct(visuals, _centre, _direction, _radius * .55f, fieldTint, reprise);
             _owner.Session?.Debug.RecordAttack(new DebugAttackSnapshot(_centre, _direction, 0f, _radius,
                 360f, Vector3.forward, 1f, _sweetSpotRadius, sweetSpotInside: true, reverberation: true));
             var colliders = new Collider[32];
-            Resolve(damageMultiplier, new HashSet<IHittable>(), new List<CombatHurtbox>(), ref colliders);
+            Resolve(damageMultiplier, new HashSet<IHittable>(), new List<CombatHurtbox>(), ref colliders, hitSource);
         }
 
         internal float Resolve(float damageMultiplier, HashSet<IHittable> hitTargets,
-            List<CombatHurtbox> hurtboxes, ref Collider[] colliders, GuitarAbilities live = null)
+            List<CombatHurtbox> hurtboxes, ref Collider[] colliders, ResonanceHitSource hitSource, GuitarAbilities live = null)
         {
             var hitstop = 0f;
             var liveImpact = live != null;
@@ -112,7 +116,7 @@ namespace Game50033
                 var dealt = _damage * damageMultiplier * sweetMultiplier;
                 hitTargets.Add(target);
                 var landed = target.TakeHit(HitInfo.FromResonatingAttack(_owner.gameObject, dealt, direction,
-                    _damage * sweetMultiplier, isReplay: !liveImpact));
+                    _damage * sweetMultiplier, isReplay: !liveImpact, resonanceSource: hitSource));
                 if (_hitEffect != null && landed > 0f) _hitEffect.Play(new HitEffectRequest(contact, direction, landed, hitType));
                 if (liveImpact && (live == null || !live.IsResolvingSmash)) return false;
 

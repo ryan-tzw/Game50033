@@ -203,7 +203,7 @@ MonoBehaviour:
     burstReverberation: {fileID: 2889904791511872818, guid: b9c3d9e891a3c6b46bcaa981eac63eaf, type: 3}
     burstStrength: 1
     burstRadius: 1.5
-    dashSpeed: 10
+    dashSpeed: 15
     catchOffset: 0.2
     dashDamage: 100
     dashEasing:
@@ -244,7 +244,7 @@ MonoBehaviour:
     hitstop: 0.12
     damage: 240
     length: 2
-    width: 1.5
+    width: 4
     windupRaise: 0.65
     windupPullBack: 0.25
     windupSpread: 0.38
@@ -256,7 +256,8 @@ MonoBehaviour:
       bandCount: 3
       bandStagger: 0.035
       bandThickness: 0.16
-      washOpacity: 0.18
+      washOpacity: 0.12
+      bandEdgeTaper: 0.28
       breakup: 0.45
       breakupCell: 0.06
       groundOffset: 0.02
@@ -279,6 +280,15 @@ MonoBehaviour:
       dustSize: {x: 0.12, y: 0.22}
       dustLife: {x: 0.5, y: 0.8}
       dustSpeed: 0.5
+      aftermathPuffs: 48
+      aftermathSize: {x: 0.26, y: 0.58}
+      aftermathLife: {x: 1.2, y: 2}
+      aftermathSpeed: 1.65
+      aftermathDrag: 6
+      aftermathKick: 0.18
+      aftermathOpacity: 0.3
+      aftermathDark: {r: 0.38, g: 0.4, b: 0.36, a: 1}
+      aftermathLight: {r: 0.56, g: 0.58, b: 0.52, a: 1}
       sidewashPerSide: 5
       sidewashSpeed: 2.2
       sidewashKick: 0.3

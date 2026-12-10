@@ -3,16 +3,16 @@ namespace Game50033
     using System.Collections.Generic;
     using UnityEngine;
 
-    // the area is the triangle prism plus the combo's damage circle at its tip, so a target where the
-    // cymbals land is hit even though the triangle is a point there.
+    // the area is the cone volume plus the combo's damage circle at its tip, so a target where the
+    // cymbals land is hit even though the cone is a point there.
     // encore repeats immediately while the original slam's prism is still active.
     internal sealed class CymbalsCrash : IAttackReplay
     {
         private readonly Player _owner;
         private readonly MeshCollider _volume;
-        private readonly Vector3 _tip, _direction, _left, _right;
+        private readonly Vector3 _tip, _direction;
         private readonly Quaternion _rotation;
-        private readonly float _length, _width, _height, _damage, _radius;
+        private readonly float _reach, _halfAngle, _width, _height, _damage, _radius;
         private readonly Vector3 _circleBottom, _circleTop;
         private readonly HashSet<Collider> _inCircle = new();
         private readonly Collider[] _circleBuffer = new Collider[32];
@@ -27,7 +27,8 @@ namespace Game50033
             _tip = tip;
             _direction = direction;
             _rotation = rotation;
-            _length = settings.length;
+            _reach = settings.Reach;
+            _halfAngle = settings.HalfAngle;
             _width = settings.width;
             _height = combo.hitColumnHeight;
             _damage = settings.damage;
@@ -37,34 +38,29 @@ namespace Game50033
             _circleTop = _circleBottom + Vector3.up * Mathf.Max(0f, _height - 2f * _radius);
             _hitMask = combo.hitMask;
             _hitEffect = combo.hitEffect;
-            settings.GetTriangle(tip, direction, out _left, out _right);
         }
 
-        public void Replay(float damageMultiplier)
+        public void PresentAmpIgnition(ResonanceVisualTuning visuals) =>
+            ResonanceActivationVisual.Ignite(visuals, _tip + Vector3.up * .08f, _direction, _width * .35f);
+
+        public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint, ResonanceHitSource hitSource)
         {
             if (_owner == null || _volume == null || !_volume.enabled) return;
             if (_owner.Abilities is CymbalsAbilities voice) voice.PlayReplayEcho();
+            ResonanceActivationVisual.Reconstruct(visuals, _tip, _direction, _width * .5f, fieldTint, reprise);
             if (_owner.Session?.Debug is { ShowHitboxes: true, ShowReverberationAreas: true } debug)
-            {
-                // replay places the existing collider at the stored impact pose.
-                var scale = _volume.transform.lossyScale;
-                var left = _tip + _rotation * Vector3.Scale(new Vector3(-_width * 0.5f, 0f, _length), scale);
-                var right = _tip + _rotation * Vector3.Scale(new Vector3(_width * 0.5f, 0f, _length), scale);
-                var height = _rotation * Vector3.Scale(Vector3.up * _height, scale);
-                debug.RecordAttack(DebugAttackSnapshot.Triangle(_tip, left, right, height, reverberation: true));
-                debug.RecordAttack(DebugAttackSnapshot.Capsule(_circleBottom, _circleTop, _radius, reverberation: true));
-            }
+                RecordArea(debug, reverberation: true);
             var colliders = new Collider[64];
-            Resolve(damageMultiplier, colliders, Collect(colliders), new HashSet<IHittable>());
+            Resolve(damageMultiplier, colliders, Collect(colliders), new HashSet<IHittable>(), hitSource);
         }
 
         internal int Collect(Collider[] colliders)
         {
-            var center = _tip + _direction * (_length * 0.5f) + Vector3.up * (_height * 0.5f);
-            var extents = new Vector3(_width * 0.5f, _height * 0.5f, _length * 0.5f);
+            var center = _tip + _direction * (_reach * 0.5f) + Vector3.up * (_height * 0.5f);
+            var extents = new Vector3(_width * 0.5f, _height * 0.5f, _reach * 0.5f);
             var count = Physics.OverlapBoxNonAlloc(center, extents, colliders, _rotation, Physics.AllLayers, QueryTriggerInteraction.Collide);
 
-            // add bodies in the tip circle that the triangle's box missed.
+            // add bodies in the tip circle that the cone's box missed.
             _inCircle.Clear();
             var circleCount = Physics.OverlapCapsuleNonAlloc(_circleBottom, _circleTop, _radius, _circleBuffer,
                 Physics.AllLayers, QueryTriggerInteraction.Collide);
@@ -78,12 +74,17 @@ namespace Game50033
             return count;
         }
 
-        internal void RecordCircle(DebugState debug) =>
-            debug.RecordAttack(DebugAttackSnapshot.Capsule(_circleBottom, _circleTop, _radius));
+        internal void RecordArea(DebugState debug, bool reverberation = false)
+        {
+            debug.RecordAttack(new DebugAttackSnapshot(_tip, _direction, 0f, _reach,
+                _halfAngle * (2f * Mathf.Rad2Deg), Vector3.forward, 1f, reverberation: reverberation));
+            debug.RecordAttack(DebugAttackSnapshot.Capsule(_circleBottom, _circleTop, _radius,
+                reverberation: reverberation));
+        }
 
         // returns whether any target took damage.
         internal bool Resolve(float damageMultiplier, Collider[] colliders, int count, HashSet<IHittable> hitTargets,
-            CymbalsAbilities live = null)
+            ResonanceHitSource hitSource, CymbalsAbilities live = null)
         {
             var landedAny = false;
             var liveImpact = live != null;
@@ -101,7 +102,7 @@ namespace Game50033
                 if (target == null || hitTargets.Contains(target)
                     || target is Behaviour behaviour && !behaviour.isActiveAndEnabled) continue;
 
-                // non-convex meshes retain the ground triangle's centre-point fallback.
+                // non-convex meshes retain the ground cone's centre-point fallback.
                 var nonConvex = candidate is MeshCollider { convex: false };
                 var overlaps = _inCircle.Contains(candidate) || (nonConvex ? Contains(candidate.bounds.center)
                     : Physics.ComputePenetration(_volume, _tip, _rotation,
@@ -110,12 +111,12 @@ namespace Game50033
 
                 hitTargets.Add(target);
                 var landed = target.TakeHit(HitInfo.FromResonatingAttack(_owner.gameObject, damage, _direction, _damage,
-                    isReplay: !liveImpact));
+                    isReplay: !liveImpact, resonanceSource: hitSource));
                 landedAny |= landed > 0f;
                 if (_owner == null || liveImpact && (live == null || !live.isActiveAndEnabled || _owner.Health.IsDowned)) return landedAny;
                 if (_hitEffect != null && landed > 0f)
                 {
-                    var point = _tip + _direction * (_length * 0.4f);
+                    var point = _tip + _direction * (_reach * 0.4f);
                     var contact = nonConvex ? candidate.bounds.ClosestPoint(point) : candidate.ClosestPoint(point);
                     _hitEffect.Play(new HitEffectRequest(contact, _direction, landed, hitType));
                 }
@@ -125,11 +126,16 @@ namespace Game50033
 
         private bool Contains(Vector3 point)
         {
-            static float Side(Vector3 p, Vector3 from, Vector3 to) => (to.x - from.x) * (p.z - from.z) - (to.z - from.z) * (p.x - from.x);
-            var a = Side(point, _tip, _left);
-            var b = Side(point, _left, _right);
-            var c = Side(point, _right, _tip);
-            return !((a < 0f || b < 0f || c < 0f) && (a > 0f || b > 0f || c > 0f));
+            var local = Quaternion.Inverse(_rotation) * (point - _tip);
+            var angle = Mathf.Atan2(local.x, local.z);
+            if (Mathf.Abs(angle) > _halfAngle) return false;
+
+            // Test against the same outer chord as the faceted collider.
+            var step = 2f * _halfAngle / CymbalsTuning.CrashSettings.ArcSegments;
+            var segment = Mathf.Floor((angle + _halfAngle) / step);
+            var middle = (segment + 0.5f) * step - _halfAngle;
+            return new Vector2(local.x, local.z).magnitude * Mathf.Cos(angle - middle)
+                <= _reach * Mathf.Cos(step * 0.5f);
         }
     }
 }

@@ -1,7 +1,6 @@
 namespace Game50033
 {
     using System;
-    using System.Collections.Generic;
     using UnityEngine;
 
     [DisallowMultipleComponent]
@@ -16,49 +15,14 @@ namespace Game50033
 
         private int _collisionMask = Physics.AllLayers;
         private bool _areaActive;
-        private bool _carriesSustain;
-        private readonly List<ResonanceActivation> _pendingSustain = new();
-        internal bool HasPendingSustain => _pendingSustain.Count > 0;
-        internal bool CarriesSustain => _carriesSustain;
         // set by the owner when this attack also leaves a REV, only used for visuals
         internal bool GeneratesReverberation { get; set; }
-
-        // only live ranged projectiles opt in, replays never copy this
-        internal void EnableSustainDelivery() => _carriesSustain = true;
-
-        internal bool TryCarrySustain(in ResonanceActivation activation)
-        {
-            if (!_carriesSustain || !IsReady) return false;
-            _pendingSustain.Add(activation);
-            GetComponent<ResonanceAttackAccent>()?.PulseCarry();
-            return true;
-        }
-
-        internal void ResolveSustain(Vector3 impact, bool enemyImpact)
-        {
-            if (_pendingSustain.Count == 0) return;
-            // clear first, damage callbacks can disable or destroy this projectile
-            var pending = _pendingSustain.ToArray();
-            _pendingSustain.Clear();
-            impact.y = 0f;
-            foreach (var original in pending)
-            {
-                if (!isActiveAndEnabled || SourcePlayer == null || !SourcePlayer.isActiveAndEnabled
-                    || !SourcePlayer.HasActiveInput) break;
-                if (original.Creator == null) continue;
-                var delivered = new ResonanceActivation(in original, enemyImpact ? impact : original.Position);
-                if (delivered.Effect is SustainEffect sustain)
-                    sustain.Deploy(in delivered, enemyImpact ? "enemy impact" : "natural miss fallback");
-            }
-        }
-
-        internal void DiscardSustain() => _pendingSustain.Clear();
-        private void OnDisable() => DiscardSustain();
 
         public Player SourcePlayer { get; private set; }
         public Collider HitVolume => hitVolume;
         internal float DamageMultiplier { get; private set; } = 1f;
-        internal IAttackReplay AreaReplay { private get; set; }
+        internal ResonanceHitSource AmpSources { get; private set; }
+        internal IAttackReplay AreaReplay { get; set; }
         internal Func<Vector3, IAttackReplay> CaptureProjectileReplay { private get; set; }
         internal IAttackReplay CaptureReplay(Vector3 contact) => AreaReplay ?? CaptureProjectileReplay?.Invoke(contact);
         public bool IsReady =>
@@ -131,24 +95,18 @@ namespace Game50033
             SourcePlayer = null;
         }
 
-        internal void ApplyDamageMultiplier(float multiplier)
+        internal void ApplyAmp(float multiplier, ResonanceHitSource source)
         {
+            if (multiplier <= 1f) return;
             DamageMultiplier = Mathf.Max(DamageMultiplier, multiplier);
+            source.PreviousAmp = AmpSources;
+            AmpSources = source;
         }
 
         internal void ResetDamageMultiplier()
         {
             DamageMultiplier = 1f;
-        }
-
-        internal ResonanceVisualTuning PresentationTuning
-        {
-            get
-            {
-                foreach (var effect in compatibleEffects)
-                    if (effect != null && effect.Visuals != null) return effect.Visuals;
-                return null;
-            }
+            AmpSources = null;
         }
 
         private void AttachAccent()

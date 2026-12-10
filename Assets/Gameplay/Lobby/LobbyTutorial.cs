@@ -47,6 +47,8 @@ namespace Game50033
         [SerializeField] private LobbyTuning tuning;
         [SerializeField] private UIDocument objectives;
         [SerializeField] private CrescendoUiTheme theme;
+        [SerializeField] private CrescendoUiPlaygroundTuning decorations;
+        [SerializeField] private GameplayHudTuning hudTuning;
         [Header("Steps")]
         [SerializeField] private Step[] steps = Array.Empty<Step>();
 
@@ -67,6 +69,7 @@ namespace Game50033
 
         private const int PlayerSlots = 4;
         private readonly VisualElement[] _playerRows = new VisualElement[PlayerSlots];
+        private readonly CompletionStamp[] _playerStamps = new CompletionStamp[PlayerSlots];
         private readonly Player[] _displayedPlayers = new Player[PlayerSlots];
         private VisualElement _individualProgress;
         private Coroutine _routine;
@@ -75,7 +78,6 @@ namespace Game50033
         private float _originalCameraSize;
         private bool _cameraFollowWasEnabled;
         private bool _running;
-        private bool _dialogueDone;
         private bool _taskDone;
         private bool _gathered;
         private bool _waitingForTask;
@@ -86,7 +88,11 @@ namespace Game50033
         private float _lastProgressAt;
         private Label _objective;
         private Label _progress;
+        private CompletionStamp _sharedStamp;
         private Label _hint;
+        private VisualElement _skipPrompts;
+        private string _hintSource = string.Empty;
+        private PromptControllers _hintControllers;
 
         public bool IsRunning => _running;
 
@@ -113,7 +119,6 @@ namespace Game50033
             if (houseEntrance) houseEntrance.enabled = true;
             BindObjectives();
             dialogue.gameObject.SetActive(true);
-            combat?.BeginLesson();
             _routine = StartCoroutine(Run());
         }
 
@@ -156,11 +161,8 @@ namespace Game50033
                     yield return Move(cam, startPosition, focusPosition, startSize, zoomedSize);
                 }
 
-                _dialogueDone = false;
-                dialogue.Finished.AddListener(HandleDialogueFinished);
-                dialogue.Play(step.lineIds);
-                while (!_dialogueDone) yield return null;
-                dialogue.Finished.RemoveListener(HandleDialogueFinished);
+                dialogue.Play(step.lineIds, gameManager);
+                while (dialogue && dialogue.isActiveAndEnabled && dialogue.IsPlaying) yield return null;
 
                 if (focused)
                 {
@@ -211,6 +213,9 @@ namespace Game50033
                     yield return null;
                 }
 
+                if (IsIndividual(step)) RefreshPlayerRows(step);
+                yield return HoldCompletionFeedback();
+
                 if (step.goal == TutorialGoal.Dodge && step.taskZone)
                 {
                     // let the dash finish and gather in the circle
@@ -238,6 +243,7 @@ namespace Game50033
         private IEnumerator Gather(Step step)
         {
             var zone = step.taskZone;
+            ResetCompletionFeedback();
             _gathered = false;
             if (_objective != null) _objective.text = "Gather in the circle";
             if (_hint != null) _hint.style.display = DisplayStyle.None;
@@ -248,6 +254,8 @@ namespace Game50033
                 RefreshPlayerRows(step, zone);
                 yield return null;
             }
+            RefreshPlayerRows(step, zone);
+            yield return HoldCompletionFeedback();
         }
 
         private void ArrivedAtZone() => _gathered = true;
@@ -267,8 +275,8 @@ namespace Game50033
             _running = false;
             _waitingForTask = false;
             _routine = null;
-            dialogue.Finished.RemoveListener(HandleDialogueFinished);
-            dialogue.Stop();
+            ResetCompletionFeedback();
+            if (dialogue) dialogue.Stop();
             if (_activeTaskZone) _activeTaskZone.gameObject.SetActive(false);
             UnbindTaskProgress();
             if (combat)
@@ -304,17 +312,19 @@ namespace Game50033
             _objective = root.Q<Label>("objective");
             _progress = root.Q<Label>("progress");
             _hint = root.Q<Label>("hint");
+            _skipPrompts = root.Q("tutorial-skip-prompts");
+            _hintSource = string.Empty;
+            DecorateObjectives();
+            RefreshHintGlyphs(InputPromptGlyphs.PresentControllers);
             _individualProgress = root.Q("individual-progress");
+            _sharedStamp = CompletionStamp.Bind(_progress);
             for (var i = 0; i < _playerRows.Length; i++)
+            {
                 _playerRows[i] = _individualProgress.Q($"vote-p{i + 1}");
+                _playerStamps[i] = CompletionStamp.Bind(_playerRows[i].Q<Label>(className: "vote-status"));
+            }
             Array.Clear(_displayedPlayers, 0, _displayedPlayers.Length);
             if (theme == null) return;
-
-            if (_objectivePanel != null)
-            {
-                _objectivePanel.style.backgroundColor = CrescendoDecorations.Alpha(theme.BasePlum, 0.94f);
-                _objectivePanel.style.borderLeftColor = theme.Coral;
-            }
 
             if (_objective != null) CrescendoDecorations.StyleText(_objective, theme.Subheading, theme.Cream);
 
@@ -322,31 +332,78 @@ namespace Game50033
 
             if (_hint != null) CrescendoDecorations.StyleText(_hint, theme.Body, theme.MutedText);
 
-            CrescendoDecorations.StyleText(root.Q<Label>("tutorial-skip"), theme.Label, theme.Cream);
+            var skipCaption = root.Q<Label>("tutorial-skip-caption");
+            if (skipCaption != null)
+            {
+                CrescendoDecorations.StyleText(skipCaption, theme.Label, theme.Cream);
+                skipCaption.style.unityTextOutlineColor = theme.BasePlum;
+                skipCaption.style.unityTextOutlineWidth = 1f;
+            }
 
             _individualProgress.Query<Label>().ForEach(label =>
                 CrescendoDecorations.StyleText(label, theme.Label, theme.Cream));
         }
 
+        private void DecorateObjectives()
+        {
+            var surface = _objectivePanel?.Q("tutorial-objective-surface");
+            if (surface == null || surface.Q("corner-dither") != null) return;
+
+            var gameplayHud = FindFirstObjectByType<GameplayHUD>();
+            var inspection = gameplayHud ? gameplayHud.InspectionView : null;
+            if (inspection == null && theme != null && decorations != null && hudTuning != null)
+                inspection = new InstrumentAbilitiesView(theme, decorations, hudTuning, null);
+            if (inspection == null) return;
+
+            if (theme == null) theme = inspection.Theme;
+            inspection.ApplyInspectionSurface(surface);
+            var (backing, dither) = inspection.BuildInspectionDecoration(theme.Coral, 0);
+            _objectivePanel.style.marginBottom = inspection.InspectionBackingClearance;
+            _objectivePanel.Insert(0, backing);
+            surface.Insert(0, dither);
+        }
+
+        private void LateUpdate()
+        {
+            if (!_running || !objectives) return;
+            CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
+            _sharedStamp?.Tick();
+            foreach (var stamp in _playerStamps) stamp?.Tick();
+            var controllers = InputPromptGlyphs.PresentControllers;
+            if (controllers != _hintControllers) RefreshHintGlyphs(controllers);
+        }
+
+        private void RefreshHintGlyphs(PromptControllers controllers)
+        {
+            _hintControllers = controllers;
+            if (_skipPrompts != null && theme != null) InputPromptGlyphs.RefreshPausePrompts(_skipPrompts, theme, controllers);
+            if (_hint != null) _hint.text = InputPromptGlyphs.ExpandInline(_hintSource, controllers);
+        }
+
         private void ShowObjective(Step step)
         {
+            ResetCompletionFeedback();
+            DecorateObjectives();
             if (_objectivePanel != null) _objectivePanel.style.display = DisplayStyle.Flex;
             if (_objective != null) _objective.text = step.objective;
             if (_individualProgress != null) _individualProgress.style.display = IsIndividual(step) ? DisplayStyle.Flex : DisplayStyle.None;
-            if (_progress != null) _progress.style.display = DisplayStyle.None;
+            if (_progress != null) _progress.parent.style.display = DisplayStyle.None;
             if (_hint != null)
             {
-                _hint.text = step.hint;
+                _hintSource = step.hint ?? string.Empty;
+                _hint.text = InputPromptGlyphs.ExpandInline(_hintSource, _hintControllers);
                 _hint.style.display = DisplayStyle.None;
             }
         }
 
         private void UpdateProgress(float current, float target)
         {
+            if (_taskDone) return;
             if (_progress != null && target > 0f)
             {
-                _progress.style.display = DisplayStyle.Flex;
-                _progress.text = $"{Mathf.FloorToInt(current)} / {Mathf.CeilToInt(target)}";
+                _progress.parent.style.display = DisplayStyle.Flex;
+                _progress.text = FormatProgress(current, target);
+                _sharedStamp.SetCompleted(current >= target);
             }
 
             if (current > _previousProgress)
@@ -363,12 +420,14 @@ namespace Game50033
         {
             _lastProgressAt = Time.time;
             if (_hint != null) _hint.style.display = DisplayStyle.None;
-            SetPlayerProgress(player.PlayerIndex, progress, target, _activeTaskZone != null);
+            var index = player.PlayerIndex;
+            if (index >= 0 && index < PlayerSlots && _displayedPlayers[index] == player)
+                SetPlayerProgress(index, progress, target, combat.CurrentGoal == TutorialGoal.Dodge ? "Dash" : null);
         }
 
         private void RefreshPlayerRows(Step step, TrainingZone gatherZone = null)
         {
-            if (_individualProgress == null) return;
+            if (_individualProgress == null || (!gatherZone && !combat)) return;
 
             var present = 0;
             foreach (var player in gameManager.Players)
@@ -384,28 +443,147 @@ namespace Game50033
 
                 if (_displayedPlayers[index] != player)
                 {
+                    _playerStamps[index].SetCompleted(false);
                     _displayedPlayers[index] = player;
                     TutorialPrompt.BindPlayerIcon(row, row.Q<Label>(className: "vote-number"), player);
+                    row.Q<Image>(className: "tutorial-player-icon").style.unityMaterial =
+                        new StyleMaterialDefinition(player.Character ? player.Character.AbilityPalette : null);
                 }
 
-                if (gatherZone) SetPlayerProgress(index, gatherZone.Contains(player.transform.position) ? 1f : 0f, 1f, true, "Here", "Gather");
-                else SetPlayerProgress(index, combat.ProgressFor(player), combat.GoalTarget, step.goal == TutorialGoal.Dodge);
+                if (gatherZone) SetPlayerProgress(index, gatherZone.Contains(player.transform.position) ? 1f : 0f, 1f, "Gather");
+                else SetPlayerProgress(index, combat.ProgressFor(player), combat.GoalTarget, step.goal == TutorialGoal.Dodge ? "Dash" : null);
             }
             for (var i = 0; i < _playerRows.Length; i++)
-                if ((present & (1 << i)) == 0) _playerRows[i].style.display = DisplayStyle.None;
+            {
+                if ((present & (1 << i)) != 0) continue;
+                _playerRows[i].style.display = DisplayStyle.None;
+                _playerStamps[i].SetCompleted(false);
+                _displayedPlayers[i] = null;
+            }
         }
 
-        private void SetPlayerProgress(int index, float progress, float target, bool dash, string doneText = "Done", string waitText = "Dash")
+        private void SetPlayerProgress(int index, float progress, float target, string action)
         {
-            if (index < 0 || index >= _playerRows.Length) return;
-            var row = _playerRows[index];
-            if (row == null) return;
-
-            var done = progress >= target;
-            row.Q<Label>(className: "tutorial-player-check").style.display = done ? DisplayStyle.Flex : DisplayStyle.None;
-            var label = row.Q<Label>(className: "vote-status");
-            var text = dash ? done ? doneText : waitText : $"{Mathf.FloorToInt(progress)} / {Mathf.CeilToInt(target)}";
+            var stamp = _playerStamps[index];
+            if (stamp == null) return;
+            var label = stamp.Status;
+            var text = action ?? FormatProgress(progress, target);
             if (label.text != text) label.text = text;
+            stamp.SetCompleted(target > 0f && progress >= target);
+        }
+
+        private static string FormatProgress(float current, float target) =>
+            $"{(current >= target ? Mathf.CeilToInt(target) : Mathf.FloorToInt(current))} / {Mathf.CeilToInt(target)}";
+
+        private void ResetCompletionFeedback()
+        {
+            _sharedStamp?.SetCompleted(false);
+            foreach (var stamp in _playerStamps) stamp?.SetCompleted(false);
+        }
+
+        private IEnumerator HoldCompletionFeedback()
+        {
+            var until = _sharedStamp?.SettleAt ?? 0f;
+            foreach (var stamp in _playerStamps) until = Mathf.Max(until, stamp?.SettleAt ?? 0f);
+            while (Time.unscaledTime < until || gameManager.IsTutorialPromptOpen) yield return null;
+        }
+
+        private sealed class CompletionStamp : VisualElement
+        {
+            private const float StampSeconds = 0.3f;
+            private const float ParticleSeconds = 0.45f;
+            private static readonly Color Green = new Color32(146, 216, 161, 255);
+            private static readonly Color PaleGreen = new Color32(206, 244, 197, 255);
+            private static readonly Color Outline = new Color32(35, 32, 40, 255);
+            private float _startedAt = -1f;
+            private bool _animating;
+
+            public Label Status { get; }
+            public float SettleAt => _startedAt < 0f ? 0f : _startedAt + StampSeconds;
+
+            public static CompletionStamp Bind(Label status)
+            {
+                if (status == null) return null;
+                var parent = status.parent;
+                var stamp = parent.Q<CompletionStamp>();
+                if (stamp != null) return stamp;
+                stamp = new CompletionStamp(status);
+                parent.Add(stamp);
+                return stamp;
+            }
+
+            private CompletionStamp(Label status)
+            {
+                Status = status;
+                pickingMode = PickingMode.Ignore;
+                style.position = Position.Absolute;
+                style.left = style.right = style.top = style.bottom = 0f;
+                style.display = DisplayStyle.None;
+                generateVisualContent += Draw;
+            }
+
+            public void SetCompleted(bool complete)
+            {
+                if (complete == (_startedAt >= 0f)) return;
+                _startedAt = complete ? Time.unscaledTime : -1f;
+                _animating = complete;
+                style.display = complete ? DisplayStyle.Flex : DisplayStyle.None;
+                if (complete) MarkDirtyRepaint();
+                else Status.style.opacity = 1f;
+            }
+
+            public void Tick()
+            {
+                if (!_animating) return;
+                var elapsed = Time.unscaledTime - _startedAt;
+                Status.style.opacity = Mathf.Lerp(1f, 0.25f, elapsed / StampSeconds);
+                _animating = elapsed < ParticleSeconds;
+                MarkDirtyRepaint();
+            }
+
+            private void Draw(MeshGenerationContext context)
+            {
+                var elapsed = Time.unscaledTime - _startedAt;
+                var remaining = Mathf.Clamp01(elapsed / StampSeconds) - 1f;
+                // Ease-out-back with a 25% peak.
+                var scale = 1f + (4f * remaining + 3f) * remaining * remaining;
+                var center = contentRect.center;
+                var painter = context.painter2D;
+                var t = Mathf.Clamp01(elapsed / ParticleSeconds);
+                const int count = 8;
+                for (var i = 0; i < count && t < 1f; i++)
+                {
+                    var angle = (i + 0.35f) * (2f * Mathf.PI / count);
+                    var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) * 0.55f);
+                    var distance = Mathf.Lerp(4f, 20f + (i % 3) * 4f, t * (2f - t));
+                    var point = center + direction * distance;
+                    var size = (i % 2 == 0 ? 2.5f : 1.7f) * (1f - t);
+                    var color = i % 2 == 0 ? Green : PaleGreen;
+                    color.a = (1f - t) * 0.85f;
+                    painter.fillColor = color;
+                    painter.BeginPath();
+                    painter.MoveTo(point + Vector2.up * size);
+                    painter.LineTo(point + Vector2.right * (size * 0.7f));
+                    painter.LineTo(point + Vector2.down * size);
+                    painter.LineTo(point + Vector2.left * (size * 0.7f));
+                    painter.ClosePath();
+                    painter.Fill();
+                }
+
+                if (scale <= 0f) return;
+                painter.lineCap = LineCap.Round;
+                painter.lineJoin = LineJoin.Round;
+                painter.BeginPath();
+                painter.MoveTo(center + new Vector2(-9f, 0f) * scale);
+                painter.LineTo(center + new Vector2(-3f, 6f) * scale);
+                painter.LineTo(center + new Vector2(10f, -7f) * scale);
+                painter.lineWidth = 6f * scale;
+                painter.strokeColor = Outline;
+                painter.Stroke();
+                painter.lineWidth = 4f * scale;
+                painter.strokeColor = Green;
+                painter.Stroke();
+            }
         }
 
         private void UnbindTaskProgress()
@@ -422,8 +600,6 @@ namespace Game50033
             _activeTaskZone.ProgressChanged -= UpdateProgress;
             _activeTaskZone = null;
         }
-
-        private void HandleDialogueFinished() => _dialogueDone = true;
 
         // how far to slide the camera (flat on the ground) so it looks at the target instead of where it looks now
         private static Vector3 FlatOffsetTo(Camera cam, Vector3 target)

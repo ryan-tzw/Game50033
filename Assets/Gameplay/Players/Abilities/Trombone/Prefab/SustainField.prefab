@@ -52,4 +52,3 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  energyFieldPrefab: {fileID: 7547928546953803973, guid: dc91400f0ee4d9910acc833ee3715c4e, type: 3}

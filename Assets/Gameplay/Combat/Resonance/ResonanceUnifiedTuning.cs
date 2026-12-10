@@ -24,11 +24,9 @@ namespace Game50033
         }
         public Shape[] shapes;
         public Mesh fillMesh;
-        public Material auraMaterial, spriteMaterial, combustionMaterial, sparkMaterial;
+        public Material auraMaterial;
         [Tooltip("REV sheet material. The original field still supplies the shape, noise and colour.")]
         public Material layeredAuraMaterial;
-        [Tooltip("hit/electric are legacy frames and no longer drawn. beam is the in-flight RES tail, ring is the aura shockwave")]
-        public Sprite[] hit, beam, ring, electric;
         [Header("REV field animation")]
         [Range(0f, 1f)] public float fieldFlowStrength = 0.85f;
         [Range(0f, 0.15f)] public float fieldFlowDistortion = 0.045f;
@@ -113,14 +111,109 @@ namespace Game50033
             _ => sustainFlowStrengthMultiplier
         };
 
-        [Header("Burst timing / presentation seconds")]
-        [Range(.02f, .1f)] public float fillSeconds = .09f;
-        [Range(.01f, .07f)] public float transferSeconds = .07f;
-        [Range(.09f, .15f)] public float eruptionSeconds = .105f;
-        [Range(.11f, .2f)] public float structureGoneSeconds = .125f;
-        [Range(.25f, .3f)] public float primaryEndSeconds = .3f;
-        [Range(.3f, .4f)] public float residualEndSeconds = .38f;
+        [Header("Procedural RES activation")]
+        public Shader activationShader;
+        [Min(0f)] public float activationIntensity = 1f;
+        [Min(.01f)] public float contactDuration = .12f;
+        [Min(.01f)] public float releaseDuration = .32f;
+        [Min(0f)] public float burstReleaseDelay = .055f;
+        [Min(.01f)] public float burstDuration = .5f;
+        [Min(.01f)] public float areaAccentDuration = .28f;
+        [Min(.01f)] public float replayGhostInterval = .026f;
+        [Min(1f)] public float empoweredStandingIntensity = 1.3f;
+
+        [Range(.01f, .4f)] public float transferSeconds = .24f;
+        [Min(.01f)] public float impactSize = 1f, flashSize = 2.2f;
         public Color whiteGold = new(1, .88f, .62f, 1);
+
+        [Header("REV activation identity")]
+        public RevIdentitySettings revIdentity = new();
+
+        [Serializable]
+        public sealed class RevIdentitySettings
+        {
+            [Min(.02f)] public float ampContraction = .174f;
+            [Min(.02f)] public float ampBodyEnd = .205f;
+            [Min(.1f)] public float ampBeaconHeight = 1.85f;
+            [Range(0f, 1f)] public float ampMoteDensity = .76f;
+            [Range(.1f, 1.5f)] public float ampOrbit = .74f;
+            [Min(.02f)] public float burstCharge = .16f;
+            [Min(.2f)] public float burstRelease = .72f;
+            [Min(0f)] public float encoreDelay = .135f;
+            [Min(.02f)] public float encoreRiseTime = .34f;
+            public Vector2 encoreHeight = new(.79f, .36f);
+            [Min(.1f)] public float repriseTwist = .72f;
+            [Tooltip("Capsule length including both caps, divided by its width.")]
+            [Min(1f)] public float repriseFunnelAspect = 5f;
+            [Tooltip("Maximum world-space radius of the elongated Reprise spiral.")]
+            [Min(.01f)] public float repriseFunnelRadius = 1.65f;
+            [Min(.05f)] public float sustainConversion = .46f;
+            [Range(0, 120)] public int sustainConversionMotes = 92;
+            [Min(.05f)] public float sustainPulseTime = .36f;
+            [Min(0f)] public float sustainPulseReach = .48f;
+            [Min(.05f)] public float sustainFlashTime = .24f;
+            [Min(.02f)] public float sustainFade = .16f;
+            [Range(0f, 60f)] public float sustainMotesPerSecond = 27f;
+            [Min(.01f)] public float moteSize = .047f;
+            [Min(0f)] public float moteIntensity = 1.35f;
+
+            internal float BodyEnd(ReverberationGlyph glyph) => glyph switch
+            {
+                ReverberationGlyph.Amp => ampBodyEnd,
+                ReverberationGlyph.Burst => burstCharge + .27f,
+                ReverberationGlyph.Encore => encoreDelay + .43f,
+                ReverberationGlyph.Reprise => .35f,
+                _ => sustainConversion
+            };
+
+            internal static float Ease(float age, float start, float end) =>
+                Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, age));
+
+            internal bool UsesRepriseFunnel(float radius, float halfLength) =>
+                (halfLength + radius) / Mathf.Max(.0001f, radius) >= repriseFunnelAspect;
+
+            internal static float RewindScale(float age) =>
+                (1f - .45f * Ease(age, .01f, .12f)) * (1f - .74f * Ease(age, .12f, .28f));
+
+            internal float RewindAngle(float age) =>
+                (1.8f * Ease(age, .01f, .12f) + 2.7f * Ease(age, .12f, .28f)) * (repriseTwist / .72f);
+        }
+
+        [Header("Revised activation")]
+        public bool useRevisedActivation;
+        public ActivationSettings revisedActivation = new();
+
+        [Serializable]
+        public sealed class ActivationSettings
+        {
+            [Range(.02f, .8f)] public float fieldRetention = .10f;
+            [Range(.04f, 1f)] public float compressionDuration = .22f;
+            [Range(0f, .5f)] public float releaseOverlap = .09f;
+            [Range(.1f, 1.5f)] public float dissipationDuration = .62f;
+            [Range(0f, .85f)] public float compressionStrength = .50f;
+            [Range(1f, 8f)] public float compressionFlowSpeed = 3.5f;
+            [Range(.25f, 2.5f)] public float contactSize = 1.2f;
+            [Range(.1f, 3f)] public float contactIntensity = 1.25f;
+            [Range(.5f, 3f)] public float strandThickness = 1.9f;
+            [Range(0f, 2f)] public float strandTurbulence = 1.15f;
+            [Range(3, 14)] public int ribbonCount = 10;
+            [Range(.025f, .18f)] public float ribbonThickness = .085f;
+            [Range(0f, .6f)] public float ribbonCurvature = .19f;
+            [Range(.25f, 1.6f)] public float eruptionHeight = .95f;
+            [Range(.25f, 1.5f)] public float radialSpread = .9f;
+            [Range(.1f, 2f)] public float density = 1.2f;
+            [Range(.1f, 2.5f)] public float emission = 1.25f;
+            [Range(0f, 2f)] public float coreBrightness = 1.2f;
+            [Range(.5f, 2f)] public float saturation = 1.15f;
+            [Range(0f, 1f)] public float whiteCore = .48f;
+            [Range(0f, 2f)] public float groundDischarge = .9f;
+            [Range(0f, 1f)] public float fragmentDensity = .65f;
+            [Range(.2f, 1f)] public float fragmentLifetime = .92f;
+
+            internal float CompressionEnd => fieldRetention + compressionDuration;
+            internal float ReleaseStart => Mathf.Max(fieldRetention, CompressionEnd - releaseOverlap);
+            internal float FieldEnd => Mathf.Max(CompressionEnd, ReleaseStart + dissipationDuration * .32f);
+        }
         [Header("Shaped energy")]
         [Range(.1f, 3)] public float intensity = 1.35f;
         [Range(0, 1)] public float bodyOpacity = .38f, currentOpacity = .8f;
@@ -131,21 +224,6 @@ namespace Game50033
         [Range(.5f, .95f)] public float diamondInnerFraction = .79f;
         [Range(1, 16)] public float hollowEdgePixels = 8;
         [Range(0, 1)] public float hueRetention = .68f, coreWhiteness = .8f;
-        [Header("Pixel discharge: CC0 pvfx-foundry sheets (see Art/Unified/Pixel/PROVENANCE.txt)")]
-        [Tooltip("plays at the contact point")]
-        public Texture2D contactSheet;
-        [Tooltip("plays at the field centre on eruption")]
-        public Texture2D flashSheet;
-        public Vector2Int contactCell = new(64, 64), flashCell = new(48, 48);
-        public int sheetColumns = 8, contactFirstFrame = 1, contactFrameCount = 6, flashFirstFrame = 1, flashFrameCount = 6;
-        [Range(1, 4)] public float contactGain = 1.5f, flashGain = 1.4f;
-        public float impactSize = 1, flashSize = 2.2f, combustionImpactSeconds = .17f;
-        [Header("Angular pixel sparks")]
-        [Range(0, 30)] public int residualSparkCount = 12;
-        public Vector2 sparkSpeed = new(2.2f, 4.4f), sparkLifetime = new(.14f, .26f), sparkSize = new(.045f, .085f);
-        [Range(0, .5f)] public float sparkGoldFraction = .2f;
-        public float sparkGravity = 1.2f, sparkStretch = .07f;
-        [Range(0, .4f)] public float shockwaveStrength = .14f;
         [Header("Incoming RES / read-only candidate display")]
         [Range(.02f, .15f)] public float candidateSeconds = .1f;
         [Range(.01f, .3f)] public float candidateSeparationSeconds = .02f;

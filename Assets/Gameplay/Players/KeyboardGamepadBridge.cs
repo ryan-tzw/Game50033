@@ -47,12 +47,6 @@ namespace Game50033
 
         private void OnEnable()
         {
-            if (!Application.isEditor && !Debug.isDebugBuild)
-            {
-                enabled = false;
-                return;
-            }
-
             _manager = GetComponent<PlayerInputManager>();
             _focused = Application.isFocused;
             _paused = false;

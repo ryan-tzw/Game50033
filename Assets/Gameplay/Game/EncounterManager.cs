@@ -49,6 +49,7 @@ namespace Game50033
         private GameSession _session;
         private readonly Dictionary<Player, int> _damage = new();
         private readonly Dictionary<Player, int> _legacyDiscordanceHealth = new();
+        private readonly HashSet<ResonanceHitSource> _confirmedLegacyResonances = new();
         private readonly EncounterAwardStats _awardStats = new();
         private Dictionary<int, EncounterAward> _awards = new();
         public string BattleOutcome { get; private set; }
@@ -58,11 +59,14 @@ namespace Game50033
         private int _startingPlayers = 1;
         private bool _defeatPending;
         private Func<IReadOnlyList<Player>, IEnumerator> _intro;
+        private readonly List<PlayerHealth> _protectedDuringIntro = new();
         private bool UsesLegacyDiscordance => discordance != null && _bossMeters.Count == 0;
         [Min(1), Tooltip("Target fight duration in seconds for full clear-time points.")]
         public int TargetFightTime = 120;
         internal EncounterScore TeamScore { get; private set; }
-        internal string ResultBossName => _bosses.OfType<BaseBoss>().FirstOrDefault()?.DisplayName;
+        internal BaseBoss PrimaryBoss => _bosses.OfType<BaseBoss>().FirstOrDefault();
+        internal string ResultBossName => PrimaryBoss?.DisplayName;
+        internal bool HasBossReveal { get; private set; }
 
         public IReadOnlyList<Player> LivingPlayers => _session != null ? _session.LivingPlayers : Array.Empty<Player>();
         private IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
@@ -95,6 +99,38 @@ namespace Game50033
         internal bool ManagesBoss(IEncounterBoss boss) => gameManager && _bosses.Contains(boss);
 
         internal void SetIntro(Func<IReadOnlyList<Player>, IEnumerator> intro) => _intro = intro;
+
+        internal BossEncounterReveal CreateBossReveal(BaseBoss boss)
+        {
+            var flow = gameManager ? gameManager.Flow : null;
+            var scene = gameObject.scene.name;
+            var index = flow != null ? flow.RunIndex(scene) : -1;
+            var tuning = flow != null ? flow.bossReveal : null;
+            var profile = tuning != null ? tuning.Find(scene) : null;
+            if (!boss || index < 0 || profile == null || !tuning.titleCard || !tuning.panel || !tuning.theme)
+                return null;
+
+            HasBossReveal = true;
+            return new BossEncounterReveal(transform, tuning, profile, boss, index + 1);
+        }
+
+        internal void BeginIntroProtection()
+        {
+            if (_protectedDuringIntro.Count != 0) return;
+            foreach (var player in Players)
+            {
+                if (!player || !player.Health) continue;
+                player.Health.SetEncounterIntroProtection(this, true);
+                _protectedDuringIntro.Add(player.Health);
+            }
+        }
+
+        internal void EndIntroProtection()
+        {
+            foreach (var health in _protectedDuringIntro)
+                if (health) health.SetEncounterIntroProtection(this, false);
+            _protectedDuringIntro.Clear();
+        }
 
         internal BossHealth GetDebugDamageTarget()
         {
@@ -142,7 +178,6 @@ namespace Game50033
             gameManager.StateChanged += HandleStateChanged;
             gameManager.EncounterEnding += CaptureResults;
             gameManager.ReadyChanged += RefreshReadyLabels;
-            if (UsesLegacyDiscordance) ResonanceResolver.Activated += HandleResonance;
             // boss-owned meters: pass their value and level on through this encounter's events, so listeners
             // (the Discordance rise/drop sounds) work the same for every boss.
             foreach (var meter in _bossMeters)
@@ -161,12 +196,13 @@ namespace Game50033
 
         private void OnDisable()
         {
+            EndIntroProtection();
             _awardStats.Stop();
             if (gameManager == null) return;
             gameManager.StateChanged -= HandleStateChanged;
             gameManager.EncounterEnding -= CaptureResults;
             gameManager.ReadyChanged -= RefreshReadyLabels;
-            ResonanceResolver.Activated -= HandleResonance;
+            _confirmedLegacyResonances.Clear();
             foreach (var meter in _bossMeters)
             {
                 if (!meter) continue;
@@ -196,6 +232,7 @@ namespace Game50033
             var intro = _intro?.Invoke(Players);
             if (intro != null)
             {
+                BeginIntroProtection();
                 StartCoroutine(BeginAfterIntro(intro));
                 return;
             }
@@ -207,7 +244,8 @@ namespace Game50033
         private IEnumerator BeginAfterIntro(IEnumerator intro)
         {
             yield return intro;
-            if (!isActiveAndEnabled) yield break;
+            if (!isActiveAndEnabled || SoundCue.IsChangingScene) yield break;
+            EndIntroProtection();
             PlacePlayers(useSpawnPoints: false);
             BeginFight();
         }
@@ -353,6 +391,7 @@ namespace Game50033
         public void StartFight()
         {
             if (IsFightStarted || gameManager == null || gameManager.State != GameState.Encounter) return;
+            EndIntroProtection();
             IsFightStarted = true;
             _startedAt = Time.time;
             _awardStats.Start(Players);
@@ -381,20 +420,20 @@ namespace Game50033
             if (player == null) return;
             _damage.TryGetValue(player, out var total);
             _damage[player] = total + (int)applied;
+            if (!UsesLegacyDiscordance || !IsFightStarted) return;
+
+            var scale = discordance.referencePlayers / (float)Mathf.Max(1, _startingPlayers);
+            for (var source = hit.ResonanceSource; source != null; source = source.PreviousAmp)
+                if (source.Session == _session && _confirmedLegacyResonances.Add(source))
+                    AddDiscordance(-discordance.reductionPerResonance * scale);
         }
 
         private void HandleBossPhaseChanged(int phase) => _bossPhase = Mathf.Max(1, phase);
 
-        private void HandleResonance(ResonanceActivation activation)
-        {
-            if (discordance == null || gameManager.State != GameState.Encounter) return;
-            var scale = discordance.referencePlayers / (float)Mathf.Max(1, _startingPlayers);
-            AddDiscordance(-discordance.reductionPerResonance * scale);
-        }
-
         // every encounter starts the meter at 0, in the boss's current phase, with the team at fight start.
         private void StartDiscordance()
         {
+            _confirmedLegacyResonances.Clear();
             _bossPhase = 1;
             foreach (var boss in _bosses) _bossPhase = Mathf.Max(_bossPhase, boss.Phase);
 

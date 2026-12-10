@@ -1,5 +1,7 @@
 namespace Game50033.Examples
 {
+    using System;
+    using System.Collections.Generic;
     using UnityEngine;
     using UnityEngine.UIElements;
 
@@ -10,175 +12,352 @@ namespace Game50033.Examples
         [SerializeField] private ReverberationEnergyField fieldPrefab;
         [SerializeField] private ResonanceVisualTuning visuals;
         [SerializeField] private CharacterDefinition[] palette;
+        [SerializeField] private GuitarTuning guitar;
+        [SerializeField] private CymbalsTuning cymbals;
+        [SerializeField] private FluteTuning flute;
+        [SerializeField] private TromboneTuning trombone;
+
+        private enum Footprint { GenericCircle, GuitarDefensive, GuitarSpecial, FluteSpecial, TromboneSpecial, CymbalsParry }
 
         private static readonly ReverberationGlyph[] Glyphs =
         {
             ReverberationGlyph.Amp, ReverberationGlyph.Burst, ReverberationGlyph.Encore,
             ReverberationGlyph.Reprise, ReverberationGlyph.Sustain
         };
-
         private static readonly Vector2[] Positions =
         {
-            new(0.22f, 0.66f), new(0.50f, 0.66f), new(0.78f, 0.66f),
-            new(0.36f, 0.32f), new(0.64f, 0.32f)
+            new(.18f, .60f), new(.50f, .60f), new(.82f, .60f), new(.30f, .23f), new(.70f, .23f)
         };
+        private static readonly float[] Speeds = { .1f, .25f, .5f, 1f };
+        private static readonly string[] Footprints =
+        {
+            "Generic circle", "Guitar Defensive", "Guitar Special", "Flute Special", "Trombone Special", "Cymbals Parry"
+        };
+        private const float TimelineDuration = 4.20f;
+        private const float Frame = 1f / 60f;
+        private const float SustainDuration = 3f;
 
-        private readonly ReverberationEnergyField[] _fields = new ReverberationEnergyField[Glyphs.Length];
-        private readonly ResonanceUnifiedVisual[] _effects = new ResonanceUnifiedVisual[Glyphs.Length];
-        private readonly Color[] _colours = new Color[Glyphs.Length];
+        private sealed class Sample
+        {
+            internal ReverberationEnergyField Field;
+            internal ResonanceUnifiedVisual Body;
+            internal ResonanceActivationVisual Release, Motes, Reaction, Reconstruction;
+            internal Transform Origin;
+            internal Label Label;
+            internal Color Tint;
+
+            internal void StopEffects()
+            {
+                if (Motes) Motes.Stop();
+                if (Reconstruction) Reconstruction.Stop();
+                if (Release) Release.Stop();
+                if (Reaction) Reaction.Stop();
+                Release = Motes = Reaction = Reconstruction = null;
+            }
+        }
+
+        private readonly Sample[] _samples = new Sample[Glyphs.Length];
         private VisualElement _view;
-        private Button _circle;
-        private Button _sector;
-        private Button _orbit;
-        private Button _slowFlicker;
-        private Button _orbitWithFlicker;
-        private float _cameraAspect;
+        private Slider _timeline;
+        private Label _clock, _naturalLabel;
+        private Button _play;
+        private Footprint _footprint;
+        private DropdownField _tromboneLengthDropdown;
+        private int _tromboneLength = 1;
+        private RevFootprintMotion _sparks;
+        private bool _playing, _loop, _armed, _built;
+        private bool _showField = true, _showMotes = true, _showRelease = true, _showReaction = true;
+        private int _selected = -1, _incoming;
+        private float _time, _speed = 1f, _baseSize, _aspect;
+        private Vector3 _aimOffset;
+        private ReverberationFieldShape _shape;
+        private Vector3[] _edges;
+        private float _reach;
 
         private void OnEnable()
         {
             var document = GetComponent<UIDocument>();
-            if (previewCamera == null || fieldPrefab == null || visuals == null || !visuals.UnifiedEnabled
-                || document.panelSettings == null || palette == null || palette.Length != Glyphs.Length)
+            if (!previewCamera || !fieldPrefab || !visuals || !visuals.UnifiedEnabled
+                || !ResonanceActivationVisual.IsAvailable(visuals) || !document.panelSettings
+                || palette == null || palette.Length != Glyphs.Length || Array.Exists(palette, x => !x)
+                || !guitar || !flute || !trombone || !cymbals)
             {
-                Debug.LogError("The REV playground requires its camera, panel settings, field prefab, visual tuning and five palette entries.", this);
+                Debug.LogError("The RES/REV playground requires its camera, panel, production visuals and instrument tuning.", this);
                 enabled = false;
                 return;
             }
 
-            _view = new VisualElement { name = "rev-playground", pickingMode = PickingMode.Ignore };
-            _view.style.position = Position.Absolute;
-            _view.style.left = _view.style.right = _view.style.top = _view.style.bottom = 0;
-            document.rootVisualElement.Add(_view);
-
-            var toolbar = new VisualElement { pickingMode = PickingMode.Ignore };
-            toolbar.style.position = Position.Absolute;
-            toolbar.style.left = 28;
-            toolbar.style.top = 24;
-            toolbar.style.flexDirection = FlexDirection.Row;
-            _circle = new Button(() => SetFootprint(false)) { name = "circle", text = "Circle" };
-            _sector = new Button(() => SetFootprint(true)) { name = "sector", text = "Annular sector" };
-            toolbar.Add(_circle);
-            toolbar.Add(_sector);
-            _orbit = new Button(() => SetFootprintMotion(RevFootprintMotion.Orbit)) { name = "orbit", text = "Orbit" };
-            _slowFlicker = new Button(() => SetFootprintMotion(RevFootprintMotion.SlowFlicker))
-                { name = "slow-flicker", text = "Slow flicker" };
-            _orbitWithFlicker = new Button(() => SetFootprintMotion(RevFootprintMotion.OrbitWithSlowFlicker))
-                { name = "orbit-slow-flicker", text = "Orbit + Slow Flicker" };
-            _orbit.style.marginLeft = 20;
-            toolbar.Add(_orbit);
-            toolbar.Add(_slowFlicker);
-            toolbar.Add(_orbitWithFlicker);
-            _view.Add(toolbar);
-
-            for (var i = 0; i < Glyphs.Length; i++)
+            _time = 0f;
+            _armed = _playing = _built = false;
+            _baseSize = previewCamera.orthographicSize;
+            _sparks = visuals.unified.footprintMotion;
+            BuildControls(document.rootVisualElement);
+            for (int i = 0; i < _samples.Length; ++i)
             {
-                var position = Positions[i];
-                var hue = palette[i] != null ? palette[i].Tint : Color.white;
-
-                var source = Instantiate(fieldPrefab, Vector3.zero, Quaternion.identity, transform);
-                source.name = Glyphs[i] + " sheet source";
-                source.ConfigureGameplayAppearance(hue, Color.Lerp(Color.black, hue, 0.35f),
-                    previewCamera, default, float.PositiveInfinity);
-                // keep the source sheets ticking so the preview reads live field tuning, but only draw their production copies.
-                foreach (var renderer in source.GetComponentsInChildren<Renderer>(true))
+                var field = Instantiate(fieldPrefab, transform);
+                field.name = Glyphs[i] + " sheet source";
+                foreach (var renderer in field.GetComponentsInChildren<Renderer>(true))
                     renderer.forceRenderingOff = true;
-
-                _fields[i] = source;
-                _colours[i] = hue;
-                _effects[i] = ResonanceUnifiedVisual.Create(source.transform, visuals, Glyphs[i]);
-                _effects[i].PresentField(source);
-
+                var origin = new GameObject("Reaction origin").transform;
+                origin.SetParent(field.transform, false);
+                var body = ResonanceUnifiedVisual.Create(field.transform, visuals, Glyphs[i]);
+                body.PresentField(field);
                 var label = new Label(Glyphs[i].ToString()) { pickingMode = PickingMode.Ignore };
                 label.style.position = Position.Absolute;
-                label.style.left = Length.Percent((position.x - 0.11f) * 100f);
-                label.style.width = Length.Percent(22f);
-                label.style.top = Length.Percent((1f - position.y - 0.15f) * 100f);
+                label.style.width = Length.Percent(20f);
                 label.style.unityTextAlign = TextAnchor.MiddleCenter;
-                label.style.unityFontStyleAndWeight = FontStyle.Bold;
-                label.style.fontSize = 27;
-                label.style.color = hue;
-                _view.Add(label);
+                label.style.fontSize = 21;
+                _view.Insert(0, label);
+                _samples[i] = new Sample { Field = field, Origin = origin, Body = body, Label = label };
             }
+            Layout();
+        }
 
-            LayoutSamples();
-            SetFootprint(false);
-            SetFootprintMotion(visuals.unified.footprintMotion);
+        private void BuildControls(VisualElement root)
+        {
+            _view = new VisualElement { pickingMode = PickingMode.Ignore };
+            _view.style.position = Position.Absolute;
+            _view.style.left = _view.style.right = _view.style.top = _view.style.bottom = 0;
+            root.Add(_view);
+
+            var controls = new VisualElement();
+            controls.style.paddingLeft = controls.style.paddingRight = 12;
+            controls.style.paddingTop = controls.style.paddingBottom = 5;
+            controls.style.backgroundColor = new Color(.10f, .08f, .13f, .95f);
+            controls.style.color = Color.white;
+            _view.Add(controls);
+
+            var transport = Row(controls);
+            _play = AddButton(transport, "Play", TogglePlayback);
+            AddButton(transport, "Replay", () => { Seek(0f); _playing = true; });
+            AddButton(transport, "Available field", () => { _playing = _armed = _built = false; _time = 0f; });
+            AddButton(transport, "−1 frame", () => Step(-Frame));
+            AddButton(transport, "+1 frame", () => Step(Frame));
+            Dropdown(transport, new[] { "0.1×", "0.25×", "0.5×", "1×" }, 3, x => _speed = Speeds[x]);
+            Toggle(transport, "Loop", _loop, x => _loop = x);
+            _timeline = new Slider(0f, TimelineDuration);
+            _timeline.style.flexGrow = 1;
+            _timeline.RegisterValueChangedCallback(evt => { _playing = false; Seek(evt.newValue); });
+            transport.Add(_timeline);
+            _clock = new Label();
+            _clock.style.minWidth = 72;
+            transport.Add(_clock);
+
+            var options = Row(controls);
+            Dropdown(options, new[] { "All five", "Amp", "Burst", "Encore", "Reprise", "Sustain" },
+                _selected + 1, x => { _selected = x - 1; Layout(); });
+            Dropdown(options, Footprints, (int)_footprint, x => { _footprint = (Footprint)x; Layout(); });
+            _tromboneLengthDropdown = Dropdown(options, new[] { "1× length", "2× length", "3× length" }, _tromboneLength - 1,
+                x => { _tromboneLength = x + 1; Layout(); });
+            Dropdown(options, new[] { "From left", "From right", "From near", "From far" },
+                _incoming, x => { _incoming = x; _built = false; });
+            Dropdown(options, new[] { "Orbit", "Slow flicker", "Orbit + slow flicker" },
+                (int)_sparks, x => _sparks = (RevFootprintMotion)x);
+
+            var layers = Row(controls);
+            Toggle(layers, "Field", _showField, x => _showField = x);
+            Toggle(layers, "Motes", _showMotes, x => _showMotes = x);
+            Toggle(layers, "Release", _showRelease, x => _showRelease = x);
+            Toggle(layers, "REV reaction", _showReaction, x => _showReaction = x);
+            _naturalLabel = new Label();
+            layers.Add(_naturalLabel);
+        }
+
+        private void Layout()
+        {
+            _aspect = previewCamera.aspect;
+            var heading = previewCamera.transform.right;
+            heading.y = 0f;
+            heading.Normalize();
+            _tromboneLengthDropdown.style.display = _footprint == Footprint.TromboneSpecial ? DisplayStyle.Flex : DisplayStyle.None;
+            _shape = _footprint switch
+            {
+                Footprint.GuitarDefensive => guitar.defensive.RevFootprint(heading),
+                Footprint.GuitarSpecial => ReverberationFieldShape.Circle(guitar.special.radius),
+                Footprint.FluteSpecial => ReverberationFieldShape.Circle(flute.special.revFieldRadius),
+                Footprint.TromboneSpecial => ReverberationFieldShape.Capsule(heading,
+                    Mathf.Max(.01f, trombone.special.beamWidth), trombone.special.projectile.maximumDistance * _tromboneLength),
+                Footprint.CymbalsParry => cymbals.parry.RevFootprint(heading),
+                _ => ReverberationFieldShape.Circle(1.65f)
+            };
+            _edges = ReverberationOverlap.BuildEdges(_shape, out _reach, out _aimOffset);
+            var previewShape = _shape;
+            previewShape.origin = -new Vector2(_aimOffset.x, _aimOffset.z);
+            var natural = _footprint switch
+            {
+                Footprint.GuitarDefensive => ReverberationGlyph.Encore,
+                Footprint.GuitarSpecial or Footprint.TromboneSpecial => ReverberationGlyph.Reprise,
+                Footprint.FluteSpecial => ReverberationGlyph.Burst,
+                Footprint.CymbalsParry => ReverberationGlyph.Amp,
+                _ => (ReverberationGlyph?)null
+            };
+            _naturalLabel.text = natural.HasValue ? $"Natural REV: {natural}. Other types are stress tests."
+                : "Generic comparison footprint";
+
+            float halfWidth = 0f, halfHeight = 0f;
+            foreach (var edge in _edges)
+            {
+                halfWidth = Mathf.Max(halfWidth, Mathf.Abs(Vector3.Dot(edge - _aimOffset, previewCamera.transform.right)));
+                halfHeight = Mathf.Max(halfHeight, Mathf.Abs(Vector3.Dot(edge - _aimOffset, previewCamera.transform.up)));
+            }
+            float xBudget = _selected < 0 ? .26f : .83f;
+            float yBudget = _selected < 0 ? .27f : .60f;
+            previewCamera.orthographicSize = Mathf.Max(_baseSize,
+                Mathf.Max((halfWidth + .5f) / (_aspect * xBudget), (halfHeight + .5f) / yBudget));
+
+            var ground = new Plane(Vector3.up, Vector3.zero);
+            for (int i = 0; i < _samples.Length; ++i)
+            {
+                var sample = _samples[i];
+                bool visible = _selected < 0 || i == _selected;
+                sample.Field.gameObject.SetActive(visible);
+                sample.Label.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!visible) continue;
+
+                int colourIndex = _footprint switch
+                {
+                    Footprint.GuitarDefensive or Footprint.GuitarSpecial => 0,
+                    Footprint.CymbalsParry => 1,
+                    Footprint.TromboneSpecial => 2,
+                    Footprint.FluteSpecial => 3,
+                    _ => i
+                };
+                sample.Tint = palette[colourIndex].Tint;
+                sample.Field.ConfigureGameplayAppearance(sample.Tint, Color.Lerp(Color.black, sample.Tint, .35f),
+                    previewCamera, default, float.PositiveInfinity, preserveFieldHue: _footprint == Footprint.TromboneSpecial);
+                sample.Field.SetShape(previewShape);
+                sample.Origin.localPosition = -_aimOffset;
+                sample.Body.Present(sample.Tint, 1f, _shape.outerRadius * 2f);
+
+                var position = _selected < 0 ? Positions[i] : new Vector2(.5f, .43f);
+                sample.Label.style.left = Length.Percent((position.x - .1f) * 100f);
+                sample.Label.style.top = Length.Percent((1f - position.y - (_selected < 0 ? .15f : .31f)) * 100f);
+                sample.Label.style.color = sample.Tint;
+                var ray = previewCamera.ViewportPointToRay(new Vector3(position.x, position.y));
+                if (ground.Raycast(ray, out var distance)) sample.Field.transform.position = ray.GetPoint(distance);
+            }
+            _built = false;
+        }
+
+        private void BuildPlayback()
+        {
+            var right = previewCamera.transform.right;
+            right.y = 0f;
+            right.Normalize();
+            var forward = Vector3.Cross(right, Vector3.up);
+            var direction = _incoming switch { 1 => -right, 2 => forward, 3 => -forward, _ => right };
+            for (int i = 0; i < _samples.Length; ++i)
+            {
+                var sample = _samples[i];
+                sample.StopEffects();
+                if (_selected >= 0 && i != _selected || !_armed) continue;
+                var centre = sample.Field.transform.position;
+                float radius = _shape.outerRadius;
+                var glyph = Glyphs[i];
+                (sample.Release, sample.Motes) = ResonanceActivationVisual.PlayActivation(
+                    visuals, glyph, _shape, _edges, _reach, sample.Origin.position, centre, direction, sample.Tint);
+                var replayOrigin = _footprint == Footprint.TromboneSpecial
+                    ? sample.Origin.position - new Vector3(_shape.direction.x, 0f, _shape.direction.y) * _shape.halfLength
+                    : centre;
+                replayOrigin.y = visuals.rendering.groundHeight;
+                if (glyph is ReverberationGlyph.Reprise or ReverberationGlyph.Encore)
+                    sample.Reconstruction = ResonanceActivationVisual.Reconstruct(visuals, replayOrigin, direction, radius, sample.Tint, glyph == ReverberationGlyph.Reprise);
+                if (glyph == ReverberationGlyph.Sustain)
+                    sample.Reaction = ResonanceActivationVisual.StandingWave(sample.Origin.position, visuals,
+                        _shape, _edges, _reach, SustainDuration, empowered: false, revTint: sample.Tint);
+            }
+            _built = true;
         }
 
         private void Update()
         {
-            if (!Mathf.Approximately(_cameraAspect, previewCamera.aspect)) LayoutSamples();
-        }
-
-        private void LayoutSamples()
-        {
-            _cameraAspect = previewCamera.aspect;
-            var ground = new Plane(Vector3.up, Vector3.zero);
-            for (var i = 0; i < Positions.Length; i++)
+            if (!Mathf.Approximately(_aspect, previewCamera.aspect)) Layout();
+            if (_playing)
             {
-                var position = Positions[i];
-                var ray = previewCamera.ViewportPointToRay(new Vector3(position.x, position.y, 0f));
-                if (ground.Raycast(ray, out var distance))
-                    _fields[i].transform.position = ray.GetPoint(distance);
-            }
-        }
-
-        private void SetFootprint(bool sector)
-        {
-            const float radius = 1.65f;
-            const float inner = 0.55f;
-            const float sweep = 178f;
-            var direction = new Vector2(0.92f, 0.39f).normalized;
-            // centre the visible sector in its grid position while keeping its glyph on the solid band.
-            var aimOffset = sector ? direction * ((inner + radius) * 0.5f) : Vector2.zero;
-            var shape = new ReverberationFieldShape
-            {
-                kind = sector ? ReverberationFieldShapeKind.AnnularSector : ReverberationFieldShapeKind.Circle,
-                direction = direction,
-                origin = -aimOffset,
-                innerRadius = sector ? inner : 0,
-                outerRadius = radius,
-                sweepAngle = sector ? sweep : 360f,
-                stretchFactor = 1f
-            };
-
-            for (var i = 0; i < _fields.Length; i++)
-            {
-                _fields[i].SetShape(shape);
-                _effects[i].Present(_colours[i], 1f, radius * 2f);
+                _time += Time.unscaledDeltaTime * _speed;
+                if (_loop) _time = Mathf.Repeat(_time, TimelineDuration);
+                else if (_time >= TimelineDuration) { _time = TimelineDuration; _playing = false; }
             }
 
-            StyleButton(_circle, !sector);
-            StyleButton(_sector, sector);
+            if (!_built) BuildPlayback();
+            float fieldTime = _armed ? 1f + _time : Time.unscaledTime;
+            foreach (var sample in _samples)
+            {
+                if (!sample.Field.gameObject.activeSelf) continue;
+                sample.Body.FootprintMotionOverride = _sparks;
+                sample.Body.SamplePreview(fieldTime, _armed ? _time : -1f, _showField, _footprint == Footprint.TromboneSpecial, _reach);
+                sample.Motes?.Sample(_time, _showMotes);
+                sample.Reconstruction?.Sample(_time, _showReaction);
+                sample.Release?.Sample(_time, _showRelease);
+                sample.Reaction?.Sample(_time, _showReaction);
+            }
+            _timeline.SetValueWithoutNotify(_time);
+            _clock.text = $"{_time:0.00} s";
+            _play.text = _playing ? "Pause" : "Play";
         }
 
-        private void SetFootprintMotion(RevFootprintMotion motion)
+        private void TogglePlayback()
         {
-            foreach (var effect in _effects) effect.FootprintMotionOverride = motion;
-            StyleButton(_orbit, motion == RevFootprintMotion.Orbit);
-            StyleButton(_slowFlicker, motion == RevFootprintMotion.SlowFlicker);
-            StyleButton(_orbitWithFlicker, motion == RevFootprintMotion.OrbitWithSlowFlicker);
+            if (!_armed || _time >= TimelineDuration) Seek(0f);
+            _playing = !_playing;
         }
 
-        private static void StyleButton(Button button, bool selected)
+        private void Step(float delta)
         {
-            button.style.minWidth = 155;
-            button.style.minHeight = 42;
-            button.style.fontSize = 20;
-            button.style.color = (Color)new Color32(243, 228, 207, 255);
-            Color background = selected ? new Color32(114, 73, 110, 255) : new Color32(51, 43, 59, 255);
-            button.style.backgroundColor = background;
+            _playing = false;
+            Seek(_time + delta);
+        }
+
+        private void Seek(float time)
+        {
+            if (!_armed) _built = false;
+            _armed = true;
+            _time = Mathf.Clamp(time, 0f, TimelineDuration);
+        }
+
+        private static VisualElement Row(VisualElement parent)
+        {
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.flexWrap = Wrap.Wrap;
+            row.style.alignItems = Align.Center;
+            parent.Add(row);
+            return row;
+        }
+
+        private static Button AddButton(VisualElement parent, string label, Action action)
+        {
+            var button = new Button(action) { text = label };
+            parent.Add(button);
+            return button;
+        }
+
+        private static DropdownField Dropdown(VisualElement parent, string[] choices, int index, Action<int> change)
+        {
+            var dropdown = new DropdownField(new List<string>(choices), index);
+            dropdown.RegisterValueChangedCallback(_ => change(dropdown.index));
+            parent.Add(dropdown);
+            return dropdown;
+        }
+
+        private static void Toggle(VisualElement parent, string label, bool value, Action<bool> change)
+        {
+            var toggle = new Toggle(label) { value = value };
+            toggle.RegisterValueChangedCallback(evt => change(evt.newValue));
+            parent.Add(toggle);
         }
 
         private void OnDisable()
         {
             _view?.RemoveFromHierarchy();
-            for (var i = 0; i < _fields.Length; i++)
+            if (_baseSize > 0f && previewCamera) previewCamera.orthographicSize = _baseSize;
+            foreach (var sample in _samples)
             {
-                if (_fields[i] != null) Destroy(_fields[i].gameObject);
-                _fields[i] = null;
-                _effects[i] = null;
+                if (sample == null) continue;
+                sample.StopEffects();
+                if (sample.Field) Destroy(sample.Field.gameObject);
             }
+            Array.Clear(_samples, 0, _samples.Length);
         }
     }
 }

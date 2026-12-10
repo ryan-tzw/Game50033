@@ -13,6 +13,12 @@ namespace Game50033
         public bool holdCameraOnEncounter;
         [Tooltip("Follow the player group before the intro")]
         public bool followPlayersBeforeIntro;
+
+        [Header("Combat Boss Bias")]
+        public bool enableBossBias = true;
+        [Range(0f, 1f)] public float bossInfluence = 0.08f;
+        [Min(0f)] public float bossMaxOffset = 0.5f;
+        [Min(0.01f)] public float bossBiasSmoothing = 2f;
     }
 
 }

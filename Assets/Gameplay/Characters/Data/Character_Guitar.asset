@@ -22,19 +22,19 @@ MonoBehaviour:
   abilityPreviews:
   - name: Sweeping Combo
     icon: {fileID: 2800000, guid: 28a47b716946440e2af0ca8fbcf7c184, type: 3}
-    description: A three-hit sweeping combo. The outer edge rewards precise spacing.
+    description: 3-hit combo. Precise outer-edge hits deal bonus damage.
   - name: Strum
     icon: {fileID: 2800000, guid: 01fc255e8f761f62b9baebeb06977f51, type: 3}
-    description: Send out a ranged wave and empower your next two Primary or Special attacks.
+    description: Launch a ranged wave and empower your next 2 Primary or Special attacks.
   - name: Backstep Sweep
     icon: {fileID: 2800000, guid: a4cbbbd8ac872c4ebbf5b0243d7feb74, type: 3}
     interactions: 1
     revType: 2
     conditionalInteractions: 0
-    description: Backstep and sweep with brief invulnerability. The sweep leaves an Encore REV and keeps your Primary combo.
+    description: Backstep and sweep with brief invulnerability. Preserves your Primary combo and leaves an Encore.
   - name: Overhead Smash
     icon: {fileID: 2800000, guid: 18e1ea66b0b7dcbca95f2608f40a0fe2, type: 3}
     interactions: 3
     revType: 1
     conditionalInteractions: 0
-    description: Smash down to resonate with nearby REVs and leave a Reprise REV. Hit near the centre for bonus damage.
+    description: Smash to resonate nearby Reverberations and leave a Reprise. Centre hits deal bonus damage.

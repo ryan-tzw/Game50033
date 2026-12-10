@@ -30,6 +30,7 @@ namespace Game50033
         private float _nextTargetSearchAt;
         private Reverberation _reverberationPrefab;
         private float _revStrength;
+        private float _burstRadiusStrength;
         private bool _finished;
         private DebugProjectileTrace _debugTrace;
         private bool _pulsing;
@@ -43,6 +44,8 @@ namespace Game50033
         private float _damageRemaining;
         private float _pulseResonanceDamage;
         private ResonanceHitKind _pulseResonanceKind;
+        private ResonanceHitSource _pulseHitSource;
+        private ResonanceHitSource _replayHitSource;
         private float _resonanceDamageRemaining;
         private float _nextPulseAt;
         private float _presentationScale = 1f;
@@ -208,14 +211,15 @@ namespace Game50033
             Initialize(source, direction, damage, true);
         }
 
-        public void InitializeCharged(Player source, Vector3 direction, float damage, bool canResonate,
-            Reverberation reverberationPrefab, float reverberationStrength, FluteProjectile replayPrefab = null)
+        internal void InitializeCharged(Player source, Vector3 direction, float damage, bool canResonate,
+            Reverberation reverberationPrefab, float reverberationStrength, float burstRadiusStrength, FluteProjectile replayPrefab)
         {
             _replayPrefab = replayPrefab;
             Initialize(source, direction, damage, canResonate);
             _reverberationPrefab = reverberationPrefab;
             _resonatingAttack.GeneratesReverberation = reverberationPrefab != null;
             _revStrength = reverberationStrength;
+            _burstRadiusStrength = burstRadiusStrength;
         }
 
         private void Initialize(Player source, Vector3 direction, float damage, bool canResonate)
@@ -235,7 +239,6 @@ namespace Game50033
             if (_replay != null) collisionMask = _replay.Mask;
             _resonatingAttack.Initialize(source, collisionMask);
             _resonatingAttack.enabled = canResonate;
-            if (canResonate && _replay == null) _resonatingAttack.EnableSustainDelivery();
             if (canResonate && _replayPrefab != null) _resonatingAttack.CaptureProjectileReplay = CaptureReplay;
             _visualStartedAt = Time.time;
             var flow = source.GetComponent<FluteFlow>();
@@ -423,7 +426,7 @@ namespace Game50033
                 return;
             }
             var damage = _damage * _resonatingAttack.DamageMultiplier;
-            var hit = HitInfo.FromResonatingAttack(_source.gameObject, damage, _direction, _damage, isReplay: _replay != null);
+            var hit = HitInfo.FromResonatingAttack(_source.gameObject, damage, _direction, _damage, isReplay: _replay != null, resonanceSource: _replayHitSource ?? _resonatingAttack.AmpSources);
             if (kind == Kind.Secondary && target is Component component)
             {
                 _pulsing = true;
@@ -435,9 +438,8 @@ namespace Game50033
                 _damageRemaining = damage;
                 _pulseResonanceDamage = hit.ResonanceDamage / _pulsesRemaining;
                 _pulseResonanceKind = hit.ResonanceKind;
+                _pulseHitSource = hit.ResonanceSource;
                 _resonanceDamageRemaining = hit.ResonanceDamage;
-                _resonatingAttack.ResolveSustain(other.ClosestPoint(transform.position), true);
-                if (_finished || _source == null) return;
                 StopCollisions();
                 HideHead();
                 ApplyPulse();
@@ -445,7 +447,6 @@ namespace Game50033
             }
 
             var point = other.ClosestPoint(transform.position);
-            if (target != null) _resonatingAttack.ResolveSustain(point, true);
             // Finish before callbacks so additional colliders cannot apply the same hit twice.
             Finish(true);
             if (target != null)
@@ -478,7 +479,7 @@ namespace Game50033
             _resonanceDamageRemaining -= resonanceDamage;
             _pulsesRemaining--;
             _nextPulseAt = Time.time + (_replay?.PulseSpacing ?? tuning.secondary.pulseSpacing);
-            var landed = _pulseTarget.TakeHit(new HitInfo(_source.gameObject, damage, _direction, resonanceDamage, _pulseResonanceKind));
+            var landed = _pulseTarget.TakeHit(new HitInfo(_source.gameObject, damage, _direction, resonanceDamage, _pulseResonanceKind, _pulseHitSource));
             if (landed > 0f) PlayHit(transform.position, landed);
             if (_pulsesRemaining == 0)
             {
@@ -508,7 +509,7 @@ namespace Game50033
             {
                 return;
             }
-            _bigHit = HitEffectRequest.Type.Resonance;
+            //_bigHit = HitEffectRequest.Type.Resonance;
             _resonanceFlashUntil = Time.time + tuning.melody.resonanceFlashDuration;
             var effect = tuning.melody.resonanceEffect != null
                 ? tuning.melody.resonanceEffect : tuning.visuals.accentEffect;
@@ -600,8 +601,6 @@ namespace Game50033
                 return;
             }
             _finished = true;
-            if (createReverberation) _resonatingAttack.ResolveSustain(transform.position, false);
-            else _resonatingAttack.DiscardSustain();
             StopCollisions();
             HideHead();
             Destroy(gameObject, tuning.visuals.trailDuration);
@@ -609,13 +608,8 @@ namespace Game50033
                 && _reverberationPrefab != null)
             {
                 var reverberation = Instantiate(_reverberationPrefab, transform.position, Quaternion.identity);
-                var footprint = new ReverberationFieldShape
-                {
-                    kind = ReverberationFieldShapeKind.Circle,
-                    outerRadius = Mathf.Max(0.01f, tuning.special.revFieldRadius),
-                    stretchFactor = 1f
-                };
-                reverberation.Initialize(_source, _revStrength, footprint);
+                var footprint = ReverberationFieldShape.Circle(tuning.special.revFieldRadius);
+                reverberation.Initialize(_source, _revStrength, footprint, null, burstRadiusStrength: _burstRadiusStrength);
             }
         }
 
@@ -655,16 +649,18 @@ namespace Game50033
                 PulseSpacing = shot.tuning.secondary.pulseSpacing;
             }
 
-            public void Replay(float damageMultiplier)
+            public void Replay(float damageMultiplier, ResonanceVisualTuning visuals, bool reprise, Color fieldTint, ResonanceHitSource hitSource)
             {
                 if (_owner == null || _prefab == null) return;
                 if (_owner.Abilities is FluteAbilities voice) voice.PlayReplayEcho(_prefab.kind);
                 var shot = Instantiate(_prefab, _origin, Quaternion.LookRotation(_direction, Vector3.up));
                 shot._replay = this;
+                shot._replayHitSource = hitSource;
                 shot._hitVolume.radius = _radius;
                 shot.Initialize(_owner, _direction, _damage * damageMultiplier, false);      
                 if (shot.kind == Kind.Charged) shot.SetChargePresentation(_charge, _chargedGold);
                 shot._bigHit = HitEffectRequest.Type.Resonance;
+                ResonanceActivationVisual.Reconstruct(visuals, shot.transform.position, _direction, _radius, fieldTint, reprise);
             }
         }
 

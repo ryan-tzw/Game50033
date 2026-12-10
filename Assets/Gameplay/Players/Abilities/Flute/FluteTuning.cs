@@ -58,7 +58,9 @@ namespace Game50033
             [Min(0.01f)] public float revFieldRadius = 0.5f;
             [Min(0.01f)] public float minimumRevStrength = 0.5f;
             [Min(0.01f)] public float maximumRevStrength = 1.5f;
-            [Min(0f)] public float flowCost = 25f;
+            [Min(0f)] public float flowCost = 40f;
+            [Tooltip("Multiplier for projectile damage and Burst strength when the full-charge Flow upgrade latches.")]
+            [Min(1f)] public float flowUpgradeMultiplier = 1.2f;
             [Min(0.01f)] public float speed = 26f;
             [Min(0.01f)] public float range = 20f;
             [Min(0.01f)] public float lifetime = 2f;

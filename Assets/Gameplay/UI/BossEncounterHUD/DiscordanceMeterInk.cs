@@ -8,6 +8,13 @@ namespace Game50033
     // The interior follows the fill mask. The overprint follows the full, authored ribbon.
     internal sealed class DiscordanceMeterInk : VisualElement
     {
+        private const int SprayCapacity = 320;
+        private static readonly Color32[] SprayPalette =
+        {
+            new(0xB7, 0x7A, 0xE3, 255), new(0xE0, 0xB3, 0xF6, 255),
+            new(0x7F, 0x45, 0x9F, 255), new(0x4E, 0x2A, 0x76, 255),
+            new(0xF2, 0xD8, 0xFF, 255)
+        };
         private readonly DiscordanceVisualTuning _tuning;
         private readonly float _slant;
         private readonly List<Vector2> _mask = new(24);
@@ -17,9 +24,35 @@ namespace Game50033
         private List<Vector2> _remainder = new(48);
         private Painter2D _painter;
         private Vector2 _scale;
-        private float _width, _height, _time, _energy, _fraction, _pulse, _release, _before, _after;
+        private float _width, _height, _time, _energy, _fraction, _pulse;
         private int _level;
+        private readonly List<SprayParticle> _spray = new(SprayCapacity);
+        private readonly System.Random _sprayRandom = new();
+        private Vector2 _ribbonShake;
+        private float _sprayCarry, _spraySuppression;
+
+        private struct SprayParticle
+        {
+            internal float EmitX;
+            internal Vector2 Offset, Velocity;
+            internal float Age, Lifetime, Gravity, Size, Rotation, Spin;
+            internal Color Color;
+            internal bool Child, Split;
+        }
+        private IReadOnlyList<RemovedInk> _removedInk;
         internal VisualElement Overprint { get; }
+
+        internal readonly struct RemovedInk
+        {
+            internal readonly float Start, End, Progress;
+
+            internal RemovedInk(float start, float end, float progress)
+            {
+                Start = start;
+                End = end;
+                Progress = progress;
+            }
+        }
 
         internal DiscordanceMeterInk(DiscordanceVisualTuning tuning, float slant, float ribbonSlant, float border)
         {
@@ -29,26 +62,34 @@ namespace Game50033
             style.position = Position.Absolute;
             style.left = style.right = style.top = style.bottom = 0f;
             generateVisualContent += Draw;
+            RegisterCallback<DetachFromPanelEvent>(_ => ClearSpray());
             Overprint = new VisualElement { name = "discordance-overprint", pickingMode = PickingMode.Ignore };
             Overprint.style.position = Position.Absolute;
             Overprint.style.left = Overprint.style.right = Overprint.style.top = Overprint.style.bottom = 0f;
             Overprint.generateVisualContent += context => DrawOverprint(context, ribbonSlant, border);
         }
 
-        internal bool Present(int level, float fraction, float pulse, float release, float before, float after)
+        internal bool Present(int level, float fraction, float pulse, float release, Vector2 ribbonShake,
+            IReadOnlyList<RemovedInk> removedInk)
         {
             var visible = level > 0 || release < 1f;
             style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             Overprint.style.display = level > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!visible) return false;
+            _ribbonShake = ribbonShake;
+            if (!visible)
+            {
+                ClearSpray();
+                return false;
+            }
             _level = level;
             _fraction = fraction;
             _pulse = pulse;
-            _release = release;
-            _before = before;
-            _after = after;
+            _removedInk = removedInk;
             _time = Time.time * _tuning.motionSpeed;
-            _energy = _tuning.Intensity(level) * Mathf.Lerp(1f, 1f - _tuning.resonanceSuppression, 1f - Ease(release));
+            var suppression = Mathf.Lerp(1f, 1f - _tuning.resonanceSuppression, 1f - Ease(release));
+            _energy = _tuning.Intensity(level) * suppression;
+            _spraySuppression = Mathf.Clamp01(suppression);
+            UpdateSpray(level);
             MarkDirtyRepaint();
             Overprint.MarkDirtyRepaint();
             return true;
@@ -62,18 +103,7 @@ namespace Game50033
             if (_width <= 0f || _height <= 0f) return;
             _scale = new Vector2(_width / 468f, _height / 18f);
 
-            // The afterimage is the actual removed range. A refill can cover it while it fades.
-            var visibleEdge = Mathf.Max(_fraction, _after);
-            if (_release < 1f && _before > visibleEdge)
-            {
-                BuildMask(_before);
-                _polygon.Clear();
-                _polygon.AddRange(_mask);
-                var x = _width * visibleEdge;
-                var slant = Mathf.Min(_slant, _width * visibleEdge * .4f);
-                Clip(new Vector2(x, 0f), new Vector2(x - slant, _height), keepRight: true);
-                Paint(_tuning.lilacInk, .58f * (1f - Ease(_release)));
-            }
+            foreach (var ink in _removedInk) DrawRemovedInk(in ink);
 
             if (_fraction <= .001f) return;
             BuildMask(_fraction);
@@ -87,13 +117,48 @@ namespace Game50033
                 var edge = _width * _fraction;
                 Blade(new Vector2(edge - .7f, 0f), new Vector2(edge - Mathf.Min(_slant, edge * .4f) - .7f, _height),
                     .7f + _energy * .7f, _tuning.lilacInk, .7f * _energy, true);
-                DrawSpray();
             }
 
+            DrawSpray();
             if (_pulse < 1f)
                 DrawSweep(_pulse, 24f, .7f * (1f - Ease(_pulse)) * _tuning.thresholdPulseStrength);
-            if (_release < 1f)
-                DrawSweep(_release, 9f, .74f * (1f - Ease(_release)));
+        }
+
+        private void DrawRemovedInk(in RemovedInk ink)
+        {
+            // Restrict the breakup to the part of the old fill that is still exposed.
+            var edge = Mathf.Max(_fraction, ink.End);
+            if (edge >= ink.Start) return;
+            BuildMask(ink.Start);
+            var x = _width * edge;
+            var slant = Mathf.Min(_slant, x * .4f);
+            var opacity = 1f - Ease(ink.Progress);
+            var right = _width * ink.Start;
+            for (var i = 0; i < 6; i++)
+            {
+                var top = (i + .12f + .28f * Hash(i)) * _height / 6f;
+                var height = _height / 6f * opacity;
+                var tip = right - (right - x + slant) * ink.Progress * Hash(i + 9f);
+                if (tip <= x - slant) continue;
+                Quad(new Vector2(x - slant, top), new Vector2(tip, top + height * .4f),
+                    new Vector2(tip - height, top + height), new Vector2(x - slant, top + height));
+                Clip(new Vector2(x, 0f), new Vector2(x - slant, _height), keepRight: true);
+                var purple = i % 2 == 0 ? _tuning.brightInk : _tuning.lilacInk;
+                var heat = 1f - Ease(ink.Progress * (1.5f + Hash(i + 6f)));
+                PaintClipped(Color.Lerp(purple, _tuning.resonanceGold, heat), opacity * .83f);
+            }
+
+            var flare = _tuning.meterFlareWidth * opacity;
+            var strength = opacity * _tuning.meterImpactIntensity;
+            if (flare <= 0f || strength <= 0f) return;
+            for (var i = 3; i >= 1; i--)
+            {
+                var width = flare * i / 3f;
+                // The clipped glow hugs the retracting edge and exposes the fragmented ink behind it.
+                Quad(new Vector2(x - width * .15f, 0f), new Vector2(x + width, 0f),
+                    new Vector2(x - slant + width, _height), new Vector2(x - slant - width * .15f, _height));
+                PaintClipped(i == 1 ? _tuning.sweepInk : _tuning.resonanceGold, strength * (.52f / i));
+            }
         }
 
         private void DrawOverprint(MeshGenerationContext context, float slant, float border)
@@ -179,44 +244,101 @@ namespace Game50033
                 9f + offset + (Hash(i + seed) * 2f - 1f) * amplitude);
         }
 
+        internal void ClearSpray()
+        {
+            _spray.Clear();
+            _sprayCarry = 0f;
+        }
+
+        private void UpdateSpray(int level)
+        {
+            var heightScale = contentRect.height / 18f;
+            if (level <= 0 || _tuning.meterSpray <= 0f || heightScale <= 0f || contentRect.width <= 0f)
+            {
+                ClearSpray();
+                return;
+            }
+
+            var dt = Mathf.Min(Time.deltaTime, .05f) * _tuning.motionSpeed;
+            if (dt <= 0f) return;
+            var rate = level >= 3 ? 86f : level == 2 ? 56f : 36f;
+            _sprayCarry += dt * rate * _spraySuppression * _tuning.meterSpray;
+            var events = Mathf.Min(32, Mathf.FloorToInt(_sprayCarry));
+            _sprayCarry -= Mathf.Floor(_sprayCarry);
+
+            var maxX = Mathf.Max(0f, 468f * _fraction - 8f);
+            var offset = _ribbonShake / heightScale + new Vector2(0f, 21f);
+            for (var i = 0; i < events; i++)
+            {
+                var x = RandomRange(0f, maxX);
+                AddSprayParticle(x, offset, Vector2.zero, false);
+                if (RandomRange(0f, 1f) < .4f)
+                    AddSprayParticle(x + 2f, offset, Vector2.zero, false);
+            }
+
+            // Iterate backwards so each new child starts at the split point until the next update.
+            for (var i = _spray.Count - 1; i >= 0; i--)
+            {
+                var particle = _spray[i];
+                particle.Age += dt;
+                if (particle.Age >= particle.Lifetime)
+                {
+                    _spray[i] = _spray[_spray.Count - 1];
+                    _spray.RemoveAt(_spray.Count - 1);
+                    continue;
+                }
+
+                particle.Velocity.y += particle.Gravity * dt;
+                particle.Offset += particle.Velocity * dt;
+                particle.Rotation += particle.Spin * dt;
+                if (!particle.Child && !particle.Split && particle.Age >= .38f * particle.Lifetime)
+                {
+                    particle.Split = true;
+                    AddSprayParticle(particle.EmitX, particle.Offset, particle.Velocity, true);
+                    AddSprayParticle(particle.EmitX, particle.Offset, particle.Velocity, true);
+                }
+                _spray[i] = particle;
+            }
+        }
+
+        private void AddSprayParticle(float emitX, Vector2 offset, Vector2 parentVelocity, bool child)
+        {
+            if (_spray.Count >= SprayCapacity) return;
+            _spray.Add(new SprayParticle
+            {
+                EmitX = emitX,
+                Offset = offset,
+                Velocity = new Vector2(RandomRange(-18f, 18f) * (child ? 1.2f : .75f) + parentVelocity.x * .45f,
+                    RandomRange(23f, 59f) + parentVelocity.y * .55f),
+                Gravity = RandomRange(35f, 90f),
+                Lifetime = RandomRange(.36f, .8f) * (child ? .68f : 1.05f),
+                Size = RandomRange(1.4f, 4f) * (child ? .59f : 1.22f),
+                Rotation = RandomRange(0f, Mathf.PI),
+                Spin = RandomRange(-5f, 5f),
+                Color = SprayPalette[_sprayRandom.Next(SprayPalette.Length)],
+                Child = child
+            });
+        }
+
+        private float RandomRange(float min, float max) => Mathf.Lerp(min, max, (float)_sprayRandom.NextDouble());
+
         private void DrawSpray()
         {
-            var stagePower = _level >= 3 ? 1.32f : _level == 2 ? .98f : .65f;
-            var nominal = _level >= 3 ? 1.42f : _level == 2 ? .95f : .45f;
-            var power = Mathf.Min(1.65f, _energy / nominal * _tuning.meterSpray
-                + (1f - Ease(_pulse)) * .32f * _tuning.thresholdPulseStrength) * stagePower;
-            var phase = _time * (1.6f + (_level >= 2 ? .6f : 0f) + (_level >= 3 ? .75f : 0f));
-            var beat = Mathf.Pow(.5f + .5f * Mathf.Sin(phase * 2f * Mathf.PI), 5f);
-            for (var j = 0; j < 29; j++)
+            foreach (var particle in _spray)
             {
-                var id = j + 3f;
-                var clock = _time * (.78f + Hash(id + 4f) * .60f) + Hash(id + 8f);
-                var cycle = Mathf.Floor(clock);
-                var life = clock - cycle;
-                var seed = id + cycle * 41f;
-                if (Hash(id + 19f) > Mathf.Min(1f, power * .65f)) continue;
-                var direction = Hash(seed + 5f) > .2f ? 1f : -1f;
-                var length = (13f + Hash(seed + 2f) * 20f) * power * _tuning.shardSize;
-                var travel = (12f + Hash(seed + 3f) * 22f) * power * life;
-                var start = Hash(seed + 11f) * Mathf.Max(0f, 468f * _fraction - 8f);
-                var y = 21f + travel * .82f + beat * 4f * power;
-                var a = new Vector2(start * _scale.x + direction * travel * .85f * _scale.y, y * _scale.y);
-                var b = a + new Vector2(direction * length * (1f - life * .43f), length * .90f) * _scale.y;
-                var alpha = Ease(life / .065f) * Ease((1f - life) / .32f) * Mathf.Min(1f, power * 1.65f);
-                var width = (3.1f + Hash(seed + 9f) * 3.4f) * power * _scale.y * _tuning.shardSize;
-                _tuning.ShardColors(j, out var fill, out var backing);
-                DrawShard(width * 1.18f, backing, alpha * .8f);
-                DrawShard(width, fill, alpha);
-
-                void DrawShard(float halfWidth, Color tint, float opacity)
-                {
-                    if (halfWidth <= 0f || opacity <= .002f) return;
-                    var axis = b - a;
-                    var side = Vector2.Perpendicular(axis).normalized * halfWidth;
-                    Quad(a, a + axis * .28f + side, b, a + axis * .60f - side * .55f);
-                    Clip(new Vector2(0f, _height), new Vector2(_width, _height));
-                    Paint(tint, opacity);
-                }
+                var u = particle.Age / particle.Lifetime;
+                var sizeMultiplier = particle.Child ? _tuning.meterFleckFragmentSize : _tuning.meterFleckSize;
+                if (sizeMultiplier <= 0f) continue;
+                var size = particle.Size * sizeMultiplier * (1f - .62f * u) * (particle.Split ? .53f : 1f) * _scale.y;
+                var alpha = Mathf.Clamp01(u / .09f) * Mathf.Pow(1f - u, .48f)
+                    * _spraySuppression * (particle.Split ? .72f : 1f);
+                // The ancestor already translates with the ribbon. Keep only the shake inherited at emission.
+                var centre = new Vector2(particle.EmitX * _scale.x, 0f) + particle.Offset * _scale.y - _ribbonShake;
+                var right = size * new Vector2(Mathf.Cos(particle.Rotation), Mathf.Sin(particle.Rotation));
+                var down = Vector2.Perpendicular(right);
+                Quad(centre - .60f * right - .45f * down, centre + .45f * right - .65f * down,
+                    centre + .67f * right + .28f * down, centre - .20f * right + .65f * down);
+                Paint(particle.Color, alpha);
             }
         }
 

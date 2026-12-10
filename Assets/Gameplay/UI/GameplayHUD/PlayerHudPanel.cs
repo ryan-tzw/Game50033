@@ -32,6 +32,7 @@ namespace Game50033
         private readonly Label _revivalCountdown;
         private PlayerHealth _revivalHealth;
         private float _revivalFlashAt = float.NegativeInfinity;
+        private float _gameplayGroupWidth, _gameplayGroupLeft;
         private readonly VisualElement _portrait;
         private VisualElement[] _portraits = System.Array.Empty<VisualElement>();
         private CharacterRoster _shownRoster;
@@ -92,6 +93,7 @@ namespace Game50033
             _inspectHint = this.Q("inspect-hint");
             _inspectKey = this.Q<Label>("inspect-key");
             _inspectCaption = this.Q<Label>("inspect-caption");
+            _inspectCaption.RegisterCallback<GeometryChangedEvent>(_ => UpdateGameplayFilterBounds());
             _inspectName = this.Q<Label>("inspect-name");
             _inspectCategory = this.Q("inspect-type");
             _inspectEffects = this.Q("inspect-effects");
@@ -241,14 +243,13 @@ namespace Game50033
             style.width = _tuning.columnWidth;
             style.height = StyleKeyword.Auto;
             style.marginLeft = style.marginRight = _tuning.playerGap * 0.5f;
-            _inspectSurface.style.borderTopWidth = _inspectSurface.style.borderBottomWidth = _tuning.panelBorderWidth;
-            _inspectSurface.style.borderLeftWidth = _inspectSurface.style.borderRightWidth = _tuning.panelBorderWidth;
-            _inspectSurface.style.borderTopLeftRadius = _inspectSurface.style.borderTopRightRadius = _tuning.panelCornerRadius;
-            _inspectSurface.style.borderBottomLeftRadius = _inspectSurface.style.borderBottomRightRadius = _tuning.panelCornerRadius;
+            _abilitiesView.ApplyInspectionSurface(_inspectSurface);
             _gameplay.style.height = controlsHeight;
-            _gameplayGroup.style.width = _revivalFlash.style.width = groupWidth;
+            _gameplayGroupWidth = groupWidth;
+            _gameplayGroupLeft = groupLeft;
+            _revivalFlash.style.width = groupWidth;
             _gameplayGroup.style.height = _revivalFlash.style.height = controlsHeight;
-            _gameplayGroup.style.left = _revivalFlash.style.left = groupLeft;
+            _revivalFlash.style.left = groupLeft;
             _gameplayGroup.style.bottom = 0f;
             _revivalFlash.style.backgroundColor = foreground;
             _revivalCountdown.style.unityFontDefinition = FontDefinition.FromFont(
@@ -285,16 +286,11 @@ namespace Game50033
                 _icons[i].Configure(_tuning, i == 4, compactFrame: true);
                 if (i < 4) _icons[i].style.marginRight = _tuning.iconGap;
             }
-            var inspectPadding = _tuning.inspectPadding;
-            _inspectSurface.style.paddingLeft = _inspectSurface.style.paddingRight = inspectPadding;
-            _inspectSurface.style.paddingTop = _inspectSurface.style.paddingBottom = inspectPadding;
-            _inspectSurface.style.backgroundColor = _tuning.inspectBackground;
-            _inspectSurface.style.borderTopColor = _inspectSurface.style.borderBottomColor =
-                _inspectSurface.style.borderLeftColor = _inspectSurface.style.borderRightColor = foreground;
             _inspectCaption.style.unityTextOutlineColor = _tuning.Ink;
             _inspectCaption.style.unityTextOutlineWidth = 0.75f;
             _inspectCaption.style.unityFontStyleAndWeight = FontStyle.Bold;
             _inspectCaption.style.fontSize = _tuning.previewFontSize * 0.85f;
+            UpdateGameplayFilterBounds();
             _inspectName.style.unityFontDefinition = headingFont;
             _inspectName.style.unityFontStyleAndWeight = FontStyle.Normal;
             _inspectName.style.fontSize = _tuning.previewFontSize * 1.35f;
@@ -317,6 +313,24 @@ namespace Game50033
             _mode = null;
             MarkDirtyRepaint();
             _hearts.Configure(_tuning);
+        }
+
+        private void UpdateGameplayFilterBounds()
+        {
+            // The centered caption can paint beyond its label. Give the downed filter room
+            // for that text and its outline while keeping the hint and portrait in place.
+            var caption = _inspectCaption.layout;
+            var inset = 0f;
+            if (_inspectCaption.panel != null && float.IsFinite(caption.width))
+            {
+                var textWidth = _inspectCaption.MeasureTextSize(_inspectCaption.text, 0f, MeasureMode.Undefined,
+                    0f, MeasureMode.Undefined).x;
+                inset = Mathf.Ceil(Mathf.Max(0f, (textWidth - caption.width) * 0.5f
+                    + _inspectCaption.resolvedStyle.unityTextOutlineWidth - caption.xMin));
+            }
+            _gameplayGroup.style.left = _gameplayGroupLeft - inset;
+            _gameplayGroup.style.width = _gameplayGroupWidth + inset;
+            _inspectHint.style.left = _portrait.style.left = inset;
         }
 
         public void Refresh(LobbyManager lobby = null)
@@ -457,9 +471,16 @@ namespace Game50033
                 _shownPreviewRevision = chosen != null ? chosen.PreviewRevision : -1;
             }
             var abilities = _player.Abilities;
+            var canRecast = abilities is CymbalsAbilities cymbals && cymbals.CanRecast;
             for (var i = 0; i < 4; i++)
             {
-                _icons[i].SetState(abilities != null ? abilities.GetAbilityState(_slots[i]) : default);
+                var slot = _slots[i];
+                var state = abilities != null ? abilities.GetAbilityState(slot) : default;
+                var showReady = (slot == PlayerAbility.Primary && abilities is GuitarAbilities)
+                    || (slot == PlayerAbility.Secondary && canRecast);
+                int? empowermentCharges = slot == PlayerAbility.Secondary && abilities is GuitarAbilities guitar
+                    ? guitar.EmpowermentCharges : null;
+                _icons[i].SetCombatState(state, showReady, empowermentCharges);
                 var ready = abilities != null && abilities.isActiveAndEnabled && _player.isActiveAndEnabled
                     && _player.HasActiveInput && !_player.Health.IsDowned
                     ? abilities.GetReadyInteractions(_slots[i]) : AbilityInteraction.None;
@@ -529,7 +550,7 @@ namespace Game50033
             }
         }
 
-        private void SetInspectionPrompt(bool keyboard, bool playStation)
+        internal void SetInspectionPrompt(bool keyboard, bool playStation)
         {
             var text = keyboard ? "Tab" : playStation ? "L2" : "LT";
             if (_inspectKey.text == text) return;
@@ -620,9 +641,9 @@ namespace Game50033
             _inspectEffects.Clear();
             _abilitiesView.AddMechanicTags(_inspectEffects, preview);
             _inspectEffects.style.display = _inspectEffects.childCount == 0 ? DisplayStyle.None : DisplayStyle.Flex;
-            _inspectDescription.text = preview.description;
+            _abilitiesView.SetDescription(_inspectDescription, character, preview.description);
             _inspectExplainer?.RemoveFromHierarchy();
-            _inspectExplainer = _abilitiesView.BuildExplainer(preview.revType, preview.interactions);
+            _inspectExplainer = _abilitiesView.BuildExplainer(character, preview.revType, preview.interactions);
             if (_inspectExplainer != null) _inspector.Insert(0, _inspectExplainer);
 
             for (var i = 0; i < _inspectMarkers.Length; i++)

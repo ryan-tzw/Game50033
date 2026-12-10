@@ -544,7 +544,7 @@ namespace Game50033
                     break;
                 }
                 default:
-                    // the slam: both cymbals meet exactly on the hitting point, where the triangle starts.
+                    // the slam: both cymbals meet exactly on the hitting point, where the cone starts.
                     left = hit - spacing;
                     right = hit + spacing;
                     _leftNormal = Biased(side);

@@ -20,7 +20,7 @@ namespace Game50033
             }
 
             var attacker = activation.Resonator.gameObject;
-            var damageRadius = radius * activation.Strength;
+            var damageRadius = radius * activation.Reverberation.BurstRadiusStrength;
             activation.Resonator.Session?.Debug.RecordAttack(
                 DebugAttackSnapshot.Capsule(activation.Position, activation.Position, damageRadius, reverberation: true));
             var hits = Physics.OverlapSphere(
@@ -49,7 +49,7 @@ namespace Game50033
                 direction.y = 0f;
                 direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
                 var dealt = damage * activation.Strength;
-                var landed = target.TakeHit(new HitInfo(attacker, dealt, direction, resonanceDamage: dealt, resonanceKind: ResonanceHitKind.Burst));
+                var landed = target.TakeHit(new HitInfo(attacker, dealt, direction, dealt, ResonanceHitKind.Burst, activation.HitSource));
                 Visuals?.PlayDamage(hit.bounds.center, direction, landed);
             }
         }

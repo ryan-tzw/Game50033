@@ -3,15 +3,15 @@ namespace Game50033
     using System.Collections.Generic;
     using UnityEngine;
 
-    // presentation only: the Crash. During the windup it previews the hit triangle, filling from the tip.
-    // At the slam it plays a clash burst at the cymbals, fast pressure bands that sweep the triangle and
+    // presentation only: the Crash. During the windup it previews the hit cone, filling from the tip.
+    // At the slam it plays a clash burst at the cymbals, fast pressure bands that sweep a rounded sector and
     // leave a faint wash, faceted ground spikes leaning toward the far edge with dust where the lead band
-    // passes, and sidewash off the triangle's sides.
+    // passes, and sidewash off the cone's flanks.
     // Damage and resonance are resolved once by CymbalsAbilities at the slam; nothing here can hit.
     [DisallowMultipleComponent]
     public sealed class CymbalsCrashWaves : MonoBehaviour
     {
-        private enum Shape { Burst = 0, Spike = 1, Dust = 2, Streak = 3 }
+        private enum Shape { Burst, Spike, Dust, Streak, Aftermath }
 
         private struct Pending
         {
@@ -19,6 +19,16 @@ namespace Game50033
             public Vector3 Outward;
             public float Radius;
             public bool Side;
+        }
+
+        private struct PendingDust
+        {
+            public Vector3 Position;
+            public Vector3 Velocity;
+            public float EmitAt;
+            public float Size;
+            public float Life;
+            public Color Color;
         }
 
         private static readonly int HotColorId = Shader.PropertyToID("_HotColor");
@@ -32,12 +42,12 @@ namespace Game50033
         private static readonly int ThicknessId = Shader.PropertyToID("_Thickness");
         private static readonly int WashId = Shader.PropertyToID("_Wash");
         private static readonly int WashAlphaId = Shader.PropertyToID("_WashAlpha");
+        private static readonly int EdgeTaperId = Shader.PropertyToID("_EdgeTaper");
         private static readonly int ReachId = Shader.PropertyToID("_Reach");
         private static readonly int HalfSlopeId = Shader.PropertyToID("_HalfSlope");
         private static readonly int BreakupId = Shader.PropertyToID("_Breakup");
         private static readonly int CellId = Shader.PropertyToID("_Cell");
         private static readonly int SeedId = Shader.PropertyToID("_Seed");
-        private static readonly int LengthId = Shader.PropertyToID("_Length");
         private static readonly int PreviewId = Shader.PropertyToID("_Preview");
         private static readonly int ChargeId = Shader.PropertyToID("_Charge");
         private static readonly int PreviewFillId = Shader.PropertyToID("_PreviewFill");
@@ -64,12 +74,14 @@ namespace Game50033
         };
 
         private const int SpikeSides = 5;
+        private const int AftermathBudget = 192;
 
         [SerializeField] private CymbalsTuning tuning;
 
         private readonly List<Pending> _pending = new();
-        private readonly ParticleSystem[] _systems = new ParticleSystem[4];
-        private readonly Material[] _particleMaterials = new Material[4];
+        private readonly List<PendingDust> _pendingDust = new(AftermathBudget);
+        private readonly ParticleSystem[] _systems = new ParticleSystem[(int)Shape.Aftermath + 1];
+        private readonly Material[] _particleMaterials = new Material[(int)Shape.Aftermath + 1];
         private Material _particleSource;
         private Transform _bands;
         private MeshRenderer _bandRenderer;
@@ -127,12 +139,53 @@ namespace Game50033
             Emit(Shape.Burst, tip + Vector3.up * effect.burstHeight, Vector3.zero, effect.burstSize,
                 effect.burstTime, Color.white);
             QueueSpikesAndSidewash(crash, effect);
+            QueueAftermath(crash, effect);
+        }
+
+        private void QueueAftermath(CymbalsTuning.CrashSettings crash, CymbalsTuning.CrashEffectSettings effect)
+        {
+            if (effect.particleMaterial == null) return;
+            var available = AftermathBudget - _systems[(int)Shape.Aftermath].particleCount - _pendingDust.Count;
+            var count = Mathf.Min(effect.aftermathPuffs, available);
+            if (count <= 0) return;
+
+            var reach = crash.Reach;
+            crash.GetFlanks(_tip, _direction, out var left, out var right);
+            var leftOut = Vector3.Cross(left - _tip, Vector3.up).normalized;
+            var rightOut = Vector3.Cross(Vector3.up, right - _tip).normalized;
+            var nearCount = Mathf.RoundToInt(count * 0.17f);
+            for (var i = 0; i < count; i++)
+            {
+                var nearClash = i < nearCount;
+                var onLeft = i % 2 == 0;
+                var along = nearClash ? Random.Range(0.03f, 0.18f) : Random.Range(0.18f, 0.96f);
+                var outline = Vector3.Lerp(_tip, onLeft ? left : right, along);
+                var centre = _tip + _direction * (crash.length * along);
+                var origin = Vector3.Lerp(centre, outline, nearClash ? Random.value : Random.Range(0.82f, 1f));
+                var outward = onLeft ? leftOut : rightOut;
+                var kick = effect.aftermathKick + (nearClash ? 0.35f : 0f);
+                var color = Color.Lerp(effect.aftermathDark, effect.aftermathLight, Random.value);
+                color.a = effect.aftermathOpacity * Random.Range(0.65f, 1f);
+
+                // Invert the lead band's cubic ease-out to schedule dust at each world-space site.
+                var radius = Mathf.Clamp01(Vector3.Distance(_tip, origin) / reach);
+                var arrival = 1f - Mathf.Pow(1f - radius, 1f / 3f);
+                _pendingDust.Add(new PendingDust
+                {
+                    Position = origin + Vector3.up * (effect.groundOffset + 0.015f),
+                    Velocity = (outward - _direction * kick).normalized * effect.aftermathSpeed * Random.Range(0.65f, 1.35f),
+                    EmitAt = _startedAt + effect.travelTime * arrival,
+                    Size = Random.Range(effect.aftermathSize.x, effect.aftermathSize.y),
+                    Life = Random.Range(effect.aftermathLife.x, effect.aftermathLife.y),
+                    Color = color,
+                });
+            }
         }
 
         private void QueueSpikesAndSidewash(CymbalsTuning.CrashSettings crash, CymbalsTuning.CrashEffectSettings effect)
         {
             _pending.Clear();
-            var reach = Reach(crash);
+            var reach = crash.Reach;
             var side = Vector3.Cross(Vector3.up, _direction);
             var halfSlope = crash.width * 0.5f / crash.length;
 
@@ -146,7 +199,7 @@ namespace Game50033
             }
 
             // sidewash starts on both edges, spaced along them.
-            crash.GetTriangle(_tip, _direction, out var left, out var right);
+            crash.GetFlanks(_tip, _direction, out var left, out var right);
             var leftOut = Vector3.Cross(left - _tip, Vector3.up).normalized;
             var rightOut = Vector3.Cross(Vector3.up, right - _tip).normalized;
             for (var i = 0; i < effect.sidewashPerSide; i++)
@@ -169,6 +222,14 @@ namespace Game50033
         private void LateUpdate()
         {
             if (_bands == null) return;
+            for (var i = _pendingDust.Count - 1; i >= 0; i--)
+            {
+                var dust = _pendingDust[i];
+                if (Time.time < dust.EmitAt) continue;
+                Emit(Shape.Aftermath, dust.Position, dust.Velocity, dust.Size, dust.Life, dust.Color);
+                _pendingDust.RemoveAt(i);
+            }
+
             var crash = tuning.crash;
             var effect = crash.effect;
             if (Playing)
@@ -181,7 +242,7 @@ namespace Game50033
             _bandRenderer.enabled = (Playing || previewing) && effect.bandMaterial != null;
             if (!_bandRenderer.enabled) return;
 
-            // the triangle stays where it was placed even if the player moves away.
+            // The effect stays where it was placed even if the player moves away.
             var tip = Playing ? _tip : _previewTip;
             var direction = Playing ? _direction : _previewDirection;
             var parentScale = transform.lossyScale;
@@ -193,9 +254,8 @@ namespace Game50033
             _block.SetColor(HotColorId, tuning.palette.hot);
             _block.SetColor(BodyColorId, tuning.palette.body);
             _block.SetColor(RimColorId, tuning.palette.light);
-            _block.SetFloat(ReachId, Reach(crash));
+            _block.SetFloat(ReachId, crash.Reach);
             _block.SetFloat(HalfSlopeId, crash.width * 0.5f / crash.length);
-            _block.SetFloat(LengthId, crash.length);
             if (previewing)
             {
                 _block.SetFloat(PreviewId, 1f);
@@ -230,6 +290,7 @@ namespace Game50033
             _block.SetFloat(SeedId, _seed);
             _block.SetFloat(ThicknessId, effect.bandThickness);
             _block.SetFloat(WashId, effect.washOpacity);
+            _block.SetFloat(EdgeTaperId, effect.bandEdgeTaper);
             _block.SetFloat(BreakupId, effect.breakup);
             _block.SetFloat(CellId, effect.breakupCell);
             _bandRenderer.SetPropertyBlock(_block);
@@ -317,11 +378,15 @@ namespace Game50033
             if (size != _bandMeshSize)
             {
                 _bandMeshSize = size;
-                crash.GetTriangle(Vector3.zero, Vector3.forward, out var left, out var right);
                 _bandMesh.Clear();
-                _bandMesh.vertices = new[] { Vector3.zero, left, right };
-                _bandMesh.triangles = new[] { 0, 1, 2 };
-                _bandMesh.RecalculateBounds();
+                _bandMesh.vertices = crash.LocalFootprint();
+                var triangles = new int[CymbalsTuning.CrashSettings.ArcSegments * 3];
+                for (var i = 0; i < triangles.Length / 3; i++)
+                {
+                    triangles[i * 3 + 1] = i + 1;
+                    triangles[i * 3 + 2] = i + 2;
+                }
+                _bandMesh.triangles = triangles;
             }
 
             if (_particleSource != effect.particleMaterial)
@@ -346,6 +411,11 @@ namespace Game50033
                     material.SetColor(DeepColorId, tuning.palette.deep);
                 }
                 if (_systems[i] == null) _systems[i] = CreateSystem((Shape)i, layer);
+                if (i == (int)Shape.Aftermath)
+                {
+                    var limit = _systems[i].limitVelocityOverLifetime;
+                    limit.drag = effect.aftermathDrag;
+                }
                 _systems[i].GetComponent<ParticleSystemRenderer>().sharedMaterial = material;
             }
             EnsureSpikeMesh(effect);
@@ -410,19 +480,20 @@ namespace Game50033
             main.loop = true;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.scalingMode = ParticleSystemScalingMode.Shape;
-            main.maxParticles = 64;
+            main.maxParticles = shape == Shape.Aftermath ? AftermathBudget : 64;
             main.gravityModifier = shape == Shape.Dust ? -0.08f : 0f;
             main.startRotation3D = shape == Shape.Spike;
             var emission = system.emission;
             emission.enabled = false;
             var shapeModule = system.shape;
             shapeModule.enabled = false;
-            if (shape is Shape.Dust or Shape.Streak)
+            if (shape is Shape.Dust or Shape.Streak or Shape.Aftermath)
             {
                 // drag lets dust and sidewash burst out then hang, instead of drifting at a constant speed.
                 var limit = system.limitVelocityOverLifetime;
                 limit.enabled = true;
                 limit.drag = shape == Shape.Dust ? 4f : 7f;
+                if (shape == Shape.Aftermath) limit.limit = float.MaxValue;
                 limit.multiplyDragByParticleSize = false;
                 limit.multiplyDragByParticleVelocity = false;
             }
@@ -463,9 +534,6 @@ namespace Game50033
             return system;
         }
 
-        private static float Reach(CymbalsTuning.CrashSettings crash) =>
-            Mathf.Sqrt(crash.length * crash.length + crash.width * crash.width * 0.25f);
-
         private static float Safe(float value) => Mathf.Abs(value) < 0.0001f ? 1f : value;
 
         private void Stop()
@@ -478,6 +546,7 @@ namespace Game50033
         private void OnDisable()
         {
             Stop();
+            _pendingDust.Clear();
             _previewFrame = -1;
             foreach (var system in _systems)
                 if (system != null) system.Clear();

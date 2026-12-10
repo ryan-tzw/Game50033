@@ -12,10 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 494159aec02f52c469f4c90f9d432bc4, type: 3}
   m_Name: LobbyTuning
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.LobbyTuning
+  unready:
+    countdownSeconds: 2
+    reselectCooldownSeconds: 2
+    labelHeight: 1.1
+    labelColor: {r: 0.45, g: 0.9, b: 1, a: 1}
+  houseCutaway:
+    fadedAlpha: 0.25
+    fadeSeconds: 0.25
   tutorialSpeaker:
     speaker: 6
     character: {fileID: 0}
-    displayName: The Mic
+    displayName: Dummy
     color: {r: 0.953, g: 0.773, b: 0.561, a: 1}
     voice: {fileID: 0}
     voicePitch: {x: 0.97, y: 1.04}
@@ -35,12 +43,72 @@ MonoBehaviour:
   tutorialHintDelay: 8
   selectionRumbleSeconds: 0.22
   selectionRumbleStrength: 0.22
-  unready:
-    countdownSeconds: 2
-    reselectCooldownSeconds: 2
-    labelHeight: 1.1
-    labelColor: {r: 0.45, g: 0.9, b: 1, a: 1}
-  houseCutaway:
-    revealRadius: 2.6
-    fadedAlpha: 0.25
-    fadeSeconds: 0.25
+  zoneAurora:
+    curtainHeight: 0.85
+    startFadeInSeconds: 0.2
+    startRewindSpeedMultiplier: 2
+    unreadyHeightMultiplier: 0.85
+    unreadyFadeInSeconds: 0.22
+    unreadyFadeOutSeconds: 0.28
+    haloHalfWidth: 0.24
+    idleHaloVisibility: 0.2
+    intensity: 1.1
+    upwardSpeed: 1
+    ringsPerHeight: 2.8
+    ringWidth: 0.19
+    crestWidth: 0.17
+    crestIntensity: 0.16
+    toonStylisation: 0.85
+    lightLevels: 4
+    completionPulseSeconds: 0.38
+  zoneTitleFont: {fileID: 12800000, guid: c1181f8d3df21cd15813d06039b62644, type: 3}
+  titleOverprintColour: {r: 0.9372549, g: 0.50980395, b: 0.41960785, a: 1}
+  titleOutlineColour: {r: 0.10980392, g: 0.09019608, b: 0.13333334, a: 1}
+  onwardTitle:
+    text: Onward
+    size: 0.36
+    tracking: 0.015
+    offset: {x: 0, y: 0.91, z: 0}
+    yaw: -1.46
+    tilt: 12
+    radialOffset: 0.14
+    arcSpan: 104
+    showOverprint: 1
+    overprintOffset: {x: 0.065, y: -0.075}
+    showOutline: 1
+    outlineWidth: 0.055
+    bobAmplitude: 0.05
+    bobPeriod: 4.8
+    tint: {r: 0.9372549, g: 0.50980395, b: 0.41960785, a: 1}
+    highlight: {r: 0.9529412, g: 0.89411765, b: 0.8117647, a: 1}
+    opacity: 0.94
+    bandIntensity: 0.22
+    bandSpacing: 0.17
+    bandSpeed: 0.11
+    lightLevels: 4
+  onwardReadinessIndicators:
+    size: 0.33
+    spacing: 0.8
+    verticalOffset: -1.2
+  changeClassTitle:
+    text: Leave
+    size: 0.39
+    tracking: 0.015
+    offset: {x: -0.31, y: 2.97, z: 1.65}
+    yaw: 6
+    tilt: 14
+    radialOffset: 0.06
+    arcSpan: 104
+    showOverprint: 1
+    overprintOffset: {x: 0.065, y: -0.075}
+    showOutline: 1
+    outlineWidth: 0.055
+    bobAmplitude: 0.05
+    bobPeriod: 4.8
+    tint: {r: 0.7176471, g: 0.6784314, b: 0.73333335, a: 1}
+    highlight: {r: 0.9529412, g: 0.89411765, b: 0.8117647, a: 1}
+    opacity: 0.94
+    bandIntensity: 0.22
+    bandSpacing: 0.17
+    bandSpeed: 0.11
+    lightLevels: 4

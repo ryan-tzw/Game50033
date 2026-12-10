@@ -116,10 +116,10 @@ namespace Game50033
             ? projectileOrigin.position : transform.position + Vector3.up * 0.25f;
 
         private bool HasInputControl => Application.isFocused && !_paused
-            && Player.isActiveAndEnabled && Player.HasActiveInput && !Player.Health.IsDowned
+            && Player.isActiveAndEnabled && Player.HasActiveInput
             && flow != null && flow.isActiveAndEnabled;
 
-        private bool HasControl => HasInputControl && !Player.Movement.IsDodging;
+        private bool HasControl => HasInputControl && !Player.Health.IsDowned && !Player.Movement.IsDodging;
 
         private bool CanStartAbility => _gameplayReady && HasControl
             && !Player.Hitstop.IsStopped && !BlocksAbilities;
@@ -187,7 +187,7 @@ namespace Game50033
         private void LateUpdate()
         {
             // Preserve the join/confirm guard and cancel without firing when control disappears.
-            if (!HasInputControl || (IsCharging && !Player.SpecialInputEnabled))
+            if (!HasInputControl || Player.Health.IsDowned || (IsCharging && !Player.SpecialInputEnabled))
             {
                 _gameplayReady = false;
                 Cancel();
@@ -404,6 +404,8 @@ namespace Game50033
             var settings = tuning.special;
             var position = ChargePosition;
             var canResonate = ChargeResonating;
+            var upgradeMultiplier = canResonate ? settings.flowUpgradeMultiplier : 1f;
+            var baseRevStrength = Mathf.Lerp(settings.minimumRevStrength, settings.maximumRevStrength, charge);
             var direction = Player.GetAttackDirection(position, chargedProjectilePrefab.MaximumTravelDistance,
                 chargedProjectilePrefab.CollisionMask, chargedProjectilePrefab.HitVolume);
 
@@ -418,8 +420,8 @@ namespace Game50033
 
             var projectile = Spawn(chargedProjectilePrefab, position, direction);
             projectile.InitializeCharged(Player, direction,
-                Mathf.Lerp(settings.minimumDamage, settings.maximumDamage, charge), canResonate,
-                specialReverberationPrefab, Mathf.Lerp(settings.minimumRevStrength, settings.maximumRevStrength, charge),
+                Mathf.Lerp(settings.minimumDamage, settings.maximumDamage, charge) * upgradeMultiplier, canResonate,
+                specialReverberationPrefab, baseRevStrength * upgradeMultiplier, baseRevStrength,
                 chargedProjectilePrefab);
             projectile.SetChargePresentation(charge, canResonate);
             PlayVoice(ref _chargeReleaseVoice, "Flute release voice", audioTuning?.chargeRelease, audioTuning?.specialShaping, sfxSource);
@@ -442,7 +444,7 @@ namespace Game50033
             direction.y = 0f;
             direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.back;
 
-            if (IsCharging) ReleaseChargedAttack(playGesture: false);
+            ReleaseInterruptedCharge();
             _evasionRewarded = false;
             _defensiveReadyAt = IgnoreCooldowns ? 0f : Time.time + tuning.defensive.cooldown;
             BeginAction(Action.Evasive, direction, tuning.defensive.invulnerabilityDuration, tuning.defensive.recovery);
@@ -516,13 +518,22 @@ namespace Game50033
             BlocksAbilities = false;
         }
 
-        internal override void InterruptAttack() => CancelAction(preserveSpeedReward: CurrentAction == Action.Primary);
+        internal override void InterruptAttack()
+        {
+            ReleaseInterruptedCharge();
+            CancelAction(preserveSpeedReward: CurrentAction == Action.Primary);
+        }
 
         internal override void InterruptForDamage()
         {
-            if (IsCharging && HasControl && Player.SpecialInputEnabled)
-                ReleaseChargedAttack(playGesture: false);
+            ReleaseInterruptedCharge();
             Cancel();
+        }
+
+        private void ReleaseInterruptedCharge()
+        {
+            if (IsCharging && isActiveAndEnabled && HasInputControl && Player.SpecialInputEnabled)
+                ReleaseChargedAttack(playGesture: false);
         }
 
         public override void Cancel() => CancelAction(preserveSpeedReward: false);
@@ -582,6 +593,7 @@ namespace Game50033
                 PlayerAbility.Primary => new(("DMG", Range(tuning.primary.minimumDamage, tuning.primary.maximumDamage))),
                 PlayerAbility.Secondary => new(("DMG", Number(tuning.secondary.damage)), Cooldown(tuning.secondary.cooldown)),
                 PlayerAbility.Special => new(("DMG", Range(tuning.special.minimumDamage, tuning.special.maximumDamage)),
+                    ("Flow DMG", Number(tuning.special.maximumDamage * tuning.special.flowUpgradeMultiplier)),
                     Cooldown(tuning.special.cooldown)),
                 PlayerAbility.Defensive => new(Cooldown(tuning.defensive.cooldown)),
                 _ => default

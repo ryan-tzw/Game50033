@@ -34,7 +34,7 @@ MonoBehaviour:
     activeTime: 0.06
     recovery: 0.12
   special:
-    cooldown: 6
+    cooldown: 8
     chargeDuration: 1.75
     roughMovementChargeRate: 0.5
     minimumDamage: 12
@@ -42,7 +42,8 @@ MonoBehaviour:
     revFieldRadius: 1.1
     minimumRevStrength: 0.5
     maximumRevStrength: 1.5
-    flowCost: 25
+    flowCost: 35
+    flowUpgradeMultiplier: 1.2
     speed: 26
     range: 20
     lifetime: 2

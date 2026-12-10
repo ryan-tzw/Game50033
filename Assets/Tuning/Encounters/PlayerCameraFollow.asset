@@ -17,3 +17,7 @@ MonoBehaviour:
   panSmoothing: 2.5
   holdCameraOnEncounter: 1
   followPlayersBeforeIntro: 1
+  enableBossBias: 1
+  bossInfluence: 0.08
+  bossMaxOffset: 0.5
+  bossBiasSmoothing: 2

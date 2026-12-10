@@ -53,7 +53,7 @@ namespace Game50033
 
         /// <summary>The meter's new value, whenever it moves.</summary>
         public event Action<float> DiscordanceChanged;
-        internal event Action<float, float, Vector3> ResonanceReduced;
+        internal event Action<DiscordanceReduction> ResonanceReduced;
 
         /// <summary>Previous level, new level.</summary>
         public event Action<int, int> DiscordanceLevelChanged;
@@ -67,15 +67,12 @@ namespace Game50033
 
         private readonly Dictionary<Player, float> _playerProgress = new();
         private readonly Dictionary<Player, DashAttempt> _dashAttempts = new();
-        private int _lessonResonanceBaseline;
 
         internal bool IsIndividualGoal => CurrentGoal is TutorialGoal.DealDamage or TutorialGoal.Dodge;
         internal float ProgressFor(Player player) => _playerProgress.TryGetValue(player, out var progress) ? progress : 0f;
 
         internal static bool IsConnected(PlayerInput input) =>
             input && input.inputIsActive && !input.hasMissingRequiredDevices && input.devices.Count > 0;
-
-        internal void BeginLesson() => _lessonResonanceBaseline = Resonances;
 
         public TutorialGoal CurrentGoal { get; private set; }
         public float GoalProgress { get; private set; }
@@ -86,6 +83,7 @@ namespace Game50033
         private float _demoTarget;
         private readonly HashSet<Player> _dodging = new();
         private readonly HashSet<Reverberation> _knownFields = new();
+        private readonly HashSet<ResonanceHitSource> _confirmedResonances = new();
         private readonly Dictionary<Player, int> _lastHealth = new();
 
         private IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
@@ -111,6 +109,7 @@ namespace Game50033
         {
             ResonanceResolver.Activated -= HandleResonance;
             if (dummy != null) dummy.Hit -= HandleDummyHit;
+            _confirmedResonances.Clear();
             ClearGoal();
         }
 
@@ -138,9 +137,7 @@ namespace Game50033
                         _dashAttempts.Add(player, new DashAttempt(this, player));
             }
 
-            if (CurrentGoal == TutorialGoal.Resonance)
-                Progress(goal, Mathf.Max(0, Resonances - _lessonResonanceBaseline));
-            if (GoalProgress == 0f) GoalProgressChanged?.Invoke(0f, GoalTarget);
+            GoalProgressChanged?.Invoke(0f, GoalTarget);
         }
 
         public void ClearGoal()
@@ -338,6 +335,7 @@ namespace Game50033
             PlayerHitDummy?.Invoke(player, landed);
             Progress(TutorialGoal.LandHits, 1f);
             if (CurrentGoal == TutorialGoal.DealDamage) ProgressPlayer(player, landed);
+            ReduceDiscordanceForHit(hit.ResonanceSource);
         }
 
         private bool IsParticipating(Player candidate)
@@ -356,9 +354,11 @@ namespace Game50033
             Resonances++;
             ResonanceTriggered?.Invoke();
             Progress(TutorialGoal.Resonance, 1f);
+        }
 
-            // a Resonance always lowers the meter when there's something to lower, running or not
-            if (discordance == null || Discordance <= 0f) return;
+        private void ReduceDiscordanceForHit(ResonanceHitSource source)
+        {
+            if (discordance == null || source == null) return;
 
             // same scaling as the encounter: fewer players = each Resonance counts for more
             var playerCount = 0;
@@ -366,9 +366,15 @@ namespace Game50033
             var scale = discordance.referencePlayers / (float)Mathf.Max(1, playerCount);
 
             var before = Discordance;
-            AddDiscordance(-discordance.reductionPerResonance * scale);
-            if (Discordance < before)
-                ResonanceReduced?.Invoke(before / DiscordanceMax, Discordance / DiscordanceMax, activation.Position);
+            for (; source != null; source = source.PreviousAmp)
+            {
+                if (!_confirmedResonances.Add(source)) continue;
+                var previous = Discordance;
+                AddDiscordance(-discordance.reductionPerResonance * scale);
+                if (Discordance < previous)
+                    ResonanceReduced?.Invoke(new DiscordanceReduction(previous - Discordance, source.GlyphCentre,
+                        Mathf.Max(0f, source.DischargeAt - Time.time)));
+            }
             Progress(TutorialGoal.ReduceDiscordance, before - Discordance);
         }
 

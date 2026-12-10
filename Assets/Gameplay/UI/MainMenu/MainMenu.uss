@@ -68,15 +68,6 @@
     background-color: rgba(28, 23, 34, 0.30);
     display: none;
 }
-.settings-panel {
-    width: 695px;
-    max-width: 90%;
-}
-.settings-back {
-    align-self: flex-start;
-    min-width: 140px;
-    margin-top: 10px;
-}
 .menu-hint {
     flex-direction: row;
     align-items: center;

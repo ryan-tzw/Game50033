@@ -59,7 +59,7 @@ MonoBehaviour:
     stationaryGainPerSecond: 0
     gainPerAttack: 12
     idleDecayPerSecond: 20
-    decayPerSecond: 30
+    decayPerSecond: 25
     minimumMovementSpeed: 0.1
     teleportDistance: 3
   defensive:

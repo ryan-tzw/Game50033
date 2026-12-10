@@ -22,17 +22,15 @@ namespace Game50033
                 _root = root;
                 presentation.BindTutorial(root, tracker);
             }
-            tracker.DiscordanceChanged += UpdateValue;
             tracker.DiscordanceLevelChanged += presentation.TrackerLevelChanged;
-            tracker.ResonanceReduced += presentation.TrackerResonanceReduced;
+            tracker.ResonanceReduced += OnResonanceReduced;
             presentation.ShowTutorial(_visible);
         }
 
         private void OnDisable()
         {
-            tracker.DiscordanceChanged -= UpdateValue;
             tracker.DiscordanceLevelChanged -= presentation.TrackerLevelChanged;
-            tracker.ResonanceReduced -= presentation.TrackerResonanceReduced;
+            tracker.ResonanceReduced -= OnResonanceReduced;
             Hide();
         }
 
@@ -52,7 +50,8 @@ namespace Game50033
             presentation.ShowTutorial(false);
         }
 
-        private void UpdateValue(float value) => presentation.SetDiscordance(value, tracker.DiscordanceMax);
+        private void OnResonanceReduced(DiscordanceReduction reduction) =>
+            presentation.TrackerResonanceReduced(reduction, tracker.DiscordanceMax);
 
         private void Update()
         {

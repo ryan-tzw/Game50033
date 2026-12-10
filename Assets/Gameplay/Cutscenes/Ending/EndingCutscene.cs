@@ -172,7 +172,7 @@ namespace Game50033
             if (_choice == null || menuTuning == null) return;
 
             _choice.style.display = DisplayStyle.Flex;
-            _vote = new VoteBoard(_choice, menuTuning.theme, playerMap: true, allowUnconfirm: true);
+            _vote = new VoteBoard(_choice, menuTuning.theme, menuTuning.decorations, playerMap: true, allowUnconfirm: true);
             _vote.Open(tuning.mainMenuOption, tuning.lobbyOption, 1, -1);
             // the press that confirmed the summary must not also vote.
             _vote.RequireRelease();

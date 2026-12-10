@@ -30,7 +30,6 @@ Material:
     - _Charge: 0
     - _EdgeWidth: 0.05
     - _HalfSlope: 0.5
-    - _Length: 1
     - _OutlineWidth: 0.04
     - _Preview: 0
     - _PreviewFill: 0.2

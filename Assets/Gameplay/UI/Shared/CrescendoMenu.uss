@@ -125,14 +125,41 @@
 .crescendo-pause-card {
     width: 332px;
 }
+#pause-card {
+    width: 384px;
+}
+#pause-card .crescendo-menu-button {
+    padding-right: 64px;
+}
 .vote-option {
-    transition-property: background-color, scale;
+    justify-content: center;
+}
+.vote-option > .crescendo-menu-highlight {
+    transition-property: opacity;
     transition-duration: 0.15s;
 }
-.vote-option--active {
-    background-color: rgba(243, 228, 207, 0.2);
-    scale: 1.04 1.04;
+.vote-option--active > .crescendo-menu-highlight {
+    opacity: 0.85;
+}
+.vote-option--confirmed > .crescendo-menu-highlight {
+    opacity: 1;
+}
+.vote-option-label {
+    -unity-text-align: middle-center;
 }
 .vote-icon--pop {
     scale: 1.3 1.3;
+}
+.settings-back {
+    align-self: flex-start;
+    min-width: 140px;
+    margin-top: 10px;
+}
+.settings-host {
+    align-items: center;
+    width: 100%;
+    display: none;
+}
+.settings-hints {
+    flex-direction: row;
 }

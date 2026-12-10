@@ -18,11 +18,45 @@ namespace Game50033
 
         [Header("Meter")]
         [Min(0f)] public float meterSpray = 1f;
+        [Tooltip("Size multiplier for the main particles falling from the meter.")]
+        [Min(0f)] public float meterFleckSize = 1.6f;
+        [Tooltip("Size multiplier for the fragments released when a meter particle splits.")]
+        [Min(0f)] public float meterFleckFragmentSize = 1.3f;
         [Min(0f)] public float meterOverprintOffset = 1.45f;
         [Min(0f)] public float stageTwoShake = .65f;
         [Min(0f)] public float overchargedShake = 1.7f;
-        public bool showResonanceStream;
-        [Min(0f)] public float streamOpacity = .65f;
+        [Header("Resonance Meter Feedback")]
+        public bool showResonanceFlight = true;
+        public Color resonanceGold = new Color(1f, .76f, .33f);
+        [Min(.01f)] public float resonanceFlightDuration = .68f;
+        [Min(0f)] public float flightBend = 80f;
+        [Range(1f, 4f)] public float flightAcceleration = 2f;
+        [Min(1f)] public float sparkleDiameter = 76f;
+        [Range(.1f, 1f)] public float sparkleArrivalScale = .72f;
+        [Tooltip("Screen-space glow intensity for the travelling sparkle.")]
+        [Min(0f)] public float sparkleGlowIntensity = 1.35f;
+        public float sparkleSpinSpeed = 420f;
+        [Min(0f)] public float sparkleTrailDuration = .16f;
+        [Range(0, 64)] public int sparkleTrailParticleCount = 28;
+        [Range(0f, 1f)] public float sparkleTrailSpacingRandomness = .85f;
+        [Tooltip("Minimum and maximum trail particle diameter in UI units.")]
+        public Vector2 sparkleTrailSizeRange = new Vector2(1.5f, 6f);
+        [Range(0f, 1f)] public float sparkleTrailOpacity = .65f;
+        [Range(0f, 1f)] public float sparkleRibbonOpacity = .48f;
+        [Min(0f)] public float launchFlashStrength = 1.1f;
+
+        [Header("Resonance Meter Impact")]
+        [Min(.01f)] public float meterReductionDuration = .25f;
+        [Min(.01f)] public float meterImpactDuration = .16f;
+        [Min(0f)] public float meterImpactIntensity = 1.35f;
+        [Min(0f)] public float meterImpactSize = 68f;
+        [Range(0, 32)] public int impactBurstParticleCount = 12;
+        [Min(0f)] public float impactBurstSpread = 42f;
+        [Min(0f)] public float impactStreakLength = 15f;
+        [Min(0f)] public float impactShakeAmplitude = 2.5f;
+        [Min(0f)] public float impactShakeDuration = .11f;
+        [Min(0f)] public float meterFlareWidth = 24f;
+        [Min(0f)] public float residualSparkleLifetime = .23f;
 
         [Header("Boss Aura")]
         public Material auraMaterial;

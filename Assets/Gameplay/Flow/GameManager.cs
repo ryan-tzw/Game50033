@@ -203,6 +203,8 @@ namespace Game50033
             if (_debugEndingPending && CanDebugPlayEnding) StartDebugEnding();
             if ((Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
             {
+                if (IsGamePaused && pauseMenu && pauseMenu.TryGetComponent(out PauseMenu presentation)
+                    && presentation.TryCloseSettings()) return;
                 TogglePauseMenu();
             }
             if (!CanReadResultsInput) return;
@@ -621,10 +623,18 @@ namespace Game50033
 
         internal bool TryOpenTutorialPrompt(bool skipVote = false)
         {
-            if (State != GameState.Lobby || !tutorialPromptMenu || IsGamePaused || _loading || IsSceneLoading) return false;
+            if (State != GameState.Lobby || IsGamePaused || _loading || IsSceneLoading) return false;
             if (skipVote ? !lobbyTutorial || !lobbyTutorial.IsRunning || PlayerCount == 0 : _tutorialPromptShown || PlayerCount < 2)
                 return false;
 
+            if (!skipVote && GameplaySettings.SkipTutorialPrompt)
+            {
+                _tutorialPromptShown = true;
+                StartRun();
+                return true;
+            }
+
+            if (!tutorialPromptMenu) return false;
             if (tutorialPromptMenu.activeSelf) tutorialPromptMenu.SetActive(false);
             IsTutorialSkipVote = skipVote;
             if (skipVote) lobbyTutorial.SetVoteOpen(true);

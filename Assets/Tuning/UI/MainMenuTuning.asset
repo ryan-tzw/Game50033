@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: MainMenuTuning
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.MainMenuTuning
   volumeStep: 0.1
+  mixer: {fileID: 24100000, guid: dfc3a2e62399643f4b6d7dd7f61dcb49, type: 2}
   theme: {fileID: 11400000, guid: a393f42fde2a81db4890e71160de48cd, type: 2}
   decorations: {fileID: 11400000, guid: 907316164b2e4cfa28ceaf6b44649308, type: 2}
   musicFont: {fileID: 12800000, guid: 40c8c8cbeeec3a9a2b754c823e616fd2, type: 3}
