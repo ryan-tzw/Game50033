@@ -31,6 +31,8 @@ namespace Game50033
     public sealed class GameManager : MonoBehaviour
     {
         [SerializeField] private GameFlow flow;
+        [Tooltip("Final boss scene only: the game's ending, played after the last Full Set victory and before the run summary.")]
+        [SerializeField] private EndingCutscene finale;
 
         private GameSession _session;
         internal IReadOnlyList<Player> Players => _session != null ? _session.Players : Array.Empty<Player>();
@@ -43,6 +45,12 @@ namespace Game50033
         private readonly HashSet<Player> _awardInspectionConsumed = new();
         private float _readyOpensAt;
         private bool _loading;
+        private bool _finaleStarted;
+        // F1 "Play ending" from another scene: start the ending once the finale scene's fight begins.
+        private static bool _debugEndingPending;
+        // F1 "Lose fight (bus ride)": this defeat plays the ride in any mode.
+        private bool _debugRideNext;
+        private bool _leavingForRide;
         private float _cinematicTimeScale = 1f;
         internal static bool IsSceneLoading { get; private set; }
         private static float _timeScaleBeforeLoad;
@@ -83,6 +91,8 @@ namespace Game50033
             && flow.RunIndex(gameObject.scene.name) == flow.runScenes.Length - 1
             && _session.NextFullSetEncounter == flow.runScenes.Length;
         internal bool UsesResultReadyUp => State == GameState.Defeat || ShowFullSetSummary;
+        // the game's ending showed its run summary; confirming it opens the Main Menu / Lobby vote.
+        internal bool SummaryLeadsToEndChoice => _finaleStarted && finale != null && ShowFullSetSummary;
         internal bool CanChooseDefeatAction => State == GameState.Defeat && Mode == GameMode.BandPractice;
         internal bool ToggleResultInspection { get; set; } = true;
         internal int? InspectedAwardStep(Player player) => _awardInspectionSteps.TryGetValue(player, out var step) ? step : null;
@@ -165,6 +175,7 @@ namespace Game50033
 
         private void Start()
         {
+            if (finale == null && State != GameState.Lobby) _debugEndingPending = false;
             if (State != GameState.Lobby) return;
 
             // back in the lobby: everyone stands up fresh and new players may join again.
@@ -189,6 +200,7 @@ namespace Game50033
         private void Update()
         {
             if (IsSceneLoading) return;
+            if (_debugEndingPending && CanDebugPlayEnding) StartDebugEnding();
             if ((Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
             {
                 TogglePauseMenu();
@@ -302,29 +314,48 @@ namespace Game50033
             if (State is GameState.Encounter || _loading) return;
 
             EncounterReset?.Invoke();
+            _debugRideNext = false;
             SetState(GameState.Encounter);
         }
 
-        /// <summary>Called by the EncounterManager when the fight is decided.</summary>
+        /// <summary>
+        /// Called by the EncounterManager when the fight is decided. The flow decides what follows from the mode:
+        /// a win goes to the victory zone; a Band Practice loss to the retry vote; a Full Set loss ends the run,
+        /// so the boarding school bus ride plays and the run summary opens over its black screen.
+        /// </summary>
         public void EndEncounter(bool victory)
         {
             if (State != GameState.Encounter) return;
 
             EncounterEnding?.Invoke(victory);
-            ShowFullSetSummary = Mode == GameMode.FullSet && !victory;
 
             if (victory)
             {
                 // everyone stands up and keeps moving, so they can walk to the ready circle.
                 ResetPlayers();
-            }
-            else
-            {
-                // freeze players in place; input stays active so they can ready up.
-                foreach (var player in Players)
-                    if (player != null) player.enabled = false;
+                OpenEncounterResults(GameState.Victory, fullSetSummary: false);
+                return;
             }
 
+            // freeze players in place; input stays active so they can ready up.
+            foreach (var player in Players)
+                if (player != null) player.enabled = false;
+
+            var runLost = Mode == GameMode.FullSet;
+            var ride = runLost || _debugRideNext;
+            _debugRideNext = false;
+            if (ride && CanLoadDefeatRide)
+            {
+                SetState(GameState.Cutscene);
+                StartCoroutine(LeaveForDefeatRide());
+                return;
+            }
+            OpenEncounterResults(GameState.Defeat, runLost);
+        }
+
+        private void OpenEncounterResults(GameState state, bool fullSetSummary)
+        {
+            ShowFullSetSummary = fullSetSummary;
             _ready.Clear();
             _confirmReleased.Clear();
             _awardInspectionSteps.Clear();
@@ -332,7 +363,46 @@ namespace Game50033
             _awardInspectionReleased.Clear();
             _awardInspectionConsumed.Clear();
             _readyOpensAt = Time.time + flow.results.defeatReadyDelay;
-            SetState(victory ? GameState.Victory : GameState.Defeat);
+            SetState(state);
+        }
+
+        private bool CanLoadDefeatRide => flow != null && !string.IsNullOrEmpty(flow.defeatRideScene)
+            && Application.CanStreamedLevelBeLoaded(flow.defeatRideScene);
+
+        // the lost fight stays on screen for a moment, fades to black, then the ride scene replaces this one. The scene
+        // change silences the arena (SoundCue.BeginSceneTransition); the ride scene's GameManager takes it from there.
+        private IEnumerator LeaveForDefeatRide()
+        {
+            _leavingForRide = true;
+            yield return new WaitForSecondsRealtime(flow.defeatRideHoldSeconds);
+            var panel = flow.transitions != null ? flow.transitions.scenePanelSettings : null;
+            var fade = panel != null ? SceneFadeToBlack.Play(panel, flow.defeatRideFadeSeconds) : null;
+            while (fade != null && !fade.IsBlack) yield return null;
+
+            _leavingForRide = false;
+            LoadScene(flow.defeatRideScene, wipe: fade == null);
+            if (_loading) yield break;
+            if (fade != null) fade.Remove();
+            OpenEncounterResults(GameState.Defeat, Mode == GameMode.FullSet);
+        }
+
+        /// <summary>
+        /// The defeat ride scene calls this when its ride has faded to black. A lost Full Set run opens its summary
+        /// here (true); the F1 debug ride from Band Practice has no run to sum up and goes back to the lobby (false).
+        /// </summary>
+        internal bool FinishDefeatRide()
+        {
+            if (Mode != GameMode.FullSet)
+            {
+                ReturnToLobby();
+                return false;
+            }
+
+            // ready-up reads Special, so players get their input back; they stay frozen (disabled) and out of view.
+            foreach (var player in Players)
+                if (player != null && player.TryGetComponent(out PlayerInput input)) input.ActivateInput();
+            OpenEncounterResults(GameState.Defeat, fullSetSummary: true);
+            return true;
         }
 
         /// <summary>Continue through the victory zone or execute the unanimously selected results action.</summary>
@@ -341,6 +411,15 @@ namespace Game50033
             if (UsesResultReadyUp)
             {
                 if (PlayerCount == 0 || ReadyCount < PlayerCount || _awardInspectionSteps.Count > 0) return;
+                if (SummaryLeadsToEndChoice)
+                {
+                    // after the ending's summary, the end screen asks Main Menu or Lobby.
+                    ShowFullSetSummary = false;
+                    _ready.Clear();
+                    _awardInspectionSteps.Clear();
+                    finale.ShowEndChoice();
+                    return;
+                }
                 ReturnToLobby();
             }
             else if (VictoryLeadsToFullSetSummary) ContinueCompletedFullSet();
@@ -349,8 +428,21 @@ namespace Game50033
 
         private void ContinueCompletedFullSet()
         {
-            // Future finale cutscene entry point. The scene-local presenter can be replaced after
-            // the cutscene because the completed run snapshots live on GameSession.
+            // the game's ending plays first (if this scene has one); the run summary follows "The End".
+            if (finale != null && !_finaleStarted)
+            {
+                _finaleStarted = true;
+                foreach (var player in Players)
+                    if (player != null) player.enabled = false;
+                SetState(GameState.Cutscene);
+                finale.Play(this, OpenCompletedRunSummary);
+                return;
+            }
+            OpenCompletedRunSummary();
+        }
+
+        private void OpenCompletedRunSummary()
+        {
             ShowFullSetSummary = true;
             foreach (var player in Players)
                 if (player != null) player.enabled = false;
@@ -380,6 +472,50 @@ namespace Game50033
                 LoadScene(scenePath);
         }
 
+        internal bool CanDebugLoseWithRide => State == GameState.Encounter && !_loading && !IsSceneLoading && CanLoadDefeatRide;
+
+        /// <summary>
+        /// Debug: down every player so the fight is lost the normal way, and play the bus ride in any mode
+        /// (Band Practice then opens its retry vote over the ride's black screen). Only during a started fight:
+        /// players can't go down during a boss intro.
+        /// </summary>
+        internal void DebugLoseWithRide()
+        {
+            if (!CanDebugLoseWithRide) return;
+            _debugRideNext = true;
+            foreach (var player in Players)
+            {
+                var health = player != null ? player.Health : null;
+                if (health != null && !health.IsDowned) health.TakeDebugDamage(health.CurrentHealth);
+            }
+        }
+
+        internal bool CanDebugPlayEnding => finale != null && !_finaleStarted && !_loading && !IsSceneLoading
+            && State is GameState.Encounter or GameState.Victory;
+
+        /// <summary>
+        /// Debug: play the game's ending without finishing a Full Set. In the finale scene it wins the fight
+        /// on the spot; elsewhere it loads <paramref name="finaleScenePath"/> and starts once that fight begins.
+        /// </summary>
+        internal void DebugPlayEnding(string finaleScenePath)
+        {
+            if (CanDebugPlayEnding)
+            {
+                StartDebugEnding();
+                return;
+            }
+            if (DebugEncounterLoadBlock != null || !Application.CanStreamedLevelBeLoaded(finaleScenePath)) return;
+            _debugEndingPending = true;
+            LoadScene(finaleScenePath);
+        }
+
+        private void StartDebugEnding()
+        {
+            _debugEndingPending = false;
+            if (State == GameState.Encounter) EndEncounter(true);
+            ContinueCompletedFullSet();
+        }
+
         internal void RestartDebugEncounter()
         {
             if (IsEncounterScene) LoadDebugEncounter(SceneManager.GetActiveScene().path);
@@ -387,7 +523,7 @@ namespace Game50033
 
         public void TogglePauseMenu()
         {
-            if (_loading || IsSceneLoading || IsTutorialPromptOpen) return;
+            if (_loading || IsSceneLoading || IsTutorialPromptOpen || _leavingForRide) return;
             if (lobbyTutorial && lobbyTutorial.IsRunning)
             {
                 TryOpenTutorialPrompt(skipVote: true);
@@ -417,13 +553,14 @@ namespace Game50033
             if (!IsGamePaused) Time.timeScale = scale;
         }
 
-        private void LoadScene(string sceneName)
+        // wipe: false when the screen is already covered (the fade to black before the defeat ride).
+        private void LoadScene(string sceneName, bool wipe = true)
         {
             if (_loading || IsSceneLoading || string.IsNullOrEmpty(sceneName)) return;
             if (IsTutorialPromptOpen) CloseTutorialPrompt();
             else if (IsGamePaused) TogglePauseMenu();
             if (_cinematicTimeScale != 1f) SetCinematicTimeScale(1f);
-            _loading = LoadSceneAsync(sceneName, flow != null ? flow.transitions : null);
+            _loading = LoadSceneAsync(sceneName, wipe && flow != null ? flow.transitions : null);
         }
 
         internal static bool LoadSceneAsync(string sceneName, CrescendoTransitionTuning transitions = null)

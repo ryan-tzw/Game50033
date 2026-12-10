@@ -38,6 +38,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Boss3.unity
     guid: 4a58a2b44c0f714fe962211076dac883
+  - enabled: 1
+    path: Assets/Scenes/CutScenes/BoardingSchoolBus.unity
+    guid: 5fe67f7ac3b9c1e479b9087273463f82
   m_configObjects:
     com.unity.adaptivePerformance.basic.provider_settings: {fileID: 11400000, guid: 8de2ebe7b102be4a8a5026baffbb3ab1, type: 2}
     com.unity.adaptiveperformance.loader_settings: {fileID: 11400000, guid: fce5ce902338996df9fcf214228b4df4, type: 2}

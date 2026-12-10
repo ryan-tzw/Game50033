@@ -18,6 +18,9 @@ namespace Game50033
         [Tooltip("Animated by the Timeline. Positive faces right, negative faces left. Walking overrides it.")]
         public float facing = 1f;
 
+        [Tooltip("While true the actor keeps hopping for joy (the ending's celebration and cheering parents).")]
+        public bool cheering;
+
         [SerializeField] private CutsceneTuning tuning;
         [Tooltip("Siblings: the tint comes from the character.")]
         [SerializeField] private CharacterDefinition character;
@@ -124,7 +127,11 @@ namespace Game50033
                 var t = (Time.time - _speakStartedAt) / bounceSeconds;
                 if (t >= 0f && t < 1f) hop = tuning.dialogue.speakerBounceHeight * Mathf.Sin(t * Mathf.PI);
                 var nod = playing ? settings.jamBobHeight * 0.5f * Mathf.Abs(jamWave) : 0f;
-                visual.localPosition = _visualRest + Vector3.up * (hop + nod);
+                // cheering: repeated hops, offset per actor by the jam phase so they don't jump in lockstep.
+                var cheer = cheering
+                    ? settings.cheerHopHeight * Mathf.Abs(Mathf.Sin((Time.time * settings.cheerHopRate + jamPhase) * Mathf.PI))
+                    : 0f;
+                visual.localPosition = _visualRest + Vector3.up * (Mathf.Max(hop, cheer) + nod);
             }
 
             if (hands != null)

@@ -9,6 +9,14 @@ namespace Game50033
         Trombone,
         Mom,
         Dad, 
-        TrainingDummy
+        TrainingDummy,
+        // the ending's cast is whoever beat the last boss: each slot is a joined player, in join order,
+        // wrapping around when fewer are present (see CutscenePlayer.SetSpeakerAlias).
+        Sibling1,
+        Sibling2,
+        Sibling3,
+        Sibling4,
+        // every sibling on stage says the line together (all of them hop).
+        AllSiblings
     }
 }

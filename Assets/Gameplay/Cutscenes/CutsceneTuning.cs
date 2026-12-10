@@ -58,6 +58,10 @@ namespace Game50033
             [Min(0f)] public float noteRise = 0.9f;
             [Min(0.05f)] public float noteLifetime = 1.2f;
             [Min(0f)] public float noteScale = 0.25f;
+            [Tooltip("While cheering: hop height in world units.")]
+            [Min(0f)] public float cheerHopHeight = 0.25f;
+            [Tooltip("While cheering: hops per second.")]
+            [Min(0f)] public float cheerHopRate = 2.2f;
         }
 
         [Serializable]

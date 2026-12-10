@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a5d8cbc30cba6b42b8cbc326834dadd, type: 3}
+  m_Name: EndingCutsceneTuning
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.EndingCutsceneTuning
+  fadeToBlackSeconds: 0.6
+  fadeInSeconds: 1.2
+  fadeOutSeconds: 1.5
+  stageCentre: {x: 0, y: 0, z: 0}
+  downedBoss:
+    frames:
+    - {fileID: 21300000, guid: 67fc6a5ae907b01d3ad92bd3a131b69e, type: 3}
+    - {fileID: 21300000, guid: e3ca52a746ca020f68866d955a35498e, type: 3}
+    - {fileID: 21300000, guid: 5d6578fbdce813a459b4f40a24d2c0ae, type: 3}
+    - {fileID: 21300000, guid: 82ff8bf64f35939a5a6b0f374a3ed18f, type: 3}
+    restSeconds: {x: 1.2, y: 2.6}
+    sparkFrameSeconds: 0.08
+  shots:
+  - time: 0
+    focus: {x: 0, y: 0, z: 0.3}
+    size: 3
+  - time: 6.2
+    focus: {x: 0, y: 0, z: 0.3}
+    size: 3
+  - time: 7.4
+    focus: {x: 7.5, y: 0, z: 6}
+    size: 2.8
+  - time: 10.2
+    focus: {x: 0, y: 0, z: 6.6}
+    size: 2.6
+  - time: 12.6
+    focus: {x: 0, y: 0, z: 6.6}
+    size: 2.6
+  - time: 14.4
+    focus: {x: 0, y: 0, z: 0.3}
+    size: 3
+  twoSiblings:
+  - {x: -1.5, y: 0, z: -0.7}
+  - {x: 1.5, y: 0, z: -0.7}
+  threeSiblings:
+  - {x: -1.7, y: 0, z: -0.3}
+  - {x: 0, y: 0, z: -1.2}
+  - {x: 1.7, y: 0, z: -0.3}
+  fourSiblings:
+  - {x: -1.9, y: 0, z: 0.3}
+  - {x: -0.8, y: 0, z: -1.1}
+  - {x: 0.8, y: 0, z: -1.1}
+  - {x: 1.9, y: 0, z: 0.3}
+  celebrateFrom: 15.8
+  cheerLineId: end_yay
+  cheerSound:
+    clip: {fileID: 8300000, guid: 5333b0a81641dab429916048503ef857, type: 3}
+    volume: 0.8
+  crowdCheer:
+    clip: {fileID: 8300000, guid: 562e10b7606966c49a80bbf48cf707af, type: 3}
+    volume: 0.8
+  crowdCheerFrom: 6.2
+  crowdCheerFadeIn: 0.8
+  title: The End
+  titleFadeSeconds: 1.5
+  titleHoldSeconds: 2
+  titleSize: 120
+  mainMenuOption: Back to Main Menu
+  lobbyOption: Back to Lobby
+  choiceInstructions: Move to choose. Press confirm to vote or undo your vote.

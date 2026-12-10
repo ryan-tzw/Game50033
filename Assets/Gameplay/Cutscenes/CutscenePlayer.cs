@@ -15,6 +15,7 @@ namespace Game50033
     /// then closes the line after its last page. Holding the same button skips the cutscene.
     /// Works with nobody joined: input is read from every keyboard, mouse and gamepad directly.
     /// When it ends it loads the next scene: through the scene's GameManager in a run, otherwise the lobby.
+    /// A cutscene started from code (<see cref="Play"/>) instead hands control back to its caller after the fade.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CutscenePlayer : MonoBehaviour
@@ -34,6 +35,11 @@ namespace Game50033
         [SerializeField] private CastMember[] cast = Array.Empty<CastMember>();
         [Tooltip("Plays each speaker's voice blips while their text types out. Optional.")]
         [SerializeField] private AudioSource voiceSource;
+        [Tooltip("Off: waits for Play() from code (the ending) instead of starting with the scene.")]
+        [SerializeField] private bool playOnStart = true;
+        [Tooltip("Seconds; negative uses the shared Cutscene Tuning fades.")]
+        [SerializeField] private float fadeInSeconds = -1f;
+        [SerializeField] private float fadeOutSeconds = -1f;
 
         [Header("When it ends")]
         [Tooltip("Cutscenes inside a run: the scene's GameManager loads the next scene of the run.")]
@@ -66,8 +72,51 @@ namespace Game50033
         private bool _finishing;
         private bool _started;
         private Coroutine _fadeIn;
+        private Action _onFinished;
+        private bool _pausedByGame;
+        private readonly Dictionary<CutsceneSpeaker, CutsceneSpeaker> _aliases = new();
+
+        private float FadeInSeconds => fadeInSeconds >= 0f ? fadeInSeconds : tuning.fades.fadeInSeconds;
+        private float FadeOutSeconds => fadeOutSeconds >= 0f ? fadeOutSeconds : tuning.fades.fadeOutSeconds;
+
+        /// <summary>Lines written for <paramref name="slot"/> are spoken by <paramref name="speaker"/>.</summary>
+        public void SetSpeakerAlias(CutsceneSpeaker slot, CutsceneSpeaker speaker) => _aliases[slot] = speaker;
+
+        /// <summary>Raised with the line id each time a dialogue line appears.</summary>
+        public event Action<string> LineShown;
+
+        /// <summary>Raised once as the cutscene ends or is skipped, when its fade-out begins.</summary>
+        public event Action Finishing;
+
+        /// <summary>Overrides this cutscene's fades (seconds), e.g. from a feature's own tuning.</summary>
+        public void SetFades(float fadeIn, float fadeOut)
+        {
+            fadeInSeconds = fadeIn;
+            fadeOutSeconds = fadeOut;
+        }
+
+        /// <summary>Replaces who hops for each speaker (for a cast chosen at runtime).</summary>
+        public void SetCast(CastMember[] members) => cast = members ?? Array.Empty<CastMember>();
+
+        /// <summary>
+        /// Starts a cutscene that does not play on start. When it ends (or is skipped) the screen fades to black
+        /// and <paramref name="onFinished"/> runs instead of loading a scene.
+        /// </summary>
+        public void Play(Action onFinished, GameManager pauseWith = null)
+        {
+            if (_started || _finishing) return;
+            if (pauseWith != null) gameManager = pauseWith;
+            _onFinished = onFinished;
+            StartCoroutine(Begin());
+        }
 
         private IEnumerator Start()
+        {
+            if (!playOnStart) yield break;
+            yield return Begin();
+        }
+
+        private IEnumerator Begin()
         {
             if (director == null || view == null || tuning == null || script == null)
             {
@@ -93,7 +142,7 @@ namespace Game50033
             if (_finishing) yield break;
             director.Play();
             _started = true;
-            _fadeIn = StartCoroutine(Fade(1f, 0f, tuning.fades.fadeInSeconds));
+            _fadeIn = StartCoroutine(Fade(1f, 0f, FadeInSeconds));
         }
 
         private void CollectCues()
@@ -117,6 +166,22 @@ namespace Game50033
         private void Update()
         {
             if (_finishing || !_started) return;
+
+            // the pause menu stops the cutscene; the director runs on the audio clock, so hold it by hand.
+            if (gameManager != null && gameManager.IsGamePaused)
+            {
+                if (!_pausedByGame && director.state == PlayState.Playing)
+                {
+                    director.Pause();
+                    _pausedByGame = true;
+                }
+                return;
+            }
+            if (_pausedByGame)
+            {
+                _pausedByGame = false;
+                if (!_holding) director.Resume();
+            }
 
             var blocked = GameManager.IsSceneLoading;
             var pressed = !blocked && AdvancePressed();
@@ -199,16 +264,18 @@ namespace Game50033
                 return;
             }
 
-            var style = tuning.GetSpeaker(line.speaker);
+            var speaker = _aliases.TryGetValue(line.speaker, out var alias) ? alias : line.speaker;
+            var style = tuning.GetSpeaker(speaker);
             _speakerStyle = style;
-            _speakerName = style != null ? style.Name : line.speaker.ToString();
+            _speakerName = style != null ? style.Name : speaker.ToString();
             _speakerColor = style != null ? style.Color : Color.white;
             _pages = line.Pages;
             ShowPage(0);
             foreach (var member in cast)
             {
-                if (member.speaker == line.speaker && member.actor != null) member.actor.Speak();
+                if (member.speaker == speaker && member.actor != null) member.actor.Speak();
             }
+            LineShown?.Invoke(id);
         }
 
         private void ShowPage(int page)
@@ -258,6 +325,7 @@ namespace Game50033
             if (_finishing) return;
             _finishing = true;
             finished.Invoke();
+            Finishing?.Invoke();
             view.HideLine();
             view.SetSkipProgress(0f);
             if (_fadeIn != null) StopCoroutine(_fadeIn);
@@ -266,9 +334,16 @@ namespace Game50033
 
         private IEnumerator FinishRoutine()
         {
+            if (_onFinished != null)
+            {
+                yield return Fade(0f, 1f, FadeOutSeconds);
+                _onFinished();
+                yield break;
+            }
+
             var transitions = gameManager != null ? gameManager.Flow?.transitions : flow?.transitions;
             if (!SceneHalftoneWipe.CanPlay(transitions))
-                yield return Fade(0f, 1f, tuning.fades.fadeOutSeconds);
+                yield return Fade(0f, 1f, FadeOutSeconds);
             if (gameManager != null) gameManager.LoadNext();
             else GameManager.LoadSceneAsync(flow != null ? flow.lobbyScene : SceneNames.Lobby, transitions);
         }

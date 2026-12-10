@@ -11,5 +11,6 @@ namespace Game50033
         public const string Game = "Game";
         public const string MainMenu = "MainMenu";
         public const string Intro = "Intro";
+        public const string BoardingSchoolBus = "BoardingSchoolBus";
     }
 }

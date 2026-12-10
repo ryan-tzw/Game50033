@@ -495,6 +495,7 @@ namespace Game50033
             if (gameManager.UsesResultReadyUp)
             {
                 text = gameManager.CanChooseDefeatAction ? "Vote to retry the encounter or return to the lobby"
+                    : gameManager.SummaryLeadsToEndChoice ? $"Press A / E to continue  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)"
                     : $"Press A / E to return to the lobby  ({gameManager.ReadyCount}/{gameManager.PlayerCount} ready)";
             }
             else if (gameManager.State == GameState.Victory)

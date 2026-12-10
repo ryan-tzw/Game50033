@@ -81,7 +81,13 @@ namespace Game50033
             foreach (var hud in _attached) hud?.Hide();
             foreach (var panel in _panels) panel?.ClearRevivalFeedback();
             _lobby = scene.name == SceneNames.Lobby ? FindFirstObjectByType<LobbyManager>() : null;
-            _hidden = scene.name == SceneNames.Cutscene1;
+            // the defeat bus ride shows the row again for its run summary (SetHidden).
+            SetHidden(scene.name == SceneNames.Cutscene1 || scene.name == SceneNames.BoardingSchoolBus);
+        }
+
+        internal void SetHidden(bool hidden)
+        {
+            _hidden = hidden;
             _row.style.display = _hidden ? DisplayStyle.None : DisplayStyle.Flex;
             // hide the document's contents, not its component: panel instances and listeners survive the cutscene.
             if (_hidden) _joinHint.style.display = DisplayStyle.None;

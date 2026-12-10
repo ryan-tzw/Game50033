@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfd8fa96918083141aa2d419a94b6479, type: 3}
+  m_Name: EndingDialogue
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.DialogueScript
+  lines:
+  - id: end_phew
+    speaker: 7
+    text: Phew... that was tough!
+  - id: end_alone
+    speaker: 8
+    text: No way any of us could've beaten him alone.
+  - id: end_together
+    speaker: 9
+    text: We only did it 'cause we worked together!
+  - id: end_wish
+    speaker: 10
+    text: I wish Mom and Dad were here to see this...
+  - id: end_look
+    speaker: 9
+    text: Look!
+  - id: end_harvard
+    speaker: 5
+    text: 'Ha! It might not get y''all into Harvard...
+
+      ...but that sure was
+      a good show!'
+  - id: end_proud
+    speaker: 4
+    text: We're so proud of you kids!
+  - id: end_boarding
+    speaker: 8
+    text: OMG, now we no need to go to boarding school!
+  - id: end_yay
+    speaker: 11
+    text: Yay!!!

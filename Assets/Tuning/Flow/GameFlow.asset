@@ -15,6 +15,10 @@ MonoBehaviour:
   transitions: {fileID: 11400000, guid: 18708b59cd6311557bc3b18c5598de4c, type: 2}
   lobbyScene: Lobby
   homeScene: MainMenu
+  introScene: Intro
+  defeatRideScene: BoardingSchoolBus
+  defeatRideHoldSeconds: 0.8
+  defeatRideFadeSeconds: 1.8
   runScenes:
   - BossOneScene
   - MafiaTest

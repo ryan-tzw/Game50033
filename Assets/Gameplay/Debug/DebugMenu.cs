@@ -29,6 +29,9 @@ namespace Game50033
         private Label _encounterHint;
         private Button _restartEncounter;
         private Button _returnToLobby;
+        private Button _playEnding;
+        private Button _playBusRide;
+        private const string FinaleScenePath = "Assets/Scenes/Boss3.unity";
         private Button _resetDiscordance;
         private Slider _bossDiscordance;
         private int _shownDiscordancePercent = -1;
@@ -173,6 +176,12 @@ namespace Game50033
             navigation.Add(_restartEncounter);
             navigation.Add(_returnToLobby);
             _encounterControls.Add(navigation);
+            _playEnding = new Button(() => _gameManager?.DebugPlayEnding(FinaleScenePath))
+            { name = "play-ending", text = "Play ending (wins Boss 3)", focusable = false };
+            _encounterControls.Add(_playEnding);
+            _playBusRide = new Button(() => _gameManager?.DebugLoseWithRide())
+            { name = "lose-with-ride", text = "Lose fight (bus ride)", focusable = false };
+            _encounterControls.Add(_playBusRide);
 
             _discordanceGain = new Toggle("Disable Discordance increase")
             { name = "disable-discordance-increase", focusable = false };
@@ -711,6 +720,10 @@ namespace Game50033
                     _restartEncounter.SetEnabled(loadBlock == null && _gameManager.IsEncounterScene &&
                         Application.CanStreamedLevelBeLoaded(_bossScene.path));
                     _returnToLobby.SetEnabled(_gameManager.CanUseEncounterTesting && _gameManager.IsEncounterScene);
+                    _playEnding.SetEnabled(_gameManager.CanDebugPlayEnding
+                        || loadBlock == null && Application.CanStreamedLevelBeLoaded(FinaleScenePath));
+                    // players can't go down during a boss intro, so the wipe waits for the fight.
+                    _playBusRide.SetEnabled(_gameManager.CanDebugLoseWithRide && _encounter && _encounter.IsFightStarted);
                     _resetDiscordance.SetEnabled(_encounter && _encounter.HasDiscordance && _gameManager.IsEncounterScene
                         && _gameManager.CanUseEncounterTesting);
                 }

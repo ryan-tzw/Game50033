@@ -36,6 +36,8 @@ MonoBehaviour:
     noteRise: 0.9
     noteLifetime: 1.2
     noteScale: 0.25
+    cheerHopHeight: 0.25
+    cheerHopRate: 2.2
   speakers:
   - speaker: 0
     character: {fileID: 11400000, guid: c1d7c1e61b2c01c438853918aaa81090, type: 2}
@@ -88,8 +90,16 @@ MonoBehaviour:
   - speaker: 6
     character: {fileID: 0}
     displayName: The Mic
-    color: {r: 0.9372549, g: 0.50980392, b: 0.41960784, a: 1}
+    color: {r: 0.9372549, g: 0.5098039, b: 0.41960785, a: 1}
     voice: {fileID: 8300000, guid: ecd0986f96c9feb4fa1669d6f09df0cf, type: 3}
+    voicePitch: {x: 0.75, y: 0.9}
+    charactersPerBlip: 3
+    voiceVolume: 0.65
+  - speaker: 11
+    character: {fileID: 0}
+    displayName: The Siblings
+    color: {r: 1, g: 0.84, b: 0.45, a: 1}
+    voice: {fileID: 0}
     voicePitch: {x: 0.75, y: 0.9}
     charactersPerBlip: 3
     voiceVolume: 0.65

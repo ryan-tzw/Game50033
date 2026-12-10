@@ -11,6 +11,9 @@ namespace Game50033
     public sealed class ResultMenu : MonoBehaviour
     {
         [SerializeField] private EncounterManager encounterManager;
+        [Tooltip("Scenes without an encounter (the defeat bus ride): the GameManager whose Full Set run summary this "
+            + "shows. Only the run summary works without an Encounter Manager.")]
+        [SerializeField] private GameManager gameManager;
         [SerializeField] private CrescendoUiTheme theme;
         [SerializeField] private CrescendoUiPlaygroundTuning decorations;
         [SerializeField] private Font musicFont;
@@ -43,19 +46,21 @@ namespace Game50033
 
         private void OnEnable()
         {
-            if (!TryGetComponent<UIDocument>(out var document) || encounterManager == null || theme == null || decorations == null)
+            if (!TryGetComponent<UIDocument>(out var document) || (encounterManager == null && gameManager == null)
+                || theme == null || decorations == null)
                 return;
 
-            _gameManager = encounterManager.FlowManager;
+            _gameManager = encounterManager != null ? encounterManager.FlowManager : gameManager;
             if (_gameManager != null) _gameManager.FullSetSummaryOpened += ShowCompletedRun;
             _awardHud = FindFirstObjectByType<GameplayHUD>();
             if (_gameManager != null && _awardHud != null) _gameManager.ToggleResultInspection = _awardHud.ToggleInspection;
             if (_gameManager != null && _gameManager.ShowFullSetSummary)
             {
                 ShowRunSummary(document.rootVisualElement, _gameManager.Flow, _gameManager.RunResults,
-                    encounterManager.BattleOutcome == "VICTORY");
+                    encounterManager != null && encounterManager.BattleOutcome == "VICTORY");
                 return;
             }
+            if (encounterManager == null) return;
             BindView(document.rootVisualElement, encounterManager.TeamScore, encounterManager.ResultBossName);
             if (_results == null) return;
             if (_victory)

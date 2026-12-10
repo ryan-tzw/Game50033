@@ -21,6 +21,15 @@ namespace Game50033
         [Tooltip("Story intro played after Main Menu > Start, before the lobby. Leave empty to go straight to the lobby.")]
         public string introScene = SceneNames.Intro;
 
+        [Tooltip("Story cutscene scene loaded in place of the boss scene after a Full Set defeat; it opens the run "
+            + "summary when it ends. Leave empty to open the summary in the boss scene straight away.")]
+        public string defeatRideScene = SceneNames.BoardingSchoolBus;
+        [Tooltip("Seconds the lost fight stays on screen before the fade to black into the defeat ride.")]
+        [Min(0f)] public float defeatRideHoldSeconds = 0.8f;
+        [Tooltip("Seconds the lost fight takes to fade to black before the defeat ride scene loads. The defeat "
+            + "sting plays under it; the arena's sounds stop when the scene changes, at full black.")]
+        [Min(0f)] public float defeatRideFadeSeconds = 1.8f;
+
         [Tooltip("Scenes played in order after the lobby. After the last one the game returns to the lobby.")]
         // public string[] runScenes = { SceneNames.Cutscene1, SceneNames.Game };
         public string[] runScenes = { "BossOneScene", "MafiaTest", "Boss3" };

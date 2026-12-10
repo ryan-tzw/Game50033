@@ -710,6 +710,7 @@ GameObject:
   m_Component:
   - component: {fileID: 251319068}
   - component: {fileID: 251319069}
+  - component: {fileID: 251319070}
   m_Layer: 16
   m_Name: Instrument
   m_TagString: Untagged
@@ -726,8 +727,8 @@ Transform:
   m_GameObject: {fileID: 251319067}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.28, y: 0.55, z: -0.05}
-  m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
+  m_LocalPosition: {x: 0.33, y: 0.4, z: -0.05}
+  m_LocalScale: {x: 0.36, y: 0.6, z: 0.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1301003740}
@@ -781,7 +782,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 4e4d7aa9877807745b35cb1932d1713e, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 016e134f4f6b75b488ebca1cbafa367e, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -791,6 +792,19 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &251319070
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 251319067}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49d88d3e595c38b4db1d1c324fabec8d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.CutsceneSpriteTilt
+  degrees: -20
 --- !u!1 &281973296
 GameObject:
   m_ObjectHideFlags: 0
@@ -1503,6 +1517,9 @@ MonoBehaviour:
   - speaker: 5
     actor: {fileID: 1978923115}
   voiceSource: {fileID: 332625537}
+  playOnStart: 1
+  fadeInSeconds: -1
+  fadeOutSeconds: -1
   gameManager: {fileID: 0}
   flow: {fileID: 11400000, guid: 14ca858943e43894ebb232cc56125d45, type: 2}
   finished:
@@ -1535,6 +1552,8 @@ MonoBehaviour:
   theme: {fileID: 11400000, guid: a393f42fde2a81db4890e71160de48cd, type: 2}
   decorations: {fileID: 11400000, guid: 907316164b2e4cfa28ceaf6b44649308, type: 2}
   tuning: {fileID: 11400000, guid: 474c3b846c4c79b4aa4ed3e324beff1a, type: 2}
+  imageSize: 32
+  imageGap: 8
 --- !u!114 &785080477
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3542,6 +3561,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2067837786}
   - component: {fileID: 2067837787}
+  - component: {fileID: 2067837788}
   m_Layer: 16
   m_Name: Instrument
   m_TagString: Untagged
@@ -3558,8 +3578,8 @@ Transform:
   m_GameObject: {fileID: 2067837785}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.28, y: 0.55, z: -0.05}
-  m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
+  m_LocalPosition: {x: -0.33, y: 0.4, z: -0.05}
+  m_LocalScale: {x: 0.36, y: 0.6, z: 0.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1301003740}
@@ -3613,7 +3633,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 4e4d7aa9877807745b35cb1932d1713e, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 016e134f4f6b75b488ebca1cbafa367e, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -3623,6 +3643,19 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &2067837788
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2067837785}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49d88d3e595c38b4db1d1c324fabec8d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.CutsceneSpriteTilt
+  degrees: 20
 --- !u!1 &2074547056
 GameObject:
   m_ObjectHideFlags: 0

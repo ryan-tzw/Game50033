@@ -49,6 +49,7 @@ namespace Game50033
             if (gameManager != null)
             {
                 gameManager.StateChanged += HandleStateChanged;
+                gameManager.EncounterEnding += HandleEncounterEnding;
                 gameManager.DefeatActionChanged += PlayResultNavigate;
             }
             if (encounter != null) encounter.DiscordanceLevelChanged += HandleDiscordanceLevel;
@@ -68,6 +69,7 @@ namespace Game50033
             if (gameManager != null)
             {
                 gameManager.StateChanged -= HandleStateChanged;
+                gameManager.EncounterEnding -= HandleEncounterEnding;
                 gameManager.DefeatActionChanged -= PlayResultNavigate;
             }
             if (encounter != null) encounter.DiscordanceLevelChanged -= HandleDiscordanceLevel;
@@ -89,7 +91,8 @@ namespace Game50033
 
         private void HandleStateChanged(GameState previous, GameState next)
         {
-            if (_inBattle && (next == GameState.Victory || next == GameState.Defeat))
+            // the fight is over whatever follows it (results, or a Full Set loss's bus ride with its own music).
+            if (_inBattle && next != GameState.Encounter)
             {
                 _inBattle = false;
                 if (revealMusic != null || stopMusicOnResults) MusicManager.Current?.StopMusic();
@@ -102,10 +105,13 @@ namespace Game50033
                 case GameState.Victory:
                     Invoke(nameof(PlayVictory), ResultsDelay);
                     break;
-                case GameState.Defeat:
-                    Invoke(nameof(PlayDefeat), ResultsDelay);
-                    break;
             }
+        }
+
+        // the defeat sting marks the lost fight itself, so a Full Set loss plays it under the fade to the bus ride.
+        private void HandleEncounterEnding(bool victory)
+        {
+            if (!victory) Invoke(nameof(PlayDefeat), ResultsDelay);
         }
 
         private void BeginBattleAudio()

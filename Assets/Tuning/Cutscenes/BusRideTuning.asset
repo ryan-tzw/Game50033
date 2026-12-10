@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f29e7b626752fe2469adafedf51e23b8, type: 3}
+  m_Name: BusRideTuning
+  m_EditorClassIdentifier: Assembly-CSharp::Game50033.BusRideTuning
+  holdOnBlackSeconds: 0.5
+  fadeInSeconds: 1
+  fadeOutSeconds: 1.2
+  scrollSpeed: 6
+  layerSpeeds:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  departAt: 4.4
+  departBlendSeconds: 1
+  bobHeight: 0.04
+  bobRate: 2.4
+  wheelRadius: 0.36
+  signText: BOARDING SCHOOL
+  signColor: {r: 0.16, g: 0.12, b: 0.1, a: 1}
+  rideSound:
+    clip: {fileID: 8300000, guid: 1351ebc0bcd586d47935e3dd0c7c32f4, type: 3}
+    volume: 0.7
+  loopRideSound: 0
+  music:
+    clip: {fileID: 0}
+    volume: 0.7
