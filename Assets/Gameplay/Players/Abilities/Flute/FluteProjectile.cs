@@ -509,7 +509,7 @@ namespace Game50033
             {
                 return;
             }
-            _bigHit = HitEffectRequest.Type.Resonance;
+            //_bigHit = HitEffectRequest.Type.Resonance;
             _resonanceFlashUntil = Time.time + tuning.melody.resonanceFlashDuration;
             var effect = tuning.melody.resonanceEffect != null
                 ? tuning.melody.resonanceEffect : tuning.visuals.accentEffect;

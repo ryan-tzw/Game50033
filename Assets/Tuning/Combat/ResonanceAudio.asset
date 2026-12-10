@@ -16,46 +16,47 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: cf4a80724bcd42748dfeec885b770f5a, type: 3}
     volume: 0.55
+    pitch: 1
     pitchVariation: 0
     minInterval: 0.08
     important: 0
   resonance:
     clips:
-    - {fileID: 8300000, guid: 171ef589537e428d89301d524e5e4fb9, type: 3}
-    volume: 0.75
+    - {fileID: 8300000, guid: db594268488383744b9a9e432aed2a45, type: 3}
+    volume: 0.4
+    pitch: 1
     pitchVariation: 0
     minInterval: 0.08
     important: 1
-  burst:
+  cymbals:
     clips:
-    - {fileID: 8300000, guid: ef5eb99ca6b064aa2805b45e1f5ab9f4, type: 3}
-    volume: 0.55
-    pitchVariation: 0.015
-    minInterval: 0.08
+    - {fileID: 8300000, guid: 0004d740cf700184d8171eb02f37d0b3, type: 3}
+    volume: 0.7
+    pitch: 1
+    pitchVariation: 0.03
+    minInterval: 0.05
     important: 0
-  sustain:
+  guitar:
     clips:
-    - {fileID: 8300000, guid: e5c7b2d28bebd43cbae4f7e1d5e8637f, type: 3}
-    volume: 0.5
-    pitchVariation: 0.015
-    minInterval: 0.08
+    - {fileID: 8300000, guid: af6220ece09d0cf48a146814a7cf8529, type: 3}
+    volume: 0.7
+    pitch: 1
+    pitchVariation: 0.03
+    minInterval: 0.05
     important: 0
-  reprise:
-    clips: []
-    volume: 0.55
-    pitchVariation: 0.015
-    minInterval: 0.08
-    important: 0
-  encore:
-    clips: []
-    volume: 0.5
-    pitchVariation: 0.015
-    minInterval: 0.08
-    important: 0
-  amp:
+  flute:
     clips:
-    - {fileID: 8300000, guid: 1e9f73607f5864f9b9d4d5e87030196c, type: 3}
-    volume: 0.45
-    pitchVariation: 0.015
-    minInterval: 0.08
+    - {fileID: 8300000, guid: 18fe095a75c54dc478259d7b9aba00c1, type: 3}
+    volume: 0.7
+    pitch: 0.95
+    pitchVariation: 0.03
+    minInterval: 0.05
+    important: 0
+  trombone:
+    clips:
+    - {fileID: 8300000, guid: 7cc8be0518ffe274986ceb449d905539, type: 3}
+    volume: 0.7
+    pitch: 0.8
+    pitchVariation: 0.03
+    minInterval: 0.05
     important: 0
