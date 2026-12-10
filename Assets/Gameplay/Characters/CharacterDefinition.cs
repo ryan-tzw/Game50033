@@ -54,6 +54,12 @@ namespace Game50033
         [Tooltip("Primary, Secondary, Defensive, Special. Presentation only; does not define gameplay values.")]
         [SerializeField] private AbilityPreview[] abilityPreviews = new AbilityPreview[4];
 
+        [SerializeField] private string resourceName;
+        [SerializeField, TextArea(2, 4)] private string resourceDescription;
+
+        internal string ResourceName => resourceName;
+        internal string ResourceDescription => resourceDescription;
+
         public int PreviewRevision { get; private set; }
         private void OnValidate() { PreviewRevision++; }
 

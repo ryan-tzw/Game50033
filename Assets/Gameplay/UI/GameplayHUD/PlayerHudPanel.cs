@@ -622,7 +622,7 @@ namespace Game50033
             _inspectEffects.style.display = _inspectEffects.childCount == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             _abilitiesView.SetDescription(_inspectDescription, character, preview.description);
             _inspectExplainer?.RemoveFromHierarchy();
-            _inspectExplainer = _abilitiesView.BuildExplainer(preview.revType, preview.interactions);
+            _inspectExplainer = _abilitiesView.BuildExplainer(character, preview.revType, preview.interactions);
             if (_inspectExplainer != null) _inspector.Insert(0, _inspectExplainer);
 
             for (var i = 0; i < _inspectMarkers.Length; i++)

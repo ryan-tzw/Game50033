@@ -24,13 +24,13 @@ MonoBehaviour:
     icon: {fileID: 2800000, guid: 464342b7923ea3da79c80e31c453a5fc, type: 3}
     interactions: 2
     conditionalInteractions: 2
-    description: Fast railgun shot. Higher Pressure boosts damage and fire rate. Blocking a hit inside Command Zone grants Resonance to your next shot.
+    description: Fire a fast railgun shot. Blocking a hit with Guard inside Command Zone grants Resonance to your next shot.
   - name: Command Zone
     icon: {fileID: 2800000, guid: 7dfb78595e52edfedba8f48fde031a6e, type: 3}
     interactions: 1
     revType: 16
     conditionalInteractions: 0
-    description: Accelerate Pressure gain and slow decay. Leaving the zone creates a Sustain there and starts cooldown.
+    description: Boost Pressure gain and slow decay. Leaving creates a Sustain at the zone and starts cooldown.
   - name: Guard
     icon: {fileID: 2800000, guid: 609ecb83938d9089786265f0a3d0f04a, type: 3}
     description: Brace to block 1 hit. Blocking inside Command Zone grants Resonance to your next Primary.
@@ -39,4 +39,6 @@ MonoBehaviour:
     interactions: 1
     revType: 1
     conditionalInteractions: 0
-    description: Charge and fire a piercing laser, leaving a Reprise. Higher Pressure boosts damage. Firing inside Command Zone consumes it, placing an empowered Sustain at the first enemy hit or beam's end.
+    description: Fire a piercing laser, leaving a Reprise. Firing inside Command Zone consumes it, placing an empowered Sustain at the first enemy hit or beam's end.
+  resourceName: Pressure
+  resourceDescription: Builds with Primary attacks and decays faster while moving. Boosts Primary damage, fire rate and Special damage.

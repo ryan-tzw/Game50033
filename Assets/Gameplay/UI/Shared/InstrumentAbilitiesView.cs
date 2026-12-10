@@ -32,9 +32,10 @@ namespace Game50033
         internal int TuningRevision => tuning.Revision;
         internal float CardWidth => Mathf.Min(tuning.abilityPanelWidth, hud.columnWidth);
 
-        internal VisualElement BuildExplainer(RevPreviewType effects, AbilityInteraction interactions)
+        internal VisualElement BuildExplainer(CharacterDefinition character, RevPreviewType effects, AbilityInteraction interactions)
         {
-            if (interactions == AbilityInteraction.None) return null;
+            var hasResource = !string.IsNullOrEmpty(character.ResourceName);
+            if (interactions == AbilityInteraction.None && !hasResource) return null;
             var panel = CrescendoDecorations.Surface(tuning.panel, theme.BasePlum, theme.Cream);
             panel.name = "mechanics-explainer";
             panel.pickingMode = PickingMode.Ignore;
@@ -44,6 +45,8 @@ namespace Game50033
                 panel.style.borderBottomLeftRadius = panel.style.borderBottomRightRadius = radius;
             panel.style.paddingTop = panel.style.paddingBottom = tuning.panel.verticalPadding * 0.5f;
             panel.Add(CrescendoDecorations.CornerInk(tuning.dither, tuning.ditherMaterial, theme.Coral, 0.65f));
+            if (hasResource)
+                AddMechanic(panel, character.ResourceName, character.ResourceDescription, false, resourceColor: character.Tint);
             if ((interactions & AbilityInteraction.Reverberation) != 0)
                 AddMechanic(panel, "Reverb", "Leaves a field allies can trigger.", false);
             else
@@ -70,8 +73,11 @@ namespace Game50033
             var effects = RevPreviewType.None;
             var resonance = false;
             CollectMechanics(character, ref effects, ref resonance);
-            if (effects != RevPreviewType.None || resonance)
-                picker.Add(BuildExplainer(effects, AbilityInteraction.Reverberation | AbilityInteraction.Resonance));
+            var interactions = effects != RevPreviewType.None || resonance
+                ? AbilityInteraction.Reverberation | AbilityInteraction.Resonance
+                : AbilityInteraction.None;
+            var explainer = BuildExplainer(character, effects, interactions);
+            if (explainer != null) picker.Add(explainer);
             picker.Add(BuildCard(character, accent, keyboard, rosterRow, playerSlot, playStation));
             return picker;
         }
@@ -416,17 +422,31 @@ namespace Game50033
         }
 
         private void AddMechanic(VisualElement parent, string title, string description, bool resonance,
-            RevPreviewType effect = RevPreviewType.None)
+            RevPreviewType effect = RevPreviewType.None, Color? resourceColor = null)
         {
             var row = Element(null, "instrument-card-mechanic");
             const float badgeSize = 22f;
             var kind = resonance ? AbilityInteraction.Resonance : AbilityInteraction.Reverberation;
-            row.Add(CreateRevTypeBadge(effect, badgeSize) ?? HudAbilityIcon.CreatePreviewBadge(hud, kind, badgeSize));
-            var name = Type(title, theme.Heading, theme.Cream, tuning.typography.mechanicName);
+            if (resourceColor.HasValue)
+            {
+                var spacer = new VisualElement { pickingMode = PickingMode.Ignore };
+                spacer.style.width = badgeSize;
+                spacer.style.flexShrink = 0;
+                row.Add(spacer);
+            }
+            else
+                row.Add(CreateRevTypeBadge(effect, badgeSize) ?? HudAbilityIcon.CreatePreviewBadge(hud, kind, badgeSize));
+            var name = Type(title, theme.Heading, resourceColor ?? theme.Cream, tuning.typography.mechanicName);
             name.AddToClassList("instrument-card-mechanic-name");
             row.Add(name);
             var text = Type(description, theme.Body, theme.Cream, tuning.typography.mechanicDescription);
             text.AddToClassList("instrument-card-mechanic-description");
+            if (resourceColor.HasValue)
+            {
+                text.style.flexBasis = 0f;
+                text.style.flexGrow = 1f;
+                text.style.minWidth = 0f;
+            }
             row.Add(text);
             parent.Add(row);
         }
