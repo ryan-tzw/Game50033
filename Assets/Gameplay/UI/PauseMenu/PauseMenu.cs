@@ -52,6 +52,7 @@ namespace Game50033
             _resume.clicked += gameManager.TogglePauseMenu;
             retry.style.display = gameManager.CanRetryEncounter ? DisplayStyle.Flex : DisplayStyle.None;
             retry.clicked += gameManager.RetryEncounter;
+            restart.style.display = gameManager.State == GameState.Lobby ? DisplayStyle.None : DisplayStyle.Flex;
             restart.clicked += gameManager.ReturnToLobby;
             quit.clicked += gameManager.ReturnToMainMenu;
 
