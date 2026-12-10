@@ -13,6 +13,7 @@ namespace Game50033
         private static readonly int Style = Shader.PropertyToID("_Style");
         private static readonly int ZoneTint = Shader.PropertyToID("_ZoneTint");
         private static readonly int Highlight = Shader.PropertyToID("_Highlight");
+        private static readonly int TrainingWisp = Shader.PropertyToID("_TrainingWisp");
         private static readonly int CurtainOpacity = Shader.PropertyToID("_CurtainOpacity");
 
         [SerializeField] private LobbyTuning tuning;
@@ -28,13 +29,52 @@ namespace Game50033
         private float _completedAt = -1f;
         private float _startSweep;
         private float _unreadyBlend;
+        private float _trainingRadius, _trainingBlend, _trainingClosedAt = -1f;
+        private bool _trainingOpen, _trainingComplete;
+
+        internal static LobbyZoneAurora CreateTrainingMarker(TrainingZone zone, LobbyTuning tuning, Material material,
+            float radius, float floorHeight)
+        {
+            // The marker is a sibling so a completed trigger can disappear immediately while its light fades.
+            var host = new GameObject(zone.name + " aurora");
+            host.transform.SetParent(zone.transform.parent, false);
+            host.transform.SetPositionAndRotation(zone.transform.position, Quaternion.identity);
+            var aurora = host.AddComponent<LobbyZoneAurora>();
+            aurora.tuning = tuning;
+            aurora.material = material;
+            aurora.floorHeight = floorHeight;
+            aurora._trainingRadius = radius;
+            aurora.BuildRenderer();
+            return aurora;
+        }
+
+        internal void OpenTrainingMarker()
+        {
+            _trainingOpen = true;
+            _trainingComplete = false;
+            _trainingClosedAt = -1f;
+            enabled = true;
+        }
+
+        internal void CloseTrainingMarker(bool completed)
+        {
+            if (!_trainingOpen) return;
+            _trainingOpen = false;
+            _trainingComplete = completed;
+            _trainingClosedAt = Time.unscaledTime;
+        }
 
         private void Awake()
         {
             _start = GetComponent<StartZone>();
             _unready = GetComponent<UnreadyZone>();
+            if (_start || _unready) BuildRenderer();
+        }
+
+        private void BuildRenderer()
+        {
             int layer = LayerMask.NameToLayer("PixelWorldVFX");
-            if (!tuning || !material || (!_start && !_unready) || layer < 0) return;
+            if (!tuning || !material || layer < 0) return;
 
             var visual = new GameObject("Zone aurora") { layer = layer };
             visual.transform.SetParent(transform, false);
@@ -64,6 +104,12 @@ namespace Game50033
             if (!_renderer) return;
 
             var settings = tuning.zoneAurora;
+            if (_trainingRadius > 0f)
+            {
+                UpdateTrainingMarker(settings);
+                return;
+            }
+
             float age = 0f;
             bool complete = _start && _start.HasStarted;
             if (complete)
@@ -77,15 +123,7 @@ namespace Game50033
             float radius = _start ? _start.Radius : _unready.Radius;
             float height = settings.curtainHeight * (_start ? 1f : settings.unreadyHeightMultiplier);
             float halfWidth = Mathf.Min(settings.haloHalfWidth, radius * .95f);
-            var geometry = new Vector4(radius, height, halfWidth, floorHeight);
-            if (_geometry != geometry)
-            {
-                _geometry = geometry;
-                float diameter = 2f * (radius + halfWidth);
-                _mesh.bounds = new Bounds(Vector3.up * (floorHeight + height * .5f),
-                    new Vector3(diameter, height + .02f, diameter));
-                _properties.SetVector(Geometry, geometry);
-            }
+            SetGeometry(radius, height, halfWidth);
 
             float progress = 1f;
             float curtainOpacity = 1f;
@@ -122,6 +160,54 @@ namespace Game50033
             _properties.SetColor(ZoneTint, title.tint);
             _properties.SetColor(Highlight, title.highlight);
             _renderer.SetPropertyBlock(_properties);
+        }
+
+        private void UpdateTrainingMarker(LobbyTuning.ZoneAuroraSettings style)
+        {
+            var settings = tuning.trainingAurora;
+            float pulse = 0f;
+            if (_trainingOpen)
+            {
+                _trainingBlend = Mathf.MoveTowards(_trainingBlend, 1f,
+                    Time.unscaledDeltaTime / Mathf.Max(0.01f, settings.fadeInSeconds));
+            }
+            else
+            {
+                float duration = _trainingComplete ? style.completionPulseSeconds : settings.fadeOutSeconds;
+                float age = Mathf.Clamp01((Time.unscaledTime - _trainingClosedAt) / Mathf.Max(0.01f, duration));
+                if (age >= 1f)
+                {
+                    _trainingBlend = 0f;
+                    enabled = false;
+                    return;
+                }
+                pulse = _trainingComplete ? Mathf.Sin(age * Mathf.PI) : 0f;
+            }
+
+            float fade = _trainingOpen ? 1f : 1f - Mathf.Clamp01((Time.unscaledTime - _trainingClosedAt)
+                / Mathf.Max(0.01f, _trainingComplete ? style.completionPulseSeconds : settings.fadeOutSeconds));
+            SetGeometry(_trainingRadius, settings.height, Mathf.Min(settings.haloHalfWidth, _trainingRadius * 0.95f));
+            _properties.SetVector(State, new Vector4(1f, 0f, pulse, _trainingBlend * fade));
+            _properties.SetVector(Rings, new Vector4(style.upwardSpeed, style.ringsPerHeight, style.ringWidth, style.crestWidth));
+            _properties.SetVector(Style, new Vector4(settings.intensity, settings.haloVisibility, style.toonStylisation, style.lightLevels));
+            _properties.SetFloat(CurtainOpacity, settings.wispOpacity);
+            _properties.SetFloat(TrainingWisp, 1f);
+            _properties.SetColor(ZoneTint, settings.tint);
+            _properties.SetColor(Highlight, settings.highlight);
+            _renderer.SetPropertyBlock(_properties);
+        }
+
+        private void SetGeometry(float radius, float height, float halfWidth)
+        {
+            var geometry = new Vector4(radius, height, halfWidth, floorHeight);
+            if (_geometry != geometry)
+            {
+                _geometry = geometry;
+                float diameter = 2f * (radius + halfWidth);
+                _mesh.bounds = new Bounds(Vector3.up * (floorHeight + height * .5f),
+                    new Vector3(diameter, height + .02f, diameter));
+                _properties.SetVector(Geometry, geometry);
+            }
         }
 
         private void OnDestroy()

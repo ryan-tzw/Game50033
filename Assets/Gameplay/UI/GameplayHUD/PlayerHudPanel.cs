@@ -529,7 +529,7 @@ namespace Game50033
             }
         }
 
-        private void SetInspectionPrompt(bool keyboard, bool playStation)
+        internal void SetInspectionPrompt(bool keyboard, bool playStation)
         {
             var text = keyboard ? "Tab" : playStation ? "L2" : "LT";
             if (_inspectKey.text == text) return;

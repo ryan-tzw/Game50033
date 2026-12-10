@@ -9,13 +9,6 @@ namespace Game50033
     [DisallowMultipleComponent]
     public sealed class TutorialDialoguePlayer : MonoBehaviour
     {
-        [Serializable]
-        public struct LineImage
-        {
-            public string lineId;
-            public Sprite image;
-        }
-
         [SerializeField] private CutsceneDialogueView view;
         [SerializeField] private CutsceneTuning tuning;
         [SerializeField] private DialogueScript script;
@@ -23,8 +16,6 @@ namespace Game50033
         [SerializeField] private CrescendoUiTheme theme;
         [Tooltip("Lines played by Play() with no arguments. Tutorial steps pass their own lines instead.")]
         [SerializeField] private string[] lineIds = Array.Empty<string>();
-        [Tooltip("Optional: an icon shown at the start of these lines.")]
-        [SerializeField] private LineImage[] lineImages = Array.Empty<LineImage>();
         [Tooltip("Plays each speaker's voice blips while their text types out. Optional.")]
         [SerializeField] private AudioSource voiceSource;
         [Tooltip("Raised each time a set of lines finishes.")]
@@ -43,6 +34,7 @@ namespace Game50033
         private int _line;
         private string[] _pages = Array.Empty<string>();
         private int _page;
+        private PromptControllers _promptControllers;
         private float _shownCharacters;
         private int _shownFrame;
         private bool _voteOpen;
@@ -119,11 +111,23 @@ namespace Game50033
             _next?.UpdateFeedback();
             if (!IsPlaying || _voteOpen) return;
 
+            var controllers = InputPromptGlyphs.PresentControllers;
+            if (controllers != _promptControllers)
+            {
+                _promptControllers = controllers;
+                _back.RefreshPrompts(controllers);
+                _next.RefreshPrompts(controllers);
+                bool revealed = _shownCharacters >= view.LineLength;
+                view.ReplaceLineText(InputPromptGlyphs.ExpandInline(_pages[_page], controllers));
+                _shownCharacters = revealed ? view.LineLength : Mathf.Min(_shownCharacters, view.LineLength);
+                view.SetVisibleCharacters(Mathf.FloorToInt(_shownCharacters));
+            }
             PositionAboveHud();
             if (Time.frameCount > _shownFrame && TryReadNavigation(out var direction, out var player))
             {
                 if (direction == Navigation.Back)
                 {
+                    _next.ClearFeedback();
                     _back.ShowFeedback(player);
                     if (_page > 0) ShowPage(_page - 1);
                     else ShowLine(_line - 1, lastPage: true);
@@ -131,6 +135,7 @@ namespace Game50033
                 }
                 else
                 {
+                    _back.ClearFeedback();
                     _next.ShowFeedback(player);
                     if (_shownCharacters < view.LineLength) RevealPage();
                     else if (_page + 1 < _pages.Length) ShowPage(_page + 1);
@@ -213,15 +218,6 @@ namespace Game50033
                 continuation.style.display = DisplayStyle.None;
                 content.style.flexShrink = 0f;
                 line.style.flexShrink = 0f;
-                var inlineImage = line.Q("dialogue-image");
-                if (inlineImage != null)
-                {
-                    var textArea = new VisualElement { pickingMode = PickingMode.Ignore };
-                    textArea.style.alignSelf = Align.Stretch;
-                    content.Insert(content.IndexOf(line), textArea);
-                    textArea.Add(line);
-                    textArea.Add(inlineImage);
-                }
 
                 // To keep footer in the surface's layout, below the full height of the wrapped text.
                 _navigationRow = new VisualElement { name = "tutorial-navigation", pickingMode = PickingMode.Ignore };
@@ -238,8 +234,8 @@ namespace Game50033
                     _navigationRow.style.borderTopColor = CrescendoDecorations.Alpha(theme.Cream, 0.2f);
                 }
                 content.parent.Add(_navigationRow);
-                _back = new NavigationControl(_navigationRow, "Back", "Q", "B", theme, portraitAfter: true);
-                _next = new NavigationControl(_navigationRow, "Next", "E", "A", theme, portraitAfter: false);
+                _back = new NavigationControl(_navigationRow, "Back", "Q", "B", theme, view.Decorations, portraitAfter: true);
+                _next = new NavigationControl(_navigationRow, "Next", "E", "A", theme, view.Decorations, portraitAfter: false);
             }
 
             var hud = FindFirstObjectByType<GameplayHUD>();
@@ -269,7 +265,6 @@ namespace Game50033
         {
             _line = index;
             var id = _playing[index];
-            view.ShowImage(FindImage(id));   // null hides it for lines without an icon
 
             if (!script.TryGetLine(id, out var line))
             {
@@ -292,13 +287,6 @@ namespace Game50033
             ShowPage(lastPage ? _pages.Length - 1 : 0);
         }
 
-        private Sprite FindImage(string lineId)
-        {
-            foreach (var entry in lineImages)
-                if (entry.lineId == lineId) return entry.image;
-            return null;
-        }
-
         private void ShowPage(int page)
         {
             _page = page;
@@ -306,7 +294,12 @@ namespace Game50033
             _shownCharacters = 0f;
             _lettersSinceBlip = Mathf.Max(0, (_speakerStyle?.charactersPerBlip ?? 1) - 1);
             _back.Button.SetEnabled(CanGoBack);
-            view.ShowLine(_speakerName, _speakerColor, _pages[page]);
+            _back.Button.style.opacity = CanGoBack ? 1f : 0.42f;
+            _promptControllers = InputPromptGlyphs.PresentControllers;
+            _back.RefreshPrompts(_promptControllers);
+            _next.RefreshPrompts(_promptControllers);
+            var text = InputPromptGlyphs.ExpandInline(_pages[page], _promptControllers);
+            view.ShowLine(_speakerName, _speakerColor, text);
         }
 
         private void RevealPage()
@@ -322,7 +315,7 @@ namespace Game50033
             var clips = lobbyTuning && style == lobbyTuning.tutorialSpeaker ? lobbyTuning.tutorialVoiceClips : null;
             if (!style.voice && (clips == null || clips.Length == 0)) return;
 
-            var text = _pages[_page];
+            var text = view.VisibleText;
             for (var i = fromCharacter; i < toCharacter && i < text.Length; i++)
             {
                 if (!char.IsLetterOrDigit(text[i])) continue;
@@ -374,6 +367,8 @@ namespace Game50033
 
         private void Finish()
         {
+            _back.ClearFeedback();
+            _next.ClearFeedback();
             IsPlaying = false;
             view.HideLine();
             finished.Invoke();
@@ -385,14 +380,18 @@ namespace Game50033
             private const float PortraitSize = 48f;
             private readonly Image _portrait;
             private readonly Color _surfaceColor;
-            private readonly Color _restingOutline;
+            private readonly CrescendoUiPlaygroundTuning _decorations;
+            private readonly VisualElement _prompts;
+            private VisualElement _highlight;
+            private readonly string _key, _face;
+            private readonly CrescendoUiTheme _theme;
             private float _pressedAt = float.NegativeInfinity;
             private Color _instrumentColor;
 
             internal Button Button { get; }
 
             internal NavigationControl(VisualElement row, string caption, string key, string face,
-                CrescendoUiTheme theme, bool portraitAfter)
+                CrescendoUiTheme theme, CrescendoUiPlaygroundTuning decorations, bool portraitAfter)
             {
                 var group = new VisualElement { pickingMode = PickingMode.Ignore };
                 group.style.flexDirection = FlexDirection.Row;
@@ -400,7 +399,10 @@ namespace Game50033
                 row.Add(group);
 
                 _surfaceColor = theme != null ? theme.BasePlum : new Color32(28, 23, 34, 255);
-                _restingOutline = CrescendoDecorations.Alpha(theme != null ? theme.Cream : Color.white, 0.35f);
+                _decorations = decorations;
+                _theme = theme;
+                _key = key;
+                _face = face;
 
                 Button = new Button { name = "tutorial-" + caption.ToLowerInvariant(), focusable = false };
                 Button.style.flexDirection = FlexDirection.Row;
@@ -409,28 +411,17 @@ namespace Game50033
                 Button.style.marginLeft = Button.style.marginRight = 0f;
                 Button.style.marginTop = Button.style.marginBottom = 0f;
                 Button.style.borderTopWidth = Button.style.borderBottomWidth =
-                    Button.style.borderLeftWidth = Button.style.borderRightWidth = 2f;
+                    Button.style.borderLeftWidth = Button.style.borderRightWidth = 0f;
+                Button.style.backgroundColor = Color.clear;
+                Button.style.backgroundImage = StyleKeyword.None;
                 var label = new Label(caption) { pickingMode = PickingMode.Ignore };
                 label.style.fontSize = 18f;
                 if (theme != null)
                 {
                     CrescendoDecorations.StyleText(label, theme.Label, theme.Cream);
-                    var prompts = new VisualElement { pickingMode = PickingMode.Ignore };
-                    prompts.AddToClassList("input-prompt-options");
-                    InputPromptGlyphs.RefreshAlternatives(prompts, key, face, theme);
-                    foreach (var badge in prompts.Children())
-                    {
-                        badge.style.height = badge.style.minWidth = 27f;
-                        if (badge.ClassListContains("input-prompt-face"))
-                        {
-                            badge.style.width = 27f;
-                            badge.style.borderTopLeftRadius = badge.style.borderTopRightRadius =
-                                badge.style.borderBottomLeftRadius = badge.style.borderBottomRightRadius = 14f;
-                        }
-                        var glyph = badge.Q<Label>();
-                        if (glyph != null) glyph.style.fontSize = 17f;
-                    }
-                    Button.Add(prompts);
+                    _prompts = new VisualElement { pickingMode = PickingMode.Ignore };
+                    _prompts.AddToClassList("input-prompt-options");
+                    Button.Add(_prompts);
                 }
                 Button.Add(label);
                 group.Add(Button);
@@ -468,8 +459,25 @@ namespace Game50033
                 _portrait.style.visibility = _portrait.image != null ? Visibility.Visible : Visibility.Hidden;
                 _portrait.style.backgroundColor = Color.Lerp(_surfaceColor, _instrumentColor, 0.16f);
                 SetOutline(_portrait, _instrumentColor);
+                _highlight?.RemoveFromHierarchy();
+                if (_decorations != null)
+                {
+                    _highlight = CrescendoDecorations.Strip(new Label { pickingMode = PickingMode.Ignore },
+                        _decorations.highlight, CrescendoDecorations.Alpha(_instrumentColor, 0.75f));
+                    _highlight.style.position = Position.Absolute;
+                    _highlight.style.left = _highlight.style.right = 0f;
+                    _highlight.style.top = _highlight.style.bottom = 1f;
+                    _highlight.style.alignSelf = Align.Stretch;
+                    Button.Insert(0, _highlight);
+                }
                 _pressedAt = Time.unscaledTime;
                 UpdateFeedback();
+            }
+
+            internal void RefreshPrompts(PromptControllers controllers)
+            {
+                if (_prompts != null)
+                    InputPromptGlyphs.RefreshAlternatives(_prompts, _key, _face, _theme, controllers);
             }
 
             internal void UpdateFeedback()
@@ -488,7 +496,8 @@ namespace Game50033
                     : Mathf.SmoothStep(1.2f, 1f, Mathf.InverseLerp(popPeak, 0.22f, age));
                 _portrait.style.scale = new Scale(new Vector3(scale, scale, 1f));
                 _portrait.style.opacity = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.18f, FeedbackDuration, age));
-                SetButtonHighlight(Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.06f, 0.36f, age)));
+                if (_highlight != null)
+                    _highlight.style.opacity = Mathf.SmoothStep(1f, 0f, age / 0.3f);
             }
 
             internal void ClearFeedback()
@@ -496,14 +505,8 @@ namespace Game50033
                 _pressedAt = float.NegativeInfinity;
                 _portrait.style.visibility = Visibility.Hidden;
                 _portrait.image = null;
-                SetButtonHighlight(0f);
-            }
-
-            private void SetButtonHighlight(float strength)
-            {
-                var background = Color.Lerp(_surfaceColor, _instrumentColor, strength * 0.35f);
-                Button.style.backgroundColor = CrescendoDecorations.Alpha(background, Mathf.Lerp(0.6f, 1f, strength));
-                SetOutline(Button, Color.Lerp(_restingOutline, _instrumentColor, strength));
+                _highlight?.RemoveFromHierarchy();
+                _highlight = null;
             }
 
             private static void SetOutline(VisualElement element, Color color)

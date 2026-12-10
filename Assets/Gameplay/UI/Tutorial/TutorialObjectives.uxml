@@ -1,18 +1,26 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="tutorial-players" src="TutorialPlayers.uxml"/>
     <Style src="../Shared/CrescendoUI.uss"/>
-    <ui:Label name="tutorial-skip" text="Esc / Start · Skip vote" picking-mode="Ignore"
-              class="crescendo-panel-surface" style="position: absolute; top: 122px; left: 4%; color: rgb(243, 228, 207); background-color: rgba(28, 23, 34, 0.9); border-color: rgba(243, 228, 207, 0.35); font-size: 16px; padding: 4px 8px;"/>
-    <ui:VisualElement name="tutorial-objectives" class="crescendo-panel-surface" picking-mode="Ignore"
-                      style="position: absolute; top: 122px; right: 4%; width: 344px; max-width: 54%; border-color: rgba(243, 228, 207, 0.35); border-left-width: 3px; border-left-color: rgb(239, 130, 107); background-color: rgba(28, 23, 34, 0.94); padding: 10px 14px;">
-        <ui:VisualElement picking-mode="Ignore" style="flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap;">
-            <ui:Label name="objective" text="Gather by the dummy" picking-mode="Ignore"
-                      style="color: rgb(243, 228, 207); font-size: 22px; white-space: normal; margin: 0;"/>
-            <ui:Label name="progress" text="0 / 2" picking-mode="Ignore"
-                      style="color: rgb(243, 228, 207); font-size: 18px; margin: 0 0 0 8px;"/>
+    <ui:VisualElement picking-mode="Ignore" style="position: absolute; top: 122px; right: 4%; width: 390px; max-width: 54%;">
+        <ui:VisualElement name="tutorial-objectives" picking-mode="Ignore">
+            <ui:VisualElement name="tutorial-objective-content" class="crescendo-panel-surface" picking-mode="Ignore"
+                              style="background-color: rgb(28, 23, 34); border-color: rgb(243, 228, 207);">
+                <ui:VisualElement picking-mode="Ignore" style="flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap;">
+                    <ui:Label name="objective" text="Gather by the dummy" picking-mode="Ignore"
+                              style="color: rgb(243, 228, 207); font-size: 22px; white-space: normal; flex-shrink: 1; margin: 0;"/>
+                    <ui:Label name="progress" text="0 / 2" picking-mode="Ignore"
+                              style="color: rgb(243, 228, 207); font-size: 18px; margin: 0 0 0 8px;"/>
+                </ui:VisualElement>
+                <ui:Instance template="tutorial-players" name="individual-progress" style="margin-top: 6px;"/>
+                <ui:Label name="hint" text="Everyone needs to stand in the lit circle." picking-mode="Ignore"
+                          style="color: rgb(183, 173, 187); font-size: 17px; white-space: normal; margin: 4px 0 0 0;"/>
+            </ui:VisualElement>
         </ui:VisualElement>
-        <ui:Instance template="tutorial-players" name="individual-progress" style="margin-top: 6px;"/>
-        <ui:Label name="hint" text="Everyone needs to stand in the lit circle." picking-mode="Ignore"
-                  style="color: rgb(183, 173, 187); font-size: 17px; white-space: normal; margin: 4px 0 0 0;"/>
+        <ui:VisualElement name="tutorial-skip" picking-mode="Ignore"
+                          style="margin-top: 12px; flex-direction: row; align-items: center; justify-content: flex-end; flex-wrap: wrap;">
+            <ui:VisualElement name="tutorial-skip-prompts" class="input-prompt-options" picking-mode="Ignore"/>
+            <ui:Label name="tutorial-skip-caption" text="Skip tutorial" picking-mode="Ignore"
+                      style="margin: 0 0 0 4px; padding: 0; font-size: 17px;"/>
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

@@ -47,6 +47,7 @@ namespace Game50033
         [SerializeField] private LobbyTuning tuning;
         [SerializeField] private UIDocument objectives;
         [SerializeField] private CrescendoUiTheme theme;
+        [SerializeField] private CrescendoUiPlaygroundTuning decorations;
         [Header("Steps")]
         [SerializeField] private Step[] steps = Array.Empty<Step>();
 
@@ -86,6 +87,9 @@ namespace Game50033
         private Label _objective;
         private Label _progress;
         private Label _hint;
+        private VisualElement _skipPrompts;
+        private string _hintSource = string.Empty;
+        private PromptControllers _hintControllers;
 
         public bool IsRunning => _running;
 
@@ -299,16 +303,30 @@ namespace Game50033
             _objective = root.Q<Label>("objective");
             _progress = root.Q<Label>("progress");
             _hint = root.Q<Label>("hint");
+            _skipPrompts = root.Q("tutorial-skip-prompts");
+            _hintSource = string.Empty;
+            RefreshHintGlyphs(InputPromptGlyphs.PresentControllers);
             _individualProgress = root.Q("individual-progress");
             for (var i = 0; i < _playerRows.Length; i++)
                 _playerRows[i] = _individualProgress.Q($"vote-p{i + 1}");
             Array.Clear(_displayedPlayers, 0, _displayedPlayers.Length);
             if (theme == null) return;
 
-            if (_objectivePanel != null)
+            var content = root.Q("tutorial-objective-content");
+            if (decorations != null && content?.parent == _objectivePanel)
             {
-                _objectivePanel.style.backgroundColor = CrescendoDecorations.Alpha(theme.BasePlum, 0.94f);
-                _objectivePanel.style.borderLeftColor = theme.Coral;
+                var surface = CrescendoDecorations.Surface(decorations.panel, theme.BasePlum, theme.Cream);
+                surface.name = "tutorial-objective-surface";
+                surface.pickingMode = PickingMode.Ignore;
+                surface.style.backgroundColor = CrescendoDecorations.Alpha(theme.BasePlum, 1f);
+                var backing = CrescendoDecorations.Backing(decorations.panel, decorations.backing,
+                    decorations.backingMaterial, theme.Coral, edgeScale: 0.42f);
+                _objectivePanel.Insert(0, backing);
+                _objectivePanel.Add(surface);
+                surface.Add(CrescendoDecorations.CornerInk(decorations.dither, decorations.ditherMaterial, theme.Coral));
+                content.RemoveFromClassList("crescendo-panel-surface");
+                content.style.backgroundColor = StyleKeyword.Null;
+                surface.Add(content);
             }
 
             if (_objective != null) CrescendoDecorations.StyleText(_objective, theme.Subheading, theme.Cream);
@@ -317,10 +335,31 @@ namespace Game50033
 
             if (_hint != null) CrescendoDecorations.StyleText(_hint, theme.Body, theme.MutedText);
 
-            CrescendoDecorations.StyleText(root.Q<Label>("tutorial-skip"), theme.Label, theme.Cream);
+            var skipCaption = root.Q<Label>("tutorial-skip-caption");
+            if (skipCaption != null)
+            {
+                CrescendoDecorations.StyleText(skipCaption, theme.Label, theme.Cream);
+                skipCaption.style.unityTextOutlineColor = theme.BasePlum;
+                skipCaption.style.unityTextOutlineWidth = 1f;
+            }
 
             _individualProgress.Query<Label>().ForEach(label =>
                 CrescendoDecorations.StyleText(label, theme.Label, theme.Cream));
+        }
+
+        private void LateUpdate()
+        {
+            if (!_running || !objectives) return;
+            CrescendoDecorations.UpdateDecorationTime(Time.unscaledTime);
+            var controllers = InputPromptGlyphs.PresentControllers;
+            if (controllers != _hintControllers) RefreshHintGlyphs(controllers);
+        }
+
+        private void RefreshHintGlyphs(PromptControllers controllers)
+        {
+            _hintControllers = controllers;
+            if (_skipPrompts != null && theme != null) InputPromptGlyphs.RefreshPausePrompts(_skipPrompts, theme, controllers);
+            if (_hint != null) _hint.text = InputPromptGlyphs.ExpandInline(_hintSource, controllers);
         }
 
         private void ShowObjective(Step step)
@@ -331,7 +370,8 @@ namespace Game50033
             if (_progress != null) _progress.style.display = DisplayStyle.None;
             if (_hint != null)
             {
-                _hint.text = step.hint;
+                _hintSource = step.hint ?? string.Empty;
+                _hint.text = InputPromptGlyphs.ExpandInline(_hintSource, _hintControllers);
                 _hint.style.display = DisplayStyle.None;
             }
         }
