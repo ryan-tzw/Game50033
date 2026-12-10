@@ -13,6 +13,7 @@ namespace Game50033
     public sealed class GameFlow : ScriptableObject
     {
         [SerializeField] internal CrescendoTransitionTuning transitions;
+        [SerializeField] internal BossEncounterRevealTuning bossReveal;
 
         [Tooltip("Scene where players join and pick characters. Runs start here and return here.")]
         public string lobbyScene = SceneNames.Lobby;

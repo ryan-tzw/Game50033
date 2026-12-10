@@ -113,7 +113,6 @@ namespace Game50033
             if (houseEntrance) houseEntrance.enabled = true;
             BindObjectives();
             dialogue.gameObject.SetActive(true);
-            combat?.BeginLesson();
             _routine = StartCoroutine(Run());
         }
 

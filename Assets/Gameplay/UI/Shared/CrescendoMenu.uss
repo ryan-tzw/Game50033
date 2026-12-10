@@ -125,6 +125,12 @@
 .crescendo-pause-card {
     width: 332px;
 }
+#pause-card {
+    width: 384px;
+}
+#pause-card .crescendo-menu-button {
+    padding-right: 64px;
+}
 .vote-option {
     transition-property: background-color, scale;
     transition-duration: 0.15s;

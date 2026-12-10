@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: GameFlow
   m_EditorClassIdentifier: Assembly-CSharp::Game50033.GameFlow
   transitions: {fileID: 11400000, guid: 18708b59cd6311557bc3b18c5598de4c, type: 2}
+  bossReveal: {fileID: 11400000, guid: 31d83e2d8de1413daba45ffaacdd0d6b, type: 2}
   lobbyScene: Lobby
   homeScene: MainMenu
   runScenes:
