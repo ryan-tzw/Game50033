@@ -25,12 +25,14 @@ namespace Game50033
         private float _jetStartRadius = -1f;
         [SerializeField, Min(.01f)] private float _heightScale = 1f;
         [SerializeField, Min(0f)] private float _densityScale = 1f;
+        [SerializeField, Min(0f)] private float _emissionScale = 1f;
         private VolumetricFireSweep _sweep;
         private float _jetHeight;
         private Vector4 _ring;
         private Vector4 _ringTiming;
         private float _ringEmbers;
         internal float ExtinguishSeconds => tuning ? tuning.extinguishSeconds : 0f;
+        internal float Radius => radius;
 
         private float _ignitedAt;
         private float _extinguishedAt;
@@ -174,7 +176,7 @@ namespace Game50033
             var shading = _shadingOverride ? _shadingOverride : tuning;
             _properties.SetVector("_FireFlow", new Vector4(Time.time * tuning.speed + seed, tuning.turbulence, shading.noiseScale, density));
             _properties.SetVector("_FireLife", new Vector4(strength, innerRadius, _jetWave.x, _jetWave.y));
-            _properties.SetVector("_FireQuality", new Vector4(tuning.raySamples, shading.colorBands, tuning.emission, _jetStartRadius));
+            _properties.SetVector("_FireQuality", new Vector4(tuning.raySamples, shading.colorBands, tuning.emission * _emissionScale, _jetStartRadius));
             var poolAge = shape == Shape.Pool ? Mathf.Max(0f, Time.time - _ignitedAt) : 0f;
             _properties.SetVector("_FireCel", new Vector4(shading.silhouetteSharpness, shading.paletteWarmth, poolAge, 0f));
             if (shape == Shape.Sweep)

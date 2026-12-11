@@ -390,6 +390,10 @@ Prefer these existing public boundaries over inspecting private state or finding
 
 ### Shared toon lighting
 
+In `MafiaTest.unity`, the Main Camera's `MafiaLamppostLighting` component references the arena's point lights. `Assets/Tuning/Bosses/Mafia/MafiaLamppostLights.asset` controls their slow intensity and range modulation. Dark lamps are disabled on their scene Light components.
+
+The **Approach Fires (Decorative)** group uses the existing volumetric fire prefab with per-instance radius, height, density and emission. Its `MafiaApproachScorch` component draws localized char beneath the fires using the arena's scorch material. Each fire has a short-range warm point light using `FireLightFlicker` with shadow casting off.
+
 Both the opaque and transparent toon shaders use the **Custom Light Toon** node inside `Assets/Rendering/Toon/Custom Lit Toon.shadersubgraph`. Set **Main Light Steps** there to tune directional lighting (default 5) and **Additional Light Steps** to tune the combined point and spot lighting (default 8). The step count includes an ambient-only band. **Additional Light Curve** (default 0.7) packs more of the hard bands into the dim end of the existing 0–3 HDR range. Use 1 for uniform bands. Nonpositive curve values also fall back to uniform spacing.
 
 ### Player shadow reception

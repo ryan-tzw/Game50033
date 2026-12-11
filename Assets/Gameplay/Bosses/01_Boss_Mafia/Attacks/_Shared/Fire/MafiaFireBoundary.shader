@@ -157,6 +157,16 @@ Shader "Crescendo/Mafia Fire Boundary"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                if (_Footprint.x > 3.5)
+                {
+                    float radius = length(input.footprint) / _Footprint.y;
+                    float edge = .83 + (ScorchNoise(input.world * 3.8) - .5) * .24;
+                    float coverage = 1.0 - smoothstep(edge - .23, edge, radius);
+                    clip(coverage - .001);
+                    float warmth = .35 * (1.0 - smoothstep(.06, .65, radius));
+                    return half4(ScorchColor(input.world, warmth), coverage * _ScorchOpacity);
+                }
+
                 if (_Footprint.x > 2.5)
                 {
                     float radius = length(input.footprint);
