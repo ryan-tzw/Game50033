@@ -17,7 +17,7 @@ MonoBehaviour:
   - 0.6
   - 0.9
   gainPerHit: 4
-  reductionPerResonance: 10
+  reductionPerResonance: 5
   referencePlayers: 4
   thresholds:
   - 33
